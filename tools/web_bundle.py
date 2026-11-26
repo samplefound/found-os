@@ -309,7 +309,7 @@ def main():
     out_path = Path(sys.argv[1])
     files, images = {}, set()
 
-    files["/files"] = shell("Files · Melodee", "files", (STATIC / "files.html").read_text())
+    files["/files"] = shell("Files · Found OS", "files", (STATIC / "files.html").read_text())
     files["/app.css"] = (STATIC / "app.css").read_text()
     files["/app.js"] = (STATIC / "app.js").read_text()
 
@@ -317,7 +317,7 @@ def main():
     qs = Converter(DOCS / "QUICKSTART.md")
     body = qs.convert((DOCS / "QUICKSTART.md").read_text())
     body = re.sub(r"^<h1[^>]*>.*?</h1>\n<p>.*?</p>\n<ol>.*?</ol>", "", body, count=1, flags=re.S)  # its own contents list
-    files["/docs/quickstart"] = shell("Quickstart · Melodee", "quickstart",
+    files["/docs/quickstart"] = shell("Quickstart · Found OS", "quickstart",
         '<div class="doc-layout"><aside>%s</aside><article class="doc"><p class="kicker">Quickstart</p>'
         '<h1>From the zip to a saved beat</h1>%s</article></div>' % (toc(qs.headings), body))
     images |= qs.images
@@ -331,7 +331,7 @@ def main():
         '<a class="chapter" href="/docs/manual/%s"><span class="num">%02d</span><span class="name">%s</span>'
         '<span class="sections">%s</span></a>' % (s, n + 1, html.escape(t), html.escape(" · ".join(x for x, _ in secs[:4]) + (" …" if len(secs) > 4 else "")))
         for n, (s, t, secs) in enumerate(parts))
-    files["/docs/manual"] = shell("Manual · Melodee", "manual",
+    files["/docs/manual"] = shell("Manual · Found OS", "manual",
         '<div class="manual-index"><p class="kicker">Manual</p><h1>Melodee user guide</h1><div class="lead">%s</div>'
         '<div class="chapters">%s</div></div>' % (intro_html, cards))
     for n, (s, title, _) in enumerate(parts):
@@ -350,7 +350,7 @@ def main():
         if n + 1 < len(parts):
             prev_next += '<a class="next" href="/docs/manual/%s"><span class="label">Next</span>%s</a>' % (parts[n + 1][0], html.escape(parts[n + 1][1]))
         prev_next += "</nav>"
-        files["/docs/manual/" + s] = shell(title + " · Melodee", "manual",
+        files["/docs/manual/" + s] = shell(title + " · Found OS", "manual",
             '<div class="doc-layout"><aside><details class="chapters-menu" open><summary>Chapters</summary><ol class="chapter-list">%s</ol>'
             '</details></aside><article class="doc"><p class="kicker">Chapter %d</p><h1>%s</h1>%s%s</article></div>'
             % (side, n + 1, html.escape(title), body, prev_next))
@@ -358,13 +358,12 @@ def main():
     # The device page, with the docs' contents on its Learn cards.
     steps = "".join("<li>%s</li>" % re.sub(r"^\d+\.\s*", "", re.sub(r"<[^>]+>", "", t)) for lvl, t, a in qs.headings if lvl == 2 and re.match(r"\d+\.", t))
     names = "".join("<li>%s</li>" % html.escape(t) for _, t, _ in parts)
-    files["/"] = shell("Melodee", "device", (STATIC / "device.html").read_text()
+    files["/"] = shell("Found OS", "device", (STATIC / "device.html").read_text()
                        .replace("{{quickstart_steps}}", steps).replace("{{chapter_names}}", names)
                        .replace("{{chapter_count}}", str(len(parts))))
 
     # The wordmark at 4 screen pixels to each of its own: shown at 1 CSS pixel to each (34 px high), it lands on whole
     # device pixels at 1x, 2x and 4x, and image-rendering: pixelated keeps every block square at 3x.
-    files["/logo.png"], _ = logo(4)
 
     for rel in sorted(images):
         files["/img/" + rel] = (DOCS / "images" / rel).read_bytes()

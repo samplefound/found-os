@@ -40,7 +40,7 @@ def notes(clip):
     return sorted(out)
 
 
-@unittest.skipUnless(BINARY.is_file(), "build/melodee is not built")
+@unittest.skipUnless(BINARY.is_file(), "build/foundos is not built")
 class LiveExport(unittest.TestCase):
     def run_tool(self, *args):
         return subprocess.run([str(BINARY), *map(str, args)], capture_output=True, text=True, timeout=120)
@@ -74,7 +74,7 @@ class LiveExport(unittest.TestCase):
         self.assertEqual(copied, ["Kick.wav", "Snare.wav"])
         self.assertEqual(root.tag, "Ableton")
         self.assertTrue(root.get("MinorVersion").startswith("12."))
-        self.assertEqual(root.get("Creator"), "Melodee")
+        self.assertEqual(root.get("Creator"), "Found OS")
         tracks = self.tracks(root)
         self.assertEqual([name_of(t) for t in tracks], ["Drum 001"])
         kit = tracks[0]

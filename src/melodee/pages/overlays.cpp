@@ -37,11 +37,11 @@ void draw_update_sheet(Paint& p, const Snapshot& s) {
     header(p, h);
     const float x = 24, w = zone::width - 2 * x;
     const juce::String to(s.ui.update.version);
-    juce::String title = failed ? juce::String(update_error_text(UpdateError(s.ui.update.error))) : "Melodee " + to;
+    juce::String title = failed ? juce::String(update_error_text(UpdateError(s.ui.update.error))) : "Found OS " + to;
     p.text(title, x, zone::picture_y + 28, w, 28, p.fit(title, plain(colour::text, type::title, Weight::SemiBold), w, type::body),
            juce::Justification::centred);
     if (failed) {
-        juce::String line = juce::String("Melodee ") + melodee_version() + " is still installed.";
+        juce::String line = juce::String("Found OS ") + melodee_version() + " is still installed.";
         p.text(line, x, zone::picture_y + 64, w, 18, p.fit(line, plain(colour::sec, type::body), w, type::floor),
                juce::Justification::centred);
         SoftKeys keys {{"CLOSE", "", ""}, -1, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};

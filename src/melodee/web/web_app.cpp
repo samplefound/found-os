@@ -156,9 +156,9 @@ Reply WebApp::upload_update(const Request& request, const Body& body) {
     if (f.card.empty()) return fail(409, "No SD card in the MPC, or it is mounted on a computer");
     if (update_running(f.phase)) return fail(409, "An update is installing");
     auto name = request.query.count("name") ? safe_name(request.query.at("name"), ".zip") : std::string();
-    if (name.empty()) return fail(400, "Choose the Melodee release .zip");
+    if (name.empty()) return fail(400, "Choose the Found OS release .zip");
     if (request.length == 0) return fail(400, "The file is empty");
-    if (request.length > update_limit) return fail(413, "Too big for a Melodee release");
+    if (request.length > update_limit) return fail(413, "Too big for a Found OS release");
     const fs::path card = f.card;
     if (!room_for(card, request.length)) return fail(507, "The SD card is full");
     const fs::path temp = card / ".melodee-upload.part";
@@ -178,7 +178,7 @@ Reply WebApp::upload_update(const Request& request, const Body& body) {
         return {200, "application/json; charset=utf-8", "{\"offered\":" + json_text(after.offer_version) + "}"};
     fs::remove(zip, error);
     if (!checked) return fail(500, "The MPC did not check the card");
-    return fail(400, "Not a newer signed Melodee release (this MPC runs " + after.version + ")");
+    return fail(400, "Not a newer signed Found OS release (this MPC runs " + after.version + ")");
 }
 
 Reply WebApp::upload_plugin(const Request& request, const Body& body) {
@@ -309,7 +309,7 @@ Reply WebApp::delete_entry(const Request& request) {
     fs::path place;
     std::string why;
     if (!card_place(f.card, rel, place, why)) return fail(f.card.empty() ? 409 : 404, why);
-    if (rel.empty() || !card_writable(rel) || rel == "Melodee") return fail(403, "This one stays"); // Melodee's own folder too
+    if (rel.empty() || !card_writable(rel) || rel == "FoundOS") return fail(403, "This one stays"); // Melodee's own folder too
     std::error_code error;
     if (!fs::exists(place, error)) return fail(404, "Not found");
     fs::remove_all(place, error);

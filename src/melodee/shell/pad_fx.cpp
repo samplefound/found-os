@@ -105,7 +105,7 @@ void Context::step_punch_bank(int way) {
     punch_release();
     project.punch_bank = uint8_t((int(project.punch_bank) + int(punch_banks) + way) % int(punch_banks));
     dirty = true; // as set_punch_target()
-    static const char* const names[] {"Melodee 1", "Melodee 2", "MPC"};
+    static const char* const names[] {"Found OS 1", "Found OS 2", "MPC"};
     notice(std::string("Pad FX bank: ") + names[project.punch_bank % punch_banks]);
 }
 

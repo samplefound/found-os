@@ -352,7 +352,7 @@ void machine_draw(Paint& p, const Snapshot& s) {
 
 void credits_draw(Paint& p) {
     float x = zone::pad + 6, w = zone::width - 2 * zone::pad - 12, y = zone::picture_y + 4;
-    p.text("Melodee", x, y, w, 30, plain(colour::text, 26, Weight::SemiBold));
+    p.text("Found OS", x, y, w, 30, plain(colour::text, 26, Weight::SemiBold));
     juce::String version = juce::String("Version ") + melodee_version();
     p.text(version, x, y + 30, w, 14, p.fit(version, plain(colour::sec, type::small), w, type::floor));
     unsigned effects = effect_count(); // as the effect picker counts them: not None, not the plug-in slot
@@ -361,9 +361,9 @@ void credits_draw(Paint& p) {
         {"ENGINES", "Sampler, plug-ins, MIDI"},
         {"EFFECTS", juce::String(effects) + " effects, " + juce::String(punch_count) + " punches"},
         {"TRACKS", juce::String(track_count) + " tracks, " + juce::String(pattern_count) + " patterns each"},
-        {"BUILT ON", "sample-base, JUCE " + juce_version},
-        {"TYPE", "Rubik, SIL Open Font Licence"},
-        {"LICENCE", "AGPL-3.0"},
+        {"BUILT ON", "Melodee, sample-base, JUCE " + juce_version},
+        {"TYPE", "M PLUS Rounded, SIL OFL"},
+        {"LICENSE", "AGPL-3.0"},
     };
     float ry = y + 54;
     for (const auto& row : rows) {

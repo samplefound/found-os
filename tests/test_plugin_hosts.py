@@ -80,7 +80,7 @@ class PluginHostTests(unittest.TestCase):
     def test_screen_example(self):
         """sdk/melodee-screen/example builds with both entry points, and Melodee draws its page as Edit shows it."""
         example = ROOT / "sdk/melodee-screen/example"
-        melodee = ROOT / "build/melodee"
+        melodee = ROOT / "build/foundos"
         with tempfile.TemporaryDirectory() as temp:
             library = Path(temp) / "screen-example.so"
             subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-fPIC", "-shared", "-fvisibility=hidden",

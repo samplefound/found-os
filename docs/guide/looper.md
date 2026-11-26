@@ -19,7 +19,7 @@ and clears the loops).
 
 **B1** (**LOOPS**) shows four rings, one for each loop: its waveform, a hand
 where it plays, its state and its length. Red: recording. Amber: overdub.
-Grey: stopped. The header shows the quantize setting (a magnet with
+Gray: stopped. The header shows the quantize setting (a magnet with
 **BAR**, **BEAT** or **OFF**), the selected loop and its layers.
 
 - **K1** selects the loop, **K2** its length (Free, 1, 2, 4, 8 or 16 bars),

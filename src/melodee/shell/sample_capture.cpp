@@ -66,7 +66,7 @@ void SampleLibrary::drain_render() {
                 std::string folder;
                 if (render_job.more) folder = stems_folder; // a later pass: the pad stems the first could not take
                 else if (!top.empty()) {
-                    std::string stems = top + "/Melodee/Stems";
+                    std::string stems = top + "/FoundOS/Stems";
                     fs::create_directories(stems, error);
                     folder = free_name(stems, render_job.name, "");
                     fs::create_directories(folder, error);
@@ -80,7 +80,7 @@ void SampleLibrary::drain_render() {
             } else if (render_job.to_file) {
                 std::string top = card();
                 std::error_code error;
-                std::string folder = top + "/Melodee/Mixdowns";
+                std::string folder = top + "/FoundOS/Mixdowns";
                 if (!top.empty()) fs::create_directories(folder, error);
                 render_path = top.empty() ? std::string() : free_name(folder, render_job.name);
                 if (render_path.empty() || !render_file.open(render_path, render_rate, render_job.bits)) { // at the device's rate

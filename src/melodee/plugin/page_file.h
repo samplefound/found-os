@@ -264,9 +264,9 @@ inline bool read_page_file(std::string_view json, PageFile& out, std::string& wh
             return true;
         });
     });
-    if (!ok) { why = "not JSON Melodee can read"; return false; }
+    if (!ok) { why = "not JSON Found OS can read"; return false; }
     if (version < 1) { why = "no \"melodee-pages\": 1"; return false; }
-    if (version > 1) { why = "version " + std::to_string(version) + " is newer than this Melodee"; return false; }
+    if (version > 1) { why = "version " + std::to_string(version) + " is newer than this Found OS"; return false; }
     if (out.clap.empty() && out.vst2.empty() && out.lv2.empty() && out.name.empty()) { why = "names no plug-in"; return false; }
     if (out.pages.empty()) { why = "has no pages"; return false; }
     return true;

@@ -26,7 +26,7 @@ You need:
 - The release zip, `Melodee-MPC-Sample-<version>.zip`.
 
 The zip holds the `autorun` folder and an `autorun.sh` file. The
-`README.txt` and the licences are in `autorun/melodee/`.
+`README.txt` and the licenses are in `autorun/melodee/`.
 
 To install Melodee:
 
@@ -150,7 +150,7 @@ pad you hit.
 
 - **B1** cycles **TRIM**, **LAYERS**, **TUNE** and **AMP ENV** (on a sampled
   instrument: **ZONES**, **TUNE** and **AMP ENV**).
-- **B2** cycles **PLAY**, **COLOUR**, **FOLLOW** and **CLOUD**.
+- **B2** cycles **PLAY**, **COLOR**, **FOLLOW** and **CLOUD**.
 - **B3** cycles **MIX**, **SENDS**, **FILTER**, **FILT ENV** and **KIT FILT**.
 
 Press the lit key again to go to its next page. The dots under a key show

@@ -5,7 +5,7 @@
 
     python3 tests/test_companions.py PLUGIN.so PACKAGE_FOLDER
 
-Runs build/melodee's companion tools in the melodee-builder image (linux/arm64): the package fits the plug-in;
+Runs build/foundos's companion tools in the melodee-builder image (linux/arm64): the package fits the plug-in;
 wrong parameter names, a missing index, a later SDK and another plug-in are refused; K1-K3 follow every row of the
 Profit-5 panel; pots, encoder edits and outside changes travel both ways; two instances keep apart; the plug-in's
 sound and saved state are the same with the screen as without; a screen that crashes, exits, hangs, floods, sends
@@ -32,7 +32,7 @@ FIXTURE_MODES = ['ok', 'crash', 'exit', 'hang', 'flood', 'garbage', 'badedit', '
 
 
 def tool(*args, env=None, timeout=120):
-    return subprocess.run([str(ROOT / 'build/melodee'), *map(str, args)], capture_output=True, text=True, env=env, timeout=timeout)
+    return subprocess.run([str(ROOT / 'build/foundos'), *map(str, args)], capture_output=True, text=True, env=env, timeout=timeout)
 
 
 def sha(path):

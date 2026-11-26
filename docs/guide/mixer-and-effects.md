@@ -52,7 +52,7 @@ strips. The mixer stays on the view you left it on until Melodee restarts.
 
 ![The card](../images/screens/mixercard.png)
 
-The card is in the middle. Its neighbours are narrow strips left and right.
+The card is in the middle. Its neighbors are narrow strips left and right.
 The card shows the channel's name, **M** and **S**, its meter, its fader,
 its pan and one block: the one **B1**–**B3** light. On the strips,
 **K1**–**K3** still set the lit block.
@@ -86,7 +86,7 @@ when you pick another channel.
 | **ERASE** | On FX: remove the lit effect. **SHIFT** + **ERASE** copies it. |
 | **SHIFT** + **KNOB FX** | The selected channel's full effect page. **B1** (**MIXER**) comes back. |
 
-A pad lights in its channel's colour, as bright as its level. The
+A pad lights in its channel's color, as bright as its level. The
 selected channel's pad is lit full; a muted one is red.
 
 In Basic, the mixer shows **SENDS** with send A only, and **SHIFT** +
@@ -101,7 +101,7 @@ second row: **K1** pan, **K2** output, **K3** send D. **−** goes back.
 Holding **SHIFT** shows the other row while it is held.
 
 **OUTPUT** sends a track to the master or to submix 1–8. A track that goes
-to a submix shows the submix's number in its colour on its card.
+to a submix shows the submix's number in its color on its card.
 
 ![A track that plays into submix 2](../images/screens/mixerrouted.png)
 
@@ -136,7 +136,7 @@ and 16 kHz, each ±12 dB. **K1**–**K3** set three bands at a time:
 ![EQ](../images/screens/mixereq.png)
 
 The curve shows the nine bands; the three in hand are shaded and drawn in
-the knobs' colours. Behind the curve, in grey, is what the channel plays
+the knobs' colors. Behind the curve, in gray, is what the channel plays
 now. Push the encoder to turn the EQ off or on; its values are kept. A band
 at 0 dB uses no processing.
 
@@ -169,7 +169,7 @@ select a track and see the tracks again.
 | Input | Input Config's gain | **INPUT** | **COMP** |
 | Master | Its trim | **FX** | The master compressor |
 
-Every channel has **EQ** on **B2**. Submixes have colours of their own;
+Every channel has **EQ** on **B2**. Submixes have colors of their own;
 buses have the Looper's.
 
 ![A bus](../images/screens/mixerfxbus.png)
@@ -262,7 +262,7 @@ the kit track's sends. Stock MPC Sample projects (`.xpj`) bring no sends.
 On a kit, each pad can play into a submix instead of the kit, as on MPC 3.
 On the kit's Stage **SENDS** page, hit the pad, hold **SHIFT** and turn
 **K2** (**OUTPUT**): **KIT** (the default) or **SUB 1** to **SUB 8**. The
-page shows the submix under the pad's name, in the submix's colour.
+page shows the submix under the pad's name, in the submix's color.
 
 ![A pad sent to submix 3](../images/screens/stagekitsends.png)
 
@@ -410,7 +410,7 @@ to close it.
 
 ![The Fader page](../images/screens/fader.png)
 
-- **K1**–**K3** are the track's favourite values. Turn one, or any knob on
+- **K1**–**K3** are the track's favorite values. Turn one, or any knob on
   any page, and the fader takes it.
 - **B2** (**PIN**) keeps the fader on its current target.
 - **B3** (**FADER**) turns the fader on or off.

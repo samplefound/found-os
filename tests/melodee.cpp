@@ -1092,14 +1092,15 @@ void settings() {
     for (int n = 0; n < 20; ++n) c.step(Settings::Screen, -1);
     CHECK(c.screen == 20);
     c.step(Settings::PadLights, -1); CHECK(c.pad_lights == 2);
-    // SCREEN's Palette and Font: NIGHT and Rubik first, stopping at the ends, kept in the text, a number out of range kept in.
-    CHECK(c.value_text(Settings::Palette) == "NIGHT" && c.value_text(Settings::Font) == "Rubik");
-    c.step(Settings::Palette, -1); CHECK(c.palette == 0);
-    c.step(Settings::Palette, 1); CHECK(c.value_text(Settings::Palette) == "DAY");
+    // SCREEN's Palette and Font: Found OS starts on CANDY and IBM Plex; the list stops at its ends, is kept in the
+    // text, and a number out of range is kept in.
+    CHECK(c.value_text(Settings::Palette) == "CANDY" && c.value_text(Settings::Font) == "IBM Plex");
+    c.palette = 0; c.step(Settings::Palette, -1); CHECK(c.palette == 0 && c.value_text(Settings::Palette) == "NEON");
+    c.step(Settings::Palette, 1); CHECK(c.value_text(Settings::Palette) == "PHOS HI");
     for (int n = 0; n < 20; ++n) c.step(Settings::Font, 1);
-    CHECK(c.font + 1u == ui::face_choices && c.value_text(Settings::Font) == "VT323");
+    CHECK(c.font + 1u == ui::face_choices && c.value_text(Settings::Font) == "M Plus Rounded");
     { Settings back; back.read(c.text()); CHECK(back.palette == 1 && back.font + 1u == ui::face_choices); }
-    { Settings lcd; lcd.palette = uint8_t(ui::palettes.size() - 1); CHECK(lcd.value_text(Settings::Palette) == "LCD" && lcd.value_text(Settings::Font) == "Melodee Pixel"); }
+    { Settings candy; candy.palette = uint8_t(ui::palettes.size() - 1); CHECK(ui::palettes.size() == 3 && candy.value_text(Settings::Palette) == "CANDY" && candy.value_text(Settings::Font) == "IBM Plex"); }
     { Settings odd; odd.read("palette=99\nfont=99\n"); CHECK(odd.palette + 1u == ui::palettes.size() && odd.font + 1u == ui::face_choices); }
     // Double Seq: Copy notes (the MPC's) or Empty, kept in the text.
     CHECK(c.double_copies && c.value_text(Settings::DoubleSeq) == "Copy notes");
@@ -5651,7 +5652,7 @@ void stage() {
     CHECK(key() == "FILT ENV" && cards(false)[2].kind == K::PadFAmount);
     // B2 PLAY -> COLOUR -> FOLLOW -> CLOUD -> PLAY; B3 ends on KIT FILT.
     stage_go(ui, 1, 0);
-    stage_press(ui, kit, 1, false); CHECK(key() == "COLOUR" && cards(false)[0].kind == K::PadColour && !cards(false)[1].bound() && cards(true)[0].kind == K::PadColour);
+    stage_press(ui, kit, 1, false); CHECK(key() == "COLOR" && cards(false)[0].kind == K::PadColour && !cards(false)[1].bound() && cards(true)[0].kind == K::PadColour);
     stage_press(ui, kit, 1, false); CHECK(key() == "FOLLOW" && cards(false)[0].id == sampler::Follow && cards(false)[1].id == sampler::FollowHow);
     stage_press(ui, kit, 1, false);
     CHECK(key() == "CLOUD" && cards(false)[0].kind == K::PadCloud && cards(false)[0].id == 1 && cards(false)[2].id == 3);
@@ -7358,18 +7359,18 @@ void card_plugin_paths() {
     const std::string t = top.string();
     fs::remove_all(top);
     fs::create_directories(top / "Plugins" / "Old.vst3");
-    fs::create_directories(top / "Melodee" / "Plugins" / "New.vst3");
-    CHECK(plugin_folder(t) == t + "/Melodee/Plugins" && plugin_folder("").empty());
+    fs::create_directories(top / "FoundOS" / "Plugins" / "New.vst3");
+    CHECK(plugin_folder(t) == t + "/FoundOS/Plugins" && plugin_folder("").empty());
     CHECK(card_plugin_path(t, "Plugins/Old.vst3") == t + "/Plugins/Old.vst3");                  // not moved yet
     CHECK(card_plugin_path(t, t + "/Plugins/Old.vst3") == t + "/Plugins/Old.vst3");
-    CHECK(card_plugin_path(t, "Plugins/New.vst3") == t + "/Melodee/Plugins/New.vst3");          // moved
-    CHECK(card_plugin_path(t, t + "/Plugins/New.vst3") == t + "/Melodee/Plugins/New.vst3");
-    CHECK(card_plugin_path(t, "Plugins/Gone.vst3") == t + "/Melodee/Plugins/Gone.vst3");        // on neither: the new place
-    CHECK(card_plugin_path(t, "Melodee/Plugins/New.vst3") == t + "/Melodee/Plugins/New.vst3");
+    CHECK(card_plugin_path(t, "Plugins/New.vst3") == t + "/FoundOS/Plugins/New.vst3");          // moved
+    CHECK(card_plugin_path(t, t + "/Plugins/New.vst3") == t + "/FoundOS/Plugins/New.vst3");
+    CHECK(card_plugin_path(t, "Plugins/Gone.vst3") == t + "/FoundOS/Plugins/Gone.vst3");        // on neither: the new place
+    CHECK(card_plugin_path(t, "FoundOS/Plugins/New.vst3") == t + "/FoundOS/Plugins/New.vst3");
     CHECK(card_plugin_path(t, "/elsewhere/Plugins/X.vst3") == "/elsewhere/Plugins/X.vst3");
     CHECK(card_plugin_path("", "Plugins/X.vst3") == "Plugins/X.vst3");                          // no card
-    fs::create_directories(top / "Melodee" / "Plugins" / "Old.vst3");                           // both: the new one
-    CHECK(card_plugin_path(t, "Plugins/Old.vst3") == t + "/Melodee/Plugins/Old.vst3");
+    fs::create_directories(top / "FoundOS" / "Plugins" / "Old.vst3");                           // both: the new one
+    CHECK(card_plugin_path(t, "Plugins/Old.vst3") == t + "/FoundOS/Plugins/Old.vst3");
     fs::remove_all(top);
 }
 
@@ -7697,9 +7698,9 @@ void page_files() {
 
     // Files that cannot be used.
     PageFile bad;
-    CHECK(!read_page_file("{\"pages\": [", bad, why) && why == "not JSON Melodee can read");
+    CHECK(!read_page_file("{\"pages\": [", bad, why) && why == "not JSON Found OS can read");
     CHECK(!read_page_file(R"({"plugin": {"name": "X"}, "pages": [{"name": "A"}]})", bad, why) && why == "no \"melodee-pages\": 1");
-    CHECK(!read_page_file(R"({"melodee-pages": 2, "plugin": {"name": "X"}, "pages": [{}]})", bad, why) && why == "version 2 is newer than this Melodee");
+    CHECK(!read_page_file(R"({"melodee-pages": 2, "plugin": {"name": "X"}, "pages": [{}]})", bad, why) && why == "version 2 is newer than this Found OS");
     CHECK(!read_page_file(R"({"melodee-pages": 1, "pages": [{}]})", bad, why) && why == "names no plug-in");
     CHECK(!read_page_file(R"({"melodee-pages": 1, "plugin": {"lv2": "urn:x"}, "pages": []})", bad, why) && why == "has no pages");
     CHECK(read_page_file(R"({"melodee-pages": 1, "plugin": {"vst2": 1234}, "pages": [{"name": "A", "picture": {"kind": "spiral"}}], "skin": {}})", bad, why)
@@ -7776,7 +7777,7 @@ void synths_as_plugins() {
         auto text = [&](unsigned entry) { return std::string(states[entry].begin(), states[entry].end()); };
         const auto& poly = copy->tracks[0];
         CHECK(poly.engine == EngineKind::Plugin && poly.plugin == 1 && std::string(poly.name) == "FUNK BASS II");
-        CHECK(std::string(copy->plugins[1].path) == "Melodee/Plugins/Ellic Studio - VST - Melodee Poly" && std::string(copy->plugins[1].name) == "Melodee Poly");
+        CHECK(std::string(copy->plugins[1].path) == "FoundOS/Plugins/Ellic Studio - VST - Melodee Poly" && std::string(copy->plugins[1].name) == "Melodee Poly");
         CHECK(text(1).compare(0, 5, std::string("MVS2\x01", 5)) == 0 && states[1].back() == 0);
         CHECK(text(1).find("melodee-poly 1\nmelodee=0,1,2,3,4,5,6,0,") != std::string::npos);
         auto values = text(1).substr(text(1).find("melodee=") + 8);
@@ -7784,7 +7785,7 @@ void synths_as_plugins() {
         CHECK(std::count(values.begin(), values.end(), ',') == 52 && values.find(",33,") != std::string::npos); // 53 values
         CHECK(text(1).find("\nmelodee_mods=0:0:0,0:0:0,1:1:-45,0:0:0,") != std::string::npos);
         CHECK(copy->tracks[2].engine == EngineKind::Plugin && copy->tracks[2].plugin == 2
-              && std::string(copy->plugins[2].path) == "Melodee/Plugins/Ellic Studio - VST - Melodee PD" && text(2).find("melodee-pd 1\n") == 5);
+              && std::string(copy->plugins[2].path) == "FoundOS/Plugins/Ellic Studio - VST - Melodee PD" && text(2).find("melodee-pd 1\n") == 5);
         CHECK(copy->tracks[3].engine == EngineKind::Plugin && copy->tracks[3].plugin == 3 && text(3).find("melodee-chip 1\n") == 5);
         CHECK(copy->tracks[1].engine == EngineKind::None && copy->tracks[4].engine == EngineKind::None); // FM6, the 909
         CHECK(copy_bank->at[1][0].events.size() == 1 && copy_bank->at[1][0].events[0].key == 60);          // their notes kept
@@ -7928,9 +7929,20 @@ struct ClockPlugin final : PluginRunner {
 // The pads light as what a press does there (shell/pad_context.h, shell/pad_lights.cpp), on five rungs.
 void pad_lights() {
     using namespace pad_light;
-    // The ladder: Faint keeps every channel of each track's colour lit; 0.07 left track 1 pure red.
+    // The ladder: Faint keeps each track's color lit in every channel that carries it; 0.07 left track 1 pure red.
+    // Found OS: the pads take the screen's colors as light (pad_light::as_light), so a channel under a tenth of the
+    // strongest (track 9's red, 4 of 127; track 14's blue, 8) is not part of the hue and may go out at Faint.
     auto channels = [](Rgb c) { return unsigned(c.r > 0) + unsigned(c.g > 0) + unsigned(c.b > 0); };
-    for (unsigned t = 0; t < 16; ++t) CHECK(channels(track(t, faint).rgb) == channels(track(t, full).rgb));
+    auto carrying = [](Rgb c) {
+        const unsigned top = std::max({c.r, c.g, c.b});
+        return unsigned(c.r * 10 >= top) + unsigned(c.g * 10 >= top) + unsigned(c.b * 10 >= top);
+    };
+    auto kept = [](Rgb faint_c, Rgb full_c) {
+        const unsigned top = std::max({full_c.r, full_c.g, full_c.b});
+        return unsigned(full_c.r * 10 >= top && faint_c.r > 0) + unsigned(full_c.g * 10 >= top && faint_c.g > 0)
+             + unsigned(full_c.b * 10 >= top && faint_c.b > 0);
+    };
+    for (unsigned t = 0; t < 16; ++t) CHECK(kept(track(t, faint).rgb, track(t, full).rgb) == carrying(track(t, full).rgb));
     CHECK(channels(track(0, 0.07f).rgb) == 1 && channels(track(0, full).rgb) == 3);
     CHECK(rung(0) == 0 && rung(faint) == 1 && rung(dim) == 2 && rung(mid) == 3 && rung(full) == 4 && rung(0.3f) == 1);
 
@@ -7956,10 +7968,13 @@ void pad_lights() {
     };
     auto is = [&](unsigned pad, Hue hue, unsigned r) { return looks[pad].hue == hue && rung(looks[pad].level) == r; };
 
-    // A kit: the last pad Full, a sample Dim, empty dark, muted Faint red on every play page; held white.
+    // A kit: the last pad Full, a sample Dim, empty dark, muted Faint red on every play page. Held, Found OS: a pad
+    // with a sound in its own color at full (Patrick, 2026-11-25: "yes, track color"), an empty one in the track's.
     light(plays);
     CHECK(is(1, Hue::Track, 4) && is(0, Hue::Track, 2) && is(12, Hue::None, 0) && is(8, Hue::Red, 1));
-    ui.held_pads = 1u << 3; light(plays); CHECK(is(3, Hue::White, 4)); ui.held_pads = 0;
+    const uint32_t pad0 = looks[0].colour;
+    ui.held_pads = 1u << 0; light(plays); CHECK(is(0, Hue::Track, 4)); CHECK(looks[0].colour == pad0); ui.held_pads = 0;
+    ui.held_pads = 1u << 12; light(plays); CHECK(is(12, Hue::Track, 4)); ui.held_pads = 0; // empty: the track's color
     kit.last_pad = 13; light(plays); // an empty pad tapped: selected, in the track's colour
     CHECK(is(13, Hue::Track, 4) && is(1, Hue::Track, 2) && is(12, Hue::None, 0));
     kit.last_pad = 1;
@@ -7989,8 +8004,8 @@ void pad_lights() {
     project->tracks[0].transpose = 2; light({}); // the track's key goes with it: E major, G# in it, G out
     CHECK(is(0, Hue::Track, 3) && is(4, Hue::White, 2) && is(3, Hue::White, 1));
     project->tracks[0].transpose = 0;
-    project->tracks[0].layout = PadLayout::Chords; ui.held_pads = 1u; light({}); // D's seventh held: F#, A, C# white Full
-    CHECK(is(0, Hue::White, 4) && is(2, Hue::White, 4) && is(4, Hue::White, 4) && is(6, Hue::White, 4) && is(1, Hue::White, 2)
+    project->tracks[0].layout = PadLayout::Chords; ui.held_pads = 1u; light({}); // D's seventh held: F#, A, C# in the track's color, Full
+    CHECK(is(0, Hue::Track, 4) && is(2, Hue::Track, 4) && is(4, Hue::Track, 4) && is(6, Hue::Track, 4) && is(1, Hue::White, 2)
           && is(7, Hue::Track, 3));
     ui.held_pads = 0;
     project->tracks[0].layout = PadLayout::Scale;
@@ -11089,7 +11104,7 @@ void pad_colours() {
     CHECK(colour_choice(0) == colour_track && colour_choice(ui::track_shades[2][0]) == 3 && colour_choice(0x123456) == colour_own);
     CHECK(colour_last(0) == colour_own - 1 && colour_last(ui::track_shades[15][0]) == colour_own - 1 && colour_last(0x123456) == colour_own);
     CHECK(colour_at(colour_track, 0x123456) == 0 && colour_at(3, 0) == ui::track_shades[2][0] && colour_at(colour_own, 0x123456) == 0x123456);
-    CHECK(std::string(ui::track_colour_names[2]) == "Teal");
+    CHECK(std::string(ui::track_colour_names[1]) == "Teal" && std::string(ui::track_colour_names[0]) == "Red");
 
     auto project = std::make_unique<Project>();
     auto bank = std::make_unique<PatternBank>();
@@ -11440,38 +11455,38 @@ void spare_steps() {
 // and the lines handed over every 10 s or at 4 KB. The setting is kept with the others.
 void sample_lists() {
     std::vector<std::string> starred;
-    CHECK(star_toggle(starred, "/media/card/Melodee/Samples/Kick.wav"));
+    CHECK(star_toggle(starred, "/media/card/FoundOS/Samples/Kick.wav"));
     CHECK(star_toggle(starred, "/content/Samples/Drums/Snare.wav"));
-    CHECK(!star_toggle(starred, "/media/card/Melodee/Samples/Kick.wav")); // again: no longer starred
+    CHECK(!star_toggle(starred, "/media/card/FoundOS/Samples/Kick.wav")); // again: no longer starred
     CHECK(starred.size() == 1 && starred[0] == "/content/Samples/Drums/Snare.wav");
     // A part of a file (a program's pad, a SoundFont's preset) by its '#'; a '#' in a file's or a folder's own name is
     // no part: the factory's "G#m90" phrases star and delete as files.
     std::string whole;
     CHECK(part_of_file("/media/card/Kits/Kit.xpm#3", &whole) && whole == "/media/card/Kits/Kit.xpm");
     CHECK(part_of_file("/content/Projects/Kits/Kalim.XPJ#k2") && part_of_file("/media/card/Kit.xty#1.4"));
-    CHECK(part_of_file("/media/card/Melodee/Samples/Piano.sf2#12", &whole) && whole == "/media/card/Melodee/Samples/Piano.sf2");
+    CHECK(part_of_file("/media/card/FoundOS/Samples/Piano.sf2#12", &whole) && whole == "/media/card/FoundOS/Samples/Piano.sf2");
     CHECK(!part_of_file("/content/Samples/Phrases/KeysPh-Kalim1 G#m90 MP.WAV"));
-    CHECK(!part_of_file("/media/card/Melodee/Samples/C# Loops/Strings.wav") && !part_of_file("/media/card/Melodee/Samples/Kit.xpm#"));
+    CHECK(!part_of_file("/media/card/FoundOS/Samples/C# Loops/Strings.wav") && !part_of_file("/media/card/FoundOS/Samples/Kit.xpm#"));
     whole = "unchanged";
     CHECK(!part_of_file("/media/card/F#m.wav", &whole) && whole == "unchanged");
     std::vector<std::string> recent;
-    for (int n = 0; n < 20; ++n) recent_add(recent, "/media/card/Melodee/Samples/" + std::to_string(n) + ".wav");
-    CHECK(recent.size() == recent_max && recent.front() == "/media/card/Melodee/Samples/19.wav" && recent.back() == "/media/card/Melodee/Samples/4.wav");
-    recent_add(recent, "/media/card/Melodee/Samples/10.wav"); // loaded again: first, once
-    CHECK(recent.size() == recent_max && recent.front() == "/media/card/Melodee/Samples/10.wav"
-          && std::count(recent.begin(), recent.end(), "/media/card/Melodee/Samples/10.wav") == 1);
-    list_remove(recent, "/media/card/Melodee/Samples/10.wav");
-    CHECK(recent.size() == recent_max - 1 && recent.front() == "/media/card/Melodee/Samples/19.wav");
+    for (int n = 0; n < 20; ++n) recent_add(recent, "/media/card/FoundOS/Samples/" + std::to_string(n) + ".wav");
+    CHECK(recent.size() == recent_max && recent.front() == "/media/card/FoundOS/Samples/19.wav" && recent.back() == "/media/card/FoundOS/Samples/4.wav");
+    recent_add(recent, "/media/card/FoundOS/Samples/10.wav"); // loaded again: first, once
+    CHECK(recent.size() == recent_max && recent.front() == "/media/card/FoundOS/Samples/10.wav"
+          && std::count(recent.begin(), recent.end(), "/media/card/FoundOS/Samples/10.wav") == 1);
+    list_remove(recent, "/media/card/FoundOS/Samples/10.wav");
+    CHECK(recent.size() == recent_max - 1 && recent.front() == "/media/card/FoundOS/Samples/19.wav");
     // Kept on the card: a card's file from the card's top, an internal one whole; read back as it was.
-    const std::vector<std::string> kept {"/media/card/Melodee/Samples/Loops/Bass Loop.wav", "/content/Samples/Drums/Kick.wav"};
+    const std::vector<std::string> kept {"/media/card/FoundOS/Samples/Loops/Bass Loop.wav", "/content/Samples/Drums/Kick.wav"};
     const std::string text = list_text(kept, "/media/card");
-    CHECK(text == "Melodee/Samples/Loops/Bass Loop.wav\n/content/Samples/Drums/Kick.wav\n");
+    CHECK(text == "FoundOS/Samples/Loops/Bass Loop.wav\n/content/Samples/Drums/Kick.wav\n");
     CHECK(list_read(text, "/media/card", 100) == kept);
-    CHECK(list_read(text, "/media/other", 100)[0] == "/media/other/Melodee/Samples/Loops/Bass Loop.wav"); // another mount point
+    CHECK(list_read(text, "/media/other", 100)[0] == "/media/other/FoundOS/Samples/Loops/Bass Loop.wav"); // another mount point
     CHECK(list_read("a.wav\r\n\n a\na.wav\n", "/media/card", 100) == std::vector<std::string>({"/media/card/a.wav", "/media/card/ a"}));
     CHECK(list_read("x.wav\n", "", 100).empty()); // no card: a card's path means nothing
     CHECK(list_read("a.wav\nb.wav\nc.wav\n", "/c", 2).size() == 2);
-    CHECK(list_where("/media/card/Melodee/Samples/Loops/Bass Loop.wav") == "Loops");
+    CHECK(list_where("/media/card/FoundOS/Samples/Loops/Bass Loop.wav") == "Loops");
     CHECK(list_where("/media/card/A folder name too long/x.wav").empty()); // longer than fits beside a name
     CHECK(list_folder(starred_list) && list_folder(recent_list) && !list_folder("/media/card/STARRED"));
 }
@@ -11910,7 +11925,7 @@ void stems_lookup() {
         std::ofstream(folder / "stems" / stems_program_name) << "x";
         return (folder / "stems" / stems_program_name).string();
     };
-    fs::create_directories(card / "Melodee/Samples");
+    fs::create_directories(card / "FoundOS/Samples");
     fs::create_directories(ram);
     CHECK(find_stems_program("").empty() && find_stems_program(card.string()).empty());
     CHECK(release_sd_folder(ram).empty()); // started by device.py start: no sd-folder

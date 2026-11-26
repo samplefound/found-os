@@ -250,7 +250,7 @@ const StorageSpace* first_card(const std::vector<StorageSpace>& storage) {
 std::string ProjectStore::projects_root(const std::vector<StorageSpace>& storage) {
     if (const char* forced = std::getenv("MELODEE_PROJECTS")) return forced;
     const StorageSpace* card = first_card(storage);
-    return card ? card->path + "/Melodee/Projects" : std::string();
+    return card ? card->path + "/FoundOS/Projects" : std::string();
 }
 
 ProjectStore::SettingsFile ProjectStore::read_settings_file(const std::string& root) {

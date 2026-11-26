@@ -19,7 +19,7 @@ and in amber the audio dropouts since Melodee started.
 
 | Page | Settings |
 | --- | --- |
-| **PADS** | Pad response (soft, medium, hard, full level), pad pressure, Repeat velocity (Strike: every repeat as hard as the pad was struck; Pressure: as hard as the pad is held), pad lights (track colours, white, off), **Pad fade** (how fast a pad's light fades after its sound stops: 60, 100, 150 or 250 ms), **Tap Tempo light** (flashes on the beat while playing, on or off) |
+| **PADS** | Pad response (soft, medium, hard, full level), pad pressure, Repeat velocity (Strike: every repeat as hard as the pad was struck; Pressure: as hard as the pad is held), pad lights (track colors, white, off), **Pad fade** (how fast a pad's light fades after its sound stops: 60, 100, 150 or 250 ms), **Tap Tempo light** (flashes on the beat while playing, on or off) |
 | **SEQ** | **Rec quantize** (on or off, as **SHIFT** + **Pad 10**: recorded notes land on the pattern's **Q**), **Follow** (Step Edit and Roll while the pattern plays: Off, Page or Step; see [Sequencing](sequencing.md)), **Note preview** (on or off: a note you write or move on Step Edit or Roll without playing it is heard once; see [Sequencing](sequencing.md)), **Mute** (**Audio**: a muted track or pad is silent at once; **Notes**: it plays no new notes and what it plays rings out; see [Basics](basics.md)), what Double Seq copies, Capture length and grid, **Autosave** (On, or Off: the project is saved only when you save it; see [Projects and files](projects-and-files.md)) |
 | **KNOBS** | Knob, Knob FX and fader takeover: Pickup, Scaled or Instant |
 | **SCREEN** | **Palette** and **Font** (see below), **Brightness** (20 to 100 %), place bar at the top or bottom, **Plug-in screens** (a plug-in's own screen and page files' art, on or off), Screen mirror (on or off), its resolution and frame rate: the screen as a USB camera for a computer |
@@ -64,7 +64,7 @@ switch: what a project holds keeps playing, and Full shows it again.
 | The MENU's **HERE** | **LOOPER**, **FREEZE** and **FOLLOW TO ALL** |
 | **SEQ** | **B3** (**MOTION**, **MOD**, **MACRO**), unless the pattern holds Motion. Follow actions and **VARY**. |
 | The mixer | **EQ**, **COMP**, **FX** and the submixes. **SENDS** keeps send A, **SHIFT** + **K1** pan, and the fader the level. |
-| A kit pad's **SAMPLE** pages | **LAYERS**, **COLOUR**, **FOLLOW**, **CLOUD**, **SENDS** and **KIT FILT**. The stock app's seven pages stay: Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env. |
+| A kit pad's **SAMPLE** pages | **LAYERS**, **COLOR**, **FOLLOW**, **CLOUD**, **SENDS** and **KIT FILT**. The stock app's seven pages stay: Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env. |
 | **LOOP** | The Looper: **LOOP** held and **LOOP** + **16 LEVELS**. A tap of **LOOP** still loops the last pad. |
 
 These still work in Basic by their own keys: every track type, Step Edit's
@@ -94,9 +94,9 @@ one you had.
 
 Palettes: NIGHT (the default), DAY, CONTRAST, SUNSET, OCEAN, NEON, CANDY,
 LO-FI and LCD. LCD looks like an old sampler's backlit LCD: dark letters on a
-grey-green screen, no colour, always in the Melodee Pixel font. Each track keeps its colour family in every palette, so track 1 is
-always coral; on DAY and CANDY the colours are darker so they read on the
-light screen. The pads keep their own colours.
+gray-green screen, no color, always in the Melodee Pixel font. Each track keeps its color family in every palette, so track 1 is
+always coral; on DAY and CANDY the colors are darker so they read on the
+light screen. The pads keep their own colors.
 
 Fonts: Rubik (the default), Inter Tight, Atkinson, Space Grotesk, IBM Plex
 and Manrope, and two pixel fonts: Melodee Pixel and VT323. Melodee Pixel is

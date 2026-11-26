@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/paint.h"
 #include "melodee/ui/font_data.h"
+#include "melodee/ui/mixed_case.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -23,6 +24,12 @@ const std::array<juce::Typeface::Ptr, 4>& typefaces() {
         const auto& data = face_data[face_in_use];
         auto base = juce::Typeface::createSystemTypefaceFor(data.start, size_t(data.end - data.start));
         if (!base) throw std::runtime_error(std::string("Cannot load the embedded font ") + faces[face_in_use].name);
+        if (data.bold) { // two static files: no wght axis to turn
+            auto heavy = juce::Typeface::createSystemTypefaceFor(data.bold, size_t(data.bold_end - data.bold));
+            if (!heavy) throw std::runtime_error(std::string("Cannot load the embedded font ") + faces[face_in_use].name);
+            out = {base, heavy, heavy, heavy};
+            return out;
+        }
         const float weights[] {400, 500, 600, 700};
         for (size_t n = 0; n < out.size(); ++n) {
             juce::FontVariableSetting setting {"wght", weights[n]};
@@ -48,7 +55,7 @@ juce::Font make_font(float size, Weight weight, bool caps) {
     // face keeps its own one-pixel spacing, which tracking would smear.
     if (pixel_face()) return juce::Font(juce::FontOptions(typefaces()[size_t(weight)]).withPointHeight(pixel_size(size)));
     auto options = juce::FontOptions(typefaces()[size_t(weight)]).withPointHeight(size * faces[face_in_use].scale);
-    float tracking = (caps ? type::caps_tracking : 0) - (tight ? 0.04f : 0);
+    float tracking = (caps && !faces[face_in_use].mixed ? type::caps_tracking : 0) - (tight ? 0.04f : 0);
     if (tracking != 0) options = options.withKerningFactor(tracking / 1.185f);
     return juce::Font(options);
 }
@@ -78,6 +85,14 @@ juce::String shown(const juce::String& value) {
         }
     }
     return out;
+}
+
+// `value` as it is set: a label in capitals in mixed case when the face asks for it (ui/mixed_case.h).
+juce::String said(const juce::String& value, bool caps) {
+    auto out = shown(value);
+    if (!faces[face_in_use].mixed) return out;
+    const auto text = out.toStdString();
+    return caps || only_label_words(text) ? juce::String::fromUTF8(mixed_case(text).c_str()) : out;
 }
 
 // Text costs most of a frame: JUCE shapes each string with HarfBuzz, and its
@@ -167,7 +182,7 @@ ControlsSeen* controls_sink() { return seen_controls; }
 void report_text_issue(const TextIssue& issue) { if (audit) audit->push_back(issue); }
 
 float Paint::width(const juce::String& asked, const Text& style) const {
-    auto value = shown(asked);
+    auto value = said(asked, style.caps);
     return cached_width(value, std::max(style.size, type::floor), style.weight, style.caps);
 }
 
@@ -213,7 +228,7 @@ juce::StringArray Paint::wrap(const juce::String& value, Text& style, float w, i
 
 float Paint::text(const juce::String& original, float x, float y, float w, float h, const Text& asked,
                   juce::Justification justify) {
-    auto value = shown(original);
+    auto value = said(original, asked.caps);
     Text style = asked;
     style.size = std::max(style.size, type::floor);
     struct Back { unsigned face; ~Back() { face_in_use = face; tight = false; } } back {narrow_for(value, style, w)};

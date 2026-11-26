@@ -998,7 +998,7 @@ void Context::apply(const Binding& b, int value) {
         ui.settings.usage_log = value != 0;
         if (value) usage.start(now, (long long)std::time(nullptr), melodee_version(), ui.settings.full_features);
         else { flush_usage(); usage.stop(); }
-        notice(value ? "Usage log on: Melodee/Usage" : "Usage log off");
+        notice(value ? "Usage log on: FoundOS/Usage" : "Usage log off");
         settings_save_at = std::max<uint32_t>(now, 1) + 1000;
         break;
     case Kind::SettingRow: set_setting(unsigned(b.id), unsigned(value)); break;

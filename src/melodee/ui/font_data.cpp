@@ -63,5 +63,17 @@ melodee_pixelnarrow_start:
     .incbin "build/deps/fonts/melodeepixel/MelodeePixelNarrow.ttf"
     .global melodee_pixelnarrow_end
 melodee_pixelnarrow_end:
+    .balign 16
+    .global found_mplus_medium_start
+found_mplus_medium_start:
+    .incbin "assets/fonts/mplus-rounded-1c/MPLUSRounded1c-Medium-latin.ttf"
+    .global found_mplus_medium_end
+found_mplus_medium_end:
+    .balign 16
+    .global found_mplus_bold_start
+found_mplus_bold_start:
+    .incbin "assets/fonts/mplus-rounded-1c/MPLUSRounded1c-Bold-latin.ttf"
+    .global found_mplus_bold_end
+found_mplus_bold_end:
     .previous
 )");

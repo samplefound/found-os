@@ -102,12 +102,12 @@ inline bool read_companion_manifest(std::string_view json, CompanionManifest& ou
         }
         return r.skip();
     });
-    if (!ok) { why = "screen.json is not JSON Melodee can read"; return false; }
+    if (!ok) { why = "screen.json is not JSON Found OS can read"; return false; }
     if (too_many) { why = "lists more than " + std::to_string(companion_params_most) + " parameters"; return false; }
     if (out.name.empty()) { why = "screen.json gives no name"; return false; }
     if (out.sdk <= 0) { why = "screen.json gives no sdk version"; return false; }
     if (out.sdk > companion_abi) {
-        why = "needs companion SDK " + std::to_string(out.sdk) + "; this Melodee has " + std::to_string(companion_abi);
+        why = "needs companion SDK " + std::to_string(out.sdk) + "; this Found OS has " + std::to_string(companion_abi);
         return false;
     }
     if (!companion_detail::plain_file_name(out.library)) { why = "library is not a file in its folder"; return false; }
@@ -136,7 +136,7 @@ inline bool companion_names(const CompanionManifest& m, const PluginIdentity& wh
 inline CompanionFit companion_fit(const CompanionManifest& m, const CompanionTarget& t, std::string& why) {
     why.clear();
     if (!companion_names(m, t.who)) return CompanionFit::Other;
-    if (!t.vst2) { why = "only VST2 plug-ins take companion screens in this Melodee"; return CompanionFit::Wrong; }
+    if (!t.vst2) { why = "only VST2 plug-ins take companion screens in this Found OS"; return CompanionFit::Wrong; }
     for (const auto& p : m.params) {
         if (size_t(p.index) >= t.names.size()) {
             why = "no parameter " + std::to_string(p.index) + " (it has " + std::to_string(t.names.size()) + ")";

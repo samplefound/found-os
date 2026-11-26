@@ -263,7 +263,7 @@ listening to the input again. Each sample starts where its sound starts.
 
 Hold **SAMPLE** on an instrument track to see **Keys**. The 16 pads fill the
 screen. Each pad shows its note and its degree in the scale. Root notes are
-in the track's colour. While you hold **SAMPLE**, **K1** sets the root, **K2**
+in the track's color. While you hold **SAMPLE**, **K1** sets the root, **K2**
 the scale and **K3** the pad layout.
 
 ![Keys](../images/screens/keys.png)
@@ -301,7 +301,7 @@ to 48 chords, 16 in each of pad banks A to C.
 3. Turn the encoder to select a progression. Its name shows on the screen.
 4. Play the pads. Press **PAD BANK** for banks B and C.
 
-The chord marked as the root in the file is in the track's colour. A pad
+The chord marked as the root in the file is in the track's color. A pad
 with no chord is dark.
 
 | Control | Action |

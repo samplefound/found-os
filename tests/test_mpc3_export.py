@@ -26,7 +26,7 @@ def read(path):
     return lines[:5], json.loads(lines[5])["data"]
 
 
-@unittest.skipUnless(BINARY.is_file(), "build/melodee is not built")
+@unittest.skipUnless(BINARY.is_file(), "build/foundos is not built")
 class Mpc3Export(unittest.TestCase):
     def run_tool(self, *args):
         return subprocess.run([str(BINARY), *map(str, args)], capture_output=True, text=True, timeout=120)

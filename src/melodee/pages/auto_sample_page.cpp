@@ -210,7 +210,7 @@ void draw(Paint& p, const Snapshot& s) {
     } else {
         // Four across, each as wide as its longest (Rubik, measured): SAMPLES "512 128 x 4", KEYS "C-1-G9", TIME
         // "12:30", CARD "<= 120 MB".
-        const float sw = 84, kw4 = 78, tw = 64, cw = zone::width - 2.0f * zone::pad - sw - kw4 - tw;
+        const float sw = 81, kw4 = 78, tw = 62, cw = zone::width - 2.0f * zone::pad - sw - kw4 - tw;
         const unsigned per = layers * takes;
         block(p, x0, y, sw, drums ? "SOUNDS" : "SAMPLES", juce::String(drums ? unsigned(roots.size()) : samples),
               drums || per < 2 ? juce::String() : juce::String(roots.size()) + juce::String::fromUTF8(" \xc3\x97 ") + juce::String(per), colour::text);

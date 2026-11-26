@@ -109,7 +109,7 @@ void draw(Paint& p, const Snapshot& s) {
     if (s.ui.shift) { // Shift + wheel: its colour, in place of its tempo
         if (scene.colour) p.fill(x, y + 22, 12, 12, track_colour(scene.colour - 1u), 3);
         else p.ring(x, y + 22, 12, 12, colour::dim, 3, 1.2f);
-        p.text(scene.colour ? juce::String(ui::track_colour_names[size_t(scene.colour - 1) % 16]) : juce::String("No colour"), x + 17, y + 19, w - 17, 16,
+        p.text(scene.colour ? juce::String(ui::track_colour_names[size_t(scene.colour - 1) % 16]) : juce::String("No color"), x + 17, y + 19, w - 17, 16,
                plain(scene.colour ? colour::text : colour::dim, type::body, Weight::Medium));
     } else {
         icon(p, Icon::Metro, x, y + 21, 13, scene.tempo ? colour::amber : colour::dim, 1.3f);

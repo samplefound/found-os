@@ -17,7 +17,7 @@
 // packet reaches both. It stops with Melodee, so the name goes with it.
 namespace melodee::web {
 
-constexpr const char* mdns_name = "melodee.local";
+constexpr const char* mdns_name = "foundos.local";
 
 class Mdns {
 public:

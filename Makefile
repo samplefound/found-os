@@ -3,7 +3,7 @@
 # (ellic-core, shared with melodee-move), Melodee's screens and main.cpp
 # from src/. The build is base/base.mk.
 BASE_SRC := base/src
-TARGET := build/melodee
+TARGET := build/foundos
 APP_SOURCES := $(wildcard src/*.cpp src/*/*.cpp src/*/*/*.cpp)
 include base/base.mk
 

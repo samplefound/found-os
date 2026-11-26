@@ -142,9 +142,17 @@ Heard heard_now(const PadScene& s) {
         }
     return out;
 }
-// A pad that plays: held, white (red while it writes into the pattern); else its look, flaring as it sounds.
+// A held pad in Found OS: its own color at full, not white (Patrick, 2026-11-25, on the unit: "yes, track color");
+// a pad with no color of its own (an empty pad, a note out of the key) takes the selected track's.
+Look in_hand(const PadScene& s, const Look& base) {
+    return screen_color(base.hue) ? of(base.colour, base.hue, full) : track(selected_index(s), full);
+}
+// A sound's peak: a colored pad's own color at full, a white one (a note out of the key) white at full.
+Look peak_of(const Look& base) { return screen_color(base.hue) ? of(base.colour, base.hue, full) : white(full); }
+
+// A pad that plays: held, in its color (red while it writes into the pattern); else its look, flaring as it sounds.
 Look playing(const PadScene& s, const Heard& snd, const Look& base, unsigned pad) {
-    if (held(s, pad)) return writing(s) ? red(full) : white(full);
+    if (held(s, pad)) return writing(s) ? red(full) : in_hand(s, base);
     if (writing(s)) return red_flare(flare(base, snd.level[pad]), snd.hand[pad]); // a hit just written
     return flare(base, std::max(snd.level[pad], snd.hand[pad]));
 }
@@ -200,12 +208,12 @@ Look keys_base(const PadScene& s, unsigned pad) {
         if (!chord.used()) return {};
         return chord.root ? track(selected_index(s), mid) : white(dim);
     }
-    if (t.layout == PadLayout::Chords) // a held pad's chord: its other notes white Full, as the pad held
+    if (t.layout == PadLayout::Chords) // a held pad's chord: its other notes in the track's color Full, as the pad held
         for (unsigned h = 0; h < 16; ++h) {
             if (h == pad || !held(s, h)) continue;
             std::array<int, notes_per_step> keys {};
             unsigned count = chord_notes(s.project, t, h, keys);
-            for (unsigned n = 0; n < count; ++n) if (keys[n] == key) return white(full);
+            for (unsigned n = 0; n < count; ++n) if (keys[n] == key) return track(selected_index(s), full);
         }
     return note_look(s.project, selected_index(s), key_degree(s.project, t, key));
 }
@@ -285,10 +293,10 @@ float levels_sound(const PadScene& s, unsigned pad) {
 }
 Look levels_look(const PadScene& s, const Heard& snd, unsigned pad) {
     Look base = levels_base(s, pad);
-    if (held(s, pad)) return writing(s) ? red(full) : white(full);
+    if (held(s, pad)) return writing(s) ? red(full) : in_hand(s, base);
     float sound = std::max(snd.hand[pad], snd.levels[pad]);
     if (sound <= 0) return base;
-    return writing(s) ? red_flare(base, sound) : blend(base, white(full), sound);
+    return writing(s) ? red_flare(base, sound) : blend(base, peak_of(base), sound);
 }
 Look play_look(const PadScene& s, const Heard& snd, unsigned pad) {
     const auto& t = selected(s);
@@ -612,7 +620,7 @@ Look chop_look(const PadScene& s, const std::array<float, 16>& sounding, unsigne
     if (!ui.erase && chop_red_shown(s.project, ui, s.now) && red_slice(slice, count, max_slices)) // after a take: tap to play on
         return blink(s.now, flash_ms) ? red(full) : red(faint);
     if (ui.erase) return slice < count && count > 1 ? red(faint) : Look {}; // takes the slice out (pad 1's joins the next)
-    if (held(s, pad)) return white(full);
+    if (held(s, pad)) return track(at, full); // Found OS: held in the track's color, not white
     if (slice >= count) return {};
     return flare(track(at, slice == ui.chop_slice ? full : dim), sounding[pad % 16]);
 }
@@ -643,7 +651,7 @@ Look record_keys_look(const PadScene& s, unsigned pad) {
     const auto& in = ui.settings.input;
     bool kit_source = in.source != InputSource::Track;
     unsigned from = kit_source ? selected_index(s) : in.track % track_count;
-    if (held(s, pad)) return white(full);
+    if (held(s, pad)) return track(from, full); // Found OS: held in the track's color, not white
     if (kit_source) {
         const auto& t = selected(s);
         unsigned kit = kit_of(t, pad);

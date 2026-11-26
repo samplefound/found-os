@@ -171,7 +171,7 @@ void report(int sig, siginfo_t* info, void* context) {
         std::memcpy(path + n, ".txt", 5);
         out.file = ::open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     }
-    out.str("\n=== Melodee crash report ===\n");
+    out.str("\n=== Found OS crash report ===\n");
     out.str("signal "); out.dec(unsigned(sig)); out.str(" "); out.str(signal_name(sig));
     out.str(", code "); out.dec(unsigned(info ? info->si_code : 0));
     out.str(", address "); out.hex(info ? uint64_t(uintptr_t(info->si_addr)) : 0); out.str("\n");

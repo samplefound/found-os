@@ -12,10 +12,12 @@ extern "C" const unsigned char melodee_rubik_start[], melodee_rubik_end[], melod
     melodee_atkinson_start[], melodee_atkinson_end[], melodee_spacegrotesk_start[], melodee_spacegrotesk_end[],
     melodee_plex_start[], melodee_plex_end[], melodee_manrope_start[], melodee_manrope_end[],
     melodee_pixel_start[], melodee_pixel_end[],
-    melodee_vt323_start[], melodee_vt323_end[], melodee_pixelnarrow_start[], melodee_pixelnarrow_end[];
+    melodee_vt323_start[], melodee_vt323_end[], melodee_pixelnarrow_start[], melodee_pixelnarrow_end[],
+    found_mplus_medium_start[], found_mplus_medium_end[], found_mplus_bold_start[], found_mplus_bold_end[];
 
 namespace melodee::ui {
-struct FaceData { const unsigned char* start; const unsigned char* end; };
+// bold: a face of two static files (Found OS's M Plus Rounded): `start` is Regular, `bold` every heavier weight.
+struct FaceData { const unsigned char* start; const unsigned char* end; const unsigned char* bold = nullptr; const unsigned char* bold_end = nullptr; };
 inline const std::array<FaceData, faces.size()> face_data {{
     {melodee_rubik_start, melodee_rubik_end},
     {melodee_intertight_start, melodee_intertight_end},
@@ -25,6 +27,7 @@ inline const std::array<FaceData, faces.size()> face_data {{
     {melodee_manrope_start, melodee_manrope_end},
     {melodee_pixel_start, melodee_pixel_end},
     {melodee_vt323_start, melodee_vt323_end},
+    {found_mplus_medium_start, found_mplus_medium_end, found_mplus_bold_start, found_mplus_bold_end},
     {melodee_pixelnarrow_start, melodee_pixelnarrow_end},
 }};
 }

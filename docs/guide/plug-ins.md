@@ -109,7 +109,7 @@ page before (see [A plug-in's own screen](#a-plug-ins-own-screen)).
 
 - The page shows the plug-in's parameters in rows of three, each over its
   pot: **K1**, **K2**, **K3**. The row the pots turn is raised, in their
-  colours. A pot that has not reached its parameter's value yet shows faint,
+  colors. A pot that has not reached its parameter's value yet shows faint,
   with a white dot where the pot is.
 - The plug-in's parameters come in pages, named at the top left; the dots
   at the right show which page is open. The pages are the plug-in's own (an

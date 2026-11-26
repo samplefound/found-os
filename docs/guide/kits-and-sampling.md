@@ -20,7 +20,7 @@ select it without playing it.
 | Key | Pages |
 | --- | --- |
 | **B1** | **TRIM**, **LAYERS**, **TUNE**, **AMP ENV** |
-| **B2** | **PLAY**, **COLOUR**, **FOLLOW**, **CLOUD** |
+| **B2** | **PLAY**, **COLOR**, **FOLLOW**, **CLOUD** |
 | **B3** | **MIX**, **SENDS**, **FILTER**, **FILT ENV**, **KIT FILT** |
 
 Every track uses the keys the same way: **B1** for the sound's source, **B2**
@@ -90,13 +90,13 @@ the number of beats in the sample.
 are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
 to play chords. An instrument loaded on an empty pad is Poly.
 
-**COLOUR**: the bank's pads, each in its colour; the last pad you hit has
-a ring. **K1** or the encoder changes that pad's colour: **Track** (the
-track's colour), one of 16 colours, or **Kit** (the colour the pad came with
-from an MPC kit). Hit another pad to colour it. The pads light in their
-colours on every kit page.
+**COLOR**: the bank's pads, each in its color; the last pad you hit has
+a ring. **K1** or the encoder changes that pad's color: **Track** (the
+track's color), one of 16 colors, or **Kit** (the color the pad came with
+from an MPC kit). Hit another pad to color it. The pads light in their
+colors on every kit page.
 
-![COLOUR](../images/screens/stagekitcolour.png)
+![COLOR](../images/screens/stagekitcolour.png)
 
 **FOLLOW**: the kit follows the project tempo. **K1** on or off, **K2** the
 mode (Beats, Tones or Tape), **K3** how pitch follows.
@@ -279,7 +279,7 @@ the encoder to move between the cards; push it to press one.
 | Card | What it does |
 | --- | --- |
 | **LOAD** | Puts the banks picked below into your kit, as one undo. |
-| **WHOLE KIT** | Loads the whole program as the track's kit, with its pad colours and sends, in place of every pad you have. |
+| **WHOLE KIT** | Loads the whole program as the track's kit, with its pad colors and sends, in place of every pad you have. |
 | **BANK A** to **BANK H** | Your kit's banks. Push steps through the program's filled banks, then none. |
 
 A card in red replaces pads you already have. **B1** (**BACK**) closes the
@@ -420,7 +420,7 @@ Manual cuts where you tap the pads while the sample plays.
 A cut you make or move with **K1**, **K2**, the encoder, **SHIFT** + **B2**
 (**SPLIT**) or a Manual take is a hand cut. Hand cuts stay when you change
 the chop type, threshold, division or number of slices. They show in the
-track's colour with a tab on top. A cut you take out with **ERASE** or
+track's color with a tab on top. A cut you take out with **ERASE** or
 **SHIFT** + **B3** (**MERGE**) stays out. Where an automatic cut would
 land just next to a hand cut, the hand cut wins and no sliver is left.
 **ERASE** + **CHOP** takes out the hand cuts too.

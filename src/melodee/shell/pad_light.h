@@ -35,11 +35,23 @@ struct Look {
     bool lit() const { return rgb.r || rgb.g || rgb.b; }
 };
 
+// A screen color's channel as light. Screen colors are coded for the eye (sRGB) and the LEDs are linear, so a
+// channel sent as it is lights a third of full where the screen shows almost none: track 1's EF6152 drove green
+// and blue at 48 and 41 of 127, and its pads looked pink-white on the unit (Found OS, Patrick, 2026-11-25).
+inline float as_light(uint32_t byte) {
+    const float u = float(byte & 255) / 255.0f;
+    return u <= 0.04045f ? u / 12.92f : std::pow((u + 0.055f) / 1.055f, 2.4f);
+}
+
+// Track, loop and submix colors are the screen's (ui/shades.h); white, red and orange are written for the LEDs.
+inline bool screen_color(Hue hue) { return hue == Hue::Track || hue == Hue::Loop || hue == Hue::Sub; }
+
 inline Look of(uint32_t colour, Hue hue, float level) {
     level = led_colour::clamp01(level);
     if (level <= 0) return {};
     Look out;
-    out.rgb = led_colour::rgb(((colour >> 16) & 255) / 255.0f, ((colour >> 8) & 255) / 255.0f, (colour & 255) / 255.0f, level);
+    if (screen_color(hue)) out.rgb = led_colour::rgb(as_light(colour >> 16), as_light(colour >> 8), as_light(colour), level);
+    else out.rgb = led_colour::rgb(((colour >> 16) & 255) / 255.0f, ((colour >> 8) & 255) / 255.0f, (colour & 255) / 255.0f, level);
     out.colour = colour; out.level = level; out.hue = hue;
     return out;
 }
@@ -61,11 +73,13 @@ inline Look blend(const Look& a, const Look& b, float t) {
     out.level = between(a.level, b.level, t);
     return out;
 }
-// A sound on the pad: `amount` 0..1 (its envelope) of the way to its colour at full, a little whiter.
+// A sound on the pad: `amount` 0..1 (its envelope) of the way to its colour at full, a little whiter. Found OS: a
+// track, loop or submix color flares to itself at full with no white in it, so a hit never reads as white
+// (Patrick, 2026-11-25); white, red and orange keep the whiter peak.
 inline Look flare(const Look& base, float amount) {
     if (amount <= 0.002f || base.hue == Hue::None) return base;
     Look peak = of(base.colour, base.hue, full);
-    peak.rgb = mix_light(peak.rgb, led_colour::white(1), 0.45f);
+    if (!screen_color(base.hue)) peak.rgb = mix_light(peak.rgb, led_colour::white(1), 0.45f);
     Look out = blend(base, peak, amount);
     out.hue = base.hue;
     return out;

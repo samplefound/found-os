@@ -175,7 +175,7 @@ bool CompanionHost::receive(Message& m, int wait_ms, bool& none, std::string& wh
     const ssize_t n = recv(socket, &m, sizeof(m), MSG_DONTWAIT | MSG_TRUNC);
     if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) { none = true; return true; }
     if (n == 0) { why = "the screen's process stopped"; return false; }
-    if (n != ssize_t(sizeof(m))) { why = n < 0 ? error_text("recv") : "the screen sent a message Melodee cannot read"; return false; }
+    if (n != ssize_t(sizeof(m))) { why = n < 0 ? error_text("recv") : "the screen sent a message Found OS cannot read"; return false; }
     return true;
 }
 
@@ -380,7 +380,7 @@ int companion_helper_main() {
                 } else if (auto entry = reinterpret_cast<melodee_companion_entry_t>(dlsym(library, MELODEE_COMPANION_ENTRY)); !entry) {
                     why = "it exports no " MELODEE_COMPANION_ENTRY;
                 } else if (!(api = entry(MELODEE_COMPANION_ABI))) {
-                    why = "it does not run on this Melodee";
+                    why = "it does not run on this Found OS";
                 } else if (api->abi < 1 || api->size < offsetof(melodee_companion_t, extension) || !api->create || !api->destroy
                            || !api->draw || !api->input || !api->controls) {
                     why = "its table is incomplete";

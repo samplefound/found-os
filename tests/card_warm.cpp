@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
     image.fat(4, 9); image.fat(9, 0xffffffff);
     image.fat(6, 12); image.fat(12, 0xffffffff);
     size_t at = image.at(4);
-    at = image.entry(at, "Melodee", true, 5, cluster, true);
+    at = image.entry(at, "FoundOS", true, 5, cluster, true);
     at = image.entry(at, "a long file name that takes three entries.wav", false, 20, 123456, true);
     at = image.entry(at, "Gone", true, 30, cluster, true, true);
     while (at + 96 <= image.at(4) + cluster) at = image.entry(at, "f.wav", false, 21, 10, true); // the cluster filled: no end mark in it

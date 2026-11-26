@@ -180,14 +180,14 @@ int memory(const Args& a) {
 
 int project(const Args& a) {
     std::string card = a.get("card", ""), name = a.get("name", "Print Test");
-    std::string plugin = a.get("plugin", "Melodee/Plugins/Ellic Studio - VST - Melodee Poly");
+    std::string plugin = a.get("plugin", "FoundOS/Plugins/Ellic Studio - VST - Melodee Poly");
     if (card.empty()) { std::fprintf(stderr, "print-spike project: card=DIR (the card's top)\n"); return 1; }
     auto p = std::make_unique<Project>();
     auto b = std::make_unique<PatternBank>();
     busy_project(*p, *b);
-    std::string samples = card + "/Melodee/Samples/" + name;
-    mkdir((card + "/Melodee").c_str(), 0755);
-    mkdir((card + "/Melodee/Samples").c_str(), 0755);
+    std::string samples = card + "/FoundOS/Samples/" + name;
+    mkdir((card + "/FoundOS").c_str(), 0755);
+    mkdir((card + "/FoundOS/Samples").c_str(), 0755);
     mkdir(samples.c_str(), 0755);
     auto data = bench_samples();
     const char* names[] {"Tone", "Noise", "Sweep", "Thump"};
@@ -233,8 +233,8 @@ int project(const Args& a) {
         while (since(t0) < 4) { rig.host->render(out.data(), EngineHost::block, 0.7f); drain(*rig.host); std::this_thread::sleep_for(std::chrono::milliseconds(2)); }
         states = rig.rack->states();
     }
-    std::string dir = card + "/Melodee/Projects", file = dir + "/" + name + ".mldp";
-    mkdir((card + "/Melodee").c_str(), 0755);
+    std::string dir = card + "/FoundOS/Projects", file = dir + "/" + name + ".mldp";
+    mkdir((card + "/FoundOS").c_str(), 0755);
     mkdir(dir.c_str(), 0755);
     auto bytes = save_project(*p, *b, &states);
     FILE* f = std::fopen(file.c_str(), "wb");

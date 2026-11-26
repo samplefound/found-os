@@ -101,9 +101,9 @@ track's place in its pattern, also on a track at another speed.
 
 ![VARY](../images/screens/patternsvary.png)
 
-- Turn the encoder to pick Thinner, Busier, Humanised, Reversed, Octave up
+- Turn the encoder to pick Thinner, Busier, Humanized, Reversed, Octave up
   or Octave down. Octave up and Octave down are not available on a kit.
-- **K1** sets the amount of Thinner, Busier and Humanised.
+- **K1** sets the amount of Thinner, Busier and Humanized.
 - Push the encoder or press **B3** (**DO IT**) to write the result into the
   next empty pattern. It plays from the next bar. **B1** (**BACK**) closes
   the sheet.
@@ -526,7 +526,7 @@ A sequence keeps a pattern, or off, for each track (see
   next bar: every track goes back to the pattern it keeps, at the sequence's
   tempo.
 - **SHIFT** + **B1** (**SEQUENCE**): **K1** sets the tempo of the sequence
-  in hand (below 30 is None), **K2** its colour. Push the encoder to name
+  in hand (below 30 is None), **K2** its color. Push the encoder to name
   the sequence. Press **ERASE** to clear the sequence (one undo). The header
   shows **SEQ** and the sequence's number, and its name.
 
@@ -554,16 +554,16 @@ pattern: what the pattern does after it has played for a while.
   nothing (it is new). A dash marks a sequence that keeps only silence: every
   track off or on an empty pattern.
 - **ERASE** + pad clears the sequence: it keeps nothing again and loses its
-  name, tempo and colour. Undo brings it back.
+  name, tempo and color. Undo brings it back.
 - **SHIFT** + **ERASE**, then two pads: copy the first sequence onto the
-  second. The copy gets the name, tempo, colour and mutes. Each pattern the
+  second. The copy gets the name, tempo, color and mutes. Each pattern the
   sequence keeps is copied into the track's next free pattern (empty, kept
   by no other sequence and not in the song), so the two sequences can be
   edited apart. A track with no free pattern keeps the same pattern in both:
   the notice says how many (**2 shared**). One undo. Press **ERASE** to
   stop.
 - The sequence launched last is the sequence in hand. The encoder sets its tempo
-  (below 30 is None). **SHIFT** + encoder sets its colour: its cell and its pad
+  (below 30 is None). **SHIFT** + encoder sets its color: its cell and its pad
   light in it. Push the encoder to name it. **ERASE** clears it.
 - **K1**–**K3** set the selected pattern's follow action, as on **FOLLOW**.
   **SHIFT** + **K1** sets the second action. **SHIFT** + **B3** (**ALL**)

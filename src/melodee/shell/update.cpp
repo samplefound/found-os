@@ -30,7 +30,7 @@ const char* update_error_text(UpdateError error) {
     case UpdateError::Damaged: return "Update file is damaged";
     case UpdateError::SelfTest: return "New version did not start";
     case UpdateError::NoCard: return "No SD card";
-    case UpdateError::OtherApp: return "Autorun folder is not Melodee's";
+    case UpdateError::OtherApp: return "Autorun folder is not Found OS's";
     case UpdateError::CardFull: return "SD card is full";
     case UpdateError::CardWrite: return "Could not write to SD card";
     case UpdateError::NoStart: return "New version did not start";

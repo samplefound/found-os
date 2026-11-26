@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
         auto options = parse_options(argc, argv, "melodee");
         switch (options.mode) {
         case Options::Mode::Run: {
-            if (options.app != "melodee") throw std::runtime_error("This build runs only Melodee, not " + options.app);
+            if (options.app != "melodee") throw std::runtime_error("This build runs only Found OS, not " + options.app);
             auto app = std::make_unique<MelodeeApp>(); // Large: keep it off the stack.
             return run_app(*app, options);
         }

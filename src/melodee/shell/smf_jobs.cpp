@@ -19,7 +19,7 @@ void export_midi(Context& c, const std::string& name) {
     auto ts = c.project.time_signature();
     auto bytes = write_smf(tracks, c.project.tempo, ts.beats, ts.unit, smf_tempos(c.project)); // roadmap P5: the tempo lane too
     std::error_code error;
-    std::string folder = top + "/Melodee/MIDI";
+    std::string folder = top + "/FoundOS/MIDI";
     fs::create_directories(folder, error);
     std::string clean;
     for (char ch : name) clean += std::string("/\\:\"*?<>|").find(ch) != std::string::npos ? '-' : ch;

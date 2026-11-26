@@ -340,7 +340,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PrintTailPick: c.label = "TAIL"; c.value = b.value == 2 ? "Cut" : b.value == 1 ? "Ring" : "Loop"; break;
     case Kind::FollowAfter: c.label = "AFTER"; c.value = juce::String(b.value % 64 + 1); c.unit = b.value >= 64 ? (b.value == 64 ? "play" : "plays") : (b.value == 0 ? "bar" : "bars"); break;
     case Kind::FollowChance: c.label = "CHANCE"; c.value = juce::String(b.value); c.unit = "%"; break;
-    case Kind::SceneColour: c.label = "COLOUR"; c.value = b.value ? juce::String(ui::track_colour_names[size_t(b.value - 1) % 16]) : juce::String("None"); break;
+    case Kind::SceneColour: c.label = "COLOR"; c.value = b.value ? juce::String(ui::track_colour_names[size_t(b.value - 1) % 16]) : juce::String("None"); break;
     case Kind::SceneTempo: c.label = "SEQ " + juce::String(b.id + 1) + " TEMPO"; c.label_mixed = "Seq " + juce::String(b.id + 1) + " tempo"; c.value = b.value < 30 ? juce::String("None") : juce::String(b.value); c.unit = b.value < 30 ? "" : "BPM"; break;
     case Kind::PatternProgram: { // the pattern in hand's own program, as PROGRAM shows one
         const auto& p = engine_info(EngineKind::Midi).params[midi_track::PatternProgram0];
@@ -693,7 +693,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PadPlayMode: c.label = "NOTE ON"; c.value = b.value ? "Off" : "On"; break;
     case Kind::PadGroup: c.label = "MUTE GROUP"; c.value = b.value ? juce::String(b.value) : juce::String("Off"); break;
     case Kind::PadColour: // Stage's COLOUR: the last pad's by name (the card keeps the track's colours); Kit: the kit's own
-        c.label = "COLOUR";
+        c.label = "COLOR";
         c.value = b.value == colour_track ? juce::String("Track") : b.value < colour_own ? juce::String(ui::track_colour_names[size_t(b.value - 1)]) : juce::String("Kit");
         break;
     case Kind::PadReverse: c.label = "REVERSE"; c.value = b.value ? "On" : "Off"; break;

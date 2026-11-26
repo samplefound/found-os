@@ -71,7 +71,7 @@ PluginFile describe_plugin(const std::string& path);
 // The card's plug-in folder: Melodee/Plugins under the card's top. Empty: no card.
 inline std::string plugin_folder(const std::string& card_top) {
     if (card_top.empty()) return {};
-    return (std::filesystem::path(card_top) / "Melodee" / "Plugins").string();
+    return (std::filesystem::path(card_top) / "FoundOS" / "Plugins").string();
 }
 
 // Where a project's plug-in path opens on the card in now. A relative path is from the card's top. A path in

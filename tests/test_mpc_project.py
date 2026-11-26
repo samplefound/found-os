@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / "build/melodee"
+BINARY = ROOT / "build/foundos"
 HEADER = "ACVS\n1.3.0.12\nSerialisableProjectData\njson\nLinux\n"
 
 
@@ -94,7 +94,7 @@ def write(folder, name, document):
     return path
 
 
-@unittest.skipUnless(BINARY.is_file(), "build/melodee is not built")
+@unittest.skipUnless(BINARY.is_file(), "build/foundos is not built")
 class MpcProject(unittest.TestCase):
     def run_tool(self, path):
         return subprocess.run([str(BINARY), "--mpc-import", str(path)], capture_output=True, text=True, timeout=60)

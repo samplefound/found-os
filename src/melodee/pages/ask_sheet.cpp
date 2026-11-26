@@ -140,7 +140,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
     case Ask::InstallUpdate: // newer release on the card (shell/update.h)
         sheet.icon = Icon::Card;
         sheet.title = "Update to " + juce::String(s.ui.update.version) + "?";
-        sheet.lines = {"The project is saved first,", "then Melodee restarts."};
+        sheet.lines = {"The project is saved first,", "then Found OS restarts."};
         sheet.chip = juce::String("INSTALLED ") + melodee_version();
         sheet.chip_colour = colour::sec;
         verb = "INSTALL"; verb_glyph = Icon::Check; cancel = "LATER";

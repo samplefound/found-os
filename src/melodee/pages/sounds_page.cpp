@@ -24,7 +24,7 @@ void draw(Paint& p, const Snapshot& s) {
     Header h = header_of(s);
     h.left.push_back(pill(juce::String(info.name) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(info.sound_count), c));
     h.right.push_back(tag_of(s, s.ui.track));
-    frame(p, s, {{"ALL", "FAVOURITES", "RECENT"}, s.ui.sounds_filter, c}, h);
+    frame(p, s, {{"ALL", "FAVORITES", "RECENT"}, s.ui.sounds_filter, c}, h);
 
     std::array<uint16_t, max_listed> list {};
     unsigned count = sound_list(track, s.ui, list);

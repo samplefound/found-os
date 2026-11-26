@@ -76,7 +76,7 @@ also teaches the shortcuts. Turn the encoder to pick a card and push it.
 
 **B3** (**GO**) shows the 16 places, laid out as the pads. Press a pad to
 open its place, or turn the encoder and push. The pads light in four
-colours: sound, sequence, mix and project. The line at the foot shows how
+colors: sound, sequence, mix and project. The line at the foot shows how
 the lit place opens without the Menu.
 
 ![The Menu: GO](../images/screens/menugo.png)
@@ -249,8 +249,8 @@ With **SEQ RECORD** on, kit pad mutes are recorded in the pattern. See
 
 The pads show what a press does on the page:
 
-- A track's colour: the track's notes or pads. A kit pad with a colour of
-  its own lights in that colour (see **COLOUR**).
+- A track's color: the track's notes or pads. A kit pad with a color of
+  its own lights in that color (see **COLOR**).
 - White: the selected pad, or a panel job (for example while **SHIFT** is
   held).
 - Red: muted, about to be erased, or recording.

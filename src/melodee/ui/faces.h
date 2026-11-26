@@ -12,17 +12,18 @@
 // none) that a string too wide for its box is set in instead; companions sit
 // after the choices and are not offered themselves.
 namespace melodee::ui {
-struct Face { const char* name; float em, cap; int narrow = -1; float scale = 1; }; // scale: an outline face's size against Rubik's, so its capitals match
-constexpr unsigned face_choices = 8; // the first eight: Settings' Font
-constexpr std::array<Face, 9> faces {{
+struct Face { const char* name; float em, cap; int narrow = -1; float scale = 1; bool mixed = false; }; // scale: an outline face's size against Rubik's, so its capitals match; mixed (Found OS): labels written in capitals are set in mixed case (ui/mixed_case.h)
+constexpr unsigned face_choices = 9; // the first nine: Settings' Font
+constexpr std::array<Face, 10> faces {{
     {"Rubik", 0, 0},
     {"Inter Tight", 0, 0},
     {"Atkinson", 0, 0},
     {"Space Grotesk", 0, 0},
     {"IBM Plex", 0, 0},
     {"Manrope", 0, 0},
-    {"Melodee Pixel", 10, 7, 8},       // tools/gen_pixel_font.py: 100 units a pixel, 1000 to the em
+    {"Melodee Pixel", 10, 7, 9},       // tools/gen_pixel_font.py: 100 units a pixel, 1000 to the em
     {"VT323", 0, 0, -1, 1.25f},        // a terminal's pixel letters, narrow; capitals 0.56 em
+    {"M Plus Rounded", 0, 0, -1, 1.0f, true}, // Found OS's own, two weights (assets/fonts/mplus-rounded-1c); capitals 0.73 em
     {"Melodee Pixel Narrow", 10, 7},   // FM-1's narrow letters (tools/gen_pixel_font.py)
 }};
 }

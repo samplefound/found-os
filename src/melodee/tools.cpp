@@ -93,7 +93,7 @@ void drum_kit(Project& project, unsigned t) {
     load_sound(project.tracks[t], EngineKind::Sampler, 0);
     project.tracks[t].set_name("DRUMS");
     for (unsigned n = 0; n < 3; ++n) {
-        std::snprintf(project.samples.edit(n).path, sizeof(SampleRef::path), "/media/card/Melodee/Samples/%s.wav", drum_names[n]);
+        std::snprintf(project.samples.edit(n).path, sizeof(SampleRef::path), "/media/card/FoundOS/Samples/%s.wav", drum_names[n]);
         std::snprintf(project.samples.edit(n).name, sizeof(SampleRef::name), "%s", drum_names[n]);
         project.samples.edit(n).frames = 22050;
         project.tracks[t].pads[n].sample = uint16_t(n);
@@ -204,7 +204,7 @@ void board_project(Shell& shell) {
         const char* names[] {"KICK", "SNARE", "HAT", "OPEN", "BREAK"};
         const uint32_t lengths[] {22050, 26460, 8820, 30870, 230087};
         for (unsigned n = 0; n < 5; ++n) {
-            std::snprintf(project.samples.edit(n).path, sizeof(SampleRef::path), "/media/card/Melodee/Samples/%s.wav", names[n]);
+            std::snprintf(project.samples.edit(n).path, sizeof(SampleRef::path), "/media/card/FoundOS/Samples/%s.wav", names[n]);
             std::snprintf(project.samples.edit(n).name, sizeof(SampleRef::name), "%s", names[n]);
             project.samples.edit(n).frames = lengths[n];
         }
@@ -268,7 +268,7 @@ void pad_waves(Snapshot& s) {
 void choir_pad(Snapshot& s, unsigned pad) {
     auto& sound = s.project.tracks[3].pads[pad % sampler_pads];
     auto& ref = s.project.samples.edit(sound.sample % sample_slots);
-    std::snprintf(ref.path, sizeof(ref.path), "/media/card/Melodee/Samples/Choir/Choir.exs");
+    std::snprintf(ref.path, sizeof(ref.path), "/media/card/FoundOS/Samples/Choir/Choir.exs");
     std::snprintf(ref.name, sizeof(ref.name), "CHOIR");
     ref.frames = 0;
     sound.play = PadPlay::Gate; sound.start = sound.end = 0;
@@ -292,7 +292,7 @@ void choir_pad(Snapshot& s, unsigned pad) {
 void piano_pad(Snapshot& s, unsigned pad) {
     auto& sound = s.project.tracks[3].pads[pad % sampler_pads];
     auto& ref = s.project.samples.edit(sound.sample % sample_slots);
-    std::snprintf(ref.path, sizeof(ref.path), "/media/card/Melodee/Samples/Piano/Piano.sfz");
+    std::snprintf(ref.path, sizeof(ref.path), "/media/card/FoundOS/Samples/Piano/Piano.sfz");
     std::snprintf(ref.name, sizeof(ref.name), "PIANO");
     ref.frames = 0;
     sound.play = PadPlay::Gate; sound.start = sound.end = 0;
@@ -385,7 +385,7 @@ void cloud_heard(Snapshot& s, double centre) {
 // The Project board's card: two folders and four projects, Project 1 open with changes.
 void preview_projects(Snapshot& s) {
     auto& v = s.projects;
-    v.root = "/media/card/Melodee/Projects"; v.free_bytes = 21400000000ull;
+    v.root = "/media/card/FoundOS/Projects"; v.free_bytes = 21400000000ull;
     using K = ProjectEntry::Kind;
     v.entries = {{K::Folder, "Beats", v.root + "/Beats", 0, 0, 6, 0}, {K::Folder, "Songs", v.root + "/Songs", 0, 0, 14, 0},
                  {K::Project, "Project 1", v.root + "/Project 1.mldp", 10, 1240, 0, 4}, {K::Project, "Project 2", v.root + "/Project 2.mldp", 7, 920, 0, 3},
@@ -775,7 +775,7 @@ void looper_sheet(Snapshot& s, unsigned l) {
 // Plug-ins (docs/MELODEE.md): a Plugins folder as the picker lists it, and a PLUGIN track's panel as the rack fills it.
 void plugin_listing(Snapshot& s) {
     auto& v = s.plugins;
-    v.root = "/media/card/Melodee/Plugins"; v.folder = v.root; v.top = false; v.home = true; // above it: Melodee, then the card's top
+    v.root = "/media/card/FoundOS/Plugins"; v.folder = v.root; v.top = false; v.home = true; // above it: Melodee, then the card's top
     auto add = [&](const char* name, bool folder, PluginFormat format, int8_t instrument, const char* why = "") {
         PluginFile f;
         f.name = name; f.folder = folder; f.format = format; f.instrument = instrument; f.why = why;
@@ -885,7 +885,7 @@ void plugin_track(Snapshot& s, PluginStatus status, int page = 0) { // on Stage'
     t.engine = EngineKind::Plugin; t.plugin = 0; t.set_name("BASS SYNTH");
     auto edit = stage_find(EngineKind::Plugin, StageKind::PluginEdit);
     on_stage(s, 2, edit.at.group, edit.at.sub);
-    std::snprintf(s.project.plugins[0].path, plugin_path_length, "/media/card/Melodee/Plugins/Bass Synth");
+    std::snprintf(s.project.plugins[0].path, plugin_path_length, "/media/card/FoundOS/Plugins/Bass Synth");
     plugin_panel(s, 0, "Bass Synth", "ARMV7", true, status, page);
 }
 
@@ -994,7 +994,7 @@ void surge_presets(Snapshot& s) {
     s.ui.page = PageId::PluginPresets; s.ui.track = 0; s.ui.presets_back = PageId::Stage; s.ui.presets_entry = 0;
     auto& t = s.project.tracks[0];
     t.engine = EngineKind::Plugin; t.plugin = 0; t.set_name("SURGE XT");
-    std::snprintf(s.project.plugins[0].path, plugin_path_length, "/media/card/Melodee/Plugins/Surge XT/Surge XT.clap");
+    std::snprintf(s.project.plugins[0].path, plugin_path_length, "/media/card/FoundOS/Plugins/Surge XT/Surge XT.clap");
     plugin_panel(s, 0, "Surge XT", "CLAP", true, PluginStatus::Ready);
     static const std::pair<const char*, int> folders[] {{"Basses", 59}, {"Brass", 11}, {"Chords", 8}, {"FX", 27}, {"Keys", 16},
         {"Leads", 131}, {"MPE", 9}, {"Pads", 65}, {"Percussion", 9}, {"Plucks", 111}, {"Polysynths", 104}, {"Sequences", 45},
@@ -1293,7 +1293,7 @@ const Preview previews[] {
     {"pluginsbundle", [](Shell&, Snapshot& s) { // a bundle opened for track 1's third slot: a row a plug-in
          s.ui.page = PageId::Plugins; s.ui.plugin_target = UiState::PluginTarget::Effect; s.ui.plugin_chain = 0; s.ui.plugin_slot = 2;
          auto& v = s.plugins;
-         v.root = "/media/card/Melodee/Plugins"; v.folder = v.root + "/Effects/Effect Pack.vst3"; v.top = false; v.home = false;
+         v.root = "/media/card/FoundOS/Plugins"; v.folder = v.root + "/Effects/Effect Pack.vst3"; v.top = false; v.home = false;
          const char* names[] {"Compressor Mono", "Compressor Stereo", "Delay Stereo", "Equalizer x16 Stereo",
                               "Gate Stereo", "Limiter Stereo", "Reverb Stereo", "Trigger Stereo"};
          int32_t id = 1;
@@ -1324,7 +1324,7 @@ const Preview previews[] {
          s.ui.page = PageId::Rack; s.ui.track = 0;
          s.project.tracks[0].fx.slots[0] = {uint8_t(EffectKind::Echo), false, {60, 40, 30, 60, 0, 0}};
          s.project.tracks[0].fx.slots[1] = {plugin_effect_kind, false, {4, 0, 0, 0, 0, 0}};
-         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/Melodee/Plugins/Plate Reverb.vst3");
+         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/FoundOS/Plugins/Plate Reverb.vst3");
          s.ui.fx_cursor[0] = 1;
          plugin_panel(s, 4, "Plate Reverb", "VST3", false, PluginStatus::Ready);
      }},
@@ -1335,7 +1335,7 @@ const Preview previews[] {
          s.ui.page = PageId::Rack; s.ui.track = 0;
          s.project.tracks[0].fx.slots[0] = {uint8_t(EffectKind::Echo), false, {60, 40, 30, 60, 0, 0}};
          s.project.tracks[0].fx.slots[1] = {plugin_effect_kind, false, {4, 0, 0, 0, 0, 0}};
-         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/Melodee/Plugins/Screen Example.clap");
+         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/FoundOS/Plugins/Screen Example.clap");
          s.ui.fx_cursor[0] = 1;
          plugin_panel(s, 4, "Screen Example", "CLAP", false, PluginStatus::Ready);
          own_screen(s, 4, 1);
@@ -1344,7 +1344,7 @@ const Preview previews[] {
          s.ui.page = PageId::Rack; s.ui.track = 0;
          s.project.tracks[0].fx.slots[0] = {uint8_t(EffectKind::Echo), false, {60, 40, 30, 60, 0, 0}};
          s.project.tracks[0].fx.slots[1] = {plugin_effect_kind, false, {4, 0, 0, 0, 0, 0}};
-         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/Melodee/Plugins/Screen Example.clap");
+         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/FoundOS/Plugins/Screen Example.clap");
          s.ui.fx_cursor[0] = 1;
          plugin_panel(s, 4, "Screen Example", "CLAP", false, PluginStatus::Ready);
          own_screen(s, 4, 0); s.ui.fx_panel = true;
@@ -1353,7 +1353,7 @@ const Preview previews[] {
          s.ui.page = PageId::Rack; s.ui.track = 0;
          s.project.tracks[0].fx.slots[0] = {uint8_t(EffectKind::Echo), false, {60, 40, 30, 60, 0, 0}};
          s.project.tracks[0].fx.slots[1] = {plugin_effect_kind, false, {4, 0, 0, 0, 0, 0}};
-         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/Melodee/Plugins/Amp Sim.vst3");
+         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/FoundOS/Plugins/Amp Sim.vst3");
          s.ui.fx_cursor[0] = 1;
          plugin_panel(s, 4, "Amp Sim", "VST3", false, PluginStatus::Ready);
          s.ui.plugin_panel.programs = 8;
@@ -1361,7 +1361,7 @@ const Preview previews[] {
      }},
     {"pluginpresets", [](Shell&, Snapshot& s) { // PRESETS for an amp sim on track 1's chain: the eight factory ones, one loaded
          s.ui.page = PageId::PluginPresets; s.ui.track = 0; s.ui.presets_back = PageId::Rack; s.ui.presets_entry = 4;
-         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/Melodee/Plugins/Amp Sim.vst3");
+         std::snprintf(s.project.plugins[4].path, plugin_path_length, "/media/card/FoundOS/Plugins/Amp Sim.vst3");
          plugin_panel(s, 4, "Amp Sim", "VST3", false, PluginStatus::Ready);
          auto& v = s.presets;
          v.entry = 4;
@@ -1811,18 +1811,18 @@ const Preview previews[] {
          s.ui.history = true; s.ui.history_row = 5; // UNDO 3
      }},
     {"samples", [](Shell&, Snapshot& s) { // the browser on the card: STARRED and RECENT, folders, then files
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 5; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 5; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
          preview_lists(s, 12, 16);
-         for (auto name : {"EDITS", "LOOPER", "RECORDED"}) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name, name, 0, true});
+         for (auto name : {"EDITS", "LOOPER", "RECORDED"}) s.files.push_back({std::string("/media/card/FoundOS/Samples/") + name, name, 0, true});
          const char* files[] {"BASS LOOP", "BREAK", "DRUM LOOP", "KEYS", "PERC", "VOCAL"};
-         for (auto name : files) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name + ".wav", name, 0, false});
+         for (auto name : files) s.files.push_back({std::string("/media/card/FoundOS/Samples/") + name + ".wav", name, 0, false});
          s.files[6].path = s.project.samples[4].path;
          s.files[5].starred = true;
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
     {"samplesstar", [](Shell&, Snapshot& s) { // Shift held on the browser: B3 STAR, its LED lit on a starred file
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 2; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 2; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root + "/Loops"; s.files_top = false;
          for (auto name : {"BASS LOOP", "BREAK", "DRUM LOOP", "KEYS", "PERC", "VOCAL"}) s.files.push_back({s.files_folder + "/" + name + ".wav", name, 0, false});
          s.files[2].starred = true; s.files[4].starred = true;
@@ -1830,14 +1830,14 @@ const Preview previews[] {
          s.ui.shift = true; s.ui.shift_used = true;
      }},
     {"samplesrecent", [](Shell&, Snapshot& s) { // RECENT: the last files loaded, newest first, each with its folder
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 0; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 0; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = recent_list; s.files_top = false;
          struct Row { const char* name; const char* where; bool starred; };
          const Row rows[] {{"KICK 909", "Drums", false}, {"BASS LOOP", "Loops", true}, {"VOX CHOP 3", "Edits", false},
                            {"BREAK", "Samples", false}, {"RHODES C3", "Keys", false}, {"CLAP WIDE", "Drums", true}};
          for (const auto& r : rows) {
              SampleFile f;
-             f.path = std::string("/media/card/Melodee/Samples/") + r.where + "/" + r.name + ".wav"; f.name = r.name;
+             f.path = std::string("/media/card/FoundOS/Samples/") + r.where + "/" + r.name + ".wav"; f.name = r.name;
              f.where = r.where; f.starred = r.starred;
              s.files.push_back(f);
          }
@@ -1845,7 +1845,7 @@ const Preview previews[] {
          s.ui.files_count = uint16_t(s.files.size());
      }},
     {"samplesdelete", [](Shell&, Snapshot& s) { // Erase on a row of the browser: the question (shell/delete_jobs.h), B3 DELETE
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 1; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 1; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root + "/Keygroups/Huge Saw"; s.files_top = false;
          s.files.push_back({s.files_folder + "/Huge Saw.xty", "HUGE SAW", 0, false});
          s.files.back().instrument = true;
@@ -1854,15 +1854,15 @@ const Preview previews[] {
          std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "Huge Saw.xty");
      }},
     {"samplesdeletefolder", [](Shell&, Snapshot& s) { // a folder: all in it goes
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
-         for (auto name : {"EDITS", "KEYGROUPS", "RECORDED"}) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name, name, 0, true});
+         for (auto name : {"EDITS", "KEYGROUPS", "RECORDED"}) s.files.push_back({std::string("/media/card/FoundOS/Samples/") + name, name, 0, true});
          s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 0;
          s.ui.ask = UiState::Ask::DeleteFile; s.ui.ask_target = int(DeleteWhat::Folder);
          std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "Edits");
      }},
     {"samplesinstruments", [](Shell&, Snapshot& s) { // a folder of instruments: each tagged by its kind, a kit, an expansion
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 0; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 0; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root + "/Instruments"; s.files_top = false;
          struct Row { const char* name; const char* file; bool instrument, kit, expansion; };
          const Row rows[] {{"CHOIR", "Choir.exs", true, false, false},
@@ -1880,7 +1880,7 @@ const Preview previews[] {
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
     {"samplesloadkit", [](Shell&, Snapshot& s) { // Push on an MPC kit: LOAD KIT, its bank A (16 pads) into bank C, B (1 pad) left out
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root + "/Drums"; s.files_top = false;
          SampleFile f;
          f.path = s.files_folder + "/Drum Kit.xpm"; f.name = "DRUM KIT"; f.kit = true;
@@ -1893,11 +1893,11 @@ const Preview previews[] {
          k.into[2] = 0;
      }},
     {"samplespreview", [](Shell&, Snapshot& s) { // B3 on: the file under the cursor fills its row as it plays, 1.2 of 3.1 s
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.settings.preview = true; s.ui.files_cursor = 5; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.settings.preview = true; s.ui.files_cursor = 5; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
-         for (auto name : {"EDITS", "LOOPER", "RECORDED"}) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name, name, 0, true});
+         for (auto name : {"EDITS", "LOOPER", "RECORDED"}) s.files.push_back({std::string("/media/card/FoundOS/Samples/") + name, name, 0, true});
          const char* files[] {"BASS LOOP", "BREAK", "DRUM LOOP", "KEYS", "PERC", "VOCAL"};
-         for (auto name : files) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name + ".wav", name, 0, false});
+         for (auto name : files) s.files.push_back({std::string("/media/card/FoundOS/Samples/") + name + ".wav", name, 0, false});
          s.files[4].path = s.project.samples[4].path;
          s.ui.files_count = uint16_t(s.files.size());
          PlayHead h; // the audition voice on the preview slot
@@ -1906,20 +1906,20 @@ const Preview previews[] {
          s.heads[0] = h;
      }},
     {"banks", [](Shell&, Snapshot& s) { // the card's Samples/Banks: bank files, Push loads one into the bank in view
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 1; s.sample_root = "/media/card/Melodee/Samples";
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 1; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root + "/Banks"; s.files_top = false; s.project.tracks[3].bank = 2;
          for (auto name : {"BREAKS", "DRUMS A", "VOCAL CHOPS"}) s.files.push_back({s.files_folder + "/" + name + ".mldb", name, 0, false, true});
          s.ui.files_count = uint16_t(s.files.size());
          std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Bank C: DRUMS A"); s.ui.notice_at = s.now;
      }},
     {"savebank", [](Shell&, Snapshot& s) { // Shift + Sample Select on Samples: Save Bank's Name sheet
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples"; s.files_folder = s.sample_root;
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/FoundOS/Samples"; s.files_folder = s.sample_root;
          s.project.tracks[3].bank = 1; s.sample = break_sample();
          s.ui.name.start(NameTarget::Bank, "KIT B", name_length - 1, true);
      }},
     {"browserinternal", [](Shell&, Snapshot& s) { // B2: the internal drive's categories, preview on
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_drive = 1; s.ui.settings.preview = true; s.ui.files_cursor = 7;
-         s.sample_root = "/media/card/Melodee/Samples"; s.files_folder = ""; s.files_top = true;
+         s.sample_root = "/media/card/FoundOS/Samples"; s.files_folder = ""; s.files_top = true;
          for (auto name : {"808", "BASS", "BREAK", "CLAPS", "CYMBALS", "FX", "HI-HATS", "KICKS", "LOOPS", "MELODIC", "PERC", "PHRASES", "SNARES", "TOMS", "USER", "VOCAL"})
              s.files.push_back({std::string("/content/Samples/") + name, name, 0, true});
          s.ui.files_count = uint16_t(s.files.size());
@@ -2241,7 +2241,7 @@ const Preview previews[] {
      }},
     {"exitunsaved", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Stage; s.ui.exit_open = true; s.ui.exit_pick = 1; s.ui.settings.autosave = false; s.dirty = true;
-         s.projects.root = "/media/card/Melodee/Projects"; s.project_path = "/media/card/Melodee/Projects/Song.mldp";
+         s.projects.root = "/media/card/FoundOS/Projects"; s.project_path = "/media/card/FoundOS/Projects/Song.mldp";
      }},
     // Parity phase 10: another project's sheet with Load kit, New project asking first.
     {"loadkit", [](Shell&, Snapshot& s) {
@@ -2403,12 +2403,12 @@ const Preview previews[] {
     {"settingslights", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 0; s.ui.settings_cursor = Settings::PadFade; }},
     {"settingsseq", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 1; s.ui.settings_cursor = Settings::RecQuantize; s.ui.settings.seq_follow = 1; }},
     {"settingsscreen", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Palette; }},
-    // Push on Palette / Font: the cards, the screen in the one lit (DAY; Melodee Pixel).
+    // Push on Palette / Font: the cards, the screen in the one lit (PHOS HI; the last, CANDY, is the light one).
     {"settingspalette", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Palette;
          s.ui.settings_look = true; s.ui.settings.palette = 1;
      }},
-    {"settingslcd", [](Shell&, Snapshot& s) { // LCD: no colour, Melodee Pixel
+    {"settingslight", [](Shell&, Snapshot& s) { // the last palette, CANDY: the light one, on cream
          s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Palette;
          s.ui.settings_look = true; s.ui.settings.palette = uint8_t(ui::palettes.size() - 1);
      }},
@@ -2748,7 +2748,7 @@ const Preview previews[] {
          auto& t = s.project.tracks[3]; t.levels = true; t.levels_pad = 8; t.last_pad = 8; t.levels_kind = uint8_t(LevelsKind::Zones);
          t.octave = kit_level_octave;
          auto& ref = s.project.samples.edit(t.pads[8].sample % sample_slots);
-         std::snprintf(ref.path, sizeof(ref.path), "/media/card/Melodee/Samples/Percussion/Percussion.dspreset");
+         std::snprintf(ref.path, sizeof(ref.path), "/media/card/FoundOS/Samples/Percussion/Percussion.dspreset");
          std::snprintf(ref.name, sizeof(ref.name), "PERCUSSION");
          ref.frames = 0; ref.zones = 67; ref.keys = {};
          for (unsigned key : {48u, 50u, 52u, 53u, 55u, 57u, 59u, 60u, 61u, 62u, 63u, 64u, 65u, 66u, 67u, 68u, 69u, 70u, 71u, 72u, 74u, 76u, 77u})
@@ -2786,9 +2786,9 @@ const Preview previews[] {
          s.ui.loading_files = 108; s.ui.loading_files_in = 61; s.ui.loading_total = 132; s.ui.loading_left = 47; s.ui.loading_bar = 643;
          s.ui.loading_slot = 5; std::strncpy(s.project.samples.edit(5).name, "GRAND PIANO", sizeof(SampleRef::name) - 1);
          std::strncpy(s.project.name, "PROJECT 1", sizeof s.project.name - 1); }},
-    {"exitcard", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = true; s.projects.root = "/media/card/Melodee/Projects"; s.project_path = "/media/card/Melodee/Projects/Song.mldp"; }},
-    {"exitoff", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = s.ui.exit_off = true; s.projects.root = "/media/card/Melodee/Projects"; }},
-    {"exitsaved", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = s.ui.exit_off = s.ui.exit_saved = true; s.projects.root = "/media/card/Melodee/Projects"; }},
+    {"exitcard", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = true; s.projects.root = "/media/card/FoundOS/Projects"; s.project_path = "/media/card/FoundOS/Projects/Song.mldp"; }},
+    {"exitoff", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = s.ui.exit_off = true; s.projects.root = "/media/card/FoundOS/Projects"; }},
+    {"exitsaved", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = s.ui.exit_off = s.ui.exit_saved = true; s.projects.root = "/media/card/FoundOS/Projects"; }},
     {"name", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Song; s.ui.song_cursor = 16; s.playing = true;
          s.ui.name.start(NameTarget::Marker, "CHORUS", 11, true);
@@ -3075,7 +3075,7 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
         }
         ++written;
     }
-    require(written > 0, "Unknown Melodee page; use stage stagemix stagemidi stageemptysynth tracks keys sounds edit mix steps roll notesheet motion patterns seqsheet seqbpm seqclear rollkit song songzoom songclip songshift length rack sends bus fxpick pads samples trim chop chopfine levels record project filesheet tempo arp chord capture pad play envelope filter follow cloud padmix padfilter filterenv trimloop trimshift trimzoom ampenv tune levelsfilter levelssynth shift exit exitcard exitoff exitsaved");
+    require(written > 0, "Unknown Found OS page; use stage stagemix stagemidi stageemptysynth tracks keys sounds edit mix steps roll notesheet motion patterns seqsheet seqbpm seqclear rollkit song songzoom songclip songshift length rack sends bus fxpick pads samples trim chop chopfine levels record project filesheet tempo arp chord capture pad play envelope filter follow cloud padmix padfilter filterenv trimloop trimshift trimzoom ampenv tune levelsfilter levelssynth shift exit exitcard exitoff exitsaved");
     if (names.empty()) { // every page: the table of their controls
         std::ofstream out(folder + "/controls.tsv", std::ios::trunc);
         out << table;
@@ -3140,7 +3140,7 @@ int bench(unsigned rounds, const std::vector<std::string>& names) {
         std::printf("MELODEE_BENCH %-10s %8.0f us\n", preview.name, us);
         total += us; ++pages;
     }
-    require(pages > 0, "Unknown Melodee page");
+    require(pages > 0, "Unknown Found OS page");
     std::printf("MELODEE_BENCH mean       %8.0f us over %u pages\n", total / pages, pages);
     return 0;
 }
@@ -3179,7 +3179,7 @@ int sound(const std::string& path) {
     host.send({Command::Type::Play});
     constexpr unsigned rate = 44100, frames = rate * 6, block = EngineHost::block;
     std::ofstream file(path, std::ios::binary);
-    require(bool(file), "Create Melodee test audio");
+    require(bool(file), "Create Found OS test audio");
     file.write("RIFF", 4); little(file, 36 + frames * 4, 4); file.write("WAVEfmt ", 8);
     little(file, 16, 4); little(file, 1, 2); little(file, 2, 2); little(file, rate, 4);
     little(file, rate * 4, 4); little(file, 4, 2); little(file, 16, 2);
@@ -3200,7 +3200,7 @@ int sound(const std::string& path) {
     }
     double rms = std::sqrt(energy / (frames * 2)), tail_rms = std::sqrt(tail / (rate * 2));
     std::cout << "MELODEE_SOUND peak=" << peak << " rms=" << rms << " tail_rms=" << tail_rms << '\n';
-    require(file.good() && rms > 0.005 && peak < 0.999f && tail_rms < 0.001, "Melodee sound check failed");
+    require(file.good() && rms > 0.005 && peak < 0.999f && tail_rms < 0.001, "Found OS sound check failed");
     return 0;
 }
 

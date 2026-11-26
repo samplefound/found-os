@@ -168,7 +168,7 @@ CardWarmth warm_exfat(const std::string& device, const std::atomic<bool>& stop, 
         queue->pop_front();
         read_folder(v, folder, top, piece, [&](Folder child, const std::vector<uint16_t>& name) {
             if (!seen.insert(child.first).second) return;
-            if (top) child.rank = named(name, "melodee") ? 0 : named(name, "samples") ? 1 : 2;
+            if (top) child.rank = named(name, "foundos") ? 0 : named(name, "samples") ? 1 : 2;
             waiting[child.rank].push_back(child);
         });
         top = false;

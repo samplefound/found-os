@@ -31,7 +31,7 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
   Play, Mix, Filter and Filt Env. The knobs do the same jobs. On Stage they
   are grouped by what they do: Trim, Tune and Amp Env on **B1**; Play on
   **B2**; Mix, Filter and Filt Env on **B3**.
-- MPC kits keep their pad colours.
+- MPC kits keep their pad colors.
 - Hold **SAMPLE** and press a pad to select that pad without playing it.
 - **SEQ RECORD** and **PLAY** record a pattern. **ERASE** + pad erases a pad
   or its notes, as on the stock app. **ERASE** + **SEQ RECORD** erases the

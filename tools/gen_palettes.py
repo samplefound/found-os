@@ -13,6 +13,17 @@ its chroma is scaled by the palette's own amount, then its lightness moved away 
 values and labels do (4.5:1 on BG, SURF and RAISED). REC, AMBER, PLAY and ICE are treated the same way.
 
 Run: python3 tools/gen_palettes.py (writes the header; prints each palette's weakest pair).
+
+Found OS offers only the palettes named in KEEP, in that order (Patrick's three, 2026-11-25: NEON, PHOS HI, CANDY).
+
+To add a colorway (Patrick, 2026-11-25: "I want to have the ability to add new colorways in the future"):
+  1. Describe it: one row in PALETTES (name, background, surface and text as RGB, how much color the tracks keep,
+     and a small lightness shift), or, to set every neutral by hand, a dict like PHOS_HI built with build_phosphor().
+  2. Add its name to the END of KEEP. Saved settings keep the palette by its place in the list, so a name put in
+     front would move everyone's saved pick to a different palette.
+  3. Run this script and read its line: labels (MID) should be 4.6:1 or more and names (SEC) 7:1 or more.
+  4. Build (FULL=1 tools/found_build.sh), then run mockups/os-1/make/build.py: the mockups read their palettes
+     from src/melodee/ui/palettes.h, so the new colorway shows there too. Then try it on the unit.
 """
 from pathlib import Path
 import math
@@ -109,7 +120,7 @@ PALETTES = [
     ("SUNSET",   (34, 16, 34),    (54, 28, 52),    (255, 236, 240), 1.00, 0.0),
     ("OCEAN",    (12, 22, 40),    (24, 40, 64),    (232, 244, 255), 0.90, 0.0),
     ("NEON",     (10, 8, 20),     (28, 24, 46),    (244, 242, 255), 1.35, 0.04),
-    ("CANDY",    (255, 241, 246), (247, 224, 236), (44, 24, 48),    1.10, 0.0),
+    ("CANDY",    (255, 244, 219), (247, 230, 197), (44, 24, 48),    1.10, 0.0),  # on cream (was 255 241 246, 247 224 236)
     ("LO-FI",    (32, 28, 26),    (48, 42, 38),    (236, 226, 208), 0.55, -0.02),
 ]
 
@@ -117,6 +128,29 @@ PALETTES = [
 # the ink (lighter inks for the knob shades), and the screen always in Melodee Pixel (FACE).
 LCD = ("LCD", (167, 181, 150), (152, 166, 136), (24, 33, 24))
 FACE = {"LCD": 6}  # a palette that sets its own face (ui/faces.h)
+
+# PHOSPHOR: Found OS's own, Patrick's pick 2026-11-25 ("Brighter Phosphor"): the FM-1's screen with its dim labels
+# brighter. Its neutrals are set by hand. His five track colors (drums, chords, sample, bass, melody) are shades.h's
+# first five and are used as they are; the rest are treated as every palette's are.
+PHOSPHOR = dict(bg=0x082421, panel=0x083021, surf=0x083021, raised=0x0C3F31, quiet=0x082A24, line=0x216952, text=0x73EFB5,
+                sec=0x6CD3A6, mid=0x63B094, dim=0x428A73)
+OWN_TRACKS = 5
+
+# CANDY's ground is cream, not pink-white: Patrick, 2026-11-25, "Candy would be cool if the white was more cream."
+# The same lightness as before (OKLCH L 0.97, the surface 0.93), at hue 88 and chroma 0.035; Claude's pick of cream.
+
+# KEEP: the palettes Settings offers, in this order. Settled by Patrick 2026-11-25 on the unit: "let's keep these 3
+# options for now and then build them out." The rest are still built and printed below, for comparison only.
+KEEP = ("NEON", "PHOS HI", "CANDY")
+
+# Two higher-contrast trials beside PHOSPHOR, after Patrick's first run on the unit (2026-11-25): "the green on the
+# Sample is more mossy than the mockup. I think I need higher contrast display anyway." Claude's, for him to compare
+# on the unit, not picks. Both are on true black, so the panel cannot tint the ground. PHOS HI keeps Phosphor's green
+# ink a step brighter; MINT makes the values near-white and keeps the green for labels, to tell the ink from the ground.
+PHOS_HI = dict(bg=0x000000, panel=0x0A2219, surf=0x0A2219, raised=0x103828, quiet=0x04130E, line=0x1F6A4E, text=0x9CFFD0,
+               sec=0x8EF5C2, mid=0x7EE3B0, dim=0x4A9A78)
+MINT = dict(bg=0x000000, panel=0x0A2219, surf=0x0A2219, raised=0x103828, quiet=0x04130E, line=0x1F6A4E, text=0xF2FFF8,
+            sec=0xD4F7E5, mid=0x8EF0C0, dim=0x4A9A78)
 
 READ = 4.5       # values, labels, a track's colour: on BG, SURF and RAISED
 TEXT_MIN = 7.0   # SEC (names) on BG
@@ -187,6 +221,19 @@ def build_lcd(name, bg, surf, text):
     return p
 
 
+def build_phosphor(tracks, loops, subs, spec=PHOSPHOR):
+    p = {k: hexrgb(v) for k, v in spec.items()}
+    grounds = [p["bg"], p["surf"], p["raised"]]
+    for key, v in (("rec", 0xEF6152), ("amber", 0xF7C35A), ("play", 0x9CF0C8), ("ice", 0xBFE3FF)):
+        p[key] = fit_colour(hexrgb(v), grounds, 1.0, 0.0, False)
+    p["tracks"] = [[hexrgb(v) if n < OWN_TRACKS and k == 0 else fit_colour(hexrgb(v), grounds, 1.0, 0.0, False) for k, v in enumerate(row)]
+                   for n, row in enumerate(tracks)]
+    p["loops"] = [[fit_colour(hexrgb(v), grounds, 1.0, 0.0, False) for v in row] for row in loops]
+    p["subs"] = [[fit_colour(hexrgb(v), grounds, 1.0, 0.0, False) for v in row] for row in subs]
+    p["light"] = False
+    return p
+
+
 def weakest(p):
     pairs = [("text", "bg"), ("sec", "bg"), ("mid", "bg"), ("mid", "surf"), ("dim", "bg"), ("rec", "bg"), ("amber", "bg"),
              ("play", "bg"), ("ice", "bg")]
@@ -203,7 +250,15 @@ def main():
     night["subs"] = [[hexrgb(v) for v in row] for row in subs]
     night["light"] = False
     all_ = [("NIGHT", night)] + [(n, build(n, bg, surf, text, c, s, tracks, loops, subs)) for n, bg, surf, text, c, s in PALETTES]
+    all_.append(("PHOSPHOR", build_phosphor(tracks, loops, subs)))
+    all_.append(("PHOS HI", build_phosphor(tracks, loops, subs, PHOS_HI)))  # before LCD: LCD stays last (tools.cpp, tests)
+    all_.append(("MINT", build_phosphor(tracks, loops, subs, MINT)))
     all_.append((LCD[0], build_lcd(*LCD)))
+    for name, p in all_:
+        (w, which), tr = weakest(p)
+        print(f"{name:9} weakest {which} {w:.2f}  tracks min {tr:.2f}{'' if name in KEEP else '  (not offered)'}")
+    built = dict(all_)
+    all_ = [(name, built[name]) for name in KEEP]
 
     keys = ["bg", "panel", "surf", "raised", "quiet", "line", "text", "sec", "mid", "dim", "rec", "amber", "play", "ice"]
     h = lambda c: f"0x{rgbhex(c):06X}"
@@ -214,8 +269,9 @@ def main():
              "#include <array>",
              "#include <cstdint>",
              "",
-             "// The screen's palettes (Settings > SCREEN > Palette; ui/tokens.h use_palette()). NIGHT is the design's",
-             "// own; the others keep every track's hue and move its lightness until it reads on that palette's grounds.",
+             "// The screen's palettes (Settings > SCREEN > Palette; ui/tokens.h use_palette()): Patrick's three, NEON, PHOS HI",
+             "// and CANDY on cream (tools/gen_palettes.py KEEP). Each keeps every track's hue and moves its lightness until it",
+             "// reads on that palette's grounds; PHOS HI keeps Patrick's first five track colors as they are.",
              "// The pads keep ui/shades.h: a palette changes the screen only.",
              "namespace melodee::ui {",
              "",
@@ -225,7 +281,7 @@ def main():
              "    std::array<std::array<uint32_t, 3>, 16> tracks;",
              "    std::array<std::array<uint32_t, 3>, 4> loops;",
              "    std::array<std::array<uint32_t, 3>, 8> subs; // the mixer's submixes",
-             "    bool light; // a light ground (DAY, CANDY, LCD)",
+             "    bool light; // a light ground (CANDY)",
              "    int face;   // a face of its own (ui/faces.h), whatever Settings' Font says; -1 none",
              "};",
              "",
@@ -236,8 +292,6 @@ def main():
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["loops"]) + "}},")
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["subs"]) + "}},")
         lines.append(f"     {'true' if p['light'] else 'false'}, {FACE.get(name, -1)}}},")
-        (w, which), tr = weakest(p)
-        print(f"{name:9} weakest {which} {w:.2f}  tracks min {tr:.2f}")
     lines += ["}};", "", "} // namespace melodee::ui", ""]
     (ROOT / "src/melodee/ui/palettes.h").write_text("\n".join(lines))
 
