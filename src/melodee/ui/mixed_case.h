@@ -10,8 +10,8 @@
 // "REDO BAR" as "Redo Bar". Only words wholly in capitals change, so "Am7" and "C#m" stay, and a word with a digit in
 // it ("LPF2", "A01") stays. Words that are read as capitals stay (FX, MIDI), units take their own spelling (dB, ms),
 // SHIFT stays as the panel prints it. Labels are written in US spelling where they are made, whatever the face
-// (Patrick, 2026-11-25: "British spelling has slipped in again"), so nothing here respells them. No JUCE, so host tests
-// can read it. Patrick's choice, 2026-11-25.
+// (Worn PK, 2026-11-25: "British spelling has slipped in again"), so nothing here respells them. No JUCE, so host tests
+// can read it. Worn PK's choice, 2026-11-25.
 namespace melodee::ui {
 
 inline std::string_view kept_word(std::string_view w) {

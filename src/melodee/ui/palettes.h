@@ -5,9 +5,9 @@
 #include <array>
 #include <cstdint>
 
-// The screen's palettes (Settings > SCREEN > Palette; ui/tokens.h use_palette()): Patrick's three, NEON, PHOS HI
+// The screen's palettes (Settings > SCREEN > Palette; ui/tokens.h use_palette()): Worn PK's three, NEON, PHOS HI
 // and CANDY on cream (tools/gen_palettes.py KEEP). Each keeps every track's hue and moves its lightness until it
-// reads on that palette's grounds; PHOS HI keeps Patrick's first five track colors as they are.
+// reads on that palette's grounds; PHOS HI keeps Worn PK's first five track colors as they are.
 // The pads keep ui/shades.h: a palette changes the screen only.
 namespace melodee::ui {
 

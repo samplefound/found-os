@@ -37,7 +37,7 @@ struct Look {
 
 // A screen color's channel as light. Screen colors are coded for the eye (sRGB) and the LEDs are linear, so a
 // channel sent as it is lights a third of full where the screen shows almost none: track 1's EF6152 drove green
-// and blue at 48 and 41 of 127, and its pads looked pink-white on the unit (Found OS, Patrick, 2026-11-25).
+// and blue at 48 and 41 of 127, and its pads looked pink-white on the unit (Found OS, Worn PK, 2026-11-25).
 inline float as_light(uint32_t byte) {
     const float u = float(byte & 255) / 255.0f;
     return u <= 0.04045f ? u / 12.92f : std::pow((u + 0.055f) / 1.055f, 2.4f);
@@ -75,7 +75,7 @@ inline Look blend(const Look& a, const Look& b, float t) {
 }
 // A sound on the pad: `amount` 0..1 (its envelope) of the way to its colour at full, a little whiter. Found OS: a
 // track, loop or submix color flares to itself at full with no white in it, so a hit never reads as white
-// (Patrick, 2026-11-25); white, red and orange keep the whiter peak.
+// (Worn PK, 2026-11-25); white, red and orange keep the whiter peak.
 inline Look flare(const Look& base, float amount) {
     if (amount <= 0.002f || base.hue == Hue::None) return base;
     Look peak = of(base.colour, base.hue, full);

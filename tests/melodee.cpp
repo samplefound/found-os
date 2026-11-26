@@ -7969,7 +7969,7 @@ void pad_lights() {
     auto is = [&](unsigned pad, Hue hue, unsigned r) { return looks[pad].hue == hue && rung(looks[pad].level) == r; };
 
     // A kit: the last pad Full, a sample Dim, empty dark, muted Faint red on every play page. Held, Found OS: a pad
-    // with a sound in its own color at full (Patrick, 2026-11-25: "yes, track color"), an empty one in the track's.
+    // with a sound in its own color at full (Worn PK, 2026-11-25: "yes, track color"), an empty one in the track's.
     light(plays);
     CHECK(is(1, Hue::Track, 4) && is(0, Hue::Track, 2) && is(12, Hue::None, 0) && is(8, Hue::Red, 1));
     const uint32_t pad0 = looks[0].colour;

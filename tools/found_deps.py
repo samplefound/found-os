@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Fetch the pinned dependencies without the stem separator's (Patrick doesn't want stems, question 46)."""
+"""Fetch the pinned dependencies without the stem separator's (Worn PK doesn't want stems, question 46)."""
 from pathlib import Path
 import importlib.util
 import subprocess

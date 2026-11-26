@@ -98,8 +98,8 @@ struct Settings {
     // phase 8 one row, "Knob pickup" (key pickup): off reads as Instant for all three.
     Takeover knob_takeover = Takeover::Scaled, knob_fx_takeover = Takeover::Scaled, fader_takeover = Takeover::Pickup;
     uint8_t screen = 100;     // brightness, 20..100 %
-    uint8_t palette = 2;      // the screen's colors: ui/palettes.h (0 NEON, 1 PHOS HI, 2 CANDY: Patrick's three; CANDY first, his pick, 2026-11-25)
-    uint8_t font = 4;         // the screen's typeface: ui/font_data.h (4 IBM Plex, Patrick's pick on the unit, 2026-11-25)
+    uint8_t palette = 2;      // the screen's colors: ui/palettes.h (0 NEON, 1 PHOS HI, 2 CANDY: Worn PK's three; CANDY first, his pick, 2026-11-25)
+    uint8_t font = 4;         // the screen's typeface: ui/font_data.h (4 IBM Plex, Worn PK's pick on the unit, 2026-11-25)
     bool place_bottom = false; // the place bar (shell/place_bar.h): under the knob cards, else between the soft keys and the header
     // The audio device (App::audio_format()): its rate, and the 128-frame periods queued ahead of the jacks. More
     // periods ride out a slow block (no crackle) and are heard later; a higher rate costs more CPU a second.

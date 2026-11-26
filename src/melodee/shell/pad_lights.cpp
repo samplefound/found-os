@@ -142,7 +142,7 @@ Heard heard_now(const PadScene& s) {
         }
     return out;
 }
-// A held pad in Found OS: its own color at full, not white (Patrick, 2026-11-25, on the unit: "yes, track color");
+// A held pad in Found OS: its own color at full, not white (Worn PK, 2026-11-25, on the unit: "yes, track color");
 // a pad with no color of its own (an empty pad, a note out of the key) takes the selected track's.
 Look in_hand(const PadScene& s, const Look& base) {
     return screen_color(base.hue) ? of(base.colour, base.hue, full) : track(selected_index(s), full);

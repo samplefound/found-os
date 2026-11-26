@@ -12,7 +12,7 @@ namespace melodee::ui {
 // Track colours 1-16 with the three knob shades: knob 1 is the track's own
 // colour, knobs 2 and 3 turn 28 degrees each way round the hue
 // (.local/melodee-design/gen/lib16.py). The first five are Found OS's: drums, chords, sample, bass, melody, the same
-// on the screen and the pads (Patrick, 2026-11-25). Two later ones moved so that no two names are the same.
+// on the screen and the pads (Worn PK, 2026-11-25). Two later ones moved so that no two names are the same.
 constexpr std::array<std::array<uint32_t, 3>, 16> track_shades {{
     {0xEF6152, 0xE95D90, 0xDE7602}, {0x4AC3CE, 0x59C6AC, 0x61BBE7}, {0xF7925A, 0xFD8889, 0xE2A233},
     {0xC692DE, 0xA49EF2, 0xDE8ABE}, {0x9CD37B, 0xCBC659, 0x65DAA7}, {0xFF6FA8, 0xFF6FEB, 0xFF796F},
