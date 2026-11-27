@@ -46,6 +46,8 @@ class InputRoute;
 struct CardLink;
 class UpdateLink;
 struct LoadedSample;
+class RenderPads; // Found OS: the Render layout (shell/render_pads.h)
+namespace render { struct Settings; struct Grid; }
 
 class Context {
 public:
@@ -71,7 +73,8 @@ public:
     std::unique_ptr<Edit> take_edit;
     // Notes the take wrote that are still held: their length is what was played.
     struct Held { int32_t key = -1; uint8_t track = 0, pattern = 0; uint32_t tick = 0, since = 0; };
-    std::array<Held, 16> held_notes {};
+    // Found OS: room for Render's chords, up to six notes on each of sixteen pads (it held 16).
+    std::array<Held, 128> held_notes {};
     int take_track = -1, take_pattern = -1;
     bool in_take(unsigned t, unsigned p) const { return take_edit && take_track == int(t) && take_pattern == int(p); } // Seq Record on this pattern
     // Free length (shell/free_length.h): the take growing its pattern a bar at a time (track -1: none); whether the
@@ -813,6 +816,37 @@ public:
         return keys;
     }();
     std::array<uint8_t, 16> pad_track {};
+    // Found OS: the Render layout (shell/render_pads.h, shell/render_jobs.cpp). Its notes are never in pad_keys: a pad
+    // is Render's player's from its press to its release (a bit each in render_held, on the track in pad_track), and a
+    // strum's later notes go out from render_pump(). The state is this thread's, made on first use.
+    std::shared_ptr<RenderPads> render_state;
+    uint16_t render_held = 0;   // pads whose press went to Render's player
+    uint16_t render_writes = 0; // tracks whose last Render press could be recorded (a Record take's source track's cannot)
+    RenderPads& render_pads_now(); // render_state, made now if it is not yet
+    uint64_t render_pump(uint64_t now_ns); // MIDI out's pass: the notes due go out; when the next is due, UINT64_MAX none
+    void render_off(int track);            // every Render note of `track` (-1: every track) stops now, waiting ones too
+    void render_warm();                    // the selected track's chords made now if they wait to be (before its next press)
+    // For the Render page: a track's settings as Render has them (the project's key and scale in), its sixteen chords,
+    // and its controls by Render's rules; each change makes the chords again. The controls call these through apply()
+    // (Binding::Kind::Render*), which keeps each change for undo; called alone they keep none.
+    render::Settings render_settings(unsigned track) const;
+    const render::Grid& render_grid(unsigned track);
+    void render_set_genre(unsigned track, int genre);   // Size and Bass follow until each is set by hand
+    void render_set_size(unsigned track, int size);
+    void render_set_bass(unsigned track, int bass);
+    void render_set_deviation(unsigned track, int dev);
+    void render_set_humanize(unsigned track, int hum);
+    void render_set_strum(unsigned track, int strum);
+    void render_set_direction(unsigned track, int dir);
+    void render_set_voicing(unsigned track, unsigned pad, int steps);
+    void render_deal(unsigned track, int way);                   // all four rows, each `way` takes on (round by its takes)
+    void render_deal_row(unsigned track, unsigned pad, int way); // the row pad `pad` is on
+    void render_deal_rows(unsigned track, unsigned rows, int way); // `rows`: a bit a row, the top row bit 0
+    // The wheel on Keys in Render (pages/keys_page.cpp): Minus held Deviation, Plus held Humanize; a pad held deals the
+    // rows of the pads held; else all four rows deal. Through apply(), each a step of undo.
+    void render_wheel(int delta);
+    // The pads held on Render's player of the selected track, a bit each (pad 1 bit 0).
+    uint16_t render_held_here() const;
     void key(int key, int velocity, bool down, int cutoff = -1); // cutoff: a 16 Levels Filter pad's, to the arp
     // Ends whatever `pad` still sounds, on the track it played. Every pad release comes here, whichever
     // page or layer took it (the shell), so a page change while a pad is down never leaves a note on.
@@ -824,7 +858,9 @@ public:
     void midi_release_all();                                // the input went away: every note it holds ends
     std::array<std::bitset<128>, track_count> midi_held {};  // keys MIDI in holds, by track
     // Whether a note is held on track `t`: a key MIDI in holds there, or a pad (they play the selected track).
-    bool holds_notes(unsigned t) const { return midi_held[t % track_count].any() || (t % track_count == ui.track % track_count && held_pads()); }
+    bool holds_notes(unsigned t) const {
+        return midi_held[t % track_count].any() || (t % track_count == ui.track % track_count && held_pads()) || render_holds(t);
+    }
     uint16_t fader_bent = 0; // tracks whose pitch bend the fader moved: shell/fader.cpp brings each back to the middle
     std::array<std::array<int32_t, 128>, track_count> midi_played {}; // what each of them plays
     bool midi_every_key(const Track& tr) const;              // 16 Levels on a kit pad: the whole keyboard is that pad
@@ -850,10 +886,23 @@ private:
     void double_notes();
     void scale_notes(bool slower);
     unsigned held_pads() const { unsigned n = 0; for (auto& pad : pad_keys) n += pad[0] >= 0; return n; }
+    bool render_holds(unsigned t) const { // a pad down on Render's player of track `t`
+        for (unsigned p = 0; p < 16; ++p) if ((render_held >> p & 1) && pad_track[p] % track_count == t % track_count) return true;
+        return false;
+    }
     std::array<uint32_t, 4> taps {};
     unsigned tap_count = 0;
     void record(int key, int velocity, int cutoff = -1); // cutoff: 16 Levels Filter's, kept with the note (roadmap P3)
     void record_release(int key);
+    // Found OS: Render's notes (shell/render_jobs.cpp).
+    uint64_t render_now() const;          // the control's stamp, or now: the player's clock (CLOCK_MONOTONIC ns)
+    void render_press(unsigned pad, uint8_t velocity);
+    void render_release(unsigned pad);
+    void render_out();                    // the notes Render's player made, sent and recorded as any pad's
+    // While render_out() sends a chord: the patterns its notes are recorded into get one copy for the audio thread
+    // when it is done, not one a note (sync_pattern()).
+    bool sync_held = false;
+    int sync_waiting = -1;                // track << 8 | pattern
 };
 
 } // namespace melodee

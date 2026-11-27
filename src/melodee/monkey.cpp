@@ -161,9 +161,15 @@ private:
                 fail("pad " + std::to_string(p + 1) + " up, its note " + std::to_string(c.pad_keys[p][0]) + " still on");
                 c.pad_keys[p].fill(-1); // once
             }
+        for (unsigned p = 0; p < 16; ++p) // Found OS: a Render pad's chord is its player's, let go with the pad
+            if (!pad_held[p] && (c.render_held >> p & 1)) {
+                fail("pad " + std::to_string(p + 1) + " up, its Render chord still held");
+                c.render_held = uint16_t(c.render_held & ~(1u << p)); // once
+            }
         const std::pair<bool, B> layers[] {{ui.shift, B::Shift}, {ui.erase, B::Erase}, {ui.pad_bank, B::PadBank}, {ui.seq_held, B::Seq},
                                            {ui.mute, B::Mute}, {ui.sample_held, B::Sample}, {ui.loop_held, B::Loop}, {ui.repeat_held, B::NoteRepeat},
-                                           {ui.levels_held, B::SixteenLevels}};
+                                           {ui.levels_held, B::SixteenLevels},
+                                           {ui.render_nudge < 0, B::Minus}, {ui.render_nudge > 0, B::Plus}}; // Found OS: Keys in Render
         for (const auto& [on, b] : layers)
             if (on && !held[size_t(b)]) fail(std::string(surface_buttons[size_t(b)].name) + " still held after it was let go");
     }

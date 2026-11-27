@@ -64,7 +64,10 @@ void BootAnimation::compose(uint32_t at) {
     if (composed == int64_t(at)) return;
     composed = at;
     float wipe = smooth(float(int(at) - int(black_ms)) / float(wipe_ms));
-    float edge = float(logo_left - feather) + wipe * float(logo_right - logo_left + feather);
+    // Found OS: the edge travels a feather past the logo's last column, so every column ends at full strength.
+    // Stopping at logo_right left the last 48 columns faded, down to 2 % at the edge: the S of "Found OS" looked
+    // cut off and blurry on the unit (Worn PK, 2026-11-26). Melodee's own logo had empty columns there.
+    float edge = float(logo_left - feather) + wipe * float(logo_right - logo_left + 2 * feather);
     float shown = smooth(float(int(at) - int(black_ms + wipe_ms + logo_hold_ms)) / float(backdrop_ms));
     float column[320];
     for (int x = 0; x < 320; ++x) column[x] = std::clamp((edge - float(x)) / float(feather), 0.0f, 1.0f);

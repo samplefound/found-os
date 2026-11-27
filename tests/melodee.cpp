@@ -118,6 +118,7 @@
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/note_preview.h"
 #include "melodee/shell/pad_job.h"
+#include "melodee/shell/render_pads.h"
 #include "melodee/shell/project_kits.h"
 #include "melodee/shell/pad_gap.h"
 #include "melodee/shell/mix_hub.h"
@@ -8806,6 +8807,289 @@ void drum_layout() {
     CHECK(is(2, Hue::Track, 4) && is(0, Hue::Track, 2) && is(1, Hue::None, 0));
 }
 
+// Found OS, the Render layout (shell/render_pads.h): on a keygroup or synth track each pad plays one of Render's
+// chords in the project's key, by Render's player (Strum, Direction, Humanize, a release mid-strum), the track's
+// settings kept in RNDR. What a press does through the shell (recorded notes and their lengths) is checked in the
+// program itself (--melodee-render-check, tests/test_found.py).
+void render_layout() {
+    // Listed after Prog, named, and offered on LAYOUT (Keys K3) on a keygroup or synth track alone.
+    CHECK(unsigned(PadLayout::Render) == 6 && unsigned(PadLayout::Count) == 7 && std::string(layout_name(PadLayout::Render)) == "Render");
+    auto project = std::make_unique<Project>();
+    project->root = 9; project->scale = 1; // A natural minor: Render's own start
+    load_sound(project->tracks[0], EngineKind::Keygroup, 0);
+    synth(project->tracks[1], 0);
+    load_sound(project->tracks[2], EngineKind::Midi, 0);
+    load_sound(project->tracks[3], EngineKind::Sampler, 0);
+    UiState ui; ui.page = PageId::Keys;
+    Pattern pattern;
+    for (unsigned t = 0; t < 4; ++t) {
+        ui.track = uint8_t(t);
+        auto cards = page_bindings(*project, ui, pattern);
+        CHECK(cards[2].kind == Binding::Kind::Layout && cards[2].max == int(t < 2 ? PadLayout::Render : PadLayout::Prog));
+    }
+    for (unsigned t = 0; t < 4; ++t) project->tracks[t].layout = PadLayout::Render;
+    CHECK(render_pads(project->tracks[0]) && render_pads(project->tracks[1]) && !render_pads(project->tracks[2]) && !render_pads(project->tracks[3]));
+    project->tracks[0].levels = true; CHECK(!render_pads(project->tracks[0])); project->tracks[0].levels = false; // 16 Levels over it
+    { // The pads light in the track's color, a chord each: Dim, the last pad played Mid (pad 13 before any), the held
+      // one Full; red while it writes. On Erase or a key copy, dark: a Render pad is no one key.
+        using namespace pad_light;
+        auto bank = std::make_unique<PatternBank>();
+        auto host = std::make_unique<EngineHost>();
+        TrackTaps taps;
+        UiState lit; lit.track = 0; lit.page = PageId::Keys; lit.held_pads = 1u << 5;
+        std::array<Look, 16> looks;
+        PadFacts keys; keys.key_pads = true;
+        PadScene scene {lit, *project, *bank, *host, taps, keys, 1000, nullptr, 0};
+        pad_looks(scene, looks);
+        auto is = [&](unsigned pad, Hue hue, unsigned r) { return looks[pad].hue == hue && rung(looks[pad].level) == r; };
+        CHECK(is(0, Hue::Track, 2) && is(15, Hue::Track, 2) && is(12, Hue::Track, 3) && is(5, Hue::Track, 4));
+        lit.chord_pad = 2;
+        pad_looks(scene, looks);
+        CHECK(is(2, Hue::Track, 3) && is(12, Hue::Track, 2));
+        lit.erase = true;
+        pad_looks(scene, looks);
+        CHECK(!looks[0].lit() && !looks[5].lit());
+        lit.erase = false; lit.copying = UiState::Copying::Keys;
+        pad_looks(scene, looks);
+        CHECK(!looks[0].lit() && !looks[5].lit());
+    }
+    { // Keys' cards in Render (pages/keys_page.cpp): K1 the last pad's voicing, K2 Strum, K3 Direction; Shift: Genre,
+      // Size, Bass; Minus held: Deviation alone, Plus held: Humanize alone (the wheel's, Worn PK 2026-11-27). Sample
+      // held: the project's key and scale and LAYOUT, as on any Keys page, so K3 leaves Render; no Shift row.
+        using K = Binding::Kind;
+        UiState on; on.page = PageId::Keys; on.track = 0;
+        auto& r = project->tracks[0].render;
+        r.voice[12] = -4; r.strum = 3; r.dir = 2;
+        auto cards = page_bindings(*project, on, pattern);
+        CHECK(cards[0].kind == K::RenderVoicing && cards[0].id == 12 && cards[0].min == -render::voice_range && cards[0].max == render::voice_range && cards[0].value == -4);
+        CHECK(cards[1].kind == K::RenderStrum && cards[1].min == 0 && cards[1].max == 4 && cards[1].value == 3);
+        CHECK(cards[2].kind == K::RenderDirection && cards[2].min == 0 && cards[2].max == 4 && cards[2].value == 2);
+        on.chord_pad = 6;
+        CHECK(page_bindings(*project, on, pattern)[0].id == 6 && page_bindings(*project, on, pattern)[0].value == 0);
+        auto second = shift_bindings(*project, on, pattern);
+        CHECK(second[0].kind == K::RenderGenre && second[0].max == 6 && second[0].value == 3);
+        CHECK(second[1].kind == K::RenderSize && second[1].max == 2 && second[1].value == r.size);
+        CHECK(second[2].kind == K::RenderBass && second[2].max == 2 && second[2].value == r.bass);
+        on.shift = true;
+        cards = page_bindings(*project, on, pattern);
+        CHECK(cards[0].kind == K::RenderGenre && cards[1].kind == K::RenderSize && cards[2].kind == K::RenderBass);
+        on.shift = false;
+        on.render_nudge = -1;
+        cards = page_bindings(*project, on, pattern);
+        CHECK(cards[0].kind == K::RenderDeviation && cards[0].max == 2 && cards[0].value == r.dev && !cards[1].bound() && !cards[2].bound());
+        on.render_nudge = 1;
+        cards = page_bindings(*project, on, pattern);
+        CHECK(cards[0].kind == K::RenderHumanize && cards[0].max == 4 && cards[0].value == r.hum && !cards[1].bound() && !cards[2].bound());
+        on.render_nudge = 0;
+        for (PageId under : {PageId::Keys, PageId::Stage}) {
+            UiState held = on; held.page = under; held.sample_held = true;
+            for (bool shift : {false, true}) {
+                cards = page_bindings(*project, held, pattern, shift);
+                CHECK(cards[0].kind == K::Root && cards[1].kind == K::Scale && cards[2].kind == K::Layout && cards[2].max == int(PadLayout::Render)
+                      && cards[2].value == int(PadLayout::Render));
+            }
+        }
+        // Every Render card is a step of undo, the track's own (its name on undo), and no print holds it.
+        for (K kind : {K::RenderVoicing, K::RenderStrum, K::RenderDirection, K::RenderGenre, K::RenderSize, K::RenderBass, K::RenderDeviation,
+                       K::RenderHumanize, K::RenderDeal}) {
+            Binding b; b.kind = kind; b.max = 4;
+            auto scope = binding_scope(*project, on, b);
+            CHECK(scope.kind == UndoScope::Kind::Render && scope.track == 0 && scope_name(*project, on, scope) == "T1 Render");
+            std::array<TrackFreeze, track_count> frozen {};
+            frozen[0].state = FreezeState::Frozen;
+            CHECK(!print_covers(frozen, freeze_scope(*project, on, b)));
+        }
+        CHECK(render_deal_card(0xf).kind == K::RenderDeal && render_deal_card(0xf).id == 0xf && render_deal_card(1 | 8).id == 9);
+        CHECK(render_last_pad(-1) == 12 && render_last_pad(4) == 4);
+        r = RenderSettings {};
+    }
+
+    // Render's own starting values, kept as numbers in the core (model/project.h).
+    const RenderSettings plain;
+    const render::Settings theirs;
+    CHECK(plain.genre == theirs.genre && plain.size == theirs.size && plain.dev == theirs.dev && plain.bass == theirs.bass);
+    CHECK(plain.hum == theirs.hum && plain.strum == theirs.strum && plain.dir == theirs.dir && !plain.size_touched && !plain.bass_touched);
+    CHECK(ENG_GENRE[plain.genre].size - 3 == plain.size && ENG_GENRE[plain.genre].bass == plain.bass); // Lo-fi's own Size and Bass
+    for (unsigned r = 0; r < 4; ++r) CHECK(plain.rows[r] == 0);
+    for (unsigned p = 0; p < 16; ++p) CHECK(plain.voice[p] == 0);
+
+    // The scales: scales()'s first nine are Render's nine, note for note, in Render's order; any other is Major with a
+    // major third (and no minor one), else Natural minor.
+    for (unsigned s = 0; s < ENG_SCALES_N; ++s) {
+        unsigned mask = 0;
+        for (unsigned k = 0; k < 7; ++k) mask |= 1u << ENG_SCALE[s][k];
+        CHECK(scales()[s].mask == mask && render_scale(s) == s);
+    }
+    auto scale_of = [](const char* name) { for (unsigned s = 0; s < scales().size(); ++s) if (std::string(scales()[s].name) == name) return s; CHECK(false); return 0u; };
+    CHECK(render_scale(scale_of("Major pent")) == 0 && render_scale(scale_of("Whole tone")) == 0 && render_scale(scale_of("Lydian dom")) == 0);
+    CHECK(render_scale(scale_of("Minor pent")) == 1 && render_scale(scale_of("Blues")) == 1 && render_scale(scale_of("Hirajoshi")) == 1);
+    CHECK(render_scale(scale_of("Chromatic")) == 1 && render_scale(scale_of("Half-whole")) == 1 && render_scale(scale_of("Iwato")) == 1);
+    for (unsigned s = 0; s < scales().size(); ++s) CHECK(render_scale(s) < ENG_SCALES_N);
+    auto settings = render_settings_of(*project, project->tracks[0]);
+    CHECK(settings.key == 9 && settings.scale == 1 && settings.octave == 1 && settings.voicelead == 0 && settings.genre == 3);
+
+    // Strum Off: a press sends the pad's chord at once, lowest first (Up), at its velocity (Humanize Mechanical).
+    RenderPads rp;
+    const uint64_t ms = 1000000, at = 5000 * ms;
+    render::Grid grid = rp.grid(*project, 0);
+    CHECK(rp.fills(0) == 1 && rp.builds(0) == 1 && rp.fresh(*project, 0));
+    rp.press(*project, 0, 5, 100, at);
+    const auto& chord = grid.pad[5];
+    CHECK(chord.n >= 3 && rp.out.size() == chord.n);
+    for (unsigned k = 0; k < chord.n; ++k) CHECK(rp.out[k].on && rp.out[k].key == chord.notes[k] && rp.out[k].velocity == 100 && rp.out[k].at == at && rp.out[k].track == 0);
+    CHECK(rp.busy(0) && rp.next_due() == RenderPads::none && rp.fills(0) == 1); // nothing waits; the takes were not made again
+    rp.out.clear();
+    rp.release(0, 5, at + 300 * ms);
+    CHECK(rp.out.size() == chord.n && !rp.busy(0));
+    for (const auto& n : rp.out) CHECK(!n.on && n.at == at + 300 * ms);
+    rp.out.clear();
+
+    // Strum Medium: the first note now, the rest one by one over the sweep (about 60 ms, less the harder the hit), in
+    // Direction's order: Up lowest first, Down highest first.
+    auto strum = [&](unsigned pad, uint64_t from, uint64_t release_after, std::vector<RenderPads::Note>& heard) {
+        rp.out.clear();
+        rp.press(*project, 0, pad, 100, from);
+        for (uint64_t now = from; now <= from + 1000 * ms; now += ms / 2) { // MIDI out's passes, every half millisecond
+            rp.due(now + 1);
+            if (release_after && now == from + release_after) rp.release(0, pad, now);
+        }
+        heard = rp.out;
+        rp.out.clear();
+    };
+    rp.set_strum(*project, 0, 2);
+    CHECK(project->tracks[0].render.strum == 2 && rp.fills(0) == 1 && rp.builds(0) == 2); // the chords again, the takes kept
+    rp.press(*project, 0, 0, 100, at);
+    CHECK(rp.out.size() == 1 && rp.out[0].on && rp.out[0].key == rp.grid(*project, 0).pad[0].notes[0] && rp.out[0].at == at);
+    CHECK(rp.next_due() > at && rp.next_due() < at + 60 * ms);
+    rp.release(0, 0, at); rp.all_off(0, at); rp.out.clear();
+    std::vector<RenderPads::Note> heard;
+    for (int dir = 0; dir < 2; ++dir) {
+        rp.set_direction(*project, 0, dir);
+        const auto& pad = rp.grid(*project, 0).pad[1];
+        strum(1, at, 0, heard);
+        std::vector<RenderPads::Note> ons;
+        for (const auto& n : heard) if (n.on) ons.push_back(n);
+        CHECK(ons.size() == pad.n);
+        for (unsigned k = 0; k < pad.n; ++k) CHECK(ons[k].key == pad.notes[dir == 0 ? k : pad.n - 1 - k]);
+        for (unsigned k = 1; k < pad.n; ++k) CHECK(ons[k].at > ons[k - 1].at);
+        const uint64_t sweep = ons[pad.n - 1].at - ons[0].at; // 60 ms x (1.3 - 0.6 x 100 / 127) x (1 +- 0.15)
+        CHECK(ons[0].at == at && sweep > 40 * ms && sweep < 58 * ms);
+        rp.release(0, 1, at + 2000 * ms); rp.out.clear();
+    }
+    rp.set_direction(*project, 0, 0);
+
+    // A release mid-strum: the notes sounding stop then; the ones still waiting keep their turn and are held as long as
+    // the pad was (Roll: a sweep of about a quarter second, let go 100 ms in).
+    rp.set_strum(*project, 0, 4);
+    strum(2, at, 100 * ms, heard);
+    unsigned early = 0, late = 0;
+    for (const auto& n : heard) {
+        if (!n.on) continue;
+        const RenderPads::Note* off = nullptr;
+        for (const auto& m : heard) if (!m.on && m.key == n.key && m.at >= n.at) { off = &m; break; }
+        CHECK(off);
+        if (n.at <= at + 100 * ms) { ++early; CHECK(off->at == at + 100 * ms); }
+        else { ++late; CHECK(off->at == n.at + 100 * ms); }
+    }
+    CHECK(early >= 1 && late >= 1 && early + late == rp.grid(*project, 0).pad[2].n && !rp.busy(0));
+    // Let go before the shortest hold: the waiting notes still sound for it (40 ms).
+    strum(2, at, 10 * ms, heard);
+    for (const auto& n : heard)
+        if (n.on && n.at > at + 10 * ms)
+            for (const auto& m : heard) if (!m.on && m.key == n.key && m.at >= n.at) { CHECK(m.at == n.at + 40 * ms); break; }
+    // Every note stops at once: a sounding one now, the waiting ones never start.
+    rp.press(*project, 0, 3, 100, at);
+    CHECK(rp.next_due() != RenderPads::none);
+    rp.out.clear();
+    rp.all_off(0, at + ms);
+    CHECK(rp.out.size() == 1 && !rp.out[0].on && rp.out[0].at == at + ms && !rp.busy(0) && rp.next_due() == RenderPads::none);
+    rp.out.clear();
+    rp.set_strum(*project, 0, 0);
+
+    // A change of the project's scale or key makes the chords again, takes and all, before the press that needs them;
+    // Humanize, Strum, Direction and a voicing only make the chords again.
+    const unsigned fills = rp.fills(0);
+    const render::Grid minor = rp.grid(*project, 0);
+    project->scale = 0; // A major
+    CHECK(!rp.fresh(*project, 0));
+    rp.press(*project, 0, 4, 90, at);
+    {
+        render::Takes takes;
+        const render::Grid major = render::build(render_settings_of(*project, project->tracks[0]), takes);
+        CHECK(rp.out.size() == major.pad[4].n);
+        for (unsigned k = 0; k < major.pad[4].n; ++k) CHECK(rp.out[k].key == major.pad[4].notes[k]);
+        bool differs = false;
+        for (unsigned p = 0; p < 16; ++p) differs |= std::memcmp(major.pad[p].notes, minor.pad[p].notes, sizeof major.pad[p].notes) != 0;
+        CHECK(differs);
+    }
+    rp.release(0, 4, at); rp.out.clear();
+    CHECK(rp.fills(0) == fills + 1 && rp.fresh(*project, 0));
+    project->root = 2; rp.grid(*project, 0); CHECK(rp.fills(0) == fills + 2); // D major
+    const unsigned builds = rp.builds(0);
+    rp.set_humanize(*project, 0, 3); rp.set_voicing(*project, 0, 2, 60); rp.set_strum(*project, 0, 1); rp.set_direction(*project, 0, 4);
+    CHECK(rp.fills(0) == fills + 2 && rp.builds(0) == builds + 4);
+    CHECK(project->tracks[0].render.voice[2] == render::voice_range && rp.grid(*project, 0).pad[2].steps > 0); // as far as Render goes
+    CHECK(rp.grid(*project, 0).hum == 3 && rp.grid(*project, 0).strum == 1 && rp.grid(*project, 0).dir == 4);
+
+    // Genre sets Size and Bass to its own until either is set by hand (Render's picker).
+    rp.set_genre(*project, 0, 0); // Ambient: 9ths, no bass
+    auto& rs = project->tracks[0].render;
+    CHECK(rs.genre == 0 && rs.size == ENG_GENRE[0].size - 3 && rs.bass == ENG_GENRE[0].bass && rp.fills(0) == fills + 3);
+    rp.set_size(*project, 0, 0);
+    CHECK(rs.size == 0 && rs.size_touched && !rs.bass_touched);
+    rp.set_genre(*project, 0, 5); // Pop / Rock: its bass, the size kept
+    CHECK(rs.genre == 5 && rs.size == 0 && rs.bass == ENG_GENRE[5].bass);
+    rp.set_bass(*project, 0, 2); rp.set_genre(*project, 0, 1);
+    CHECK(rs.bass == 2 && rs.size == 0 && rs.bass_touched);
+    rp.set_deviation(*project, 0, 0); rp.set_genre(*project, 0, 9); // Tight; a genre past the last: Trap
+    CHECK(rs.dev == 0 && rs.genre == 6);
+
+    // Dealing: each row its next take, round by the takes it has; one row alone by a pad on it.
+    rp.deal(*project, 0, -1);
+    for (unsigned r = 0; r < 4; ++r) CHECK(rs.rows[r] == rp.takes(*project, 0, r) - 1 && rp.takes(*project, 0, r) <= unsigned(render::row_takes));
+    rp.deal(*project, 0, 1);
+    for (unsigned r = 0; r < 4; ++r) CHECK(rs.rows[r] == 0);
+    const render::Grid dealt = rp.grid(*project, 0);
+    rp.deal_row(*project, 0, 13, 1); // pad 14: the top row
+    CHECK(rs.rows[0] == 1 % rp.takes(*project, 0, 0) && rs.rows[1] == 0 && rs.rows[2] == 0 && rs.rows[3] == 0);
+    rp.deal_row(*project, 0, 0, 2);  // pad 1: the bottom row
+    CHECK(rs.rows[3] == 2 % rp.takes(*project, 0, 3) && rs.rows[1] == 0);
+    if (rp.takes(*project, 0, 3) > 2) { // another take is another row of chords
+        bool other = false;
+        const render::Grid& now = rp.grid(*project, 0);
+        for (unsigned p = 0; p < 4; ++p) other |= std::memcmp(now.pad[p].notes, dealt.pad[p].notes, sizeof now.pad[p].notes) || std::strcmp(now.pad[p].name, dealt.pad[p].name);
+        CHECK(other);
+    }
+
+    // The project keeps a track's Render settings (RNDR), and writes none for a track that has Render's own.
+    auto bank = std::make_unique<PatternBank>();
+    auto count_rndr = [](const std::vector<uint8_t>& bytes) {
+        unsigned n = 0;
+        for (size_t k = 0; k + 4 <= bytes.size(); ++k) n += std::memcmp(bytes.data() + k, "RNDR", 4) == 0;
+        return n;
+    };
+    {
+        auto fresh = std::make_unique<Project>();
+        load_sound(fresh->tracks[0], EngineKind::Keygroup, 0);
+        fresh->tracks[0].layout = PadLayout::Render;
+        CHECK(count_rndr(save_project(*fresh, *bank)) == 0);
+    }
+    rs.voice[15] = -7; rs.hum = 2; rs.dir = 3;
+    const RenderSettings kept = rs;
+    auto bytes = save_project(*project, *bank);
+    CHECK(count_rndr(bytes) == 1);
+    auto back = std::make_unique<Project>();
+    CHECK(load_project(bytes, *back, *bank).empty());
+    CHECK(back->tracks[0].render == kept && back->tracks[0].layout == PadLayout::Render && back->tracks[1].render == RenderSettings {});
+    CHECK(back->tracks[0].render.voice[15] == -7 && back->tracks[0].render.size_touched && back->tracks[0].render.bass_touched);
+    size_t at_rndr = 0;
+    while (std::memcmp(bytes.data() + at_rndr, "RNDR", 4)) ++at_rndr;
+    bytes[at_rndr + 9] = 0; // the section's version: a file that says 0 is not read
+    back = std::make_unique<Project>();
+    CHECK(load_project(bytes, *back, *bank).empty() && back->tracks[0].render == RenderSettings {});
+    std::puts("render layout ok");
+}
+
 // The Looper's way in and its loop sheet (docs/LOOPER.md): Loop and 16 Levels pressed together, in either order,
 // open it with neither's own job (shell/looper_chord.h); the sheet behind B3 MORE sets on the pots and acts on the
 // keys, every job of the old list still there (shell/loop_sheet.h).
@@ -12597,6 +12881,7 @@ int main() {
     track_move();
     erase_copy_everywhere();
     drum_layout();
+    render_layout();
     button_remap();
     looper_chord_and_sheet();
     parity_basics();

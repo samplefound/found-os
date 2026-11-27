@@ -9,6 +9,9 @@ SRC, BASE_SRC, CORE_SRC = ROOT / "src", ROOT / "base/src", ROOT / "core/src"
 # The base layers an app may include, and Melodee itself (its own and the core's).
 ALLOWED = {"surface", "dsp", "drivers", "runtime", "melodee"}
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.MULTILINE)
+# Found OS: Render's engine is Render for MPC's own file, kept byte for byte (tests/test_found.py), so its one
+# include stays as Render wrote it, beside it in the same folder. Nothing else is excused.
+VERBATIM = {("src/melodee/render/engine.h", "engine_data.h")}
 
 
 def sources():
@@ -24,6 +27,9 @@ class LayoutTests(unittest.TestCase):
         for path in sources():
             for name in INCLUDE.findall(path.read_text()):
                 with self.subTest(file=str(path.relative_to(ROOT)), include=name):
+                    if (str(path.relative_to(ROOT)), name) in VERBATIM:
+                        self.assertTrue((path.parent / name).is_file())
+                        continue
                     self.assertIn("/", name, "include the folder too, e.g. \"runtime/app.h\"")
                     self.assertIn(name.split("/")[0], ALLOWED)
                     self.assertTrue(any((root / name).is_file() for root in (SRC, BASE_SRC, CORE_SRC)))

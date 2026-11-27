@@ -24,6 +24,7 @@
 #include "melodee/model/progression.h"
 #include "melodee/model/project_file.h"
 #include "melodee/shell/pad_bank.h"
+#include "melodee/shell/render_pads.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/engine/auto_probe.h"
@@ -734,6 +735,23 @@ void looper_scene(Snapshot& s) {
 
 // The loop's sheet (B3 MORE) on loop `l`, no change waiting, with the kit (track 4) in hand: COMMIT lands on B01.
 // A synth track on the Prog layout with a 20-chord progression (plain names for the previews).
+// Found OS, the Render layout on Keys (pages/keys_page.cpp): track 1, a synth plug-in, in Render in A minor at
+// Render's own settings but Strum Tight and pad 5 two steps up, pad 5 the last played; its chords made here as the
+// MIDI thread makes them, into the snapshot as Shell::snapshot() copies them.
+void render_scene(Snapshot& s, int held = -1) {
+    s.ui.page = PageId::Keys; s.ui.track = 0; s.playing = true;
+    s.project.root = 9; s.project.scale = 1;
+    auto& t = s.project.tracks[0];
+    t.layout = PadLayout::Render; t.levels = false;
+    t.render.strum = 1; t.render.voice[4] = 2;
+    RenderPads pads;
+    render_chords_of(pads.grid(s.project, 0), s.render_chords);
+    s.ui.chord_pad = int8_t(held >= 0 ? held : 4);
+    s.render_chords.last = uint8_t(s.ui.chord_pad);
+    s.render_chords.held = held >= 0 ? uint16_t(1u << held) : 0;
+    s.ui.held_pads = s.render_chords.held;
+}
+
 void prog_scene(Snapshot& s) {
     s.ui.page = PageId::Keys; s.playing = true;
     auto& t = s.project.tracks[0];
@@ -1251,6 +1269,13 @@ const Preview previews[] {
          const uint8_t am7[] {45, 48, 52, 55};
          for (unsigned n = 0; n < 4; ++n) s.ui.prog_store_keys[n] = am7[n];
      }},
+    // Found OS, the Render layout's Chords page: pad 5 the last played; pad 10 held; Shift (Genre, Size, Bass); Minus
+    // held (the wheel's Deviation); Plus held (the wheel's Humanize).
+    {"keysrender", [](Shell&, Snapshot& s) { render_scene(s); }},
+    {"keysrenderheld", [](Shell&, Snapshot& s) { render_scene(s, 9); }},
+    {"keysrendershift", [](Shell&, Snapshot& s) { render_scene(s); s.ui.shift = true; }},
+    {"keysrenderminus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = -1; }},
+    {"keysrenderplus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = 1; }},
     {"keysdrums", [](Shell&, Snapshot& s) { // Keys on Drums pads: a drum plug-in's eleven voices (9W9's), Low Tom last, Snare held
          s.ui.page = PageId::Keys; s.playing = true;
          auto& t = s.project.tracks[0];
@@ -3891,6 +3916,7 @@ std::optional<int> run_tool(int argc, char** argv) {
         return error.empty() ? 0 : 1;
     }
     if (argc == 3 && !std::strcmp(argv[1], "--melodee-boot")) return boot_frames(argv[2]);
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-render-check")) return render_check(); // Found OS: the Render layout
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
     // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC

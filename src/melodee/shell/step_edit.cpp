@@ -8,6 +8,7 @@
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/undo_scope.h"
+#include "melodee/shell/render_pads.h"
 #include <string>
 #include <algorithm>
 
@@ -315,6 +316,10 @@ void entry_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (t.engine != EngineKind::Sampler && t.levels) level.velocity = levels_of(c.project, t, pad).velocity;
     else if (t.engine != EngineKind::Sampler && t.layout == PadLayout::Levels) level.velocity = level_velocity(pad);
     bool wrote = false;
+    if (render_pads(t)) { // Found OS: a Render pad's chord, every note of it (its notes are its player's, not pad_keys')
+        const auto& chord = c.render_grid(ui.track).pad[pad % 16];
+        for (unsigned k = 0; k < chord.n; ++k) { entry_write(c, chord.notes[k], level, velocity); wrote = true; }
+    }
     for (auto k : c.pad_keys[pad % 16])
         if (k >= 0 && k <= 127) { entry_write(c, k, level, velocity); wrote = true; }
     if (!wrote) entry_write(c, key, level, velocity);

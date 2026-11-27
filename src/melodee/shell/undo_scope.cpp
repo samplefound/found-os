@@ -92,6 +92,11 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     case Kind::FollowAction: case Kind::FollowOther: case Kind::FollowAfter: case Kind::FollowChance: // roadmap P5: a pattern's follow action
     case Kind::PatternProgram: // a MIDI track's pattern's own program
         return pattern_scope(project, ui);
+    // Found OS: the Render layout's settings, the track's (a deal too). No print holds them: they change what a pad
+    // plays, not a pattern (print_covers()).
+    case Kind::RenderVoicing: case Kind::RenderStrum: case Kind::RenderDirection: case Kind::RenderGenre: case Kind::RenderSize:
+    case Kind::RenderBass: case Kind::RenderDeviation: case Kind::RenderHumanize: case Kind::RenderDeal:
+        return of(S::Render, ui);
     default: return {};
     }
 }
@@ -183,6 +188,7 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Song: return "Song";
     case S::Chop: return "Chop";
     case S::Tempo: return "Tempo";
+    case S::Render: return "T" + std::to_string(s.track + 1) + " Render";
     case S::Pattern: return "T" + std::to_string(s.track + 1) + " P" + std::to_string(s.index + 1);
     default: (void)project; return {};
     }

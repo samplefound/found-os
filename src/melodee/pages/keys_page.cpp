@@ -23,12 +23,22 @@
 // layout turns to Prog and the next pad hit takes the chord (B1 BACK, or
 // letting go of Sample: none). Keys shows while Sample is held, so the wheel
 // and B1-B3 come here through the shell (shell.cpp wheel(), sample_key()).
+//
+// Found OS, Render (K3's last layout on a keygroup or synth track, shell/render_pads.h): the Chords page Worn PK
+// approved in mockup 1 (option B, Names): each pad one of Render's chords as the pads sit, its name, its numeral in
+// its row and a slash bass on the right under it, a stripe in its band's color (the palette's first five track
+// colors: major, minor, sus, dominant, aug as tracks 1 to 5); the last pad played ringed, a held pad filled in its
+// band's color. The header names the key and scale Render plays in and its genre. K1 the last pad's voicing, K2
+// Strum, K3 Direction; Shift: Genre, Size, Bass. The wheel deals all four rows a take on, or with pads held their
+// rows; with Minus held it sets Deviation, with Plus held Humanize (Worn PK, 2026-11-27), and a tap of either is
+// the octave as on every Keys page (shell/shell.cpp).
 #include "melodee/model/progression.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/progression_jobs.h"
+#include "melodee/shell/render_pads.h"
 #include "melodee/ui/widgets.h"
 
 namespace melodee {
@@ -137,8 +147,43 @@ void chord_grid(Paint& p, const Snapshot& s) {
     }
 }
 
+// Render's chords as the pads sit (Snapshot::render_chords, the MIDI thread's): top row pads 13 to 16.
+void draw_render(Paint& p, const Snapshot& s) {
+    const auto& track = s.track();
+    const auto& r = s.render_chords;
+    auto c = colour_of(s);
+    Header h = header_of(s);
+    const unsigned scale = render_scale(s.project.scale); // what Render plays: the project's scale, or the nearest of its nine
+    h.left.push_back(chip(juce::String(note_letter(s.project.root)) + " " + scales()[scale].name, c));
+    h.left.push_back(pill(render::genre_word[std::min<unsigned>(track.render.genre, 6)]));
+    h.right.push_back(tag_of(s, s.ui.track));
+    frame(p, s, keys_of(s), h);
+    // Render's bands (major, minor, dominant, sus, aug) in tracks 1, 2, 4, 3 and 5's colors: Render x FM-1's order.
+    static constexpr unsigned band_track[5] {0, 1, 3, 2, 4};
+    constexpr float gap = 4, top = zone::picture_y + 2, stripe = 3;
+    constexpr float w = (zone::width - 2 * zone::pad - 3 * gap) / 4, ch = (zone::picture_h - 4 - 3 * gap) / 4;
+    for (unsigned pad = 0; pad < 16; ++pad) {
+        unsigned row = 3 - pad / 4, column = pad % 4;
+        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        if (!r.shown) { p.fill(x, y, w, ch, colour::quiet, 3); continue; } // a moment before the chords are made
+        const bool held = r.held >> pad & 1, last = pad == r.last;
+        const juce::Colour band = track_colour(band_track[r.band[pad] % 5]);
+        p.fill(x, y, w, ch, held ? band : colour::surf, 3);
+        if (!held) p.fill(x, y, stripe, ch, band, 1.5f);
+        if (last && !held) p.ring(x, y, w, ch, colour::text, 3, 1.5f);
+        juce::String name = juce::String::fromUTF8(r.name[pad].data()), bass;
+        if (int slash = name.indexOfChar('/'); slash > 0) { bass = name.substring(slash); name = name.substring(0, slash); }
+        const float tx = x + stripe + 5, tw = w - stripe - 9;
+        const auto fg = held ? colour::bg : colour::text, under = held ? colour::bg.withAlpha(0.75f) : colour::mid;
+        p.text(name, tx, y + 1, tw, 18, p.fit(name, plain(fg, type::list, Weight::SemiBold), tw, type::floor));
+        p.text(juce::String::fromUTF8(r.numeral[pad].data()), tx, y + 17, tw, 14, plain(under, type::small, Weight::Medium));
+        if (bass.isNotEmpty()) p.text(bass, tx, y + 17, tw, 14, plain(under, type::small, Weight::Medium), juce::Justification::centredRight);
+    }
+}
+
 void draw(Paint& p, const Snapshot& s) {
     const auto& track = s.track();
+    if (render_pads(track)) { draw_render(p, s); return; } // Found OS
     if (prog_pads(track)) { draw_prog(p, s); return; }
     auto c = colour_of(s);
     Header h = header_of(s);
@@ -257,7 +302,10 @@ void draw_levels_sheet(ui::Paint& p, const Snapshot& s) {
 }
 
 void push(Context& c) { if (c.track().used()) c.open(PageId::Edit); } // the engine's every page (Stage holds the quick ones)
-void wheel(Context& c, int delta) { if (prog_pads(c.track()) && !c.ui.prog_storing) prog_wheel(c, delta); }
+void wheel(Context& c, int delta) {
+    if (render_pads(c.track())) { c.render_wheel(delta); return; } // Found OS: deals; Minus or Plus held, Deviation or Humanize
+    if (prog_pads(c.track()) && !c.ui.prog_storing) prog_wheel(c, delta);
+}
 void soft(Context& c, int key) {
     if (c.ui.prog_storing) { if (key == 0) prog_store_back(c); return; }
     if (key == 1 && prog_can_store(c)) { prog_store_begin(c); return; }

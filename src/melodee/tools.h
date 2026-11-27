@@ -33,10 +33,13 @@
 //   --melodee-monkey [SEED COUNT MOVES]  random presses, holds and releases of every control
 //                                    (src/melodee/monkey.cpp); fails when a layer, a note, a
 //                                    held step or pattern outlives the hand that held it
+//   --melodee-render-check           Found OS: the Render layout through the shell (src/melodee/render_check.cpp):
+//                                    a press, a strum, a release, Seq Record and what stops its notes
 // Returns the exit code, or nothing when argv names neither.
 namespace melodee {
 std::optional<int> run_tool(int argc, char** argv);
 int monkey(unsigned first, unsigned seeds, unsigned moves); // --melodee-monkey: seeds first.., the failures' moves printed
 int dsp_bench(int argc, char** argv); // --melodee-dsp-bench
 int print_spike(int argc, char** argv); // --melodee-print-spike
+int render_check(); // --melodee-render-check (Found OS)
 }

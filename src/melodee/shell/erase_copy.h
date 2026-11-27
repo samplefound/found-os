@@ -98,5 +98,9 @@ void scene_copy_pad(Context& c, unsigned pad);
 bool erase_selected_pad(Context& c);
 // Erase + pad where the pads play a synth's keys: that key's notes, once B3 says so.
 void key_erase_pad(Context& c, unsigned pad);
+// Found OS: on a track whose pads play Render's chords (model/scales.h render_pads()) a pad is no one key, so Erase +
+// pad (Keys, Roll, Step Edit) and a key copy say so and do nothing: true then. (A chord's notes are other chords'
+// notes too: erasing them all would take notes no pad of this one played.)
+bool render_no_key(Context& c);
 
 } // namespace melodee

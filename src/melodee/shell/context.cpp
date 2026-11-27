@@ -55,6 +55,9 @@ namespace melodee {
 using Type = Command::Type;
 
 void Context::send(const Command& command) {
+    // Found OS: whatever stops every note (Stop while stopped, Shift + Stop, a project opened, MIDI panic, leaving)
+    // stops Render's too, a strum's waiting notes with them (shell/render_jobs.cpp), before the engine is told.
+    if (command.type == Type::AllNotesOff && render_state) render_off(command.track < track_count ? int(command.track) : -1);
     ++sent;
     // Anything but playing changes the project (the metronome is Melodee's setting, not the project's).
     switch (command.type) {
@@ -385,6 +388,7 @@ void Context::back() {
 }
 
 void Context::select_track(unsigned t) {
+    if (t % track_count != ui.track % track_count) render_off(ui.track); // Found OS: Render's notes stop as its track is left
     if (ui.page == PageId::Sounds) audition(-1);
     stage_tick(UINT32_MAX); // a sound still waiting to load lands on the track it was turned on
     ui.track = uint8_t(t % track_count);
@@ -412,7 +416,8 @@ void Context::follow_zone(unsigned kit, int semitones, int velocity) {
 
 // One key of a pad press: to Note Repeat when it is on, else to the arp when
 // that is on, else straight to the engine; every press also goes into the ring
-// Capture reads (roadmap P5).
+// Capture reads (roadmap P5). Found OS: a Render pad's notes do not come here; they go straight to the engine,
+// never to Note Repeat or the arp, since Render's player already plays its chord in time (render_out()).
 void Context::key(int k, int velocity, bool down, int cutoff) {
     auto& t = track();
     if (t.repeat) {
@@ -435,6 +440,7 @@ void Context::key(int k, int velocity, bool down, int cutoff) {
 // A latched arp plays on, without the pad's pressure.
 void Context::release_pad(unsigned pad) {
     pad %= 16;
+    if (render_held >> pad & 1) render_release(pad); // Found OS: a Render pad's notes are its player's (shell/render_jobs.cpp)
     auto& keys = pad_keys[pad];
     if (std::none_of(keys.begin(), keys.end(), [](int32_t k) { return k >= 0; })) return;
     uint8_t selected = ui.track;
@@ -454,6 +460,10 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
     if (!down) return;
     pad_track[pad] = ui.track;
     auto& t = track();
+    if (render_pads(t)) { // Found OS: the pad's Render chord, by Render's player (straight: no Note Repeat or arp)
+        render_press(pad, ui.page == PageId::Sounds ? ui.audition_velocity : velocity);
+        return;
+    }
     if (!t.repeat && t.arp && t.arp_latch && !held_pads()) { // a fresh latch: the old keys go
         send({Type::Arp, ui.track, 0, 0, 0}); send({Type::Arp, ui.track, 0, 0, 1});
     }
@@ -700,16 +710,30 @@ void Context::apply(const Binding& b, int value) {
     }
     case Kind::InputMonitor: ui.settings.input.monitor = Monitor(std::clamp(value, 0, int(Monitor::Count) - 1)); input_changed(); break;
     case Kind::InputWet: project.input_wet = value != 0; send({Type::InputWet, 0, 0, 0, int16_t(project.input_wet)}); break;
-    case Kind::Root: project.root = uint8_t(value); break;
+    case Kind::Root: project.root = uint8_t(value); break; // (Found OS: Render's chords follow on MIDI out's next pass, render_pump())
     case Kind::Scale: project.scale = uint8_t(value); break;
-    case Kind::Layout:
+    case Kind::Layout: {
+        const bool was_render = render_pads(t);
         if (PadLayout(value) == PadLayout::Drums) use_drum_pads(t);
         else t.layout = PadLayout(value);
         ui.prog_storing = false;
         if (t.layout == PadLayout::Prog) prog_layout_on(*this);
+        if (was_render && !render_pads(t)) render_off(ui.track); // Found OS: leaving Render, its notes stop
+        render_warm();                                           // and coming to it, its chords are made now
         break;
+    }
     case Kind::ProgKey: t.prog_shift = int8_t(((value - int(t.prog.root)) % 12 + 12 + 6) % 12 - 6); break; // the nearest way: -6..5
     case Kind::ProgVoicing: t.prog_voicing = uint8_t(value % int(ProgVoicing::Count)); break;
+    // Found OS, the Render layout on Keys (shell/render_jobs.cpp): by Render's rules, the chords made again at once.
+    case Kind::RenderVoicing: render_set_voicing(ui.track, unsigned(b.id) % 16, value); break;
+    case Kind::RenderStrum: render_set_strum(ui.track, value); break;
+    case Kind::RenderDirection: render_set_direction(ui.track, value); break;
+    case Kind::RenderGenre: render_set_genre(ui.track, value); break; // Size and Bass follow until each is set by hand
+    case Kind::RenderSize: render_set_size(ui.track, value); break;
+    case Kind::RenderBass: render_set_bass(ui.track, value); break;
+    case Kind::RenderDeviation: render_set_deviation(ui.track, value); break;
+    case Kind::RenderHumanize: render_set_humanize(ui.track, value); break;
+    case Kind::RenderDeal: render_deal_rows(ui.track, unsigned(b.id), value); break; // `value` takes on, round
     case Kind::BuildRoot: levels_chord_card(*this, 0, value); break; // 16 Levels' SET (shell/levels_keys.h)
     case Kind::BuildChord: levels_chord_card(*this, 1, value); break;
     case Kind::BuildInvert: levels_chord_card(*this, 2, value); break;
@@ -1391,6 +1415,19 @@ void Context::free_retired() {
 }
 
 void Context::sync_pattern(unsigned t, unsigned p) {
+    if (sync_held) { // Found OS: a Render chord being recorded: one copy when its notes are in (render_out())
+        const int which = int((t % track_count) << 8 | (p % pattern_count));
+        if (sync_waiting >= 0 && sync_waiting != which) { // another pattern too: the first goes now
+            const int first = sync_waiting;
+            sync_held = false;
+            sync_pattern(unsigned(first) >> 8, unsigned(first) & 0xff);
+            sync_held = true;
+        }
+        sync_waiting = which;
+        dirty = true;
+        ++heavy_serial;
+        return;
+    }
     free_retired();
     Command c {Type::PatternData, uint8_t(t % track_count), uint8_t(p % pattern_count)};
     c.data = new Pattern(played_pattern(patterns.at[t % track_count][p % pattern_count], project.tracks[t % track_count].speed)); // as it plays: its feel, its track's speed (roadmap P1)
@@ -1791,6 +1828,10 @@ void Context::apply_edit(const Edit& e, bool after) {
     if (e.chain >= 0 && chain) restore_chain(unsigned(e.chain), *chain);
     if (const auto& m = after ? e.mix_after : e.mix_before) restore_mix(*m);
     if (const auto& m = after ? e.sound_after : e.sound_before) restore_sound(e.track, *m);
+    if (const auto& m = after ? e.render_after : e.render_before) { // Found OS: a track's Render settings, its chords made now
+        project.tracks[e.track % track_count].render = *m;
+        if (render_state) render_grid(e.track); // (made already when nothing it is made from changed)
+    }
     if (const auto& m = after ? e.name_after : e.name_before) { auto& tr = project.tracks[e.track % track_count]; tr.set_name(m->text); tr.named = m->named; }
     if (const auto& m = after ? e.master_after : e.master_before) restore_master(*m);
     if (const auto& m = after ? e.chop_after : e.chop_before) restore_chop(*m);
@@ -2299,6 +2340,7 @@ void Context::set_arp(unsigned track, bool on) {
     // Notes the pads hold on that track stop; the arp starts with what is pressed next.
     for (unsigned p = 0; p < pad_keys.size(); ++p)
         if (pad_track[p] == n) for (auto& k : pad_keys[p]) if (k >= 0) { note(n, k, 0); k = -1; }
+    render_off(n); // Found OS: Render's too (its notes never go to the arp)
     if (on) {
         send({Type::Arp, n, 0, 1, t.arp_mode}); send({Type::Arp, n, 0, 2, t.arp_rate});
         send({Type::Arp, n, 0, 3, int16_t(t.engine == EngineKind::Sampler ? 1 : t.arp_octaves)}); // a kit repeats its pad
@@ -2314,6 +2356,7 @@ void Context::set_repeat(unsigned track, bool on) {
     // Notes the pads hold on that track stop; Note Repeat starts with what is pressed next.
     for (unsigned p = 0; p < pad_keys.size(); ++p)
         if (pad_track[p] == n) for (auto& k : pad_keys[p]) if (k >= 0) { note(n, k, 0); k = -1; }
+    render_off(n); // Found OS: Render's too (its notes never go to Note Repeat)
     if (on) {
         send({Type::Repeat, n, 0, 2, t.repeat_rate});
         send({Type::Repeat, n, 0, 5, int16_t(ui.settings.repeats_by_pressure())}); // Settings > PADS: Repeat velocity

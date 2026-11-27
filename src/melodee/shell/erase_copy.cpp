@@ -15,6 +15,7 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/model/scene_links.h"
+#include "melodee/model/scales.h"
 #include <algorithm>
 #include <string>
 
@@ -127,8 +128,15 @@ void copy_press(Context& c, bool kit_pads, bool key_pads) {
     c.notice("Nothing to copy here");
 }
 
+bool render_no_key(Context& c) {
+    if (!render_pads(c.track())) return false;
+    c.notice("Not on Render pads");
+    return true;
+}
+
 void key_copy_pad(Context& c, unsigned pad) {
     auto& ui = c.ui;
+    if (render_no_key(c)) { ui.stop_copying(); return; } // Found OS
     const auto& t = c.track();
     int key = pad_key(c.project, t, pad);
     if (key < 0) return;
@@ -262,6 +270,7 @@ void Context::live_erase_tick() {
 }
 
 void key_erase_pad(Context& c, unsigned pad) {
+    if (render_no_key(c)) return; // Found OS
     const auto& t = c.track();
     int key = pad_key(c.project, t, pad);
     if (key < 0) return;

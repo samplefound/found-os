@@ -33,6 +33,22 @@ struct PatternSketch {
     AudioRegion audio; // freeze plan F3: an audio track's pattern's take (Pattern::audio)
 };
 
+// Found OS, the Render layout on Keys (pages/keys_page.cpp): the selected track's chords as the MIDI thread last made
+// them (shell/render_pads.h), copied by Shell::snapshot(), which never makes them (Render's takes are slow to make).
+// Each pad's name (render_chords_of()), the numeral of its place in its row, and its band (Render's chord class:
+// major, minor, dominant, sus, aug); the pads held on Render's player and the last pad played (render_last_pad()).
+// `shown`: the chords are in (a frame or two after a track first comes to Render, they may not be yet).
+struct RenderChords {
+    bool shown = false;
+    std::array<std::array<char, 24>, 16> name {};
+    std::array<std::array<char, 8>, 16> numeral {};
+    std::array<uint8_t, 16> band {};
+    uint16_t held = 0;
+    uint8_t last = 12;
+};
+// The chords of `grid` into `out` (shell/render_jobs.cpp); `held` and `last` are the caller's.
+void render_chords_of(const render::Grid& grid, RenderChords& out);
+
 struct Snapshot {
     // Shell::snapshot()'s own, kept from frame to frame: what the kits and pattern sketches below were last copied
     // at, so a frame in which neither can have changed leaves them as they are. A new Snapshot is always filled
@@ -112,6 +128,7 @@ struct Snapshot {
     std::string project_path, project_folder;
     bool dirty = false;
     std::array<int16_t, 16> held_keys {};         // Arp: the first key of each pad held
+    RenderChords render_chords;                   // Found OS: the Render layout's chords, while the selected track plays them
     uint32_t now = 0;                        // ms, for transient highlights
     // The Looper (docs/LOOPER.md): each loop as the engine shows it, its waveform and its track's meter; the
     // engine on and its clock (ticks), for bar.beat.

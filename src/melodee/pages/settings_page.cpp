@@ -362,7 +362,7 @@ void credits_draw(Paint& p) {
         {"EFFECTS", juce::String(effects) + " effects, " + juce::String(punch_count) + " punches"},
         {"TRACKS", juce::String(track_count) + " tracks, " + juce::String(pattern_count) + " patterns each"},
         {"BUILT ON", "Melodee, sample-base, JUCE " + juce_version},
-        {"TYPE", "M PLUS Rounded, SIL OFL"},
+        {"TYPE", "IBM Plex Sans, SIL OFL"},
         {"LICENSE", "AGPL-3.0"},
     };
     float ry = y + 54;

@@ -18,6 +18,7 @@
 #include "melodee/shell/menu.h"
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/mixer_channels.h"
+#include "melodee/shell/render_pads.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/sequences.h"
 #include "melodee/shell/track_copy.h"
@@ -105,7 +106,7 @@ Heard heard_now(const PadScene& s) {
         const auto& p = s.patterns.at[at][s.host.pattern_of(at) % pattern_count];
         if (p.length) {
             std::array<int, 16> keys {};
-            for (unsigned pad = 0; pad < 16; ++pad) keys[pad] = pad_key(s.project, t, pad);
+            for (unsigned pad = 0; pad < 16; ++pad) keys[pad] = render_pads(t) ? -1 : pad_key(s.project, t, pad); // Found OS: a Render pad has no one key
             uint32_t pos = uint32_t(s.host.position_of(at)) % p.length;
             for (const auto& e : p.events) {
                 if (e.tick >= p.length) break;
@@ -203,6 +204,9 @@ Look keys_base(const PadScene& s, unsigned pad) {
         if (s.ui.drum_voices.any() && !s.ui.drum_voices.at(key)) return {};
         return track(selected_index(s), key == int(t.last_note) ? full : dim);
     }
+    // Found OS, Render: every pad a chord, Dim in the track's color, the last pad played Mid (K1 VOICING's); held, Full
+    // (in_hand), red while it writes.
+    if (render_pads(t)) return track(selected_index(s), pad == render_last_pad(s.ui.chord_pad) ? mid : dim);
     if (prog_pads(t)) { // Prog: a pad with a chord white, the file's Root chord in the track's colour, a pad with none dark
         const auto& chord = t.prog.chords[prog_index(t, pad)];
         if (!chord.used()) return {};
@@ -764,6 +768,7 @@ Look copy_look(const PadScene& s, unsigned pad) {
 // Shift + Erase on a synth's keys, Roll or Step Edit: the keys with notes in the track's colour; then the key
 // copied white, where its notes go Faint (red where they replace notes).
 Look key_copy_look(const PadScene& s, const std::array<bool, 192>& keys, unsigned pad) {
+    if (render_pads(selected(s))) return {}; // Found OS: a Render pad's chord is no one key (erase_copy.h render_no_key())
     int key = pad_key(s.project, selected(s), pad);
     if (key < 0) return {};
     bool notes = keys[unsigned(key) % 192];
@@ -783,6 +788,7 @@ Look step_copy_look(const PadScene& s, unsigned pad) {
 }
 // Erase held where the pads play a synth's keys: the keys with notes Dim red, flaring as they play.
 Look key_erase_look(const PadScene& s, const Heard& snd, const std::array<bool, 192>& keys, unsigned pad) {
+    if (render_pads(selected(s))) return {}; // Found OS: as key_copy_look()
     int key = pad_key(s.project, selected(s), pad);
     if (key < 0 || !keys[unsigned(key) % 192]) return {};
     return red_flare(red(dim), snd.level[pad]);

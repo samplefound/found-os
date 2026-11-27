@@ -28,6 +28,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/ask.h"
+#include "melodee/shell/erase_copy.h"
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/step_edit.h"
@@ -214,6 +215,7 @@ void draw(Paint& p, const Snapshot& s) {
 void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (down && c.ui.erase) { // Erase + pad: every note of its key, once B3 says so (as on Step Edit)
         c.ui.sheet_open = false;
+        if (render_no_key(c)) return; // Found OS: a Render pad is a chord
         int key = pad_key(c.project, c.track(), pad);
         if (c.track().used() && key >= 0) ask(c, UiState::Ask::EraseKeyEvents, key);
         return;

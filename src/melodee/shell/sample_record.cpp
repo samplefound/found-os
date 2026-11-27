@@ -130,6 +130,7 @@ void Context::record_key(unsigned pad, uint8_t velocity, bool down) {
 void Context::record_octave(int way) {
     auto& t = project.tracks[ui.settings.input.track % track_count];
     t.octave = int8_t(std::clamp(t.octave + way, 0, 7));
+    if (render_pads(t)) { notice("Oct " + std::to_string(t.octave) + ": Render chords stay"); return; } // Found OS: Render's own octave
     notice(std::string("Pads ") + note_name(pad_note(project, t, 0).key) + "\xe2\x80\x93" + note_name(pad_note(project, t, 15).key));
 }
 

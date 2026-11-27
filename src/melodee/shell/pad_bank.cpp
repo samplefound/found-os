@@ -47,6 +47,7 @@ void step_slice_bank(Context& c, int way) {
 void step_octave(Context& c, int way) {
     auto& t = c.track();
     t.octave = int8_t(std::clamp(t.octave + way, 0, 7));
+    if (render_pads(t)) { c.notice("Oct " + std::to_string(t.octave) + ": Render chords stay"); return; } // Found OS: Render's own octave
     c.notice(std::string("Pads ") + note_name(pad_note(c.project, t, 0).key) + "–" + note_name(pad_note(c.project, t, 15).key));
 }
 } // namespace

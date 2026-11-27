@@ -134,6 +134,11 @@ struct Binding {
         // input dry, 1 after its strip (Project::input_wet).
         InputMonitor, InputWet,
         PadOut, // Stage's SENDS on a kit, Shift + K2: the last pad's output (PadSound::out), 0 the kit, 1-8 a submix
+        // Found OS, the Render layout on Keys (shell/render_pads.h), the selected track's: K1 a pad's voicing (id the
+        // pad, in steps), K2 Strum, K3 Direction; Shift + K1-K3 Genre, Size, Bass; Minus or Plus held, the wheel's
+        // Deviation or Humanize; the wheel's deal (id: the rows, a bit each, the top row bit 0; its value so many takes,
+        // never kept). Each an index into Render's own words (render/render_chords.h).
+        RenderVoicing, RenderStrum, RenderDirection, RenderGenre, RenderSize, RenderBass, RenderDeviation, RenderHumanize, RenderDeal,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
@@ -153,6 +158,15 @@ struct Binding {
         return min + (position * (max - min) + 63) / 127;
     }
 };
+// Kind is a byte and Binding::key() keeps it in one: 245 kinds of 256 so far (2026-11-27); new ones go on the end.
+static_assert(unsigned(Binding::Kind::RenderDeal) < 255, "Binding::Kind outgrows its byte");
+
+// Found OS, the Render layout on Keys (shell/render_pads.h): its cards for `track` (K1 the last pad's voicing, K2
+// Strum, K3 Direction; while Minus is held Deviation alone on K1, while Plus is held Humanize alone on K1), its Shift
+// row (Genre, Size, Bass), and the wheel's deal of `rows` (a bit a row, the top row bit 0).
+std::array<Binding, 3> render_cards(const Track& track, const UiState& ui);
+std::array<Binding, 3> render_shift_cards(const Track& track);
+Binding render_deal_card(unsigned rows);
 
 // The cards for a page; `pattern` is the selected track's playing pattern.
 // While Shift is held a card with a second parameter (shift_bindings())

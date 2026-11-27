@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// --melodee-render-check: Found OS's Render layout (shell/render_pads.h) through the shell, as a hand plays it: K3 on
+// Keys picks it on a keygroup track, a pad press sends its chord through the ordinary path (Capture's ring and Seq
+// Record see every note), a strum's later notes go out from MIDI out's pass and ask it to wake for the next, a
+// release lets the waiting ones play, recorded notes get their lengths, and leaving the track, the layout or every
+// note (All Notes Off) stops what still sounds. The host tests (tests/melodee.cpp, render_layout) hold the chords and
+// the player to Render's rules; this holds the wiring. And the Chords page's controls (pages/keys_page.cpp): its cards
+// and their undo, Sample held, the wheel's deal, Minus and Plus held for Deviation and Humanize (and their taps, and
+// Shift + Minus / Plus), and what the screen is given. Run by tests/test_found.py.
+#include "melodee/tools.h"
+#include "melodee/engine/engine_host.h"
+#include "melodee/model/scales.h"
+#include "melodee/shell/bindings.h"
+#include "melodee/shell/render_pads.h"
+#include "melodee/shell/shell.h"
+#include "melodee/shell/snapshot.h"
+#include "surface/controls.h"
+#include "runtime/app.h"
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace melodee {
+namespace {
+
+// MIDI out with no port open: the shell's pass, and the earliest time it asked to be woken (-1: none).
+struct QuietOut final : MidiOutput {
+    std::vector<MidiPortInfo> no_ports;
+    int64_t woken = -1;
+    const std::vector<MidiPortInfo>& ports() const override { return no_ports; }
+    bool send(const std::string&, const MidiPacket&) override { return false; }
+    bool sync(bool) override { return false; }
+    void wake_at(Clock::time_point at) override {
+        int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(at.time_since_epoch()).count();
+        if (woken < 0 || ns < woken) woken = ns;
+    }
+};
+
+class RenderCheck {
+public:
+    unsigned run() {
+        shell = std::make_unique<Shell>(host);
+        shell->load_engine();
+        auto& c = shell->context();
+        auto& project = shell->project();
+        project.root = 9; project.scale = 1; // A natural minor, Render's own start
+        c.load_sound(0, EngineKind::Keygroup, 0);
+        c.select_track(0);
+        c.open(PageId::Keys);
+        blocks(4);
+
+        // K3 LAYOUT on Keys reaches Render on a keygroup track, and picks it; its chords are made then.
+        auto cards = page_bindings(project, shell->ui(), c.pattern());
+        expect(cards[2].kind == Binding::Kind::Layout && cards[2].max == int(PadLayout::Render), "LAYOUT reaches Render on a keygroup track");
+        c.apply(cards[2], int(PadLayout::Render));
+        expect(project.tracks[0].layout == PadLayout::Render && render_pads(project.tracks[0]), "K3 picks Render");
+        expect(c.render_state && c.render_state->fresh(project, 0), "its chords made as it was picked");
+        const render::Grid grid = c.render_grid(0);
+
+        // Strum Off: the chord at once, every note into Capture's ring, none in pad_keys; the release ends them all.
+        uint64_t at = 10 * second;
+        unsigned before = c.capture_ring->written;
+        pad(5, true, 100, at);
+        const auto& five = grid.pad[5];
+        expect(c.capture_ring->written - before == five.n, "a press plays the pad's whole chord at once");
+        for (unsigned k = 0; k < five.n && k < c.capture_ring->count(); ++k) {
+            const auto& n = c.capture_ring->newest(five.n - 1 - k);
+            expect(n.key == five.notes[k] && n.track == 0 && !n.length, "the chord's notes, lowest first, held");
+        }
+        expect(c.pad_keys[5][0] < 0 && (c.render_held >> 5 & 1) && c.holds_notes(0), "a Render pad is its player's, not pad_keys'");
+        pad(5, false, 0, at + 100 * ms);
+        for (unsigned k = 0; k < five.n; ++k) expect(c.capture_ring->newest(k).length > 0, "a release ends every note of the chord");
+        expect(!c.render_state->busy(0) && !c.render_held && !c.holds_notes(0), "nothing sounds after the release");
+
+        // Strum Medium: the first note now; the rest from MIDI out's pass, each when due, the pass woken for the next.
+        c.render_set_strum(0, 2);
+        expect(project.tracks[0].render.strum == 2 && c.dirty, "Strum set, and the project to save");
+        at = 20 * second;
+        before = c.capture_ring->written;
+        pad(0, true, 100, at);
+        const auto& one = c.render_grid(0).pad[0];
+        expect(c.capture_ring->written - before == 1, "a strum's first note at once");
+        QuietOut out;
+        pump(at, out);
+        expect(out.woken > int64_t(at) && out.woken < int64_t(at + 60 * ms), "MIDI out asked to wake for the next note");
+        for (uint64_t now = at; now <= at + 200 * ms; now += ms) pump(now, out);
+        expect(c.capture_ring->written - before == one.n, "the strum's later notes from MIDI out's pass");
+        for (unsigned k = 0; k < one.n && k < c.capture_ring->count(); ++k)
+            expect(c.capture_ring->newest(one.n - 1 - k).key == one.notes[k], "in Direction's order (Up)");
+        QuietOut idle;
+        pump(at + 300 * ms, idle);
+        expect(idle.woken < 0, "nothing waiting: no wake asked");
+        pad(0, false, 0, at + 300 * ms);
+
+        // Seq Record: the chord's notes go into the pattern, as long as the pad was held; a strum's later notes too,
+        // each with its length once its off has gone out.
+        c.render_set_strum(0, 0);
+        c.play();
+        blocks(8);
+        c.set_recording(true);
+        blocks(8);
+        expect(host.playing() && shell->ui().recording && !host.count_in(), "playing and recording");
+        // Seq Record places a note by its stamp against the audio clock, which runs on this thread's renders here: the
+        // presses carry no stamp (the shell's now, as a remote press), and the strum's times start from now.
+        pad(2, true, 100, 0);
+        blocks(86); // a quarter of a second at 44.1 kHz: half a beat at 120 BPM
+        pad(2, false, 0, 0);
+        const auto& two = grid.pad[2];
+        auto& p = c.pattern();
+        unsigned written = 0;
+        std::string lengths;
+        for (const auto& e : p.events)
+            for (unsigned k = 0; k < two.n; ++k)
+                if (e.key == two.notes[k]) { ++written; lengths += " " + std::to_string(e.length); }
+        bool long_enough = written > 0;
+        for (const auto& e : p.events) for (unsigned k = 0; k < two.n; ++k)
+            if (e.key == two.notes[k]) long_enough &= unsigned(e.length) > sixteenth_ticks && unsigned(e.length) < ticks_per_quarter;
+        expect(written == two.n, "every note of the chord recorded");
+        expect(long_enough, "as long as it was held, about half a beat (lengths" + lengths + ")");
+        c.render_set_strum(0, 4); // Roll
+        at = now_ns();
+        const size_t had = p.events.size();
+        pad(9, true, 100, at);
+        for (uint64_t now = at; now <= at + 600 * ms; now += 3 * ms) {
+            if (now == at + 99 * ms) pad(9, false, 0, now);
+            pump(now, out);
+            blocks(1);
+        }
+        expect(p.events.size() - had == c.render_grid(0).pad[9].n, "a strum's later notes recorded too");
+        bool held = false;
+        for (const auto& h : c.held_notes) held |= h.key >= 0;
+        expect(!held, "every recorded note given its length as its off went out");
+        c.set_recording(false);
+
+        // Leaving: the track changed, the layout left, every note stopped, the arp turned on: what sounds or waits stops.
+        auto roll = [&](unsigned p_, uint64_t when) { pad(p_, true, 100, when); expect(c.render_state->busy(0), "a strum under way"); };
+        roll(3, 50 * second);
+        c.select_track(1);
+        expect(!c.render_state->busy(0) && !c.holds_notes(0), "another track selected: its notes stop");
+        pad(3, false, 0, 50 * second + 10 * ms);
+        c.select_track(0);
+        roll(4, 51 * second);
+        c.send({Command::Type::AllNotesOff, 255});
+        expect(!c.render_state->busy(0), "All Notes Off stops Render's notes, waiting ones too");
+        pad(4, false, 0, 51 * second + 10 * ms);
+        roll(6, 52 * second);
+        c.set_arp(0, true);
+        expect(!c.render_state->busy(0), "the arp turned on: the pads' notes stop");
+        c.set_arp(0, false);
+        pad(6, false, 0, 52 * second + 10 * ms);
+        roll(7, 53 * second);
+        UiState sample = shell->ui(); // K3 on Keys in Render is DIRECTION: LAYOUT is Sample held's K3 there
+        sample.sample_held = true;
+        cards = page_bindings(project, sample, c.pattern());
+        expect(cards[2].kind == Binding::Kind::Layout, "Sample held: K3 LAYOUT");
+        c.apply(cards[2], int(PadLayout::Scale));
+        expect(!c.render_state->busy(0) && project.tracks[0].layout == PadLayout::Scale, "Render left: its notes stop");
+        pad(7, false, 0, 53 * second + 10 * ms);
+        project.tracks[0].layout = PadLayout::Render;
+        roll(8, 54 * second);
+        project.tracks[0].levels = true; // anything else that takes the pads from Render: MIDI out's next pass stops it
+        pump(54 * second + ms, out);
+        expect(!c.render_state->busy(0), "the pads no longer Render's: the next pass stops its notes");
+        pad(8, false, 0, 54 * second + 10 * ms);
+        project.tracks[0].levels = false;
+
+        // A change of key makes the chords again before the next press, on MIDI out's next pass.
+        project.root = 2;
+        expect(!c.render_state->fresh(project, 0), "the key changed");
+        pump(55 * second, out);
+        expect(c.render_state->fresh(project, 0), "the chords made again on the next pass, before a press");
+        project.root = 9;
+        pump(56 * second, out);
+        c.stop();
+        blocks(4);
+
+        // The Chords page's cards (pages/keys_page.cpp, bindings.cpp render_cards()): K1 the last pad's voicing, K2
+        // Strum, K3 Direction, Shift + K1-K3 Genre, Size, Bass, each through apply() and each a step of undo.
+        using Kind = Binding::Kind;
+        auto& ui = shell->ui();
+        auto& rs = project.tracks[0].render;
+        c.render_set_strum(0, 0);
+        expect(ui.page == PageId::Keys && ui.track == 0 && render_pads(project.tracks[0]), "on Keys, in Render");
+        pad(10, true, 100, 60 * second);
+        pad(10, false, 0, 60 * second + 50 * ms); // pad 11, the last played
+        cards = page_bindings(project, ui, c.pattern());
+        auto shifted = page_bindings(project, ui, c.pattern(), true);
+        expect(cards[0].kind == Kind::RenderVoicing && cards[0].id == 10 && cards[1].kind == Kind::RenderStrum && cards[2].kind == Kind::RenderDirection,
+               "K1 pad 11's voicing, K2 Strum, K3 Direction");
+        expect(shifted[0].kind == Kind::RenderGenre && shifted[1].kind == Kind::RenderSize && shifted[2].kind == Kind::RenderBass, "Shift: Genre, Size, Bass");
+        const RenderSettings untouched = rs;
+        const size_t kept = c.edits.size();
+        c.apply(cards[0], 3);
+        expect(rs.voice[10] == 3 && c.render_grid(0).pad[10].steps == 3, "K1: pad 11 three steps up, its chord made again");
+        c.apply(cards[1], 2);
+        c.apply(cards[2], 1);
+        expect(rs.strum == 2 && rs.dir == 1 && c.render_grid(0).strum == 2 && c.render_grid(0).dir == 1, "K2 Strum Medium, K3 Direction Down");
+        c.apply(shifted[0], 0);
+        expect(rs.genre == 0 && rs.size == ENG_GENRE[0].size - 3 && rs.bass == ENG_GENRE[0].bass, "Shift + K1: Ambient, its Size and Bass with it");
+        c.apply(shifted[1], 0);
+        c.apply(shifted[2], 2);
+        expect(rs.size == 0 && rs.bass == 2 && rs.size_touched && rs.bass_touched, "Shift + K2, K3: Size and Bass by hand");
+        c.undo();
+        expect(rs.bass == ENG_GENRE[0].bass && !rs.bass_touched && rs.size == 0 && c.render_state->fresh(project, 0), "undo: Bass as it was, the chords made again");
+        expect(std::string(shell->ui().notice).find("Render") != std::string::npos, "undo names it: " + std::string(shell->ui().notice));
+        for (unsigned n = 0; n < 5; ++n) c.undo();
+        expect(rs == untouched && c.render_state->fresh(project, 0) && c.edits.size() == kept, "six undos: every card as it was");
+        c.redo();
+        expect(rs.voice[10] == 3 && rs.strum == 0, "redo: the voicing again, one step");
+        c.undo();
+
+        // Sample held: K1-K3 stay the project's key, the scale and LAYOUT, Shift adds nothing, and K3 leaves Render.
+        button(SurfaceButton::Sample, true, 61 * second);
+        cards = page_bindings(project, ui, c.pattern());
+        shifted = page_bindings(project, ui, c.pattern(), true);
+        expect(ui.sample_held && cards[0].kind == Kind::Root && cards[1].kind == Kind::Scale && cards[2].kind == Kind::Layout
+               && cards[2].max == int(PadLayout::Render), "Sample held: ROOT, SCALE, LAYOUT");
+        expect(shifted[0].kind == Kind::Root && shifted[2].kind == Kind::Layout, "Sample held with Shift: the same");
+        c.apply(cards[2], int(PadLayout::Scale));
+        expect(project.tracks[0].layout == PadLayout::Scale && !render_pads(project.tracks[0]), "Sample held, K3 leaves Render");
+        button(SurfaceButton::Sample, false, 62 * second); // held a second: a look, no page opens
+        expect(ui.page == PageId::Keys && !ui.sample_held, "Sample let go: still on Keys");
+        cards = page_bindings(project, ui, c.pattern());
+        c.apply(cards[2], int(PadLayout::Render));
+        expect(render_pads(project.tracks[0]), "and back to Render");
+
+        // The wheel: all four rows a take on; a pad held, its row alone.
+        auto takes = [&](unsigned row) { return c.render_state->takes(project, 0, row); };
+        RenderSettings was = rs;
+        turn(1, 63 * second);
+        bool all = true;
+        for (unsigned r = 0; r < 4; ++r) all &= rs.rows[r] == (was.rows[r] + 1) % takes(r);
+        expect(all, "the wheel deals all four rows");
+        pad(13, true, 100, 64 * second); // pad 14, on the top row
+        was = rs;
+        turn(1, 64 * second + 10 * ms);
+        expect(rs.rows[0] == (was.rows[0] + 1) % takes(0) && rs.rows[1] == was.rows[1] && rs.rows[2] == was.rows[2] && rs.rows[3] == was.rows[3],
+               "a pad held: the wheel deals its row alone");
+        pad(13, false, 0, 64 * second + 50 * ms);
+        c.undo();
+        expect(rs.rows == was.rows, "undo: the row dealt back");
+
+        // Minus held: the wheel sets Deviation, the strip shows it alone, and its release does not move the octave;
+        // Plus held: Humanize. A tap of either is the octave, as on every Keys page.
+        const int8_t octave = project.tracks[0].octave;
+        button(SurfaceButton::Minus, true, 65 * second);
+        cards = page_bindings(project, ui, c.pattern());
+        expect(ui.render_nudge < 0 && cards[0].kind == Kind::RenderDeviation && !cards[1].bound() && !cards[2].bound(), "Minus held: DEVIATION alone");
+        was = rs;
+        turn(1, 65 * second + 100 * ms);
+        expect(rs.dev == std::min(was.dev + 1, 2) && rs.rows == was.rows, "Minus held, the wheel: Deviation, no deal");
+        turn(-1, 65 * second + 200 * ms);
+        expect(rs.dev == was.dev, "and back");
+        turn(-1, 65 * second + 300 * ms);
+        expect(rs.dev == std::max(was.dev - 1, 0), "Tight");
+        button(SurfaceButton::Minus, false, 65 * second + 400 * ms);
+        expect(project.tracks[0].octave == octave && !ui.render_nudge, "Minus let go after the wheel turned: no octave");
+        button(SurfaceButton::Plus, true, 66 * second);
+        cards = page_bindings(project, ui, c.pattern());
+        expect(cards[0].kind == Kind::RenderHumanize && !cards[1].bound(), "Plus held: HUMANIZE alone");
+        was = rs;
+        turn(2, 66 * second + 100 * ms);
+        expect(rs.hum == std::min(was.hum + 2, 4) && rs.dev == was.dev && rs.rows == was.rows, "Plus held, the wheel: Humanize");
+        button(SurfaceButton::Plus, false, 66 * second + 200 * ms);
+        expect(project.tracks[0].octave == octave, "Plus let go after the wheel turned: no octave");
+        const uint8_t humanize = rs.hum;
+        button(SurfaceButton::Minus, true, 67 * second);
+        button(SurfaceButton::Minus, false, 67 * second + 80 * ms);
+        expect(project.tracks[0].octave == std::max(octave - 1, 0) && rs.hum == humanize && rs.dev == was.dev, "a tap of Minus: the octave down");
+        button(SurfaceButton::Plus, true, 67 * second + 200 * ms);
+        button(SurfaceButton::Plus, false, 67 * second + 280 * ms);
+        expect(project.tracks[0].octave == octave, "a tap of Plus: back up");
+        // Shift + Minus undoes and Shift + Plus redoes, Render's steps as any.
+        button(SurfaceButton::Shift, true, 68 * second);
+        button(SurfaceButton::Minus, true, 68 * second + 50 * ms);
+        button(SurfaceButton::Minus, false, 68 * second + 100 * ms);
+        expect(rs.hum == was.hum && !ui.render_nudge, "Shift + Minus: Humanize undone");
+        button(SurfaceButton::Plus, true, 68 * second + 200 * ms);
+        button(SurfaceButton::Plus, false, 68 * second + 250 * ms);
+        button(SurfaceButton::Shift, false, 68 * second + 300 * ms);
+        expect(rs.hum == humanize && project.tracks[0].octave == octave, "Shift + Plus: redone");
+
+        // The screen's copy (Snapshot::render_chords): the chords as made, the pads held, the last pad.
+        auto snap = std::make_unique<Snapshot>();
+        pad(6, true, 100, 69 * second);
+        shell->snapshot(*snap, ms_of(69 * second));
+        const auto& made = c.render_grid(0);
+        expect(snap->render_chords.shown && snap->render_chords.held == 1u << 6 && snap->render_chords.last == 6, "the screen: pad 7 held, the last");
+        bool names = true;
+        for (unsigned p = 0; p < 16; ++p) {
+            std::string want = made.pad[p].name;
+            if (made.pad[p].steps) want.resize(want.rfind(' '));
+            if (auto add = want.find("(add9)"); add != std::string::npos) want.replace(add, 6, "add9");
+            names &= want == snap->render_chords.name[p].data() && snap->render_chords.band[p] == made.pad[p].cls && snap->render_chords.numeral[p][0];
+        }
+        expect(names, "the screen: each pad's name, band and numeral");
+        pad(6, false, 0, 69 * second + 50 * ms);
+        std::printf("MELODEE_RENDER_CHECK checks=%u failed=%u\n", checks, failures);
+        return failures;
+    }
+
+private:
+    static constexpr uint64_t ms = 1000000, second = 1000 * ms;
+    EngineHost host;
+    std::unique_ptr<Shell> shell;
+    std::vector<int32_t> audio = std::vector<int32_t>(256 * 2);
+    unsigned checks = 0, failures = 0;
+
+    void expect(bool ok, const std::string& what) {
+        ++checks;
+        if (!ok && ++failures <= 12) std::printf("MELODEE_RENDER_CHECK failed: %s\n", what.c_str());
+    }
+    void blocks(unsigned n) { for (unsigned k = 0; k < n; ++k) host.render(audio.data(), 128, 0.7f); }
+    static uint64_t now_ns() {
+        return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+    }
+    static uint32_t ms_of(uint64_t ns) { return uint32_t(ns / ms); }
+    void pad(unsigned p, bool down, uint8_t velocity, uint64_t ns) {
+        SurfaceEvent e;
+        e.pad = int(p);
+        e.midi.status = uint8_t(down ? 0x90 : 0x80);
+        e.midi.key = uint8_t(p);
+        e.midi.value = down ? velocity : 0;
+        e.timestamp_ns = ns;
+        shell->surface(e, ms_of(ns));
+    }
+    void button(SurfaceButton b, bool pressed, uint64_t ns) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Button;
+        e.input.index = uint8_t(b);
+        e.input.pressed = pressed;
+        shell->surface(e, ms_of(ns));
+    }
+    void turn(int delta, uint64_t ns) { // the encoder
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(SurfaceControl::Wheel);
+        e.input.delta = delta;
+        shell->surface(e, ms_of(ns));
+    }
+    void pump(uint64_t ns, QuietOut& out) { shell->midi_output(out, MidiOutput::Clock::time_point(std::chrono::nanoseconds(int64_t(ns))), ms_of(ns)); }
+};
+
+} // namespace
+
+int render_check() {
+    auto check = std::make_unique<RenderCheck>(); // its engine host is large: off the stack
+    return check->run() ? 1 : 0;
+}
+
+} // namespace melodee

@@ -396,7 +396,12 @@ struct UiState {
     uint16_t project_cursor = 0;  // Project: row under the cursor (0 is SD card access at the top)
     bool delete_armed = false;    // the file sheet's Delete asks once more
     uint8_t project_sort = 0;     // 0 newest first, 1 by name
-    int8_t chord_pad = -1;        // Chord: the pad played last
+    int8_t chord_pad = -1;        // Chord: the pad played last (Found OS: Render's last pad too, K1 VOICING's)
+    // Found OS, the Render layout on Keys: Minus (-1) or Plus (+1) held, 0 neither. Meanwhile the wheel sets Deviation
+    // or Humanize and the knob strip shows that one card; `render_nudge_turned`: it did, so its release does not also
+    // do the tap's job (shell/shell.cpp).
+    int8_t render_nudge = 0;
+    bool render_nudge_turned = false;
     uint8_t sampler_row = 0;      // Envelope and Cloud: their second row
     // Capture (Shift + Seq Record; round 2, capture C, no page): the pattern the last bars went into and when,
     // for the header a few seconds.

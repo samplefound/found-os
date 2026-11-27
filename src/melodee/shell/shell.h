@@ -121,6 +121,7 @@ private:
     void press(SurfaceButton button, bool pressed); // button() inside its undo step (shell/undo_scope.h)
     void pot(unsigned index, int position, bool syncing);
     void wheel(int delta);
+    bool render_nudge_press(int way); // Found OS: Minus or Plus down on Keys in Render (UiState::render_nudge)
     void pad(unsigned pad, uint8_t velocity, bool down);
     void hit(unsigned pad, uint8_t velocity, bool down); // pad() inside its undo step
     void check_pickup(unsigned index, const Binding& binding);

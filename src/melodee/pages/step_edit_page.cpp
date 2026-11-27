@@ -26,6 +26,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/model/generators.h"
 #include "melodee/shell/ask.h"
+#include "melodee/shell/erase_copy.h"
 #include "melodee/shell/page_stack.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_lane.h"
@@ -395,6 +396,7 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (c.ui.step_pads) { steps_pad(c, pad, velocity, down); return; }
     int key = pad_key(c.project, c.track(), pad);
     if (down && c.ui.erase) { // Erase + pad: all of that pad's events, once B3 says so
+        if (render_no_key(c)) return; // Found OS: a Render pad is a chord
         if (key >= 0) ask(c, UiState::Ask::EraseKeyEvents, key);
         return;
     }

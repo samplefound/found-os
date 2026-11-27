@@ -32,6 +32,7 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/generators.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/render_pads.h"
 #include <algorithm>
 
 namespace melodee {
@@ -676,6 +677,21 @@ std::array<Binding, 3> project_key(const Project& project, Binding third = {}) {
 }
 } // namespace
 
+// Found OS, the Render layout on Keys: Render's own ranges (render/render_chords.h's words, a voicing in steps).
+std::array<Binding, 3> render_cards(const Track& track, const UiState& ui) {
+    const auto& r = track.render;
+    if (ui.render_nudge < 0) return {Binding {Kind::RenderDeviation, 0, 0, 2, r.dev}, Binding {}, Binding {}};
+    if (ui.render_nudge > 0) return {Binding {Kind::RenderHumanize, 0, 0, 4, r.hum}, Binding {}, Binding {}};
+    const unsigned pad = render_last_pad(ui.chord_pad);
+    return {Binding {Kind::RenderVoicing, int32_t(pad), -render::voice_range, render::voice_range, r.voice[pad]},
+            Binding {Kind::RenderStrum, 0, 0, 4, r.strum}, Binding {Kind::RenderDirection, 0, 0, 4, r.dir}};
+}
+std::array<Binding, 3> render_shift_cards(const Track& track) {
+    const auto& r = track.render;
+    return {Binding {Kind::RenderGenre, 0, 0, 6, r.genre}, Binding {Kind::RenderSize, 0, 0, 2, r.size}, Binding {Kind::RenderBass, 0, 0, 2, r.bass}};
+}
+Binding render_deal_card(unsigned rows) { return {Kind::RenderDeal, int32_t(rows & 0xf), -64, 64, 0}; }
+
 Binding length_card(const Project& project, const UiState& ui, const Pattern& pattern) {
     uint32_t shown = free_shown(pattern, ui.column_ticks), bar = std::max(project.bar_ticks(), 1u);
     int low = free_offered(pattern, ui.column_ticks) ? -1 : 0, top = int(pattern_length_count) - 1;
@@ -742,6 +758,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
     if (ui.levels_held || ui.levels_sheet) return {}; // 16 Levels held, or its FILE or SET: no Shift row
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
+        if (pads == PageId::Keys && render_pads(track)) return {}; // Found OS: Render's key, scale and Layout alone
         UiState on = ui; on.page = pads; on.sample_held = false;
         return shift_bindings(project, on, pattern);
     }
@@ -858,7 +875,8 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         auto feel = feel_cards(pattern, 0), more = feel_cards(pattern, 1);
         return {feel[2], more[0], more[2]};
     }
-    case PageId::Keys: // Shift + K3: the pads by semitones
+    case PageId::Keys: // Shift + K3: the pads by semitones; Found OS, in Render: Genre, Size, Bass
+        if (render_pads(track)) return render_shift_cards(track);
         return {Binding {}, Binding {}, Binding {Kind::Transpose, 0, -12, 12, track.transpose}};
     default: return {};
     }
@@ -898,6 +916,8 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
                 Binding {Kind::Send, 0, 0, 100, track.mix.sends[0]}};
     }
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
+        // Found OS: in Render too, the project's key and scale and LAYOUT, so K3 leaves Render (Worn PK, 2026-11-27).
+        if (pads == PageId::Keys && render_pads(track)) return project_key(project, Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)});
         UiState on = ui; on.page = pads; on.sample_held = false;
         return base_bindings(project, on, pattern);
     }
@@ -924,11 +944,12 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::LoopPick, 0, 0, int(loop_tracks) - 1, int(l)}, length, level};
     }
     switch (ui.page) {
-    case PageId::Keys:
+    case PageId::Keys: // LAYOUT (K3) reaches Render on a keygroup or synth track alone (Found OS, model/scales.h last_layout())
+        if (render_pads(track)) return render_cards(track, ui); // Found OS: Render's (Sample held: the key, above)
         if (prog_pads(track)) // the progression's key and voicing (the wheel picks the progression)
             return {Binding {Kind::ProgKey, 0, 0, 11, int(prog_key(track))}, Binding {Kind::ProgVoicing, 0, 0, int(ProgVoicing::Count) - 1, track.prog_voicing},
-                    Binding {Kind::Layout, 0, 0, int(PadLayout::Count) - 1, int(track.layout)}};
-        return project_key(project, Binding {Kind::Layout, 0, 0, int(PadLayout::Count) - 1, int(track.layout)});
+                    Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)}};
+        return project_key(project, Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)});
     case PageId::Sounds: { // every list: K1 jumps, the other pots draw nothing (the engine is Stage PRESET's K3)
         std::array<uint16_t, max_listed> list {};
         unsigned listed = sound_list(track, ui, list);
@@ -952,7 +973,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
             if (std::string(page.key) == "PADS") {
                 Binding note {};
                 if (drum_pads(track)) { unsigned pad = track.last_pad % sampler_pads; note = {Kind::MidiDrumNote, int32_t(pad), 0, 127, track.midi.drum_note[pad]}; }
-                return {Binding {Kind::Layout, 0, 0, int(PadLayout::Count) - 1, int(track.layout)}, note, Binding {}};
+                return {Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)}, note, Binding {}};
             }
             if (std::string(page.key) == "SYSEX") // K1 the file (the card's SysEx folder), K2 on load; Push sends it
                 return {Binding {Kind::MidiSysexFile, 0, 0, std::max<int>(ui.sysex_count, 1), midi_sysex_choice(ui, track)},

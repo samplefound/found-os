@@ -24,6 +24,7 @@
 #include "melodee/model/mod_matrix.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/bindings.h"
+#include "melodee/render/render_chords.h"
 #include "melodee/shell/fader_job.h"
 #include "melodee/shell/input_choices.h"
 #include "melodee/shell/looper_jobs.h"
@@ -868,6 +869,21 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "TRACK"; c.value = text;
         break;
     case Kind::TrackPattern: c.label = "PATTERN"; c.value = "P" + juce::String(b.value + 1); break;
+    // Found OS, the Render layout on Keys: Render's own words (render/render_chords.h); a voicing as the pad and its
+    // steps either way of the chord as made, "P13 +2".
+    case Kind::RenderVoicing:
+        c.label = "VOICING"; c.bipolar = true;
+        c.value = "P" + juce::String(b.id % 16 + 1) + " "
+                + (b.value > 0 ? "+" : b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String()) + juce::String(std::abs(b.value));
+        break;
+    case Kind::RenderStrum: c.label = "STRUM"; c.value = render::strum_word[std::clamp(b.value, 0, 4)]; break;
+    case Kind::RenderDirection: c.label = "DIRECTION"; c.value = render::dir_word[std::clamp(b.value, 0, 4)]; break;
+    case Kind::RenderGenre: c.label = "GENRE"; c.value = render::genre_word[std::clamp(b.value, 0, 6)]; break;
+    case Kind::RenderSize: c.label = "SIZE"; c.value = render::size_word[std::clamp(b.value, 0, 2)]; break;
+    case Kind::RenderBass: c.label = "BASS"; c.value = render::bass_word[std::clamp(b.value, 0, 2)]; break;
+    case Kind::RenderDeviation: c.label = "DEVIATION"; c.value = render::dev_word[std::clamp(b.value, 0, 2)]; break;
+    case Kind::RenderHumanize: c.label = "HUMANIZE"; c.value = render::hum_word[std::clamp(b.value, 0, 4)]; break;
+    case Kind::RenderDeal: break; // the wheel's alone: no card
     case Kind::None: break;
     }
 }

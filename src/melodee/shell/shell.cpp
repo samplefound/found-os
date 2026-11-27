@@ -37,6 +37,7 @@
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/sample_mode.h"
 #include "melodee/shell/progression_jobs.h"
+#include "melodee/shell/render_pads.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/shift_pads.h"
 #include "surface/controls.h"
@@ -64,6 +65,9 @@ void let_go(Context& c, Button b) {
     case Button::Loop: ui.loop_held = ui.loop_grip = ui.loop_shift_held = false; break;
     case Button::SixteenLevels: ui.levels_held = ui.levels_used = false; break;
     case Button::NoteRepeat: repeat_button(c, false); break; // held, the repeat ends with it
+    case Button::Minus: case Button::Plus: // Found OS: held on Keys in Render, the wheel's Deviation or Humanize ends
+        if ((b == Button::Plus) == (ui.render_nudge > 0)) { ui.render_nudge = 0; ui.render_nudge_turned = false; }
+        break;
     default: break;
     }
 }
@@ -132,6 +136,10 @@ void Shell::midi_output(MidiOutput& out, MidiIo::Clock::time_point at, uint32_t 
     fader_rest(context_); // a pitch bend the fader left, back to the middle once nothing holds it there
     context_.flush_motion(); // recorded Motion the audio thread has not had yet (roadmap P1)
     context_.take_arp_notes(); // and Note Repeat's notes under Seq Record
+    // Found OS: a Render strum's later notes, each as it comes due (shell/render_jobs.cpp); the next wakes this pass.
+    const auto ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(at.time_since_epoch()).count());
+    if (const uint64_t next = context_.render_pump(ns); next != UINT64_MAX)
+        out.wake_at(MidiIo::Clock::time_point(std::chrono::nanoseconds(int64_t(std::min<uint64_t>(next, uint64_t(INT64_MAX))))));
     midi_io.pump(context_, out, at);
 }
 
@@ -302,7 +310,7 @@ void Shell::button(Button b, bool pressed) {
     // mixer's FX block (a tap switches the lit effect: shell/mute_mode.h), and the mixer's Minus / Plus (held, the
     // strips or the card: shell/mixer_channels.h).
     const bool release_acts = b == Button::Erase || b == Button::WheelPush || (b == Button::Mute && mixer_fx_lit(ui_))
-                           || ((b == Button::Minus || b == Button::Plus) && mixer_view.down);
+                           || ((b == Button::Minus || b == Button::Plus) && (mixer_view.down || ui_.render_nudge));
     if ((!pressed && !release_acts) || b == Button::Shift || ((b == Button::Minus || b == Button::Plus) && ui_.shift)) { press(b, pressed); return; }
     PageEdit step(context_, b, false);
     press(b, pressed);
@@ -323,6 +331,15 @@ void Shell::press(Button b, bool pressed) {
     }
     if ((b == Button::Minus || b == Button::Plus) && !pressed && mixer_view.down && (b == Button::Plus) == (mixer_view.way > 0)) {
         if (const int way = mixer_view_release(mixer_view); way && ui.page == PageId::Mixer) page_spec(ui.page).nudge(context_, way); // a tap
+        return;
+    }
+    // Found OS, Keys in Render: Minus or Plus let go. A tap does the page's own job now (as on every Keys page: the
+    // octave); held while the wheel turned (Deviation, Humanize), nothing more.
+    if ((b == Button::Minus || b == Button::Plus) && !pressed && ui.render_nudge && (b == Button::Plus) == (ui.render_nudge > 0)) {
+        const bool tap = !ui.render_nudge_turned;
+        ui.render_nudge = 0;
+        ui.render_nudge_turned = false;
+        if (tap && ui.page == PageId::Keys) page_spec(ui.page).nudge(context_, b == Button::Plus ? 1 : -1);
         return;
     }
     if (b == Button::Play && !pressed && ui.fill) context_.fill(false); // Fill lasts while Play is held
@@ -555,6 +572,7 @@ void Shell::press(Button b, bool pressed) {
         else if (record_track_keys()) context_.record_octave(-1); // the source track's pads, while they play
         else if (pad_bank_move(context_, -1)) {}
         else if (ui.page == PageId::Mixer) mixer_view_press(mixer_view, -1, context_.now); // a tap nudges as it is let go; held, the strips
+        else if (render_nudge_press(-1)) {} // Keys in Render: held, the wheel's Deviation; a tap acts as it is let go
         else page.nudge(context_, -1);
         break;
     case Button::Plus:
@@ -564,6 +582,7 @@ void Shell::press(Button b, bool pressed) {
         else if (record_track_keys()) context_.record_octave(1);
         else if (pad_bank_move(context_, 1)) {}
         else if (ui.page == PageId::Mixer) mixer_view_press(mixer_view, 1, context_.now); // held, the card
+        else if (render_nudge_press(1)) {} // Keys in Render: held, the wheel's Humanize
         else page.nudge(context_, 1);
         break;
     // The pads the tracks (Pad Bank held, a track move or copy): B2 MOVE, B3 COPY, B1 back (shell/pad_bank.h).
@@ -671,6 +690,15 @@ void Shell::pot(unsigned n, int position, bool syncing) {
     learn_fader(context_, b, n); // fader C: the fader follows the pot turned last, unless PIN holds it
     int value = 0;
     if (takeover_move(pot_takeover(b), pot, before, position, b, value)) context_.apply(b, value);
+}
+
+// Found OS, Keys in Render: Minus or Plus goes down. Held, the wheel sets Deviation (Minus) or Humanize (Plus) and the
+// knob strip shows that card alone (bindings.cpp render_cards()); the job a tap does waits for the release (press()).
+// The other of the two going down meanwhile does nothing. False off Keys in Render: the button does what it does.
+bool Shell::render_nudge_press(int way) {
+    if (ui_.page != PageId::Keys || !render_pads(context_.track())) return false;
+    if (!ui_.render_nudge) { ui_.render_nudge = int8_t(way < 0 ? -1 : 1); ui_.render_nudge_turned = false; }
+    return true;
 }
 
 void Shell::wheel(int delta) {
@@ -965,6 +993,14 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
         out.usb_state = input_ ? uint8_t(input_->usb_state()) : 0;
     }
     for (unsigned n = 0; n < 16; ++n) out.held_keys[n] = context_.pad_keys[n][0];
+    { // Found OS: the selected track's Render chords as last made (render_warm() makes them on MIDI out's pass), never here
+        auto& chords = out.render_chords;
+        chords.shown = false;
+        if (render_pads(project_->tracks[ui_.track % track_count]) && context_.render_state)
+            if (const auto* grid = context_.render_state->made(ui_.track)) render_chords_of(*grid, chords);
+        chords.held = context_.render_held_here();
+        chords.last = uint8_t(render_last_pad(ui_.chord_pad));
+    }
     out.project_path = context_.project_path; out.project_folder = context_.project_folder; out.dirty = context_.dirty;
     if (store_ && (ui_.page == PageId::Project || ui_.exit_open)) store_->view(out.projects);
     if (context_.plugins && ui_.page == PageId::Plugins) out.plugins = context_.plugins->view();
