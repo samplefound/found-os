@@ -305,7 +305,7 @@ float key_strip(Paint& p, const Snapshot& s, int key) {
     return top + 32;
 }
 
-// TUNE: two octaves (more if Semi goes further) round the key a hit plays, large; where it was (C4) outlined when
+// TUNE: two octaves (more if Semi goes further) round the key a hit plays, large; where it was (C3, MIDI 60) outlined when
 // Semi moved it, the zone it lands in lit above, and the move named under the keys.
 void tune_picture(Paint& p, const Snapshot& s, float y0) {
     const auto& m = s.sample;
@@ -325,14 +325,15 @@ void tune_picture(Paint& p, const Snapshot& s, float y0) {
     keyboard(p, row, ky, kh, colour::sec.withAlpha(0.85f), lit_keys, on, key != 60 ? 60 : -1, c);
     for (int n = row.lo; n <= row.hi; ++n) // the Cs on their keys
         if (n % 12 == 0 && n != key) p.text(juce::String(note_name(n)), row.x[size_t(n)] + 3, ky + kh - 15, row.w[size_t(n)] - 4, 13, caps_text(colour::bg));
-    // C4 -> the key a hit plays now (cents after it when Fine moves it)
+    // C3 (MIDI 60, Akai's name) -> the key a hit plays now (cents after it when Fine moves it)
     juce::String to = juce::String(note_name(key));
     if (pad.fine) to += " " + juce::String(pad.fine > 0 ? "+" : "") + juce::String(int(pad.fine)) + " ct";
     auto a = plain(colour::mid, type::body, Weight::SemiBold), b = plain(c, type::body, Weight::SemiBold);
     float y = bottom - 17;
-    if (key == 60 && !pad.fine) { p.text("C4", px, y, pw, 14, b, juce::Justification::centred); return; }
-    float aw = p.width("C4", a), bw = p.width(to, b), total = aw + 22 + bw, x = px + (pw - total) / 2;
-    p.text("C4", x, y, aw + 1, 14, a);
+    const juce::String from(note_name(60));
+    if (key == 60 && !pad.fine) { p.text(from, px, y, pw, 14, b, juce::Justification::centred); return; }
+    float aw = p.width(from, a), bw = p.width(to, b), total = aw + 22 + bw, x = px + (pw - total) / 2;
+    p.text(from, x, y, aw + 1, 14, a);
     icon(p, Icon::ArrowRight, x + aw + 5, y + 1, 12, colour::mid, 1.4f);
     p.text(to, x + aw + 22, y, bw + 1, 14, b);
 }

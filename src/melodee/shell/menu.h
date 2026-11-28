@@ -4,7 +4,6 @@
 #include "melodee/model/project.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/lesson.h"
-#include "melodee/shell/levels_keys.h"
 #include "melodee/shell/ui_state.h"
 #include "surface/controls.h"
 #include <algorithm>
@@ -94,7 +93,8 @@ inline unsigned menu_tile_turn(const UiState& ui, unsigned tile, int delta) {
 // HERE: a page's jobs that no printed key says.
 enum class MenuJob : uint8_t {
     None, SequenceCapture, SequenceName, SequenceFollowAll, SequenceLaunch, SequenceClear,
-    PatternDouble, PatternHalf, PatternClear, TrackMove, TrackCopy, TrackClear, Looper, Freeze, ModAdd, Chords, ChordFile, Stems,
+    PatternDouble, PatternHalf, PatternClear, TrackMove, TrackCopy, TrackClear, Looper, Freeze, ModAdd,
+    Chords, ChordFile, Stems, // Found OS: Melodee's CHORDS, CHORD FILE and STEMS, never listed now
     TrackName,
 };
 struct MenuItem {
@@ -152,14 +152,6 @@ inline unsigned menu_here(const Project& project, const UiState& ui, std::array<
         add(J::ModAdd, "ADD TARGET", "SHIFT + B3");
         break;
     case PageId::Mixer: case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: case PageId::Stage:
-        if (ui.page == PageId::Stage && levels_keys(track).key[0] != LevelsKey::None) { // the pads as chords (shell/levels_keys.h), and their file
-            add(J::Chords, "CHORDS", "16 LEVELS + B2");
-            add(J::ChordFile, "CHORD FILE", "16 LEVELS + B2, B2");
-        }
-        if (ui.page == PageId::Stage && track.engine == EngineKind::Sampler) { // a kit pad's sample into its stems (shell/stems_jobs.cpp)
-            const auto& sound = track.pads[track.last_pad % sampler_pads];
-            if (sound.used() && !project.samples[sound.sample % sample_slots].instrument()) add(J::Stems, "STEMS", "TRIM, SHIFT + B3");
-        }
         add(J::TrackMove, "MOVE TRACK", "PAD BANK + B2");
         add(J::TrackCopy, "COPY TRACK", "PAD BANK + B3");
         if (track.used()) add(J::TrackName, "NAME TRACK", "MIXER, SHIFT + PUSH");

@@ -4,6 +4,7 @@
 #include "melodee/engine/midi_engine.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/sample_mode.h"
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/track_copy.h"
 #include <algorithm>
@@ -109,9 +110,9 @@ void make_new_track(Context& c, NewChoice choice) {
     Edit edit = c.begin_edit("New track", t, -1, false);
     edit.motion_before.reset();
     edit.track_before = std::make_unique<TrackState>(track_state(c, t));
-    auto kit = [&] {
+    auto kit = [&](const char* name = "KIT") {
         c.load_sound(t, EngineKind::Sampler, 0);
-        c.track().set_name("KIT");
+        c.track().set_name(name);
         stage_go(ui, 0, 0); // TRIM
     };
     auto keygroup = [&] { // one sound across the keys: its instrument (or WAV) from Samples
@@ -137,6 +138,7 @@ void make_new_track(Context& c, NewChoice choice) {
     case NewChoice::Samples: kit(); break;
     case NewChoice::Keygroup: keygroup(); break;
     case NewChoice::Record: kit(); break;
+    case NewChoice::Sample: kit("SAMPLE"); break; // Found OS: one sample, chopped across the pads
     case NewChoice::MidiOut: midi(0); break;
     case NewChoice::MidiUsb: midi(1); break;
     case NewChoice::MidiAllUsb: midi(2); break;
@@ -145,9 +147,10 @@ void make_new_track(Context& c, NewChoice choice) {
     edit.track_after = std::make_unique<TrackState>(track_state(c, t));
     c.edits.push(std::move(edit));
     c.dirty = true;
-    if (choice == NewChoice::Samples || choice == NewChoice::Keygroup) { // Sample Select: the first sample loaded goes back (new_track_landed)
+    if (choice == NewChoice::Samples || choice == NewChoice::Keygroup || choice == NewChoice::Sample) { // Sample Select: the first sample loaded goes back (new_track_landed)
         c.open(PageId::Samples);
         ui.new_kit = int8_t(t); // CANCEL there leaves it empty
+        ui.new_chop = choice == NewChoice::Sample ? int8_t(t) : int8_t(-1); // a Sample track: Chop once its sample is on A01
         if (c.library) c.library->rescan();
         return;
     }
@@ -158,8 +161,11 @@ void make_new_track(Context& c, NewChoice choice) {
 
 void new_track_landed(Context& c) {
     auto& ui = c.ui;
+    const bool chop = ui.new_chop == int8_t(ui.track % track_count);
+    ui.new_chop = -1;
     if (ui.new_for != int8_t(ui.track % track_count) || ui.page != PageId::Samples) return;
     ui.new_for = -1;
+    if (chop && c.track().last_pad == 0) { open_chop(c, true); return; } // Found OS: a Sample track's sample on A01, chopped by hand
     c.open(ui.new_back);
 }
 

@@ -261,8 +261,7 @@ StemRing* SampleLibrary::stem_ring() {
 }
 
 bool SampleLibrary::busy() const {
-    return rendering || stems_closing || !landings.empty() || pool.pending() || host.recorder().state() != TakeRecorder::State::Idle // an instrument still being laid out writes to it too
-           || separator.busy(); // stems are read from the card and written to it
+    return rendering || stems_closing || !landings.empty() || pool.pending() || host.recorder().state() != TakeRecorder::State::Idle; // an instrument still being laid out writes to it too
 }
 
 } // namespace melodee

@@ -113,8 +113,8 @@ public:
     }
     // SD card access (parity phase 10b): the MIDI thread asks, the service thread lends.
     CardLink& card() { return card_link; }
-    // Updates from the card (shell/update.h): written by the service thread, read by the MIDI thread.
-    UpdateLink& updates() { return update_link; }
+    // Notices from the service thread (shell/update.h), read by the MIDI thread.
+    NoticeLink& notices() { return notice_link; }
 
 private:
     void button(SurfaceButton button, bool pressed);
@@ -204,6 +204,7 @@ private:
     MixerViewHold mixer_view; // the mixer's Minus / Plus: a tap nudges, a hold shows the card or the strips (shell/mixer_channels.h)
     // Background save (shell/autosave.h): when a control or a note last came in, and the last save that found no card.
     uint32_t last_input_ = 0, autosave_try_ = 0;
+    uint32_t runaway_seen_ = 0; // the runaway guard's resets the screen has named (notice_tick())
     bool autosave_failed_ = false;
     // The usage log (shell/usage_log.h, on in Settings): the state as a button went down, held until its release
     // to tell whether the press (or anything while it was down) changed something; one for the wheel's turns.
@@ -218,9 +219,8 @@ private:
     ProjectStore* store_ = nullptr;
     InputRoute* input_ = nullptr;
     CardLink card_link;
-    UpdateLink update_link;
-    std::string update_offer; // MIDI thread: offered version, waiting until playback stops
-    void update_tick();       // MIDI thread, from lights(): update question, install start, progress
+    NoticeLink notice_link;
+    void notice_tick();       // MIDI thread, from lights(): the service thread's notices
     MidiIo midi_io;
     unsigned store_seen = ~0u, settings_seen = ~0u, sounds_seen = ~0u;
     bool settings_loaded = false;

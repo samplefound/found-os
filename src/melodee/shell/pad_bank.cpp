@@ -13,8 +13,7 @@ namespace melodee {
 namespace {
 void say_bank(Context& c) {
     const auto& t = c.track();
-    unsigned bank = prog_pads(t) ? prog_bank(t) : t.bank % sampler_banks;
-    c.notice(std::string("Bank ") + char('A' + bank));
+    c.notice(std::string("Bank ") + char('A' + t.bank % sampler_banks));
 }
 
 // Seq held: the bank of patterns in view, A-H round, and what it holds.
@@ -43,18 +42,30 @@ void step_slice_bank(Context& c, int way) {
     c.notice(std::string("Bank ") + char('A' + bank) + ": slices " + std::to_string(first) + "-" + std::to_string(last));
 }
 
-// Roll on a synth: the pads an octave up or down, and the notes they now play.
+// Roll on a MIDI track: the pads an octave up or down, and the notes they now play.
 void step_octave(Context& c, int way) {
     auto& t = c.track();
     t.octave = int8_t(std::clamp(t.octave + way, 0, 7));
-    if (render_pads(t)) { c.notice("Oct " + std::to_string(t.octave) + ": Render chords stay"); return; } // Found OS: Render's own octave
-    c.notice(std::string("Pads ") + note_name(pad_note(c.project, t, 0).key) + "–" + note_name(pad_note(c.project, t, 15).key));
+    c.notice(std::string("Pads ") + note_name(pad_note(c.project, t, 0).key) + "\xe2\x80\x93" + note_name(pad_note(c.project, t, 15).key));
+}
+
+// Found OS: an instrument's octave bank, A-H round as a kit's banks (model/scales.h octave_banks()), and the notes its
+// pads now play; on Render's pads nothing is heard to change (Render's chords keep their own octave).
+void step_octave_bank(Context& c, int way) {
+    auto& t = c.track();
+    constexpr int banks = 8;
+    t.octave = int8_t((int(octave_bank(t)) + way % banks + banks) % banks);
+    const std::string bank = std::string("Bank ") + char('A' + octave_bank(t));
+    if (render_pads(t)) { c.notice(bank + ": Render chords stay"); return; }
+    int last = -1;
+    for (unsigned n = 0; n < 16; ++n) if (pad_note(c.project, t, n).key >= 0) last = pad_note(c.project, t, n).key;
+    c.notice(bank + ": " + note_name(pad_note(c.project, t, 0).key) + "\xe2\x80\x93" + note_name(last));
 }
 } // namespace
 
 void step_bank(Context& c, int way) {
     auto& t = c.track();
-    int banks = drum_pads(t) ? int(drum_banks) : prog_pads(t) ? int(prog_banks) : int(sampler_banks); // Drums pads: A-D, MIDI's notes 36-99; Prog: A-C
+    int banks = drum_pads(t) ? int(drum_banks) : int(sampler_banks); // Drums pads: A-D, MIDI's notes 36-99
     t.bank = uint8_t((int(t.bank % banks) + way % banks + banks) % banks);
 }
 
@@ -69,8 +80,9 @@ void pad_bank_button(Context& c, bool pressed) {
     if (ui.page == PageId::Punch) { c.step_punch_bank(ui.shift ? -1 : 1); return; } // the next bank of punches
     if (ui.page == PageId::Mixer) { ui.mixer_bank = ui.mixer_bank ? 0 : 1; return; } // the tracks, or the submixes, buses, input and master
     if (ui.page == PageId::Chop) { step_slice_bank(c, ui.shift ? -1 : 1); return; } // the next sixteen slices
-    if (c.track().engine == EngineKind::Sampler || drum_pads(c.track()) || prog_pads(c.track())) { step_bank(c, ui.shift ? -1 : 1); say_bank(c); return; }
-    if (ui.page == PageId::Roll) step_octave(c, ui.shift ? -1 : 1); // Roll on a synth: −/+ are its pitch
+    if (c.track().engine == EngineKind::Sampler || drum_pads(c.track())) { step_bank(c, ui.shift ? -1 : 1); say_bank(c); return; }
+    if (octave_banks(c.track())) { step_octave_bank(c, ui.shift ? -1 : 1); return; } // Found OS: an instrument's octave, on any page
+    if (ui.page == PageId::Roll) step_octave(c, ui.shift ? -1 : 1); // Roll on a MIDI track: −/+ are its pitch
 }
 
 bool pad_bank_move(Context& c, int way) {
@@ -81,8 +93,9 @@ bool pad_bank_move(Context& c, int way) {
     else if (ui.page == PageId::Punch) c.step_punch_bank(way);
     else if (ui.page == PageId::Mixer) ui.mixer_bank = way > 0 ? 1 : 0;
     else if (ui.page == PageId::Chop) step_slice_bank(c, way);
-    else if (c.track().engine == EngineKind::Sampler || drum_pads(c.track()) || prog_pads(c.track())) { step_bank(c, way); say_bank(c); }
-    else c.notice("Banks: kit, Drums and Prog tracks");
+    else if (c.track().engine == EngineKind::Sampler || drum_pads(c.track())) { step_bank(c, way); say_bank(c); }
+    else if (octave_banks(c.track())) step_octave_bank(c, way); // Found OS: an instrument's octave
+    else c.notice("Banks: kit, Drums and instrument tracks");
     return true;
 }
 

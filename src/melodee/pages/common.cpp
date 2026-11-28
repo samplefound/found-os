@@ -251,12 +251,15 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PadOut: c.label = "OUTPUT"; c.value = b.value ? "SUB " + juce::String(b.value) : juce::String("KIT"); break;
     case Kind::Root: c.label = "ROOT"; c.value = note_letter(unsigned(b.value)); break;
     case Kind::Scale: c.label = "SCALE"; c.value = scales()[size_t(b.value)].name; break;
-    case Kind::Layout: c.label = "LAYOUT"; c.value = layout_name(PadLayout(b.value)); break;
-    case Kind::ProgKey: c.label = "KEY"; c.value = note_letter(unsigned(b.value)); break;
-    case Kind::ProgVoicing: c.label = "VOICING"; c.value = prog_voicing_name(unsigned(b.value)); break;
-    case Kind::BuildRoot: c.label = "ROOT"; c.value = note_letter(unsigned(b.value)); break;
-    case Kind::BuildChord: c.label = "CHORD"; c.value = juce::String::fromUTF8(short_chord_name(built_chords()[unsigned(b.value) % built_chord_count].name).c_str()); if (c.value.isEmpty()) c.value = "maj"; break;
-    case Kind::BuildInvert: c.label = "INVERSION"; c.value = chord_invert_name(unsigned(b.value)); break;
+    case Kind::Layout: { // Found OS: a place in the track's layout_choices() (model/scales.h)
+        std::array<PadLayout, layout_choice_most> layouts {};
+        const unsigned count = layout_choices(track, layouts);
+        c.label = "LAYOUT"; c.value = layout_name(layouts[unsigned(std::clamp(b.value, 0, int(count) - 1))]);
+        break;
+    }
+    // Found OS: Melodee's chord cards (Stage's CHORD, the Prog layout's, 16 Levels' SET), never bound now.
+    case Kind::ProgKey: case Kind::ProgVoicing: case Kind::BuildRoot: case Kind::BuildChord: case Kind::BuildInvert:
+    case Kind::ChordType: case Kind::ChordVoicing: case Kind::ChordInvert: case Kind::ChordOn: break;
     case Kind::Transpose:
         c.label = "TRANSPOSE"; c.bipolar = true; c.unit = "st";
         c.value = (b.value > 0 ? "+" : b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String()) + juce::String(std::abs(b.value));
@@ -744,9 +747,6 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::ArpMode: c.label = "MODE"; c.value = arp_mode_name(ArpMode(b.value)); break;
     case Kind::ArpRate: c.label = "RATE"; c.value = arp_rate_name(unsigned(b.value)); break;
     case Kind::ArpOctaves: c.label = "OCTAVES"; c.value = juce::String(b.value); break;
-    case Kind::ChordType: c.label = "TYPE"; c.value = chord_type_name(unsigned(b.value)); break;
-    case Kind::ChordVoicing: c.label = "VOICING"; c.value = chord_voicing_name(unsigned(b.value)); break;
-    case Kind::ChordInvert: c.label = "INVERT"; c.value = chord_invert_name(unsigned(b.value)); break;
     case Kind::RecThreshold:
         c.label = "THRESHOLD";
         if (b.value <= InputConfig::threshold_min) c.value = "At once";
@@ -835,7 +835,6 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::ArpGate: c.label = "GATE"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::ArpHold: c.label = "HOLD"; c.value = b.value ? "On" : "Off"; break;
     case Kind::ArpOn: c.label = "ARP"; c.value = b.value ? "On" : "Off"; break;
-    case Kind::ChordOn: c.label = "CHORD"; c.value = b.value ? "On" : "Off"; break;
     case Kind::LevelsType: {
         std::array<LevelsKind, 6> types {};
         unsigned count = levels_types(s.project, track, types);
@@ -998,6 +997,7 @@ void octave(Context& c, int way) {
         c.notice(std::string("Bank ") + char('A' + drum_bank(t)));
         return;
     }
+    if (render_engine(t)) return; // Found OS: an instrument's octave is PAD BANK's (A-H); − / + do nothing (Worn PK, 2026-11-27)
     t.octave = int8_t(std::clamp(t.octave + way, 0, 7));
 }
 void no_wheel(Context&, int) {}

@@ -1,20 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Fetch Melodee's pinned dependencies into ignored build storage: its typefaces,
-Rubik and the faces Settings' Font offers (SIL OFL 1.1), the CLAP plug-in headers (MIT), and the
-stem separator's sources: SpleeterRT (GPL-3.0), OpenBLAS (BSD-3-Clause) and Deezer's Spleeter 4-stem model (MIT).
+Rubik and the faces Settings' Font offers (SIL OFL 1.1), and the CLAP plug-in headers (MIT).
+(Found OS: the stem separator and its sources are gone; Worn PK: "No stem splitting".)
 
 The build embeds build/deps/rubik/Rubik-VF.ttf and build/deps/fonts/*/ in the binary
 (src/melodee/ui/font_data.cpp); every weight comes from a face's wght axis.
 The CLAP host (src/melodee/plugin/clap_instance.cpp) includes
-build/deps/clap/include. tools/stems/build.py builds the stem separator from
-build/deps/spleeterrt, build/deps/openblas and build/deps/spleeter-4stems.
+build/deps/clap/include.
 """
 from pathlib import Path
 import hashlib
 import importlib.util
-import shutil
 import subprocess
-import tarfile
 import urllib.request
 
 REVISION = "5bb28733cec313b63fbd415b574b5ae35c8aa8b8"  # google/fonts
@@ -66,72 +63,8 @@ def prepare_clap(root):
         raise RuntimeError("CLAP revision mismatch; remove build/deps/clap and rebuild")
 
 
-# The stem separator (tools/stems/build.py, src/melodee/shell/stems.h): the network and STFT code of
-# james34602/SpleeterRT, OpenMathLib/OpenBLAS for its matrix products, and Deezer's Spleeter 4-stem model, a
-# TensorFlow checkpoint in a release of deezer/spleeter (tools/stems/convert_model.py lays its weights out anew).
-SPLEETERRT_REVISION = "d818fb9ca826d31cb7dda60409f3f14e6e789597"
-OPENBLAS_TAG = "v0.3.28"
-OPENBLAS_REVISION = "5ef8b1964658f9cb6a6324a06f6a1a022609b0c5"
-SPLEETER_MODEL = "https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz"
-SPLEETER_MODEL_SHA256 = "3adb4a50ad4eb18c7c4d65fcf4cf2367a07d48408a5eb7d03cd20067429dfaa8"
-SPLEETER_MODEL_FILES = ("model.index", "model.data-00000-of-00001")
-
-
-def file_digest(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as file:
-        for piece in iter(lambda: file.read(1 << 20), b""):
-            digest.update(piece)
-    return digest.hexdigest()
-
-
-def head_of(path):
-    return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
-
-
-def prepare_stems(root):
-    quiet = ["git", "-c", "advice.detachedHead=false"]
-    spleeter = Path(root) / "build/deps/spleeterrt"
-    if not (spleeter / "MELODEE_REVISION").is_file():
-        if not spleeter.exists(): # it has no tags: the commit itself is fetched
-            spleeter.mkdir(parents=True)
-            subprocess.run(["git", "init", "-q", str(spleeter)], check=True)
-            subprocess.run(["git", "-C", str(spleeter), "remote", "add", "origin", "https://github.com/james34602/SpleeterRT.git"], check=True)
-            subprocess.run(["git", "-C", str(spleeter), "fetch", "-q", "--depth", "1", "origin", SPLEETERRT_REVISION], check=True)
-            subprocess.run([*quiet, "-C", str(spleeter), "checkout", "-q", "FETCH_HEAD"], check=True)
-        if head_of(spleeter) != SPLEETERRT_REVISION:
-            raise RuntimeError("SpleeterRT revision mismatch; remove build/deps/spleeterrt and rebuild")
-        (spleeter / "MELODEE_REVISION").write_text(SPLEETERRT_REVISION + "\n")
-    openblas = Path(root) / "build/deps/openblas"
-    if not (openblas / "MELODEE_REVISION").is_file():
-        if not openblas.exists():
-            subprocess.run([*quiet, "clone", "-q", "--depth", "1", "--branch", OPENBLAS_TAG,
-                            "https://github.com/OpenMathLib/OpenBLAS.git", str(openblas)], check=True)
-        if head_of(openblas) != OPENBLAS_REVISION:
-            raise RuntimeError("OpenBLAS revision mismatch; remove build/deps/openblas and rebuild")
-        (openblas / "MELODEE_REVISION").write_text(OPENBLAS_REVISION + "\n")
-    # The model: the archive checked against its digest, then the checkpoint's two files taken out of it by name.
-    model = Path(root) / "build/deps/spleeter-4stems"
-    marker = model / "MELODEE_REVISION"
-    if not (marker.is_file() and marker.read_text().strip() == SPLEETER_MODEL_SHA256 and all((model / name).is_file() for name in SPLEETER_MODEL_FILES)):
-        model.mkdir(parents=True, exist_ok=True)
-        archive = model / "4stems.tar.gz"
-        if not archive.is_file() or file_digest(archive) != SPLEETER_MODEL_SHA256:
-            with urllib.request.urlopen(SPLEETER_MODEL, timeout=120) as response, open(archive, "wb") as file:
-                shutil.copyfileobj(response, file)
-        if file_digest(archive) != SPLEETER_MODEL_SHA256:
-            raise RuntimeError("Spleeter 4stems.tar.gz checksum mismatch")
-        with tarfile.open(archive) as tar:
-            for name in SPLEETER_MODEL_FILES:
-                member = tar.extractfile(tar.getmember(name))
-                with open(model / name, "wb") as file:
-                    shutil.copyfileobj(member, file)
-        marker.write_text(SPLEETER_MODEL_SHA256 + "\n")
-
-
 def prepare(root):
     prepare_clap(root)
-    prepare_stems(root)
     folder = Path(root) / "build/deps/rubik"
     folder.mkdir(parents=True, exist_ok=True)
     for name, (remote, digest) in FILES.items():

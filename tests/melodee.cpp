@@ -41,7 +41,6 @@
 #include "melodee/engine/external_notes.h"
 #include "melodee/engine/release_fit.h"
 #include "melodee/model/card_folders.h"
-#include "melodee/shell/stems_find.h"
 #include "melodee/shell/audio_monitor.h"
 #include "melodee/shell/auto_sample.h"
 #include "melodee/engine/loop_find.h"
@@ -109,8 +108,6 @@
 #include "melodee/shell/lesson.h"
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/menu.h"
-#include "melodee/shell/stems.h"
-#include "melodee/shell/stems_room.h"
 #include "melodee/shell/sample_memory.h"
 #include "melodee/shell/stream_holds.h"
 #include "melodee/engine/stream_pager.h"
@@ -968,18 +965,24 @@ void sampler_kit() {
         float shut = level(100);
         CHECK(open > 0.01f && shut < open * 0.2f);
     }
-    // Transposed pads: a track's semitones move its pads and survive a save.
+    // Transposed pads: a MIDI track's semitones move its pads and survive a save. Found OS: an instrument (a keygroup
+    // or plug-in track) has no Transpose; its pads stay on its bank (model/scales.h pad_note()).
     {
         auto project = std::make_unique<Project>();
         auto bank = std::make_unique<PatternBank>();
         auto& t = project->tracks[1];
-        synth(t, 0);
+        load_sound(t, EngineKind::Midi, 0);
         int before = pad_note(*project, t, 0).key;
         t.transpose = 3;
         CHECK(pad_note(*project, t, 0).key == before + 3);
         auto bytes = save_project(*project, *bank);
         auto back = std::make_unique<Project>();
         CHECK(load_project(bytes, *back, *bank).empty() && back->tracks[1].transpose == 3);
+        auto& i = project->tracks[2];
+        synth(i, 0);
+        const int bank_c = pad_note(*project, i, 0).key;
+        i.transpose = 3;
+        CHECK(pad_note(*project, i, 0).key == bank_c && bank_c == 48 + int(project->root));
     }
     // Pad chains survive a save, four slots each.
     {
@@ -1006,8 +1009,8 @@ void sampler_kit() {
     const SampleData* back = nullptr;
     CHECK(host.take_retired(back) && back == &data && !host.take_retired(back));
 }
-// Chord progressions (the Prog layout, model/progression.h): an MPC 3 file's chords on the pads, moved by K1 KEY,
-// voiced by K2, stored from held keys, kept by the project (PROG).
+// Chord progressions (model/progression.h). Found OS: Melodee's Prog layout is gone (Render is the only way to chords,
+// Worn PK, 2026-11-27). A project that used it keeps its progression (PROG) and opens on Scale, a pad a note.
 void progressions() {
     auto owned = std::make_unique<Project>();
     auto& project = *owned;
@@ -1015,53 +1018,11 @@ void progressions() {
     load_sound(t, EngineKind::Midi, 0);
     t.layout = PadLayout::Prog;
     t.prog.root = 4; // E
-    const uint8_t am9[] {45, 67, 71, 72, 76}, cm9[] {49, 56, 64, 68, 71, 75};
+    const uint8_t cm9[] {49, 56, 64, 68, 71, 75};
     t.prog.chords[0].count = 6; t.prog.chords[0].root = true;
     for (unsigned k = 0; k < 6; ++k) t.prog.chords[0].notes[k] = cm9[k];
     std::snprintf(t.prog.chords[0].name, sizeof(t.prog.chords[0].name), "C#min9");
-    t.prog.chords[17].count = 5;
-    for (unsigned k = 0; k < 5; ++k) t.prog.chords[17].notes[k] = am9[k];
-    std::snprintf(t.prog.chords[17].name, sizeof(t.prog.chords[17].name), "F#Maj(add2)/A#");
-    t.prog.count = 18;
-    CHECK(prog_pads(t));
-    std::array<int, notes_per_step> keys {};
-    // Pad 1 of bank A: the file's notes as they are, at OCT 2; the Root chord is the pad's root.
-    CHECK(chord_notes(project, t, 0, keys) == 6 && keys[0] == 49 && keys[5] == 75 && pad_note(project, t, 0).root);
-    CHECK(chord_notes(project, t, 1, keys) == 0 && pad_note(project, t, 1).key == -1); // no chord there
-    t.bank = 1; // Pad Bank: chords 17-32
-    CHECK(chord_notes(project, t, 1, keys) == 5 && keys[0] == 45 && prog_index(t, 1) == 17);
-    // The voicings of A1 G3 B3 C4 E4 (MIDI 45 67 71 72 76).
-    t.prog_voicing = unsigned(ProgVoicing::Close);
-    CHECK(prog_keys(t, 17, keys) == 5 && keys[0] == 45 && keys[1] == 47 && keys[2] == 48 && keys[3] == 52 && keys[4] == 55);
-    t.prog_voicing = unsigned(ProgVoicing::Open);
-    CHECK(prog_keys(t, 17, keys) == 5 && keys[0] == 45 && keys[1] == 47 && keys[2] == 52 && keys[3] == 60 && keys[4] == 67);
-    t.prog_voicing = unsigned(ProgVoicing::Spread);
-    CHECK(prog_keys(t, 17, keys) == 5 && keys[0] == 33 && keys[1] == 67);
-    t.prog_voicing = 0;
-    // K1 KEY: E to G moves every chord up three semitones and its name with it; the octave moves by twelve.
-    UiState ui;
-    ui.page = PageId::Keys;
-    Pattern pattern;
-    auto cards = page_bindings(project, ui, pattern);
-    CHECK(cards[0].kind == Binding::Kind::ProgKey && cards[0].value == 4 && cards[1].kind == Binding::Kind::ProgVoicing && cards[2].kind == Binding::Kind::Layout);
-    t.prog_shift = 3;
-    CHECK(prog_key(t) == 7 && prog_keys(t, 17, keys) == 5 && keys[0] == 48);
-    CHECK(prog_pad_name(t, 17).chord == "Aadd2" && prog_pad_name(t, 17).bass == "C#");
-    t.octave = 3;
-    CHECK(prog_keys(t, 17, keys) == 5 && keys[0] == 60);
-    t.octave = 2; t.prog_shift = 0;
-    // Pad names, short.
-    CHECK(short_chord_name("C#min9") == "C#m9" && short_chord_name("EMaj9") == "Emaj9" && short_chord_name("C7(#9#5)") == "C7#5#9");
-    CHECK(short_chord_name("A9(13)") == "A13" && short_chord_name("C#min9(11)") == "C#m11" && short_chord_name("DMaj") == "D");
-    CHECK(pad_chord_name("B6/9").bass.empty() && pad_chord_name("AMaj(add2)/Db").chord == "Aadd2");
-    CHECK(transpose_chord_name("AMaj(add2)/Db", 0) == "AMaj(add2)/C#" && transpose_chord_name("F#min9(b5)", 2) == "G#min9(b5)");
-    // A chord stored from held keys: lowest first, each key once, named.
-    Progression mine;
-    const int held[] {60, 64, 67, 64, 71};
-    CHECK(store_prog_chord(mine, 12, held, 5) && mine.count == 13 && mine.chords[12].count == 4);
-    CHECK(mine.chords[12].notes[0] == 60 && mine.chords[12].notes[3] == 71 && std::string(mine.chords[12].name) == "Cmaj7");
-    CHECK(!store_prog_chord(mine, prog_chords, held, 5));
-    // The project keeps the progression, its key and voicing.
+    t.prog.count = 1;
     t.prog_shift = -2; t.prog_voicing = 3;
     std::snprintf(t.prog.name, sizeof(t.prog.name), "Prisms 2-A Lydian");
     std::snprintf(t.prog.file, sizeof(t.prog.file), "A Lydian");
@@ -1070,7 +1031,8 @@ void progressions() {
     auto back = std::make_unique<Project>();
     CHECK(load_project(bytes, *back, *bank).empty());
     const auto& b = back->tracks[0];
-    CHECK(b.layout == PadLayout::Prog && b.prog == t.prog && b.prog_shift == -2 && b.prog_voicing == 3);
+    CHECK(b.layout == PadLayout::Scale && !prog_pads(b) && b.prog == t.prog && b.prog_shift == -2 && b.prog_voicing == 3);
+    CHECK(pad_note(*back, b, 0).key >= 0);
     CHECK(back->tracks[1].prog.empty());
 }
 void settings() {
@@ -1238,7 +1200,7 @@ void history() {
 }
 
 // Parity phase 0: a step written on a kit gets the pad hit last, and
-// Keys has Transpose on Shift + K3 (phase 1b; it was row 2).
+// Keys has Transpose on Shift + K3 (phase 1b; it was row 2). Found OS: a MIDI track's; an instrument has none.
 void parity_basics() {
     Track kit; kit.engine = EngineKind::Sampler; kit.last_pad = 21; kit.last_note = 50;
     CHECK(kit.step_note() == sampler_first_note + 21);
@@ -1246,7 +1208,7 @@ void parity_basics() {
     CHECK(synth.step_note() == 62);
 
     auto project = std::make_unique<Project>();
-    project->tracks[0].engine = EngineKind::Plugin; project->tracks[0].transpose = -3;
+    project->tracks[0].engine = EngineKind::Midi; project->tracks[0].transpose = -3;
     UiState ui; ui.page = PageId::Keys; ui.track = 0;
     Pattern pattern;
     CHECK(page_bindings(*project, ui, pattern)[0].kind == Binding::Kind::Root);
@@ -1258,6 +1220,8 @@ void parity_basics() {
     CHECK(page_bindings(*project, ui, pattern, false)[2].kind == Binding::Kind::Layout);    // Shift + wheel after a plain turn
     auto second = shift_bindings(*project, ui, pattern);
     CHECK(!second[0].bound() && !second[1].bound() && second[2].bound());
+    project->tracks[0].engine = EngineKind::Plugin; // an instrument: no Shift card, LAYOUT stays
+    CHECK(page_bindings(*project, ui, pattern)[2].kind == Binding::Kind::Layout && !shift_bindings(*project, ui, pattern)[2].bound());
 }
 
 // Phase 1b: Shift + Pad 1-16 as printed, their toggles and lights, and the
@@ -1452,7 +1416,7 @@ void button_remap() {
         f.settings.full_features = true; CHECK(loop_grid_held(f) && std::string(pad_job(*project, f)) == "LOOPS");
         f.page = PageId::Looper; CHECK(!loop_grid_held(f)); f.loop_held = false; f.page = PageId::Stage;
         f.settings.full_features = false;
-        // A new track: every type, MIDI and Audio too.
+        // A new track: every type, Audio too (Found OS: Drum, Sample, Keygroup, Plugin, Audio; no MIDI).
         CHECK(new_pick_count(f) == 5 && NewType(4) == NewType::Audio);
         { UiState pick = f; pick.new_pick = 3; new_pick_turn(pick, 1, 1000); CHECK(pick.new_pick == 4); } // on to Audio, the end
         // Stage: a kit pad has the stock app's seven pages; SENDS goes on any track.
@@ -1557,57 +1521,32 @@ void button_remap() {
         // GO's pad 16 is LEARN.
         CHECK(std::string(menu_places()[15].name) == "LEARN" && menu_tile_shown(full, 15));
     }
-    // 16 Levels held's keys (shell/levels_keys.h): SCALE and CHORDS by the type; on Chords FILE and SET; SET's chords.
+    // 16 Levels held's keys (shell/levels_keys.h): SCALE by the type. Found OS: no CHORDS, FILE or SET (Render is the
+    // only way to chords), and no keys on an instrument, which has no 16 Levels.
     {
         Track kit; kit.engine = EngineKind::Sampler;
         auto keys = levels_keys(kit);
-        CHECK(keys.key[0] == LevelsKey::Scale && keys.key[1] == LevelsKey::Chords && keys.key[2] == LevelsKey::None && keys.lit == -1);
+        CHECK(keys.key[0] == LevelsKey::Scale && keys.key[1] == LevelsKey::None && keys.key[2] == LevelsKey::None && keys.lit == -1);
         kit.levels = true; kit.levels_kind = uint8_t(LevelsKind::Scale);
-        CHECK(levels_keys(kit).lit == 0 && !levels_chords_on(kit)); // Scale in use: its key lit
-        kit.levels_kind = uint8_t(LevelsKind::Chords);
-        keys = levels_keys(kit);
-        CHECK(keys.key[0] == LevelsKey::Scale && keys.key[1] == LevelsKey::File && keys.key[2] == LevelsKey::Set && keys.lit == -1 && levels_chords_on(kit));
-        CHECK(std::string(levels_key_name(keys.key[1])) == "FILE" && std::string(levels_key_name(keys.key[2])) == "SET");
-        kit.levels = false; CHECK(!levels_chords_on(kit) && levels_keys(kit).key[1] == LevelsKey::File); // the type stays while off
+        CHECK(levels_keys(kit).lit == 0); // Scale in use: its key lit
         CHECK(levels_keys(Track {}).key[0] == LevelsKey::None); // an empty track: no keys
         Track audio; audio.engine = EngineKind::Audio; CHECK(levels_keys(audio).key[0] == LevelsKey::None);
-        // The pads chip says CHORDS.
+        Track keygroup; load_sound(keygroup, EngineKind::Keygroup, 0); CHECK(levels_keys(keygroup).key[0] == LevelsKey::None);
+        Track plugin; synth(plugin, 0); CHECK(levels_keys(plugin).key[0] == LevelsKey::None);
+        // The pads chip says LEVELS on a kit's 16 Levels; ARP while an instrument's arp is on (not on Render's pads).
         UiState j; j.track = 0; j.page = PageId::Stage;
         auto with = std::make_unique<Project>(*project);
-        with->tracks[0].levels = true; with->tracks[0].levels_kind = uint8_t(LevelsKind::Chords);
-        CHECK(std::string(pad_job(*with, j)) == "CHORDS");
-        with->tracks[0].levels_kind = uint8_t(LevelsKind::Scale); CHECK(std::string(pad_job(*with, j)) == "LEVELS");
-        // FILE's rows: the row in hand two from the top where the list allows.
-        CHECK(prog_rows_first(0, 3) == 0 && prog_rows_first(2, 20) == 0 && prog_rows_first(5, 20) == 3 && prog_rows_first(19, 20) == 14 && prog_rows_first(4, 6) == 0);
-        // SET: D minor 7 as the cards give it, named as progression files name chords; inverted, a slash bass.
-        ProgChord dm7 = build_prog_chord(2, 4, 0);
-        CHECK(dm7.count == 4 && dm7.notes[0] == 50 && dm7.notes[1] == 53 && dm7.notes[2] == 57 && dm7.notes[3] == 60 && std::string(dm7.name) == "Dmin7");
-        CHECK(pad_chord_name(dm7.name).chord == "Dm7" && pad_chord_name(dm7.name).bass.empty());
-        ProgChord first = build_prog_chord(2, 4, 1);
-        CHECK(first.notes[0] == 53 && first.notes[3] == 62 && std::string(first.name) == "Dmin7/F" && pad_chord_name(first.name).chord == "Dm7" && pad_chord_name(first.name).bass == "F");
-        CHECK(build_prog_chord(0, 0, 0).count == 3 && std::string(build_prog_chord(0, 0, 0).name) == "CMaj" && pad_chord_name("CMaj").chord == "C");
-        CHECK(build_prog_chord(11, 11, 3).count == 6 && build_prog_chord(11, 11, 9).notes[0] > 48); // an inversion past its notes stops one short
-        for (unsigned root = 0; root < 12; ++root) // every chord of the table in root position is found again as itself
-            for (unsigned type = 0; type < built_chord_count; ++type) {
-                BuiltPick pick;
-                CHECK(find_built_chord(build_prog_chord(root, type, 0), pick) && pick.root == root && pick.type == type && pick.inversion == 0);
-                CHECK(std::strlen(build_prog_chord(root, type, 3).name) < prog_chord_name);
-            }
-        BuiltPick none;
-        ProgChord odd; odd.count = 3; odd.notes = {60, 61, 62};
-        CHECK(!find_built_chord(odd, none) && !find_built_chord(ProgChord {}, none));
-        // The cards: SET's chord on K1-K3 over any page, and nothing under FILE's list.
-        Pattern pat;
-        UiState b; b.track = 0; b.page = PageId::Stage; b.levels_sheet = levels_sheet_chord; b.chord_root = 2; b.chord_type = 4; b.chord_invert = 1;
-        auto cards = base_bindings(*project, b, pat);
-        CHECK(cards[0].kind == Binding::Kind::BuildRoot && cards[0].value == 2 && cards[1].kind == Binding::Kind::BuildChord && cards[1].value == 4 && cards[2].kind == Binding::Kind::BuildInvert && cards[2].value == 1);
-        b.levels_sheet = levels_sheet_files; CHECK(!base_bindings(*project, b, pat)[0].bound());
-        // The MENU's HERE on Stage: CHORDS and CHORD FILE first.
+        with->tracks[0].levels = true; with->tracks[0].levels_kind = uint8_t(LevelsKind::Scale); CHECK(std::string(pad_job(*with, j)) == "LEVELS");
+        synth(with->tracks[1], 0); j.track = 1;
+        CHECK(std::string(pad_job(*with, j)).empty());
+        with->tracks[1].arp = true; CHECK(std::string(pad_job(*with, j)) == "ARP");
+        with->tracks[1].layout = PadLayout::Render; CHECK(std::string(pad_job(*with, j)).empty());
+        // The MENU's HERE on Stage: no CHORDS, CHORD FILE or STEMS.
         std::array<MenuItem, menu_here_max> items {};
         UiState m; m.track = 0; m.page = PageId::Stage;
         unsigned count = menu_here(*with, m, items);
-        CHECK(count >= 4 && items[0].job == MenuJob::Chords && items[1].job == MenuJob::ChordFile);
-        m.page = PageId::Mixer; menu_here(*with, m, items); CHECK(items[0].job == MenuJob::TrackMove);
+        for (unsigned n = 0; n < count; ++n) CHECK(items[n].job != MenuJob::Chords && items[n].job != MenuJob::ChordFile && items[n].job != MenuJob::Stems);
+        CHECK(count >= 1 && items[0].job == MenuJob::TrackMove);
     }
     // The MENU (shell/menu.h): the encoder held opens it, a tap stays the page's Push; GO's tiles and HERE's cards.
     {
@@ -1631,43 +1570,22 @@ void button_remap() {
         m.page = PageId::Tempo;
         CHECK(menu_here(*project, m, items) == 0 && std::string(menu_page_name(PageId::Tempo)).empty());
     }
-    // Stems (shell/stems_jobs.cpp): a kit pad that holds a sample offers STEMS in the MENU on Stage and on Shift + B3
-    // of its TRIM, in Basic as in Full; an empty pad and an instrument do not.
+    // Found OS: no stem separation (Worn PK, "No stem splitting"): a kit pad holding a sample offers no STEMS, in the
+    // MENU on Stage or on Shift + B3 of its TRIM.
     {
         auto kit = std::make_unique<Project>();
         auto& track = kit->tracks[0];
         track.engine = EngineKind::Sampler;
         track.last_pad = 0;
-        std::array<MenuItem, menu_here_max> items {};
-        UiState m; m.track = 0; m.page = PageId::Stage;
-        auto offered = [&] {
-            unsigned count = menu_here(*kit, m, items);
-            for (unsigned n = 0; n < count; ++n) if (items[n].job == MenuJob::Stems) return true;
-            return false;
-        };
-        CHECK(stage_page_now(m, track, StageSkip {}).kind == StageKind::Trim); // Stage opens on a kit pad's TRIM
-        CHECK(!offered() && !button_has_shift_job(*kit, m, SurfaceButton::TopRight, true)); // nothing on the pad
         track.pads[0].sample = 0;
         std::snprintf(kit->samples.edit(0).path, sizeof(SampleRef::path), "/card/Samples/LOOP.wav");
         kit->samples.edit(0).frames = 4 * 44100;
-        CHECK(offered() && button_has_shift_job(*kit, m, SurfaceButton::TopRight, true));
-        m.page = PageId::Mixer; CHECK(!offered()); // the pad's job: on Stage alone
-        m.page = PageId::Stage;
-        m.settings.full_features = false; CHECK(offered() && button_has_shift_job(*kit, m, SurfaceButton::TopRight, true)); // Basic too
-        m.settings.full_features = true;
-        std::snprintf(kit->samples.edit(0).path, sizeof(SampleRef::path), "/card/Samples/PIANO.sfz");
-        CHECK(!offered() && !button_has_shift_job(*kit, m, SurfaceButton::TopRight, true)); // an instrument: nothing to separate
-        // A job's room (shell/stems_room.h): four empty pads after the pad. How many samples the project holds is
-        // no part of it: 61, three short of the 64 a project once held, leave room.
-        auto room = stems_room(*kit, 0, 0);
-        CHECK(room.pads == 4 && room.enough());
-        for (unsigned n = 1; n < 61; ++n) std::snprintf(kit->samples.edit(n).path, sizeof(SampleRef::path), "/card/Samples/S%u.wav", n);
-        CHECK(stems_room(*kit, 0, 0).enough());
-        for (unsigned n = 1; n < sampler_pads - 3; ++n) track.pads[n].sample = 0;
-        room = stems_room(*kit, 0, 0);
-        CHECK(room.pads == 3 && !room.enough()); // three empty pads left on the track
-        for (unsigned n = 1; n < sampler_pads; ++n) track.pads[n] = PadSound {};
-        CHECK(stem_count == 4 && std::string(stem_name(0)) == "DRUMS" && std::string(stem_name(1)) == "BASS" && std::string(stem_name(2)) == "MUSIC" && std::string(stem_name(3)) == "VOCALS");
+        std::array<MenuItem, menu_here_max> items {};
+        UiState m; m.track = 0; m.page = PageId::Stage;
+        CHECK(stage_page_now(m, track, StageSkip {}).kind == StageKind::Trim); // Stage opens on a kit pad's TRIM
+        const unsigned count = menu_here(*kit, m, items);
+        for (unsigned n = 0; n < count; ++n) CHECK(items[n].job != MenuJob::Stems);
+        CHECK(!button_has_shift_job(*kit, m, SurfaceButton::TopRight, true));
     }
     // Background save (shell/autosave.h): a changed project, nothing running, the controls quiet for a moment.
     {
@@ -4163,10 +4081,11 @@ void midi_and_sync() {
         CHECK(scale_key_note(*project, 60) == 60 && scale_key_note(*project, 62) == 63 && scale_key_note(*project, 67) == 70);
         CHECK(scale_key_note(*project, 69) == 72 && scale_key_note(*project, 71) == 75 && scale_key_note(*project, 72) == 77);
         CHECK(scale_key_note(*project, 59) == 58 && scale_key_note(*project, 57) == 55);
-        // Where it plays: a synth, keygroup or MIDI track on Scale or Chords, in any scale but Chromatic.
+        // Where it plays: a synth, keygroup or MIDI track on Scale, in any scale but Chromatic (Found OS: Melodee's Chords
+        // layout is gone, an older file's opens as Scale).
         Track synth; synth.engine = EngineKind::Plugin;
         CHECK(scale_keys_on(*project, synth));
-        synth.layout = PadLayout::Chords; CHECK(scale_keys_on(*project, synth));
+        synth.layout = PadLayout::Chords; CHECK(!scale_keys_on(*project, synth));
         synth.layout = PadLayout::Chromatic; CHECK(!scale_keys_on(*project, synth));
         synth.layout = PadLayout::Drums; CHECK(!scale_keys_on(*project, synth));
         synth.layout = PadLayout::Prog; CHECK(!scale_keys_on(*project, synth));
@@ -4667,13 +4586,6 @@ void projects_and_polish() {
         CHECK(levels_of(*p, t, 15).semitones == 0); // Velocity: no pitch
         t.levels_kind = uint8_t(LevelsKind::Scale); // up the key from its root in the track's octave: C Chromatic, pad 16 D#5
         CHECK(levels_of(*p, t, 0).key == 60 && levels_of(*p, t, 15).key == 75 && levels_of(*p, t, 15).semitones == 0);
-        // Chords in Chromatic: a major triad on each pad's own semitone, not a cluster.
-        std::array<int, notes_per_step> keys {};
-        t.chord_type = 0; t.chord_voicing = 0; t.chord_invert = 0;
-        CHECK(chord_notes(*p, t, 1, keys) == 3 && keys[0] == 61 && keys[1] == 65 && keys[2] == 68);
-        CHECK(chord_name(*p, t, 1) == "C#");
-        t.chord_type = 5;
-        CHECK(chord_notes(*p, t, 0, keys) == 4 && keys[3] == 74); // Dia 9
     }
     // The project's key on a kit: Shift + K1 / K2 on Pads and Tempo; 16 Levels of type Scale on K2 / K3, even on an empty pad.
     {
@@ -4698,9 +4610,6 @@ void projects_and_polish() {
         p->tracks[0].levels_kind = uint8_t(LevelsKind::Tune);
         levels = page_bindings(*p, ui, pattern, false);
         CHECK(levels[1].kind == K::LevelsLow && levels[2].kind == K::LevelsHigh && levels[2].value == 12);
-        p->tracks[0].levels_kind = uint8_t(LevelsKind::Chords); // the progression's key and voicing
-        levels = page_bindings(*p, ui, pattern, false);
-        CHECK(levels[0].kind == K::LevelsType && levels[1].kind == K::ProgKey && levels[2].kind == K::ProgVoicing);
         p->tracks[0].levels_kind = uint8_t(LevelsKind::Tune);
         ui.levels_held = false;
         CHECK(page_bindings(*p, ui, pattern, false)[0].kind != K::LevelsType);
@@ -5536,8 +5445,8 @@ void stage() {
     auto cards = [&](bool shift) { return page_bindings(*project, ui, pattern, shift); };
 
     // Every track gives B1-B3 the same jobs (hubs plan, S-B): B1 the source, B2 how it plays, B3 where it goes.
-    // A synth (a PLUGIN track): B1 PRESETS -> EDIT, B2 ARP -> CHORD, B3 MIX -> SENDS -> FX; another button jumps to
-    // its own first page; each track keeps its own.
+    // A synth (a PLUGIN track): B1 PRESETS -> EDIT, B2 ARP (Found OS: no CHORD), B3 MIX -> SENDS -> FX; another button
+    // jumps to its own first page; each track keeps its own.
     CHECK(key() == "PRESETS");
     stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "EDIT");
     stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
@@ -5555,10 +5464,10 @@ void stage() {
         ui.plugin_panel = {};
     }
     stage_press(ui, project->tracks[0], 1, false); CHECK(key() == "ARP");
-    stage_press(ui, project->tracks[0], 1, false); CHECK(key() == "CHORD");
+    stage_press(ui, project->tracks[0], 1, false); CHECK(key() == "ARP"); // its only page
     ui.track = 1; CHECK(key() == "TRIM");
     stage_press(ui, project->tracks[1], 2, false); CHECK(key() == "MIX");
-    ui.track = 0; CHECK(key() == "CHORD");
+    ui.track = 0; CHECK(key() == "ARP");
     const auto synth_skip = stage_skip(*project, ui, project->tracks[0]); // MIX and SENDS are the mixer's since step 6
     stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "FX"); // another button: its first page shown
     stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "FX"); // its only one
@@ -5615,10 +5524,9 @@ void stage() {
     // ARP: mode, rate, octaves; Shift + K1 gate, Shift + K3 hold.
     stage_go(ui, 1, 0);
     CHECK(cards(false)[0].kind == K::ArpMode && cards(false)[1].kind == K::ArpRate && cards(true)[0].kind == K::ArpGate && cards(true)[2].kind == K::ArpHold);
-    // CHORD: type, voicing, inversion; Shift + K1 chords on or off, Shift + K3 hold.
-    stage_go(ui, 1, 1);
-    CHECK(key() == "CHORD" && cards(false)[0].kind == K::ChordType && cards(false)[2].kind == K::ChordInvert);
-    CHECK(cards(true)[0].kind == K::ChordOn && cards(true)[2].kind == K::ArpHold);
+    // Found OS: no CHORD page (Render is the only way to chords): B2 is ARP alone on a synth, a keygroup and a MIDI track.
+    CHECK(!stage_find(EngineKind::Plugin, StageKind::Chord).found && !stage_find(EngineKind::Keygroup, StageKind::Chord).found
+          && !stage_find(EngineKind::Midi, StageKind::Chord).found && stage_find(EngineKind::Keygroup, StageKind::Arp).found);
     // FX: nothing without effects; with one, its first row and (Shift) its second.
     stage_go(ui, 2, 2);
     CHECK(!cards(false)[0].bound());
@@ -5741,7 +5649,7 @@ void stage() {
         CHECK(!none[0].bound() && !none[1].bound() && !none[2].bound());
         CHECK(!shift_bindings(*project, ui, pattern)[0].bound()); // no Shift row either
     }
-    // Its carousel as on the MPC: the types (Drum, Keygroup, Plugin, MIDI, Audio), then the opened type's sources.
+    // Its carousel as on the MPC: the types (Found OS: Drum, Sample, Keygroup, Plugin, Audio), then the opened type's sources.
     {
         UiState u;
         CHECK(new_pick_count(u) == 5 && new_pick_choice(u) == NewChoice::Count); // the types: nothing made yet
@@ -5753,8 +5661,12 @@ void stage() {
         CHECK(new_pick_count(u) == 3 && new_pick_choice(u) == NewChoice::Samples);
         new_pick_turn(u, 1, 3); CHECK(new_pick_choice(u) == NewChoice::Kit);
         new_pick_turn(u, 5, 4); CHECK(new_pick_choice(u) == NewChoice::Record);
-        u.new_type = uint8_t(NewType::Midi); u.new_pick = type_sources(NewType::Midi).first;
-        CHECK(new_pick_choice(u) == NewChoice::MidiUsb); // MIDI opens on USB-C
+        CHECK(type_sources(NewType::Sample).count == 1 && type_sources(NewType::Sample).items[0] == NewChoice::Sample); // a kit, chopped
+        for (unsigned n = 0; n < new_type_count; ++n) // no MIDI track among the types
+            for (unsigned k = 0; k < type_sources(NewType(n)).count; ++k) {
+                const auto choice = type_sources(NewType(n)).items[k];
+                CHECK(choice != NewChoice::MidiOut && choice != NewChoice::MidiUsb && choice != NewChoice::MidiAllUsb);
+            }
         CHECK(type_sources(NewType::Keygroup).count == 1 && type_sources(NewType::Keygroup).items[0] == NewChoice::Keygroup);
         CHECK(type_sources(NewType::Plugin).count == 1 && type_sources(NewType::Plugin).items[0] == NewChoice::Plugin);
         CHECK(type_sources(NewType::Audio).count == 1 && type_sources(NewType::Audio).items[0] == NewChoice::Audio);
@@ -6095,13 +6007,9 @@ void zero_snap() {
     Settings off; off.zero_snap = false;
     Settings back; back.read(off.text());
     CHECK(back.zero_snap);
-    // STEMS' BEST likewise: on at first, off kept.
-    CHECK(fresh.stems_best);
-    Settings fast; fast.stems_best = false;
-    back.read(fast.text());
-    CHECK(!back.stems_best);
-    back.read(fresh.text());
-    CHECK(back.stems_best);
+    // Found OS: STEMS' BEST is gone with stem separation; an older file's line still reads.
+    back.read("stems_best=0\n");
+    CHECK(back.text().find("stems_best") == std::string::npos);
     // The sample browser's PREVIEW: off at first, on kept.
     CHECK(!fresh.preview);
     Settings hearing; hearing.preview = true;
@@ -8002,13 +7910,9 @@ void pad_lights() {
     CHECK(is(0, Hue::Track, 3) && is(1, Hue::White, 2) && is(7, Hue::Track, 3));
     project->tracks[0].layout = PadLayout::Chromatic; light({});
     CHECK(is(0, Hue::Track, 3) && is(1, Hue::White, 1) && is(2, Hue::White, 2));
-    project->tracks[0].transpose = 2; light({}); // the track's key goes with it: E major, G# in it, G out
-    CHECK(is(0, Hue::Track, 3) && is(4, Hue::White, 2) && is(3, Hue::White, 1));
+    project->tracks[0].transpose = 2; light({}); // Found OS: an instrument has no Transpose, the key stays D major
+    CHECK(is(0, Hue::Track, 3) && is(1, Hue::White, 1) && is(2, Hue::White, 2));
     project->tracks[0].transpose = 0;
-    project->tracks[0].layout = PadLayout::Chords; ui.held_pads = 1u; light({}); // D's seventh held: F#, A, C# in the track's color, Full
-    CHECK(is(0, Hue::Track, 4) && is(2, Hue::Track, 4) && is(4, Hue::Track, 4) && is(6, Hue::Track, 4) && is(1, Hue::White, 2)
-          && is(7, Hue::Track, 3));
-    ui.held_pads = 0;
     project->tracks[0].layout = PadLayout::Scale;
     auto input = ui.settings.input; // Record with the synth as its source: its keys, as on its own pages
     ui.settings.input.source = InputSource::Track; ui.settings.input.track = 0;
@@ -8055,6 +7959,8 @@ void pad_lights() {
     }
     kit.levels = false;
     auto& synth = project->tracks[0]; // Scale: up the key from its root on pad 1, whatever the last note
+    const EngineKind instrument = synth.engine;
+    synth.engine = EngineKind::Midi; // Found OS: 16 Levels on a MIDI track (an instrument has none)
     ui.track = 0; synth.levels = true; synth.levels_kind = uint8_t(LevelsKind::Scale); light({});
     CHECK(is(0, Hue::Track, 3) && is(7, Hue::Track, 3) && is(1, Hue::White, 2));
     synth.last_note = 45; synth.transpose = 2; light({}); // another last note, the key a tone up: the roots stay on pads 1, 8, 15
@@ -8064,6 +7970,7 @@ void pad_lights() {
     synth.transpose = 2; light({}); // in E: E on pad 11, D out
     CHECK(is(10, Hue::Track, 3) && is(8, Hue::White, 1));
     synth.transpose = 0; synth.last_note = 50; synth.levels = false; synth.levels_kind = uint8_t(LevelsKind::Scale);
+    synth.engine = instrument;
     ui.track = 1;
 
     // The mixer's tracks: picked Full, heard Dim, muted Faint red; a solo leaves the rest Faint.
@@ -8708,18 +8615,14 @@ void drum_layout() {
     use_drum_pads(t);
     CHECK(drum_pads(t) && t.layout == PadLayout::Drums && std::string(layout_name(t.layout)) == "Drums");
     for (unsigned pad = 0; pad < 16; ++pad) CHECK(pad_note(*project, t, pad).key == int(36 + pad) && !pad_note(*project, t, pad).root);
-    // The layout is the track's own: another track keeps its key and its Scale pads.
+    // The layout is the track's own: another track keeps its key and its Scale pads (Found OS: on Bank E, A3 up).
     auto& other = project->tracks[1];
     other.engine = EngineKind::Plugin; other.octave = 4;
-    CHECK(other.layout == PadLayout::Scale && !drum_pads(other) && pad_note(*project, other, 0).key == 69 && pad_note(*project, other, 1).key == 71);
+    CHECK(other.layout == PadLayout::Scale && !drum_pads(other) && pad_note(*project, other, 0).key == 81 && pad_note(*project, other, 1).key == 83);
     t.bank = 3; CHECK(pad_note(*project, t, 0).key == 84 && pad_note(*project, t, 15).key == 99); // bank D: MIDI's to 99
     t.bank = 6; use_drum_pads(t); CHECK(t.bank == 2 && pad_note(*project, t, 0).key == 68);    // A-D only
     t.bank = 0;
     CHECK(drum_pad_of(36) == 0 && drum_pad_of(99) == 63 && drum_pad_of(35) < 0 && drum_pad_of(100) < 0);
-    // A drum is no chord's root: one note, the pad's.
-    t.chord = true; t.chord_type = 1;
-    std::array<int, notes_per_step> keys {};
-    CHECK(chord_notes(*project, t, 4, keys) == 1 && keys[0] == 40);
     // Steps: the last drum's lane (pad 1 of the bank before any); a synth's whole step.
     t.last_note = 42; CHECK(steps_lane(t) == 42);
     t.last_note = 20; CHECK(steps_lane(t) == 36);
@@ -8730,29 +8633,18 @@ void drum_layout() {
     // 16 Levels: Velocity alone, whatever type the track kept (another pitch is another drum).
     t.levels_kind = uint8_t(LevelsKind::Scale);
     use_drum_pads(t); CHECK(t.levels_kind == uint8_t(LevelsKind::Velocity));
-    t.levels_kind = uint8_t(LevelsKind::Chords); use_drum_pads(t); CHECK(t.levels_kind == uint8_t(LevelsKind::Velocity));
     t.levels_kind = uint8_t(LevelsKind::Tune);
     auto level = levels_of(*project, t, 15);
     CHECK(level.key < 0 && level.semitones == 0 && level.velocity > 0);
     std::array<LevelsKind, 5> types {};
-    CHECK(levels_types(t, types) == 1 && types[0] == LevelsKind::Velocity && levels_types(synth, types) == 4 && types[3] == LevelsKind::Chords);
-    { // 16 Levels Chords: a pad plays the chord of the track's progression there, a kit its one sample at each note.
-        Track chords = synth;
-        chords.layout = PadLayout::Scale; chords.levels = true; chords.levels_kind = uint8_t(LevelsKind::Chords);
-        chords.prog.chords[0].count = 3; chords.prog.chords[0].notes[0] = 60; chords.prog.chords[0].notes[1] = 64; chords.prog.chords[0].notes[2] = 67;
-        std::array<int, notes_per_step> keys {};
-        CHECK(levels_chord(chords, 0, keys) == 3 && keys[1] - keys[0] == 4 && keys[2] - keys[0] == 7);
-        CHECK(levels_of(*project, chords, 0).key == keys[0] && !levels_of(*project, chords, 0).none);
-        CHECK(levels_chord(chords, 1, keys) == 0 && levels_of(*project, chords, 1).none); // no chord on pad 2
-        Track one = kit; one.layout = PadLayout::Scale; one.levels = true; one.levels_kind = uint8_t(LevelsKind::Chords); one.prog = chords.prog;
-        one.octave = kit_level_octave; one.bank = 3; // a kit's bank is its pads': the first sixteen chords whatever it is
-        CHECK(levels_chord(one, 0, keys) == 3 && levels_of(*project, one, 0).semitones == levels_chord_semitones(keys[0]));
-        CHECK(levels_chord_semitones(60) == 0 && levels_chord_semitones(67) == 7 && levels_chord_semitones(200) == 63);
-    }
-    // K3 on Keys reaches Drums (and Prog after it).
+    CHECK(levels_types(t, types) == 1 && types[0] == LevelsKind::Velocity && levels_types(synth, types) == 3 && types[2] == LevelsKind::Velocity);
+    for (auto kind : types) CHECK(kind != LevelsKind::Chords); // Found OS: no Chords type
+    CHECK(levels_types(kit, types) == 4 && types[3] == LevelsKind::Filter);
+    // K3 on Keys reaches Drums (and Render after it, a plug-in track's: model/scales.h layout_choices()).
     UiState ui; ui.page = PageId::Keys; ui.track = 0;
     Pattern pattern;
-    CHECK(page_bindings(*project, ui, pattern)[2].kind == Binding::Kind::Layout && page_bindings(*project, ui, pattern)[2].max >= int(PadLayout::Drums));
+    CHECK(page_bindings(*project, ui, pattern)[2].kind == Binding::Kind::Layout && page_bindings(*project, ui, pattern)[2].max == 3
+          && page_bindings(*project, ui, pattern)[2].value == 2);
     // The project keeps it: a MIDI track to a drum machine, on bank C.
     {
         auto saved = std::make_unique<Project>();
@@ -8822,10 +8714,15 @@ void render_layout() {
     load_sound(project->tracks[3], EngineKind::Sampler, 0);
     UiState ui; ui.page = PageId::Keys;
     Pattern pattern;
-    for (unsigned t = 0; t < 4; ++t) {
+    for (unsigned t = 0; t < 4; ++t) { // Found OS 0.8: LAYOUT turns through the track's layout_choices(), Render last on an instrument
         ui.track = uint8_t(t);
         auto cards = page_bindings(*project, ui, pattern);
-        CHECK(cards[2].kind == Binding::Kind::Layout && cards[2].max == int(t < 2 ? PadLayout::Render : PadLayout::Prog));
+        std::array<PadLayout, layout_choice_most> list {};
+        const unsigned count = layout_choices(project->tracks[t], list);
+        static const unsigned counts[] {3, 4, 4, 2}; // a keygroup, a synth (Drums too), a MIDI track (16 Levels, Drums), a kit
+        CHECK(cards[2].kind == Binding::Kind::Layout && cards[2].max == int(count) - 1 && count == counts[t]);
+        CHECK((list[count - 1] == PadLayout::Render) == (t < 2));
+        for (unsigned n = 0; n < count; ++n) CHECK(list[n] != PadLayout::Chords && list[n] != PadLayout::Prog);
     }
     for (unsigned t = 0; t < 4; ++t) project->tracks[t].layout = PadLayout::Render;
     CHECK(render_pads(project->tracks[0]) && render_pads(project->tracks[1]) && !render_pads(project->tracks[2]) && !render_pads(project->tracks[3]));
@@ -8885,8 +8782,10 @@ void render_layout() {
             UiState held = on; held.page = under; held.sample_held = true;
             for (bool shift : {false, true}) {
                 cards = page_bindings(*project, held, pattern, shift);
-                CHECK(cards[0].kind == K::Root && cards[1].kind == K::Scale && cards[2].kind == K::Layout && cards[2].max == int(PadLayout::Render)
-                      && cards[2].value == int(PadLayout::Render));
+                std::array<PadLayout, layout_choice_most> list {};
+                const int last = int(layout_choices(project->tracks[held.track], list)) - 1; // Render, last of the track's layouts
+                CHECK(cards[0].kind == K::Root && cards[1].kind == K::Scale && cards[2].kind == K::Layout && cards[2].max == last
+                      && cards[2].value == last && list[size_t(last)] == PadLayout::Render);
             }
         }
         // Every Render card is a step of undo, the track's own (its name on undo), and no print holds it.
@@ -12195,43 +12094,6 @@ void audio_monitor_choice() {
     CHECK(unsigned(TrackMonitor::Auto) == 1);
 }
 
-void stems_lookup() {
-    // The stem separator: in the card folder the app was copied from (sd-folder beside its copy in RAM), a boot
-    // menu's as a release's, else the fixed folders. Nowhere else on the card.
-    namespace fs = std::filesystem;
-    const fs::path card = fs::temp_directory_path() / ("melodee-stems-card-" + std::to_string(::getpid()));
-    const fs::path ram = fs::temp_directory_path() / ("melodee-stems-ram-" + std::to_string(::getpid()));
-    std::error_code error;
-    fs::remove_all(card, error);
-    fs::remove_all(ram, error);
-    auto put = [&](const fs::path& folder) {
-        fs::create_directories(folder / "stems");
-        std::ofstream(folder / "stems" / stems_program_name) << "x";
-        return (folder / "stems" / stems_program_name).string();
-    };
-    fs::create_directories(card / "FoundOS/Samples");
-    fs::create_directories(ram);
-    CHECK(find_stems_program("").empty() && find_stems_program(card.string()).empty());
-    CHECK(release_sd_folder(ram).empty()); // started by device.py start: no sd-folder
-    std::ofstream(ram / "sd-folder") << "relative/melodee\n";
-    CHECK(release_sd_folder(ram).empty()); // only a whole path
-    const fs::path mod = card / "autorun/mods/Melodee 0.5.1/melodee"; // SampleBoot, a space in the name
-    std::ofstream(ram / "sd-folder") << mod.string() << "\n";
-    CHECK(release_sd_folder(ram) == mod.string());
-    put(card / "autorun/mods/Melodee 0.3.0/melodee"); // another version beside it: never searched for
-    CHECK(find_stems_program(card.string(), release_sd_folder(ram)).empty());
-    const auto installed = put(card / "sample-base"); // an install from before
-    CHECK(find_stems_program(card.string(), release_sd_folder(ram)) == installed);
-    const auto dev = put(card / "autorun/sample-base");
-    CHECK(find_stems_program(card.string()) == dev);
-    const auto release = put(card / "autorun/melodee");
-    CHECK(find_stems_program(card.string()) == release);
-    const auto own = put(mod); // the folder it was started from before the fixed ones
-    CHECK(find_stems_program(card.string(), release_sd_folder(ram)) == own);
-    CHECK(find_stems_program("", release_sd_folder(ram)) == own);
-    fs::remove_all(card, error);
-    fs::remove_all(ram, error);
-}
 
 // An MPC Sample project's hits played on Chop's pads (stock 1.3.0.12, Kerem's "Pokemom"): pad 13 (note 48) holds
 // "Sample 001008-Normalized.wav", 987776 frames at 44.1 kHz, its region 1790..987775 (sliceIndex 129), and the WAV's
@@ -12790,10 +12652,46 @@ void jam_list() {
     }
 }
 
+// Found OS 0.8.1 (Worn PK): the runaway guard's notice names the effect it reset and where, in the screen's names,
+// and fits the header (30 characters): ", reset" goes first, then the place.
+#include "melodee/shell/runaway_notice.h"
+void runaway_notices() {
+    auto packed = [](RunawayPlace place, unsigned index, uint8_t kind, bool odd = false) {
+        RunawayLog log;
+        log.note(runaway_site(place, index), odd ? RunawayWatch::Why::NotANumber : RunawayWatch::Why::Loud, kind);
+        return log.last.load();
+    };
+    const auto fx = [](EffectKind k) { return uint8_t(k); };
+    CHECK(runaway_notice(packed(RunawayPlace::Chain, 0 * max_slots + 0, fx(EffectKind::Shimmer))) == "T1 Shimmer: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Chain, bus_chain(3) * max_slots + 0, fx(EffectKind::Shimmer))) == "Bus D Shimmer: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Chain, master_chain * max_slots + 2, fx(EffectKind::Echo), true)) == "Master Echo: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Chain, sub_chain(1) * max_slots, fx(EffectKind::Plate))) == "S2 Plate: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Chain, loop_chain(0) * max_slots, fx(EffectKind::Reverb))) == "L1 Reverb: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Chain, 15 * max_slots + 5, fx(EffectKind::Plugin))) == "T16 Plug-in: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Pad, (1 * sampler_pads + 0) * pad_slots + 3, fx(EffectKind::Echo), true)) == "T2 A01 Echo: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Pad, (15 * sampler_pads + 127) * pad_slots, fx(EffectKind::TapeEmu))) == "Tape emulator: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Knob, 0, fx(EffectKind::Shimmer))) == "Knob FX Shimmer: ran away");
+    CHECK(runaway_notice(packed(RunawayPlace::KnobIn, 0, fx(EffectKind::Room))) == "Input FX Room: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Macro, 2 * 3 + 2, fx(EffectKind::Reverb))) == "T3 Space knob: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Punch, 0, uint8_t(PunchKind::Reverb))) == "Pad FX Reverb: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Flex, 0, uint8_t(PunchKind::TranceGate))) == "Trance Gate: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Strip, strip_input, 0, true)) == "Input strip: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Strip, strip_sub(0), 0, true)) == "S1 strip: ran away, reset");
+    CHECK(runaway_notice(packed(RunawayPlace::Compressor, 0, 0, true)) == "Compressor: ran away, reset");
+    { // Found OS 0.8.2: a slow climb caught by Growing is told the same way
+        RunawayLog log;
+        log.note(runaway_site(RunawayPlace::Chain, 0), RunawayWatch::Why::Growing, fx(EffectKind::Plugin));
+        CHECK(RunawayLog::why_of(log.last.load()) == RunawayWatch::Why::Growing && runaway_notice(log.last.load()) == "T1 Plug-in: ran away, reset");
+    }
+    for (unsigned k = 1; k < unsigned(EffectKind::Count); ++k)
+        for (unsigned pad : {0u, 127u})
+            CHECK(runaway_notice(packed(RunawayPlace::Pad, (15 * sampler_pads + pad) * pad_slots, uint8_t(k))).size() <= runaway_notice_most);
+}
+
 int main() {
+    runaway_notices();
     audio_monitor_choice();
     pad_value_erase();
-    stems_lookup();
     sample_lists();
     history_list();
     direct_monitoring();

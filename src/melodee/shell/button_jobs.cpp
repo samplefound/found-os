@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/button_jobs.h"
+#include "melodee/model/scales.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/erase_copy.h"
 #include "melodee/shell/stage_map.h"
@@ -61,7 +62,7 @@ bool button_has_shift_job(const Project& project, const UiState& ui, SurfaceButt
         return true;
     case B::Loop: return kit;                                                    // reverse the last pad
     case B::Chop: return kit && project.tracks[ui.track % track_count].pads[project.tracks[ui.track % track_count].last_pad % sampler_pads].used(); // Note On
-    case B::SixteenLevels: return project.tracks[ui.track % track_count].used(); // the 16 Levels type
+    case B::SixteenLevels: return project.tracks[ui.track % track_count].used() && !render_engine(project.tracks[ui.track % track_count]); // the 16 Levels type (Found OS: kits and MIDI tracks)
     case B::TopLeft: case B::TopMiddle: { // Loop Lock, Normalize on a kit's Stage TRIM; Extract, Split on Chop; LOAD, CLEAR on LAYERS; Patterns', Step Edit's
         if (ui.page == PageId::Patterns || ui.page == PageId::StepEdit) return true; // SCENE, FOLLOW; PADS, TIE
         if (!kit) return false;
@@ -72,12 +73,7 @@ bool button_has_shift_job(const Project& project, const UiState& ui, SurfaceButt
         if (kind == StageKind::Trim && instrument) return false; // ZONES (round 3)
         return kind == StageKind::Trim || kind == StageKind::Layers;
     }
-    case B::TopRight:
-        if (kit && ui.page == PageId::Stage) { // STEMS on a kit pad's TRIM, where the pad holds a sample
-            const auto& tr = project.tracks[ui.track % track_count];
-            if (stage_page_now(ui, tr, stage_skip(project, ui, tr)).kind == StageKind::Trim && !stage_instrument(project, tr)
-                && tr.pads[tr.last_pad % sampler_pads].used()) return true;
-        }
+    case B::TopRight: // (Found OS: no STEMS on a kit pad's TRIM, stem separation is gone)
         return (ui.page == PageId::Chop && kit) || ui.page == PageId::Punch || ui.page == PageId::Patterns || ui.page == PageId::Scenes || ui.page == PageId::StepEdit || ui.page == PageId::ModPage; // Merge; QUANTIZE on Pad FX; VARY on Patterns; ALL on Scenes; INSERT on Step Edit; ADD on MOD and MACRO
     case B::SampleRecord: return kit;                                            // Audio Recall
     case B::Erase: // Copy: what the page holds (shell/erase_copy.h), or off

@@ -9,9 +9,9 @@
 // Follow / Cloud, B3 Mix / Sends / Filter / Filt Env / Kit filter, on the last pad hit;
 // a PLUGIN track (a synth: Melodee Poly, PD and Chip are plug-ins): B1 its
 // presets (or its face when it has none), its own screen and its parameters,
-// where Shift + B1-B3 are PLUG-INS, PRESETS and TRANSPORT; B2 arp and chord,
-// B3 mix, sends, effects; a MIDI track: B1 device, program, CC, B2 arp and
-// chord, B3 EDIT (the Edit page); an empty track what it becomes. The wheel fine-edits the card touched last
+// where Shift + B1-B3 are PLUG-INS, PRESETS and TRANSPORT; B2 the arp (Found OS:
+// Melodee's CHORD is gone), B3 mix, sends, effects; a MIDI track: B1 device, program, CC, B2 the
+// arp, B3 EDIT (the Edit page); an empty track what it becomes. The wheel fine-edits the card touched last
 // (PRESETS: walks the presets; EDIT: the rows; an empty track: walks its list), Push moves to the next card
 // (PRESETS: the whole list; FX: the next effect, then the open slot, where Push opens the effect picker; an empty
 // track: makes it),
@@ -347,38 +347,6 @@ void arp_picture(Paint& p, const Snapshot& s) {
     }
 }
 
-// CHORD: the chord the last pad plays (pad 1 before any), its notes, and two octaves of keys with them lit;
-// faint while chords are off (Shift + K1).
-void chord_picture(Paint& p, const Snapshot& s) {
-    const auto& t = s.track();
-    auto c = colour_of(s);
-    unsigned pad = s.ui.chord_pad >= 0 ? unsigned(s.ui.chord_pad) : 0;
-    std::array<int, notes_per_step> keys {};
-    unsigned n = chord_notes(s.project, t, pad, keys);
-    auto ink = t.chord ? c : c.withAlpha(0.35f);
-    juce::String name(chord_name(s.project, t, pad));
-    float w = p.text(name, px, top + 2, 150, 32, plain(t.chord ? colour::text : colour::mid, 28, Weight::SemiBold));
-    juce::String notes;
-    for (unsigned k = 0; k < n; ++k) notes += (k ? "  " : "") + juce::String(note_name(keys[k]));
-    p.text(notes, px + w + 10, top + 10, pw - w - 10, 20, plain(ink, type::body, Weight::Medium));
-    int from = keys[0] / 12 * 12;
-    float ky = top + 46, kh = bottom - 6 - ky, ww = pw / 14;
-    auto lit = [&](int k) { for (unsigned q = 0; q < n; ++q) if (keys[q] == k) return true; return false; };
-    static const int whites[] {0, 2, 4, 5, 7, 9, 11};
-    for (unsigned k = 0; k < 14; ++k) {
-        int key = from + 12 * int(k / 7) + whites[k % 7];
-        float kx = px + k * ww;
-        p.fill(kx + 0.5f, ky, ww - 1, kh, lit(key) ? ink : colour::sec.withAlpha(t.chord ? 1.0f : 0.5f), 2);
-        if (whites[k % 7] == 0 || lit(key))
-            p.text(note_name(key), kx, ky + kh - 14, ww, 12, plain(colour::bg, type::small, Weight::SemiBold), juce::Justification::centred);
-    }
-    for (unsigned k = 0; k < 14; ++k) {
-        int white = whites[k % 7];
-        if (white == 4 || white == 11) continue; // no black key after E or B
-        int key = from + 12 * int(k / 7) + white + 1;
-        p.fill(px + (k + 1) * ww - ww * 0.3f, ky, ww * 0.6f, kh * 0.55f, lit(key) ? ink : colour::bg, 2);
-    }
-}
 
 // FX: the track's whole chain as a strip of six slots, then the one in hand: its name, family, and what it does
 // drawn (pages/fx_drawing.cpp, as FX Select draws it). The open slot after the last (an empty chain's first): Push and
@@ -886,8 +854,9 @@ void new_track_picture(Paint& p, const Snapshot& s) {
     juce::String channel = juce::String::fromUTF8("MIDI \xc2\xb7 CH ") + juce::String(std::clamp<int>(s.ui.new_channel, 1, 16));
     std::vector<CarouselCard> cards;
     if (!s.ui.new_sources) {
-        cards = {{Icon::Pads, "", "Drum", "PADS"}, {Icon::Keyboard, "", "Keygroup", "INSTRUMENT"}, {Icon::Plug, "", "Plugin", "VST CLAP LV2"},
-                 {Icon::Din, "", "MIDI", juce::String::fromUTF8("OUT \xc2\xb7 USB")}, {Icon::Wav, "", "Audio", "RECORDING"}};
+        // Found OS: NewType's order (shell/new_track.h); Sample chops one sample across the pads, MIDI's card is gone.
+        cards = {{Icon::Pads, "", "Drum", "PADS"}, {Icon::Scissors, "", "Sample", "CHOP"}, {Icon::Keyboard, "", "Keygroup", "INSTRUMENT"},
+                 {Icon::Plug, "", "Plugin", "VST CLAP LV2"}, {Icon::Wav, "", "Audio", "RECORDING"}};
     } else {
         auto list = type_sources(NewType(s.ui.new_type % new_type_count));
         for (unsigned n = 0; n < list.count; ++n) switch (list.items[n]) {
@@ -1131,8 +1100,8 @@ void draw(Paint& p, const Snapshot& s) {
         if (source_in_use(s, t.audio.source)) h.left.push_back(pill(source_icon(t.audio.source), "IN USE", colour::amber));
         else if (s.speaker_quieted) h.left.push_back(pill(Icon::SpeakerOff, "SPEAKER OFF", colour::amber));
         else if (page.kind == StageKind::AudioInput) h.left.push_back(pill(source_icon(t.audio.source), juce::String(audio_source_label(t.audio.source)).toUpperCase()));
-    } else if (page.kind == StageKind::Arp || page.kind == StageKind::Chord) { // on or off, as the LED on the MPC would say
-        bool on = page.kind == StageKind::Arp ? t.arp : t.chord;
+    } else if (page.kind == StageKind::Arp) { // on or off, as the LED on the MPC would say
+        bool on = t.arp;
         h.left.push_back(pill(on ? Icon::Check : Icon::None, on ? "ON" : "OFF", on ? c : colour::mid));
     }
     const bool frozen = frozen_view(s, page); // freeze plan F2c
@@ -1151,10 +1120,8 @@ void draw(Paint& p, const Snapshot& s) {
         if (!deep) { keys.glyphs[2] = Icon::DeepSnow; keys.tints[2] = colour::ice; }
     }
     if (s.ui.shift && page.kind == StageKind::Trim && t.engine == EngineKind::Sampler && !instrument_pad(s)) // the old Trim's Shift jobs on B1 and B2
-        { // and STEMS on B3 (shell/stems_jobs.cpp), where the pad holds a sample
-            const bool stems = sampler_pad(s).used();
-            keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", stems ? "STEMS" : ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
-            if (stems) keys.glyphs[2] = Icon::Layers;
+        { // (Found OS: Melodee's STEMS on B3, stem separation, is gone)
+            keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
         }
     if (s.ui.shift && page.kind == StageKind::Layers && t.engine == EngineKind::Sampler) keys = layers_keys(s);
     if (s.ui.shift && !frozen && t.engine == EngineKind::Plugin && stage_plugin_page(page.kind)) keys = plugin_shift_keys(s);
@@ -1180,7 +1147,7 @@ void draw(Paint& p, const Snapshot& s) {
     case StagePicture::Mix: break; // MIX: gone with the mixer (step 6), Stage passes over it
     case StagePicture::Sends: sends_picture(p, s); break;
     case StagePicture::Arp: arp_picture(p, s); break;
-    case StagePicture::Chord: chord_picture(p, s); break;
+    case StagePicture::Chord: break; // Found OS: Melodee's CHORD page, gone
     case StagePicture::Fx: fx_picture(p, s); break;
     case StagePicture::Wave: wave_picture(p, s, page); break;
     case StagePicture::Route: route_picture(p, s); break;
@@ -1224,8 +1191,7 @@ void soft(Context& c, int key) {
     }
     if (c.ui.shift && page.kind == StageKind::Trim && c.track().engine == EngineKind::Sampler && !zones) {
         if (key == 0) c.toggle_loop_lock(); // Shift + B1, as on the MPC's Trim
-        if (key == 1) c.normalize();        // Shift + B2
-        if (key == 2) c.open_stems_sheet(); // Shift + B3: the pad's sample into its stems
+        if (key == 1) c.normalize();        // Shift + B2 (Found OS: no Shift + B3 STEMS, stem separation is gone)
         return;
     }
     if (c.ui.shift && page.kind == StageKind::Layers && c.track().engine == EngineKind::Sampler) {

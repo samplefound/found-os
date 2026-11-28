@@ -3,12 +3,12 @@
 #pragma once
 #include "melodee/model/project.h"
 #include "melodee/shell/features.h"
-#include "melodee/shell/levels_keys.h"
+#include "melodee/model/scales.h"
 #include "melodee/shell/sequences.h"
 #include "melodee/shell/ui_state.h"
 
 // The pads chip. When the pads do not play the selected track's sound as it is, the header's first chip names
-// what they do (TRACKS, PATTERNS, SEQUENCES, STEPS, PAD FX, LOOPS, LEVELS, CHORDS), and the button of that job is bright
+// what they do (TRACKS, PATTERNS, SEQUENCES, STEPS, PAD FX, LOOPS, LEVELS, ARP), and the button of that job is bright
 // (shell/lights.cpp). It is a sign only: no button gets a new press. Sample opens the sound's page, where the
 // pads play. "" while they play, while a sheet draws its own pads (the MENU, a question, a name, Exit), while a
 // copy, a move or a capture asks for its pads (its prompt has the header), and in mute mode, whose own chip says
@@ -31,8 +31,10 @@ inline const char* pad_job(const Project& project, const UiState& ui) {
     default: break;
     }
     const auto& t = project.tracks[ui.track % track_count];
-    if (levels_chords_on(t)) return "CHORDS"; // 16 Levels of type Chords: the track's progression (shell/levels_keys.h)
     if (t.levels || (t.engine != EngineKind::Sampler && t.layout == PadLayout::Levels)) return "LEVELS"; // 16 Levels on
+    // Found OS: the arp on changes what a pad plays, so it is named (Worn PK, 2026-11-27), but not where Note Repeat
+    // takes the pads first (Context::key()) or on Render's pads, whose chords play straight.
+    if (t.used() && t.arp && !t.repeat && !render_pads(t)) return "ARP";
     return "";
 }
 

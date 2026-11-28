@@ -23,7 +23,7 @@ while playing, red while recording, amber while waiting for a bar to start.
 
 When the pads do not play the selected track, the first chip in the header
 says what they do: **TRACKS**, **PATTERNS**, **SEQUENCES**, **STEPS**,
-**PAD FX**, **LOOPS**, **LEVELS** or **CHORDS**. The button of that job is bright; on
+**PAD FX**, **LOOPS**, **LEVELS** or **ARP** (the arpeggiator is on). The button of that job is bright; on
 the mixer, where the pads select channels, that is **PAD BANK**. Press **SAMPLE** to
 open the sound's page, where the pads play again.
 

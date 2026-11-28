@@ -510,6 +510,7 @@ std::array<Binding, 3> pad_page_bindings(const Project& project, const Track& tr
     case PageId::PlayPage: // Mono / Poly, mute group, offset (Shift + K2 Pad Link); row 2 Note On, reverse, loop
         if (row2) return {Binding {Kind::PadPlayMode, 0, 0, 1, int(pad.play)}, Binding {Kind::PadReverse, 0, 0, 1, pad.reverse},
                           Binding {Kind::PadLoop, 0, 0, 1, pad.loop}};
+        if (track.engine == EngineKind::Keygroup) return {Binding {}, Binding {}, Binding {Kind::PadOffset, 0, 0, 100, pad.offset}}; // Found OS: always Poly
         return {Binding {Kind::PadMono, 0, 0, 1, pad.mono}, Binding {Kind::PadGroup, 0, 0, 16, pad.group},
                 Binding {Kind::PadOffset, 0, 0, 100, pad.offset}};
     case PageId::EnvelopePage: // Amp Env: attack, decay (One shot) or release (Note On), velocity sensitivity; row 2 sustain and the other
@@ -648,10 +649,6 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
         if (shift_row) return {Binding {Kind::ArpGate, 0, 5, 100, track.arp_gate}, Binding {Kind::ArpOn, 0, 0, 1, track.arp}, Binding {Kind::ArpHold, 0, 0, 1, track.arp_latch}};
         return {Binding {Kind::ArpMode, 0, 0, 4, track.arp_mode}, Binding {Kind::ArpRate, 0, 0, int(arp_rates) - 1, track.arp_rate},
                 Binding {Kind::ArpOctaves, 0, 1, 4, track.arp_octaves}};
-    case SK::Chord:
-        if (shift_row) return {Binding {Kind::ChordOn, 0, 0, 1, track.chord}, Binding {}, Binding {Kind::ArpHold, 0, 0, 1, track.arp_latch}};
-        return {Binding {Kind::ChordType, 0, 0, 5, track.chord_type}, Binding {Kind::ChordVoicing, 0, 0, 3, track.chord_voicing},
-                Binding {Kind::ChordInvert, 0, 0, 3, track.chord_invert}};
     case SK::Fx: {
         unsigned slot = ui.fx_cursor[UiState::cursor_of(t)];
         if (slot >= track.fx.count()) return {};
@@ -670,6 +667,13 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
 }
 
 namespace {
+// Found OS: K3 LAYOUT, a place in the track's layout_choices() (model/scales.h): no Chords or Prog, no 16 Levels on an
+// instrument, Drums on a plug-in or MIDI track, Render last on an instrument.
+Binding layout_card(const Track& track) {
+    std::array<PadLayout, layout_choice_most> layouts {};
+    const unsigned count = layout_choices(track, layouts);
+    return {Binding::Kind::Layout, 0, 0, int(count) - 1, int(layout_choice(track))};
+}
 // The project's key: K1 and K2 wherever the pads can play in it.
 std::array<Binding, 3> project_key(const Project& project, Binding third = {}) {
     return {Binding {Binding::Kind::Root, 0, 0, 11, project.root},
@@ -705,16 +709,13 @@ namespace {
 // The TRIG row of Steps (`step`: its step in hand's notes) and Roll (the note in focus), roadmap P1: K1 the ratchet's
 // hits, K2 its velocity ramp, K3 its trig condition (beside the chance, K3 of the main row).
 // 16 Levels held, on any page (sample_mode.h): K1 the type, K2 and K3 the two ends (pad 1's and pad 16's), or of
-// type Scale the key's root and scale; Chords the progression's key and voicing; Zones only the type (− / + its pages).
+// type Scale the key's root and scale; Zones only the type (− / + its pages). Found OS: no Chords type.
 std::array<Binding, 3> levels_cards(const Project& project, const Track& track) {
     std::array<LevelsKind, 6> types {};
     unsigned count = levels_types(project, track, types), at = 0;
     auto kind = LevelsKind(track.levels_kind % unsigned(LevelsKind::Count));
     for (unsigned n = 0; n < count; ++n) if (types[n] == kind) at = n;
     if (kind == LevelsKind::Filter && track.engine != EngineKind::Sampler) return {};
-    if (kind == LevelsKind::Chords) // the progression's key and voicing, as Keys' Prog layout has them
-        return {Binding {Kind::LevelsType, 0, 0, int(count) - 1, int(at)}, Binding {Kind::ProgKey, 0, 0, 11, int(prog_key(track))},
-                Binding {Kind::ProgVoicing, 0, 0, int(ProgVoicing::Count) - 1, track.prog_voicing}};
     if (kind == LevelsKind::Zones) return {Binding {Kind::LevelsType, 0, 0, int(count) - 1, int(at)}};
     if (kind == LevelsKind::Scale) { // pad 1 the root, up the scale from there
         auto key = project_key(project);
@@ -756,7 +757,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     if (ui.name.open()) return {};
     if (ui.seq_held) return pattern_shift_cards(project, ui, pattern); // Seq held: the pattern's, on any page
     if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
-    if (ui.levels_held || ui.levels_sheet) return {}; // 16 Levels held, or its FILE or SET: no Shift row
+    if (ui.levels_held) return {}; // 16 Levels held: no Shift row
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
         if (pads == PageId::Keys && render_pads(track)) return {}; // Found OS: Render's key, scale and Layout alone
         UiState on = ui; on.page = pads; on.sample_held = false;
@@ -875,8 +876,9 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         auto feel = feel_cards(pattern, 0), more = feel_cards(pattern, 1);
         return {feel[2], more[0], more[2]};
     }
-    case PageId::Keys: // Shift + K3: the pads by semitones; Found OS, in Render: Genre, Size, Bass
+    case PageId::Keys: // Shift + K3: the pads by semitones (Found OS: a MIDI track's; an instrument has no Transpose); in Render: Genre, Size, Bass
         if (render_pads(track)) return render_shift_cards(track);
+        if (render_engine(track)) return {};
         return {Binding {}, Binding {}, Binding {Kind::Transpose, 0, -12, 12, track.transpose}};
     default: return {};
     }
@@ -887,8 +889,7 @@ std::array<Binding, 3> page_bindings(const Project& project, const UiState& ui, 
     if (ui.page == PageId::CardAccess || ui.card.state != 0) return {};
     // Knob FX on: the pots are its, on every page (as on the MPC), but for the Name sheet and Seq held.
     // A held key's cards win as well: Seq held (the pattern's), Pad Bank held (the track's strip), Sample held (the pad's).
-    bool held_key = ui.seq_held || ui.pad_bank || ui.copying == UiState::Copying::Tracks || sample_held_page(project, ui) != PageId::Count
-                 || ui.levels_sheet; // 16 Levels' SET: the chord's cards
+    bool held_key = ui.seq_held || ui.pad_bank || ui.copying == UiState::Copying::Tracks || sample_held_page(project, ui) != PageId::Count;
     if (knob_owns(project, ui) && !(held_key && !ui.name.open())) return knob_bindings(project, shift);
     auto cards = base_bindings(project, ui, pattern);
     if (!shift) return cards;
@@ -917,14 +918,10 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     }
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
         // Found OS: in Render too, the project's key and scale and LAYOUT, so K3 leaves Render (Worn PK, 2026-11-27).
-        if (pads == PageId::Keys && render_pads(track)) return project_key(project, Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)});
+        if (pads == PageId::Keys && render_pads(track)) return project_key(project, layout_card(track));
         UiState on = ui; on.page = pads; on.sample_held = false;
         return base_bindings(project, on, pattern);
     }
-    if (ui.levels_sheet == levels_sheet_chord) // 16 Levels' SET: the chord on the pad picked
-        return {Binding {Kind::BuildRoot, 0, 0, 11, ui.chord_root}, Binding {Kind::BuildChord, 0, 0, int(built_chord_count) - 1, ui.chord_type},
-                Binding {Kind::BuildInvert, 0, 0, int(built_inversions) - 1, ui.chord_invert}};
-    if (ui.levels_sheet) return {}; // FILE's list, or SET waiting for its pad: no cards
     if (levels_held_cards(project, ui)) return levels_cards(project, track); // 16 Levels held: its settings, on any page
     if (ui.page == PageId::Looper) { // the Looper (docs/LOOPER.md): LOOPS, the loop tracks' MIX, or the loop's sheet
         unsigned l = ui.loop % loop_tracks;
@@ -944,12 +941,9 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::LoopPick, 0, 0, int(loop_tracks) - 1, int(l)}, length, level};
     }
     switch (ui.page) {
-    case PageId::Keys: // LAYOUT (K3) reaches Render on a keygroup or synth track alone (Found OS, model/scales.h last_layout())
+    case PageId::Keys: // LAYOUT (K3) reaches Render on a keygroup or synth track alone (Found OS, model/scales.h layout_choices())
         if (render_pads(track)) return render_cards(track, ui); // Found OS: Render's (Sample held: the key, above)
-        if (prog_pads(track)) // the progression's key and voicing (the wheel picks the progression)
-            return {Binding {Kind::ProgKey, 0, 0, 11, int(prog_key(track))}, Binding {Kind::ProgVoicing, 0, 0, int(ProgVoicing::Count) - 1, track.prog_voicing},
-                    Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)}};
-        return project_key(project, Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)});
+        return project_key(project, layout_card(track));
     case PageId::Sounds: { // every list: K1 jumps, the other pots draw nothing (the engine is Stage PRESET's K3)
         std::array<uint16_t, max_listed> list {};
         unsigned listed = sound_list(track, ui, list);
@@ -973,7 +967,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
             if (std::string(page.key) == "PADS") {
                 Binding note {};
                 if (drum_pads(track)) { unsigned pad = track.last_pad % sampler_pads; note = {Kind::MidiDrumNote, int32_t(pad), 0, 127, track.midi.drum_note[pad]}; }
-                return {Binding {Kind::Layout, 0, 0, int(last_layout(track)), int(track.layout)}, note, Binding {}};
+                return {layout_card(track), note, Binding {}};
             }
             if (std::string(page.key) == "SYSEX") // K1 the file (the card's SysEx folder), K2 on load; Push sends it
                 return {Binding {Kind::MidiSysexFile, 0, 0, std::max<int>(ui.sysex_count, 1), midi_sysex_choice(ui, track)},
@@ -1094,7 +1088,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         }
         }
     }
-    case PageId::Stems: return {}; // the STEMS sheet: no cards
+    case PageId::Stems: return {}; // Melodee's STEMS sheet, gone in Found OS: no cards
     case PageId::Print: { // freeze plan F2c: K1 TAP, K2 TAIL; K3 empty (no Song lane print yet); still while printing
         const auto& sheet = ui.print_sheet;
         if (sheet.printing || project.tracks[sheet.track % track_count].engine == EngineKind::Midi) return {};

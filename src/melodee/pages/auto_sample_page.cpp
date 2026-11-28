@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // AUTO SAMPLE (shell/auto_sample.h): Resample (Shift + Pad 11) on a plug-in
-// track. The keys from C-1 to G9 as a strip, the range sampled in the
+// track. The keys from C-2 to G8 as a strip, the range sampled in the
 // track's colour, each root a mark over it. Beside: how many samples, the
 // keys, about how long sampling takes (once the check has played it) and what
 // they take on the card at most. K1-K3 a row of three, B2 the
@@ -106,7 +106,7 @@ void draw(Paint& p, const Snapshot& s) {
     }
     if (!busy && sheet.error_key >= int(first) && sheet.error_key <= int(last))
         p.fill(x0 + (unsigned(sheet.error_key) - first + 0.5f) * kw - 1.5f, ky - 9, 3, 7, colour::amber, 1.5f);
-    // Octave names under the keys: every second C (C-1, C1, C3 ...); zoomed, each C in view (11 px).
+    // Octave names under the keys: every second C (C-2, C0, C2 ..., Akai's names); zoomed, each C in view (11 px).
     for (unsigned k = (first + 11) / 12 * 12; k <= last; k += zoom && count <= 48 ? 12 : 24)
         p.text(juce::String(note_name(int(k))), x0 + (k - first) * kw, ky + kh + 3, 34, 12, plain(colour::mid, type::small));
 
@@ -208,7 +208,7 @@ void draw(Paint& p, const Snapshot& s) {
             }
         }
     } else {
-        // Four across, each as wide as its longest (Rubik, measured): SAMPLES "512 128 x 4", KEYS "C-1-G9", TIME
+        // Four across, each as wide as its longest (Rubik, measured): SAMPLES "512 128 x 4", KEYS "C-2-G8", TIME
         // "12:30", CARD "<= 120 MB".
         const float sw = 81, kw4 = 78, tw = 62, cw = zone::width - 2.0f * zone::pad - sw - kw4 - tw;
         const unsigned per = layers * takes;

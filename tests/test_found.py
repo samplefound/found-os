@@ -58,6 +58,30 @@ class FoundTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_RENDER_CHECK checks=\d+ failed=0")
 
+    def test_instrument_rule_through_the_shell(self):
+        """One note a pad on a keygroup or plug-in track (Worn PK, 2026-11-27), PAD BANK's octaves A-H, an older
+        project's chords as Scale, the Sample track opening Chop, and Akai's note names (src/melodee/instrument_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-instrument-check"], capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_INSTRUMENT_CHECK checks=\d+ failed=0")
+
+    def test_no_melodee_updater(self):
+        """Melodee's updater is gone (a Melodee release zip must never install over Found OS): nothing in the app calls
+        the base's installer (drivers/sd_update.h, install/sd-update.sh), and the web page takes no release zip."""
+        import re
+        hits = []
+        for path in sorted((ROOT / "src").rglob("*")):
+            if path.suffix not in (".cpp", ".h", ".js", ".html") or not path.is_file():
+                continue
+            text = path.read_text(errors="replace")
+            for pattern in (r"sd_update::", r'"drivers/sd_update\.h"', r"sd-update\.sh", r'"/update"', r"InstallUpdate\)\s*begin_update"):
+                if re.search(pattern, text):
+                    hits.append(f"{path.relative_to(ROOT)}: {pattern}")
+        self.assertEqual(hits, [])
+
     def test_boot_logo_is_whole_once_wiped_in(self):
         """The boot wipe ends with every column of the logo at full strength (it used to leave the S faded)."""
         import base64, re, struct, zlib

@@ -36,7 +36,6 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/sample_mode.h"
-#include "melodee/shell/progression_jobs.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/shift_pads.h"
@@ -78,7 +77,6 @@ Shell::Shell(EngineHost& host)
       context_(*project_, *patterns_, ui_, host) {
     starting_project(*project_, *patterns_);
     context_.card = &card_link;
-    context_.updates = &update_link;
 }
 
 void Shell::load_engine() {
@@ -169,10 +167,9 @@ void Shell::surface(const SurfaceEvent& event, uint32_t now) {
         }
         if (line[0]) crash_log::note(line, key);
     }
-    // While a project loads (Loading sheet) or an update runs (shell/update.h), presses and their releases are
-    // ignored; pads and keys held from before still release. K1-K3 and the fader keep their positions; the main
-    // volume still works. After a failed update, B1 closes the update sheet.
-    const bool held_off = ui_.loading || ui_.update.phase != 0;
+    // While a project loads (Loading sheet), presses and their releases are ignored; pads and keys held from before
+    // still release. K1-K3 and the fader keep their positions; the main volume still works.
+    const bool held_off = ui_.loading;
     if (event.pad >= 0) {
         unsigned kind = event.midi.status & 0xf0;
         bool& eaten = eaten_pads[unsigned(event.pad) % eaten_pads.size()];
@@ -193,10 +190,6 @@ void Shell::surface(const SurfaceEvent& event, uint32_t now) {
     if (input.kind == SurfaceInput::Kind::Button) {
         bool& eaten = eaten_buttons[input.index];
         if (held_off && input.pressed) {
-            if (ui_.update.phase == uint8_t(UpdatePhase::Failed) && Button(input.index) == Button::TopLeft) {
-                ui_.update = {};
-                update_link.progress(UpdatePhase::None, UpdateError::None);
-            }
             eaten = true;
             return;
         }
@@ -333,8 +326,8 @@ void Shell::press(Button b, bool pressed) {
         if (const int way = mixer_view_release(mixer_view); way && ui.page == PageId::Mixer) page_spec(ui.page).nudge(context_, way); // a tap
         return;
     }
-    // Found OS, Keys in Render: Minus or Plus let go. A tap does the page's own job now (as on every Keys page: the
-    // octave); held while the wheel turned (Deviation, Humanize), nothing more.
+    // Found OS, Keys in Render: Minus or Plus let go. A tap does the page's own job now (as on every Keys page; on an
+    // instrument that is nothing, PAD BANK has its octave); held while the wheel turned (Deviation, Humanize), nothing more.
     if ((b == Button::Minus || b == Button::Plus) && !pressed && ui.render_nudge && (b == Button::Plus) == (ui.render_nudge > 0)) {
         const bool tap = !ui.render_nudge_turned;
         ui.render_nudge = 0;
@@ -355,8 +348,6 @@ void Shell::press(Button b, bool pressed) {
         return;
     }
     if (pressed && ask_button(context_, b)) return; // a question open (shell/ask.cpp): B1 Cancel, B3 Do it
-    // 16 Levels' FILE or SET open (shell/levels_keys.h): B1 back, B3 or Push picks or is done; the other buttons wait.
-    if (pressed && ui.levels_sheet && !ui.exit_open && !ui.name.open() && levels_sheet_button(context_, b)) return;
     if (new_track_lock(context_, b, pressed)) return; // an empty track in hand: made or left first (shell/new_track.h)
     if (ui.name.open()) { // the Name sheet takes the controls it uses; Play and Stop still work
         if (!pressed) { if (b == Button::TapTempo) tap.down = false; let_go(context_, b); return; }
@@ -711,13 +702,6 @@ void Shell::wheel(int delta) {
     }
     if (ui_.menu) { menu_wheel(context_, delta); return; } // the MENU: the wheel walks its cards or tiles
     if (ui_.history) { history_wheel(context_, delta); return; } // the undo list: its rows
-    if (ui_.levels_sheet) { levels_sheet_wheel(context_, delta); return; } // 16 Levels' FILE: its rows (SET: nothing)
-    if (levels_held_cards(*project_, ui_) && LevelsKind(context_.track().levels_kind % unsigned(LevelsKind::Count)) == LevelsKind::Chords) {
-        ui_.levels_used = true; // 16 Levels held, of type Chords: the encoder picks the progression from the card, as on Keys' Prog layout
-        prog_wheel(context_, delta);
-        if (const auto& prog = context_.track().prog; prog.file[0]) context_.notice(std::string(prog.file).substr(0, 28)); // which one
-        return;
-    }
     if (tap.down) { // Tap Tempo held, as on the stock app: the tempo by a whole BPM, the Tempo page showing meanwhile
         if (tap_turn(tap, ui_.page == PageId::Tempo) == TapDo::Open) context_.open(PageId::Tempo);
         context_.set_tempo(int(context_.tempo_now()) + delta * 10);
@@ -725,11 +709,6 @@ void Shell::wheel(int delta) {
     }
     if (seq_wheel(context_, delta)) return;     // Seq held: the tempo
     if (pad_bank_move(context_, delta)) return; // Pad Bank held: the wheel jumps banks
-    if (sample_held_page(*project_, ui_) == PageId::Keys && prog_pads(context_.track())) { // Keys on Prog: the progression
-        ui_.sample_used = true;
-        if (!ui_.prog_storing) prog_wheel(context_, delta);
-        return;
-    }
     if (ui_.shift && ui_.last_pot >= 0 && ui_.page != PageId::Patterns && ui_.page != PageId::Roll && ui_.page != PageId::Chop) { // Patterns: locates by Q; Roll: marks notes; Chop: hit to hit
         // Shift + wheel: fine edit of the last pot touched, one step a detent.
         ui_.shift_used = true;
@@ -763,7 +742,6 @@ void Shell::pad(unsigned pad, uint8_t velocity, bool down) {
         context_.close_hold(pad);
         return;
     }
-    if (ui_.levels_sheet == levels_sheet_pad) levels_set_pad(context_, pad); // 16 Levels' SET: this pad takes the chord (and plays what it has)
     context_.open_hold(pad); // Roll, Steps, Step Edit: press to release is one step (then PageEdit stands aside)
     PageEdit step(context_, Button::Count, true);
     hit(pad, velocity, down);
@@ -1014,7 +992,7 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
     }
     if (library_) {
         const auto& t = project_->tracks[ui_.track];
-        unsigned slot = ui_.page == PageId::Chop ? context_.chop_cut_slot() : t.pads[t.last_pad % sampler_pads].sample; // Chop: CLEAN shows the drums stem
+        unsigned slot = ui_.page == PageId::Chop ? ui_.chop_sample : t.pads[t.last_pad % sampler_pads].sample;
         out.sample = slot < sample_slots ? library_->slot(slot) : LoadedSample {};
         out.zone_file = out.sample.instrument && ui_.page != PageId::Chop ? library_->zone_file(slot, ui_.zone) : std::string();
         // Trim and Chop zoomed in: the view's own peaks, from the audio (the overview's 512 are too few that close).
@@ -1075,7 +1053,6 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
     out.prints_kept = {};
     for (const auto& r : context_.prints.records) ++out.prints_kept[r.track % track_count];
     out.print = context_.printer ? context_.printer->progress() : PrintProgress {};
-    out.stems = library_ ? library_->stems_progress() : StemsProgress {};
     out.live_load = context_.live_load;
     out.printing_tracks = host.printing_tracks();
     out.thawing = context_.thawing; // freeze plan F2d
@@ -1281,8 +1258,6 @@ std::string Shell::input_summary() const {
          + " melodee_recall_frames=" + std::to_string(uint64_t(host.recall().filled()) * 44100 / std::max(1u, host.recall().rate()))
          + " melodee_render=" + renders[unsigned(host.bounce().state()) % 7] + " melodee_render_frames=" + std::to_string(host.bounce().frames())
          + " melodee_rendering=" + std::to_string((r >> 21) & 3) + " melodee_resample_pick=" + std::to_string((r >> 23) & 1)
-         // Stems (shell/stems.h): the job's percent done, or idle.
-         + " melodee_stems=" + (library_ && library_->stems_progress().busy ? std::to_string(int(library_->stems_progress().fraction * 100)) : std::string("idle"))
          // Freeze plan F3: an audio track's take (its ring's state, frames at the device's rate, track) and its regions' runs.
          + " melodee_audio_take=" + renders[unsigned(host.audio_take().state()) % 7] + " melodee_audio_take_frames=" + std::to_string(host.audio_take().taken())
          + " melodee_audio_take_track=" + std::to_string(host.audio_take_track()) + " melodee_audio_underruns=" + std::to_string(host.audio_underruns())

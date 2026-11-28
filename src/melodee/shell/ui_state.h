@@ -34,7 +34,7 @@ enum class PageId : uint8_t { Stage, Keys, Sounds, Edit, Roll, Motion, Patterns,
                             Print,                             // freeze plan F2c: the PRINT sheet (Sample Record on a plug-in or MIDI track)
                             Scenes,                            // roadmap P5: the bank's scenes (B1 again on Patterns)
                             AutoSample,                        // the AUTO SAMPLE sheet: Resample (Shift + Pad 11) on a plug-in track
-                            Stems,                             // the STEMS sheet: Shift + B3 on a kit pad's TRIM (shell/stems_jobs.cpp)
+                            Stems,                             // Melodee's STEMS sheet (stem separation), gone in Found OS: kept so the numbers stay
                             Mixer,                             // the mixer (docs/MIXER_PLAN.md): Pad FX + Knob FX
                             Count };
 
@@ -159,6 +159,7 @@ struct UiState {
     int8_t new_for = -1;
     uint8_t new_pick = 0; // the carousel's card in the middle: a NewType, or with new_sources one of its sources
     uint8_t new_type = 0; // the type whose sources are open (NewType)
+    int8_t new_chop = -1; // Found OS: the Sample track whose first sample opens Chop (shell/new_track.h), -1 none
     bool new_sources = false; // the carousel shows that type's sources (B1 BACK: the types)
     float new_pick_from = 0; // and where it was drawn when it last moved (new_pick_shown())
     uint32_t new_pick_at = 0; // ms, when (0: still)
@@ -345,11 +346,6 @@ struct UiState {
     uint32_t chop_take_from = 0; // the frame it plays from
     bool chop_more = false;     // a take played out: the red stays on the next slice's pad, and tapped it plays on
     bool chop_rechop_ok = false; // issue 24 (3b): Rechop asked and answered on this visit to Chop: no more asking
-    // Auto's CLEAN (B2): its cuts found on the sample's DRUMS stem (shell/stems.h), separated once for that sample.
-    bool chop_clean = false;     // on, with the stem in
-    bool chop_cleaning = false;  // its stems being separated, or the DRUMS stem being read
-    int16_t chop_clean_slot = -1; // the DRUMS stem's sample slot; -1: none yet
-    uint16_t chop_clean_for = 0;  // the sample (slot) that stem was made from
     int8_t levels_hit = -1;     // Levels: the pad played last, 0..15
     int16_t levels_value = 0;   // and what it played: a velocity or semitones
     // Sample Record (parity phase 6; Input Config itself is in settings.input).
@@ -463,7 +459,7 @@ struct UiState {
     // A question over the page that B1 (Cancel) or B3 (Do it) answers, as the
     // MPC asks before erasing: Erase + pad on Step Edit (`ask_target` the
     // key), Erase + pot on Motion (the lane, bindings.h). shell/ask.cpp.
-    enum class Ask : uint8_t { None, EraseKeyEvents, EraseLane, ResetSettings, NewProject, TakeCardBack, ClearLoop, LooperOff, ClearPattern, ErasePunches, ClearTrack, InstallUpdate, Unfreeze, DeleteFile, ReplacePlugin, Rechop }; // Rechop (issue 24, Context::chop_change): Chop's slices renumbered under slice hits; target how many hits // ReplacePlugin (shell/plugin_jobs.cpp): a picked plug-in over one in use; target the picker's row, `ask_name` the old plug-in's name // DeleteFile (shell/delete_jobs.h): Erase in a browser; target what it is (DeleteWhat), `ask_name` its name // Unfreeze (freeze plan F2c): an edit of a frozen track; target the track // InstallUpdate: newer release on the card (shell/update.h); ClearLoop: target the loop; ClearPattern (Seq held + Erase + pad): target the pattern; ClearTrack (Pad Bank held + Erase + pad): target the track // NewProject (phase 10): target 0 nothing unsaved, 1 saved first, 2 lost; TakeCardBack (10b): the computer still holds the card
+    enum class Ask : uint8_t { None, EraseKeyEvents, EraseLane, ResetSettings, NewProject, TakeCardBack, ClearLoop, LooperOff, ClearPattern, ErasePunches, ClearTrack, InstallUpdate, Unfreeze, DeleteFile, ReplacePlugin, Rechop }; // Rechop (issue 24, Context::chop_change): Chop's slices renumbered under slice hits; target how many hits // ReplacePlugin (shell/plugin_jobs.cpp): a picked plug-in over one in use; target the picker's row, `ask_name` the old plug-in's name // DeleteFile (shell/delete_jobs.h): Erase in a browser; target what it is (DeleteWhat), `ask_name` its name // Unfreeze (freeze plan F2c): an edit of a frozen track; target the track // InstallUpdate: Melodee's update question, never asked in Found OS (shell/update.h); ClearLoop: target the loop; ClearPattern (Seq held + Erase + pad): target the pattern; ClearTrack (Pad Bank held + Erase + pad): target the track // NewProject (phase 10): target 0 nothing unsaved, 1 saved first, 2 lost; TakeCardBack (10b): the computer still holds the card
     Ask ask = Ask::None;
     int32_t ask_target = 0;
     std::array<char, 48> ask_name {}; // DeleteFile: the file's or the folder's name
@@ -491,10 +487,6 @@ struct UiState {
     // SD card access (shell/card_access.h): the card as the service thread
     // last saw it, copied in on the MIDI thread.
     CardView card;
-    // Update from the card (shell/update.h): offered or installing version, UpdatePhase, UpdateError, and the
-    // project store's save count to wait for after INSTALL.
-    struct UpdateView { uint8_t phase = 0, error = 0; char version[32] {}; int32_t after_save = -1; };
-    UpdateView update;
     // Freeze plan F2c (shell/print_sheet.cpp): the PRINT sheet's choices for its track: the patterns lit (a bit each),
     // where the prints are taken and how they end; `printing` once B3 FREEZE went (the sheet shows the prints made
     // until they are ready, B1 calls them off), for the freeze `print_serial` names.
@@ -530,42 +522,11 @@ struct UiState {
         int16_t error_key = -1;
     };
     AutoSheet auto_sheet;
-    // The STEMS sheet (shell/stems_jobs.cpp): the kit pad whose sample is separated, the sample it held when the
-    // sheet opened and its length, and whether the job runs (B1 then calls it off).
-    struct StemsSheet {
-        uint8_t track = 0, pad = 0;
-        uint16_t sample = 0;
-        uint32_t frames = 0;
-        bool running = false;
-    };
-    StemsSheet stems_sheet;
     // Seq held + Sample Record: each pattern pad freezes or thaws its pattern of the selected track until Seq is let
     // go (`seq_frozen`: the patterns as they will be then); the prints are made on the release.
     bool seq_print = false;
     std::array<uint64_t, (pattern_count + 63) / 64> seq_frozen {};
     bool seq_frozen_at(unsigned p) const { p %= pattern_count; return (seq_frozen[p / 64] >> (p % 64)) & 1; }
-    // Prog layout (shell/progression_jobs.h): the card's progressions as the wheel walks them (prog_at of prog_count;
-    // -1: the track's is not among them), its neighbours' names, and when the wheel last turned (Keys shows the name
-    // big for a moment). Storing: the keys held when B2 STORE was pressed, until a pad takes them (B1 BACK: none).
-    int16_t prog_at = -1;
-    uint16_t prog_count = 0;
-    char prog_prev[48] {}, prog_next[48] {};
-    uint32_t prog_shown_at = 0;
-    bool prog_storing = false;
-    std::array<uint8_t, notes_per_step> prog_store_keys {};
-    uint8_t prog_store_count = 0;
-    uint8_t prog_store_from = 0; // the layout to go back to on B1 BACK
-    // 16 Levels held's keys (shell/levels_keys.h): the sheet FILE or SET opened (0 none, 1 the progression files,
-    // 2 SET waiting for its pad, 3 the chord being built). FILE: the rows in view, the first of them and the row in
-    // hand. SET: the chord's place in the progression, its root (as heard), type and inversion on the cards, and
-    // the chord as it was, for B1 BACK.
-    uint8_t levels_sheet = 0;
-    uint8_t levels_sheet_track = 0; // the track it was opened on: another track selected closes it
-    std::array<std::array<char, 40>, 6> prog_rows {};
-    uint8_t prog_rows_count = 0;
-    uint16_t prog_rows_first = 0, prog_cursor = 0;
-    uint8_t chord_index = 0, chord_root = 0, chord_type = 0, chord_invert = 0;
-    ProgChord chord_before;
     // A word over the header for a moment: what an undo, redo, delete or copy did.
     char notice[32] {};
     uint32_t notice_at = 0;   // ms

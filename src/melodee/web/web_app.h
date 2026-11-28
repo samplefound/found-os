@@ -4,7 +4,6 @@
 #include "melodee/web/mdns.h"
 #include "melodee/web/web_server.h"
 #include <atomic>
-#include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -12,13 +11,8 @@
 // Melodee's web page (docs/MELODEE.md, "Web page"): http://192.168.155.1
 // on a computer joined to the MPC by USB-C. Its pages, the quickstart and the
 // user guide come from the bundle (web/web_bundle.h). The device page shows
-// the version running, the card and the plug-ins, and takes two kinds of zip:
-//
-// - A Melodee release zip. It goes to the card's top folder, as a card
-//   update does, and the card is checked again at once: when it is a newer
-//   signed release, the MPC asks INSTALL / LATER as for a zip copied there
-//   (shell/update.h). Nothing installs without INSTALL pressed on the MPC.
-//   One that is not a newer signed release is deleted again.
+// the version running, the card and the plug-ins, and takes a plug-in zip. Found OS: Melodee's release zips (its
+// updater, shell/update.h) are gone.
 // - A plug-in zip (a release's -mpc-sample.zip). It goes to Melodee/Plugins
 //   and is unzipped there at once (plugin/plugin_files.h, unzip_plugins());
 //   an open picker lists it at once. One that will not unzip is
@@ -36,9 +30,6 @@ constexpr uint16_t port = 80, spare_port = 8080;
 struct Facts {
     std::string version;                 // this build's
     std::string card;                    // the card's top folder while it is home; empty: no card or lent
-    std::string offer_zip, offer_version; // the update the MPC is asking about, if any
-    uint8_t phase = 0, error = 0;        // UpdatePhase, UpdateError (shell/update.h)
-    uint64_t scans = 0;                  // counts card checks for updates
     uint64_t card_free = 0, card_total = 0; // bytes, as About reads them
 };
 
@@ -46,10 +37,9 @@ class WebApp {
 public:
     ~WebApp() { stop(); }
     bool start(std::string& error);
-    void stop(); // a wait for the service thread's check ends at once
+    void stop();
     // Service thread, every pass.
     void publish(const Facts& facts);
-    bool take_rescan() { return rescan.exchange(false); } // an update zip came: check the card again now
     bool take_note(std::string& text);                    // "Installed Melodee Poly", for the header
     bool take_files_changed() { return files_changed.exchange(false); } // the page changed the card: look again
 
@@ -57,7 +47,6 @@ private:
     Reply handle(const Request& request, const Body& body);
     Reply status();
     Reply plugins();
-    Reply upload_update(const Request& request, const Body& body);
     Reply upload_plugin(const Request& request, const Body& body);
     Reply delete_plugin(const Request& request); // ?file=<name in Melodee/Plugins>, bundle or folder and all
     Reply list_files(const Request& request);
@@ -69,11 +58,9 @@ private:
     Server server;
     Mdns mdns; // melodee.local
     std::mutex lock;
-    std::condition_variable published;
     Facts facts;
     std::string note;
-    std::atomic<bool> rescan {false}, files_changed {false};
-    bool closing = false; // under `lock`
+    std::atomic<bool> files_changed {false};
 };
 
 } // namespace melodee::web

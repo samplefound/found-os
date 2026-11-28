@@ -9,25 +9,8 @@
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/track_copy.h"
-#include "melodee/shell/update.h"
 
 namespace melodee {
-
-namespace {
-// INSTALL on the update question: stops playback and saves the project if it has unsaved changes.
-// Shell::update_tick() starts the install when the save has finished.
-void begin_update(Context& c) {
-    c.send({Command::Type::Stop});
-    c.send({Command::Type::AllNotesOff, 255});
-    auto& u = c.ui.update;
-    u.phase = uint8_t(UpdatePhase::Saving);
-    u.error = 0;
-    u.after_save = 0;
-    ProjectStore::View v;
-    if (c.store) c.store->view(v);
-    if (c.dirty && !v.root.empty()) { u.after_save = int(c.store->saves()) + 1; c.save_project(); }
-}
-} // namespace
 
 void ask(Context& c, UiState::Ask kind, int target) {
     c.ui.ask = kind;
@@ -41,8 +24,7 @@ bool ask_button(Context& c, SurfaceButton button) {
     if (ui.ask == UiState::Ask::None) return false;
     if (button == B::Play || button == B::Stop) return false; // the transport still answers
     if (button == B::WheelPush) button = ui.ask_pick == 2 ? B::TopRight : B::TopLeft; // the key the wheel highlights
-    if (button == B::TopLeft) { // Cancel (LATER on the update question: asked again when the card is returned)
-        if (ui.ask == UiState::Ask::InstallUpdate && c.updates) c.updates->decline();
+    if (button == B::TopLeft) { // Cancel
         if (ui.ask == UiState::Ask::Rechop) c.chop_pending = nullptr; // the slices stay as they are
         ui.ask = UiState::Ask::None;
         return true;
@@ -73,7 +55,6 @@ bool ask_button(Context& c, SurfaceButton button) {
         if (unsigned(ui.ask_target) < view.files.size()) { ui.plugin_replace = true; c.choose_plugin(view.files[size_t(ui.ask_target)]); }
         ui.plugin_replace = false;
     }
-    else if (kind == UiState::Ask::InstallUpdate) begin_update(c); // shell/update.h
     else if (kind == UiState::Ask::Rechop) { // issue 24 (3b): the change asked about, and no more asking this visit
         ui.chop_rechop_ok = true;
         auto change = std::move(c.chop_pending);
@@ -102,7 +83,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::ClearPattern: return "Clear P" + std::to_string(ui.ask_target % pattern_count + 1) + " of track " + std::to_string(ui.track % track_count + 1) + "?";
     case UiState::Ask::ErasePunches: return "Erase kept punches?";
     case UiState::Ask::ClearTrack: return "Clear track " + std::to_string(ui.ask_target % track_count + 1) + "?";
-    case UiState::Ask::InstallUpdate: return std::string("Update to ") + ui.update.version + "?";
+    case UiState::Ask::InstallUpdate: return ""; // Found OS: Melodee's updater is gone (shell/update.h)
     case UiState::Ask::Unfreeze: return "Unfreeze track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::DeleteFile: return std::string("Delete ") + ui.ask_name.data() + "?";
     case UiState::Ask::ReplacePlugin: return std::string("Replace ") + ui.ask_name.data() + "?";
@@ -133,7 +114,6 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
     if (ui.ask == UiState::Ask::LooperOff) return "Every loop goes, and L1-L4 with them.";
     if (ui.ask == UiState::Ask::ClearPattern) return "Its notes and motion go; Shift + Minus brings them back.";
     if (ui.ask == UiState::Ask::ClearTrack) return "Its sound and patterns go; Shift + Minus brings them back.";
-    if (ui.ask == UiState::Ask::InstallUpdate) return "The project is saved first, then Found OS restarts.";
     if (ui.ask == UiState::Ask::Unfreeze) return "Its sound plays live again; prints stay until what made them changes.";
     if (ui.ask == UiState::Ask::DeleteFile) return "It goes from the card. Undo can't bring it back.";
     if (ui.ask == UiState::Ask::ReplacePlugin) return "Its sound and settings go. Undo brings them back.";

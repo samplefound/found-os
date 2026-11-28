@@ -33,11 +33,11 @@ struct Binding {
         UsageLog,                          // Settings' K2 on the doors: 0 off, 1 on (shell/usage_log.h)
         SettingRow, MidiRow,               // Settings' and MIDI Config's K1: the row under the cursor (id), its value as a list
         ArpMode, ArpRate, ArpOctaves,      // Arp
-        ChordType, ChordVoicing, ChordInvert, // Chord
+        ChordType, ChordVoicing, ChordInvert, // Chord (Found OS: Melodee's CHORD page is gone; never bound)
         PadFine, PadPlayMode, PadGroup, PadReverse, PadAttack, PadDecay, PadRelease, PadSustain, // sampler pages
         PunchDepth, PunchSnap, PunchTail,          // Punch
         NameSuggest, NameChar,                     // the Name sheet
-        Transpose,                                 // Keys, Shift + K3: the pads by semitones
+        Transpose,                                 // Keys, Shift + K3: the pads by semitones (Found OS: a MIDI track's alone)
         EventVelocity, EventLength,                // Step Edit: the selected event (length in steps of Q)
         EventChance,                               // Roll, K3: the note in focus, percent
         // Sample Mode (parity phase 4), the last pad hit; TrimZoom's id is the handle it closes in on (0 start, 1 end, 2 loop)
@@ -53,7 +53,7 @@ struct Binding {
         FlexMode, FlexMix,                         // Flex Beat
         ModWheel,                                  // the fader's mod wheel (parity phase 8), 0..127
         // Stage (shell/stage_map.h): PRESET's sound (its place in sound_list()) and list, the arp's gate, hold and on,
-        // chords on or off, an empty track's choosers; the Tracks screen's track and its pattern.
+        // chords on or off (Found OS: never bound), an empty track's choosers; the Tracks screen's track and its pattern.
         StageSound, SoundList, ArpGate, ArpHold, ArpOn, ChordOn,
         NewEngine, NewSound, NewSource, NewPort, NewChannel, // NewEngine: index into new_engines()
         TrackPick, TrackPattern,
@@ -113,8 +113,8 @@ struct Binding {
         PadSend,  // Stage's SENDS on a kit, K2: the last pad's own send into bus id (PadSound::sends)
         PadColour, // Stage's COLOUR on a kit, K1: the last pad's colour, a place on shell/pad_colour.h's list
         PadCloud,  // Stage's CLOUD on a kit: the last pad's cloud; id 0 on or off, 1-5 position, size, density, scan, spread
-        ProgKey, ProgVoicing, // Keys on the Prog layout: K1 the progression's key (0..11), K2 its voicing (model/scales.h ProgVoicing)
-        BuildRoot, BuildChord, BuildInvert, // 16 Levels' SET (shell/levels_keys.h): the chord being made, its root (0..11), type and inversion
+        ProgKey, ProgVoicing, // Keys on the Prog layout: K1 the progression's key (0..11), K2 its voicing (Found OS: gone, never bound)
+        BuildRoot, BuildChord, BuildInvert, // 16 Levels' SET: the chord being made, its root, type and inversion (Found OS: gone, never bound)
         // Freeze plan F3, the Record page on an audio track: K1 its source (an index into audio_sources()), K2 its monitor.
         AudioSource, AudioMonitorMode,
         // Stage on an audio track, the take of the pattern in hand: CLIP its level (tenths of a dB), start and end in the

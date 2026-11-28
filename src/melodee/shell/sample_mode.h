@@ -15,6 +15,7 @@
 // the MPC), B1-B3 open Stage's sections, and after sample_sheet_ms the screen
 // shows the track's pads (Pads on a kit, Keys otherwise) but on Steps and
 // Roll, which stay in view with the held sound named in the header.
+// Found OS: on a track whose pads are Render's, a tap opens the Chords page (PageId::Keys) instead, its home.
 namespace melodee {
 
 constexpr uint32_t sample_sheet_ms = 300;
@@ -46,15 +47,19 @@ bool sample_key(Context& c, unsigned key);
 bool sample_pad(Context& c, unsigned pad);
 void loop_button(Context& c);   // Loop: the last pad loops or not; Shift reverse
 void chop_button(Context& c);   // Chop opens Chop; Shift: Note On
-void levels_button(Context& c); // 16 Levels on and off (kit or synth); Shift: its type
+// Chop on the last pad, as the Chop button opens it; `manual`: a sample with no chop of its own opens on Manual, not
+// the type picked last (Found OS: a Sample track's first sample, shell/new_track.h).
+void open_chop(Context& c, bool manual);
+void levels_button(Context& c); // 16 Levels on and off (a kit, or a MIDI track); Shift: its type
 
 // 16 Levels held (there is no 16 Levels page): a tap turns it on or off in place, a hold puts its settings on
-// K1-K3 of any page (the type, then its two ends, the key's root and scale, or Chords' key and voicing) and − / +
-// move its octave or Zones' page; of type Chords the encoder picks the progression. Not on an empty track or the Looper.
+// K1-K3 of any page (the type, then its two ends, or the key's root and scale) and − / + move its octave or Zones'
+// page. Not on an empty track or the Looper. Found OS: nor on an instrument (a keygroup or plug-in track), which has
+// no 16 Levels (Worn PK, 2026-11-27: "P3 should only come into play for Drums or Samples").
 constexpr uint32_t levels_hold_ms = 300;
 inline bool levels_held_cards(const Project& project, const UiState& ui) {
     const auto& t = project.tracks[ui.track % track_count];
-    return ui.levels_held && !ui.shift && t.used() && ui.page != PageId::Looper &&
+    return ui.levels_held && !ui.shift && t.used() && !render_engine(t) && ui.page != PageId::Looper &&
            !ui.name.open() && !ui.exit_open;
 }
 // − / + while 16 Levels is held: Scale and a kit's Tune an octave, Zones a page of sixteen keys.

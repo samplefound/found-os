@@ -5,6 +5,7 @@
 // palette; button light values from surface/leds.h.
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/history_jobs.h"
+#include "melodee/shell/runaway_notice.h"
 #include "melodee/shell/lesson_jobs.h"
 #include "melodee/shell/features.h"
 #include "melodee/engine/dsp.h"
@@ -57,10 +58,6 @@ void follow_moved_sample(Project& project, unsigned slot, const SampleLibrary& l
 }
 } // namespace
 
-// Updates from the card (shell/update.h). Opens the update question when the service thread found a newer
-// release, playback is stopped and no other sheet is open. After INSTALL (shell/ask.cpp), waits for the project
-// save, then asks the service thread to start the install, and copies its progress to the sheet. Also shows
-// notices from the service thread ("Updated to v0.2.0").
 // Background save, as on the stock app (shell/autosave.h): once the project has changed, nothing runs and no
 // control has been used for a moment, it goes to its file. A held control counts as in use.
 void Shell::autosave_tick(uint32_t now) {
@@ -74,7 +71,7 @@ void Shell::autosave_tick(uint32_t now) {
     f.recording = ui.recording || ui.rec_armed || host.recorder().state() != TakeRecorder::State::Idle
                || (context_.printer && context_.printer->busy()) || ui.print_sheet.printing
                || ui.auto_sheet.sampling || ui.auto_sheet.checking || (store_ && store_->exporting());
-    f.sheet = ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || card_owns_controls(ui) || ui.update.phase != 0;
+    f.sheet = ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || card_owns_controls(ui);
     f.loading = ui.loading || context_.samples_to_load < sample_slots;
     f.editing = (ui.page == PageId::Chop && ui.chop_take_at) || ui.page == PageId::Record || context_.import_unsaved || ui.lesson; // a lesson's project is never saved; Chop saves between takes
     f.failed = autosave_failed_;
@@ -84,27 +81,15 @@ void Shell::autosave_tick(uint32_t now) {
     autosave_try_ = now;
 }
 
-void Shell::update_tick() {
+// Notices from the service thread (shell/update.h): the web page's "Installed Melodee Poly". And the runaway guard's
+// (engine/runaway.h; Found OS 0.8.1, Worn PK): an effect it reset, named (shell/runaway_notice.h).
+void Shell::notice_tick() {
     std::string text;
-    if (update_link.take_note(text)) context_.notice(text);
-    if (update_link.take_offer(text)) update_offer = text;
-    if (!update_offer.empty() && !update_link.offering()) update_offer.clear(); // zip no longer on the card
-    auto& u = ui_.update;
-    if (!update_offer.empty() && !u.phase && ui_.ask == UiState::Ask::None && !ui_.exit_open && !ui_.name.open()
-        && !ui_.loading && !card_owns_controls(ui_) && !host.playing() && !ui_.recording) {
-        std::snprintf(u.version, sizeof u.version, "%s", update_offer.c_str());
-        update_offer.clear();
-        ui_.shift = false;
-        ask(context_, UiState::Ask::InstallUpdate, 0);
-    }
-    if (u.phase == uint8_t(UpdatePhase::Saving) && (!store_ || int(store_->saves()) >= u.after_save)
-        && !(library_ && library_->loops_busy())) {
-        u.phase = uint8_t(UpdatePhase::Checking);
-        update_link.install();
-    }
-    if (u.phase >= uint8_t(UpdatePhase::Checking) && update_link.phase() != UpdatePhase::None) {
-        u.phase = uint8_t(update_link.phase());
-        u.error = uint8_t(update_link.error());
+    if (notice_link.take_note(text)) context_.notice(text);
+    const uint32_t resets = EngineHost::fx_resets();
+    if (resets != runaway_seen_) {
+        runaway_seen_ = resets;
+        context_.notice(runaway_notice(EngineHost::fx_reset_last()));
     }
 }
 
@@ -190,7 +175,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         if (change.left && ui_.page != PageId::CardAccess) { ui_.shift = false; ui_.ask = UiState::Ask::None; context_.open(PageId::CardAccess); }
         if (change.back && ui_.page == PageId::CardAccess) { context_.open(PageId::Project); context_.notice("Card ejected"); }
     }
-    update_tick();
+    notice_tick();
     autosave_tick(now);
     usage_tick(now);
     context_.chop_tick(now); // Chop: a moved cut heard once, gone still
@@ -282,7 +267,6 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.plugins_tick(now); // the rack follows the project; the plug-in in view's cards
     context_.print_tick();      // prints made (freeze plan F2a) into the project's records
     context_.export_tick();     // an MPC 3 or Live Set export's plug-in tracks printed, then the export
-    context_.stems_tick();      // a sample's stems written: onto their pads (shell/stems_jobs.cpp)
     context_.stage_tick(now); // Stage's PRESET: the sound turned to, once the turning stops
     context_.live_erase_tick(); // Erase + pad while playing: the notes the playhead passed
     context_.chain_tick();    // pattern chains: the next queued in the last bar of the one playing (seq-sheet2 B)
@@ -366,7 +350,6 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     if (history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
     mixer_view_tick(mixer_view, ui_, now); // the mixer's Plus / Minus held: the card or the strips (shell/mixer_channels.h)
     lesson_tick(context_, now); // a lesson: its kit loaded, or its last step done (shell/lesson_jobs.h)
-    if (ui_.levels_sheet && ui_.track != ui_.levels_sheet_track) ui_.levels_sheet = 0; // 16 Levels' FILE or SET (shell/levels_keys.h): another track selected closes it
     // Tap Tempo held half a second with nothing turned: the Tempo page; held on it, back to the page under it.
     switch (tap_tick(tap, now, ui_.page == PageId::Tempo)) {
     case TapDo::Open: context_.open(PageId::Tempo); break;
@@ -560,14 +543,14 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         lights.fader(level <= 0 ? Rgb {} : master ? led_colour::white(level) : pad_light::track(ui.track, level).rgb);
     }
     // Bank lights A-H: with Seq held or on Patterns, the bank of patterns in view; else the sampler track's bank in view, or the Drums
-    // pads' (A-D), or the Prog pads' (A-C); on Chop, the slices on the pads (A 1-16, B 17-32 ...): while Manual's take
-    // plays, the bank of the red pad's slice (model/slice_banks.h).
+    // pads' (A-D), or an instrument's octave bank (A-H, Found OS: model/scales.h octave_banks()); on Chop, the slices on
+    // the pads (A 1-16, B 17-32 ...): while Manual's take plays, the bank of the red pad's slice (model/slice_banks.h).
     const unsigned chop_view = chop_bank_slice(project, ui, now); // shell/zoom_view.h
     for (unsigned bank = 0; bank < surface_bank_lights; ++bank)
         lights.bank(bank, ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes ? bank == ui.pattern_bank % pattern_banks
                                       : ui.page == PageId::Chop ? bank == slice_bank(chop_view)
                                       : (track.engine == EngineKind::Sampler && bank == track.bank % sampler_banks) || (drum_pads(track) && bank == drum_bank(track))
-                                        || (prog_pads(track) && bank == prog_bank(track)));
+                                        || (octave_banks(track) && bank == octave_bank(track)));
     { // The meters beside the screen, as on the MPC: the input source while Record or Input Config is in view or a
       // take waits or runs (what is about to be sampled), else main out; read every 50 ms (meter_lights.h).
         using S = TakeRecorder::State;

@@ -51,10 +51,9 @@ Melodee changes nothing on the MPC itself. To stop it from starting, delete
 the `autorun` folder and `autorun.sh` from the card.
 
 While Melodee runs, connect the MPC to a computer with USB-C and open
-**http://melodee.local** in a browser. The page installs plug-ins and
-updates, moves files to and from the card, and holds this quickstart and
-the user guide. To update Melodee later, see
-[Update Melodee](guide/projects-and-files.md#update-melodee).
+**http://melodee.local** in a browser. The page installs plug-ins, moves
+files to and from the card, and holds this quickstart and the user guide.
+To update Found OS, copy the new version to the card by hand.
 
 ## 2. Learn the controls
 
@@ -222,9 +221,9 @@ Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
 1. Hold **PAD BANK** and press pad 2 to select track 2.
 2. The track is empty, so Stage opens with the track types, as on the MPC:
    **Drum** (an empty kit, samples from the card, or a recording),
-   **Keygroup** (an instrument played across the keys), **Plugin** (a
-   plug-in instrument), **MIDI** (an external instrument on the MIDI Out
-   jack or USB) and **Audio** (a recording of the input).
+   **Sample** (one sample, chopped across the pads), **Keygroup** (an
+   instrument played across the keys), **Plugin** (a plug-in instrument)
+   and **Audio** (a recording of the input).
 
    ![Stage on an empty track](images/screens/stageemptysynth.png)
 
@@ -238,8 +237,10 @@ Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
 
 5. Press **SAMPLE** to open Stage, and play the pads. To set the key and
    scale the pads play in, hold **SAMPLE** to see **Keys** and turn **K1**
-   for the root, **K2** for the scale and **K3** for the pad layout. Press
-   **−** / **+** to change the octave.
+   for the root, **K2** for the scale and **K3** for the pad layout. A pad
+   plays one note. Press **PAD BANK** to go up an octave and **SHIFT** +
+   **PAD BANK** to go down: Bank A starts on the root in octave 0, and a new
+   track starts on Bank C.
 
    ![Keys](images/screens/keys.png)
 
@@ -304,8 +305,8 @@ When Melodee starts again, it opens the project you had open.
 - [Keygroup tracks](guide/instrument-and-midi-tracks.md#keygroup-tracks) and
   the auto sampler, which samples a plug-in or an external instrument.
 - [Audio tracks](guide/audio-tracks.md): record the input into a pattern.
-- [Chord progressions](guide/instrument-and-midi-tracks.md#chord-progressions):
-  hold **16 LEVELS** and press **B2** (**CHORDS**).
+- [Chords](guide/instrument-and-midi-tracks.md#chords): Render's chords on
+  a keygroup or plug-in track's pads.
 - [Looper](guide/looper.md): press **LOOP** and **16 LEVELS** together (in
   Full).
 - [Effects](guide/mixer-and-effects.md): effect chains, Knob FX and Pad FX.

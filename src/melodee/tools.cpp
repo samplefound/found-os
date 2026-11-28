@@ -734,7 +734,6 @@ void looper_scene(Snapshot& s) {
 }
 
 // The loop's sheet (B3 MORE) on loop `l`, no change waiting, with the kit (track 4) in hand: COMMIT lands on B01.
-// A synth track on the Prog layout with a 20-chord progression (plain names for the previews).
 // Found OS, the Render layout on Keys (pages/keys_page.cpp): track 1, a synth plug-in, in Render in A minor at
 // Render's own settings but Strum Tight and pad 5 two steps up, pad 5 the last played; its chords made here as the
 // MIDI thread makes them, into the snapshot as Shell::snapshot() copies them.
@@ -750,37 +749,6 @@ void render_scene(Snapshot& s, int held = -1) {
     s.render_chords.last = uint8_t(s.ui.chord_pad);
     s.render_chords.held = held >= 0 ? uint16_t(1u << held) : 0;
     s.ui.held_pads = s.render_chords.held;
-}
-
-void prog_scene(Snapshot& s) {
-    s.ui.page = PageId::Keys; s.playing = true;
-    auto& t = s.project.tracks[0];
-    t.layout = PadLayout::Prog; t.octave = 2; t.bank = 0;
-    t.prog = Progression {};
-    std::snprintf(t.prog.name, sizeof(t.prog.name), "Minor 9ths");
-    std::snprintf(t.prog.file, sizeof(t.prog.file), "Minor 9ths");
-    t.prog.root = 9;
-    struct Row { const char* name; std::array<uint8_t, 6> notes; };
-    static const Row rows[] {
-        {"Amin9", {45, 55, 60, 64, 67, 71}}, {"Dmin9", {38, 53, 57, 60, 64, 0}}, {"GMaj9", {43, 54, 57, 59, 62, 0}}, {"CMaj7", {48, 55, 59, 64, 0, 0}},
-        {"Fmaj7/A", {45, 53, 57, 60, 64, 0}}, {"Bmin7(b5)", {47, 57, 62, 65, 0, 0}}, {"E7(#9)", {40, 56, 62, 67, 0, 0}}, {"Amin7", {45, 55, 60, 64, 0, 0}},
-        {"D9sus4", {38, 55, 60, 64, 0, 0}}, {"GMaj(add2)/B", {47, 55, 57, 62, 0, 0}}, {"Cmin9", {48, 58, 63, 67, 62, 0}}, {"F13", {41, 51, 57, 62, 0, 0}},
-        {"Bbmaj9", {46, 57, 60, 62, 65, 0}}, {"Emin11", {40, 55, 57, 62, 66, 0}}, {"A7(#9#5)", {45, 55, 60, 61, 65, 0}}, {"Dmin9", {50, 60, 64, 65, 69, 0}},
-        {"G6/9", {43, 52, 57, 59, 62, 0}}, {"C#min7", {49, 59, 64, 68, 0, 0}}, {"F#min9", {42, 57, 61, 64, 68, 0}}, {"Bsus4", {47, 59, 64, 66, 0, 0}},
-    };
-    unsigned n = 0;
-    for (const auto& r : rows) {
-        auto& c = t.prog.chords[n++];
-        std::snprintf(c.name, sizeof(c.name), "%s", r.name);
-        for (auto k : r.notes) if (k) c.notes[c.count++] = k;
-        std::array<int, notes_per_step> keys {};
-        for (unsigned k = 0; k < c.count; ++k) keys[k] = c.notes[k];
-        sort_notes(keys, c.count);
-        for (unsigned k = 0; k < c.count; ++k) c.notes[k] = uint8_t(keys[k]);
-    }
-    t.prog.chords[0].root = true;
-    t.prog.count = uint8_t(n);
-    s.ui.prog_count = 12; s.ui.prog_at = 4;
 }
 
 void looper_sheet(Snapshot& s, unsigned l) {
@@ -1032,17 +1000,6 @@ void surge_presets(Snapshot& s) {
     s.presets.list = PluginProgramList(std::move(list));
 }
 
-// The STEMS sheet (pages/stems_page.cpp) for the kit's pad in hand, its sample 13 s long.
-void stems_scene(Snapshot& s) {
-    on_stage(s, 3, 0, 0);
-    s.ui.page = PageId::Stems;
-    auto& sheet = s.ui.stems_sheet;
-    sheet.track = 3;
-    sheet.pad = uint8_t(s.project.tracks[3].last_pad % sampler_pads);
-    sheet.sample = s.project.tracks[3].pads[sheet.pad].sample;
-    sheet.frames = 13 * 44100;
-}
-
 struct Preview {
     const char* name;
     void (*set)(Shell&, Snapshot&);
@@ -1111,7 +1068,6 @@ const Preview previews[] {
          on_stage(s, 0, 1, 0); s.playing = true; auto& t = s.project.tracks[0]; t.arp = true; t.arp_mode = 2;
          s.held_keys.fill(-1); s.held_keys[0] = 50; s.held_keys[4] = 53; s.held_keys[9] = 57;
      }},
-    {"stagechord", [](Shell&, Snapshot& s) { on_stage(s, 0, 1, 1); s.playing = true; auto& t = s.project.tracks[0]; t.chord = true; t.chord_type = 1; s.ui.chord_pad = 1; }},
     {"stagefx", [](Shell&, Snapshot& s) { on_stage(s, 2, StageKind::Fx); s.playing = true; s.ui.fx_cursor[2] = 1; }},
     {"stagefxempty", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Fx); s.playing = true; }},
     {"stagekitlayers", [](Shell&, Snapshot& s) { on_stage(s, 3, 0, 1); s.sample = break_sample(); s.playing = true; layered_pad(s, LayerPlay::Velocity); }},
@@ -1168,14 +1124,12 @@ const Preview previews[] {
     {"stagemidiarp", [](Shell&, Snapshot& s) { stage_midi(s, 1, 0); }},
     // An empty track (shell/new_track.h): the types in the MPC's order, then a type's sources.
     {"stageemptytypes", [](Shell&, Snapshot& s) { on_stage(s, 12, 0, 0); s.ui.new_pick = uint8_t(NewType::Drum); }},
+    {"stageemptysample", [](Shell&, Snapshot& s) { on_stage(s, 12, 0, 0); s.ui.new_pick = uint8_t(NewType::Sample); }}, // Found OS: one sample, chopped
     {"stageemptyaudio", [](Shell&, Snapshot& s) { on_stage(s, 12, 0, 0); s.ui.new_pick = uint8_t(NewType::Audio); }}, // freeze plan F3
     {"stageemptysynth", [](Shell&, Snapshot& s) { on_stage(s, 12, 0, 0); s.ui.new_pick = uint8_t(NewType::Plugin); }},
     {"stageemptykeygroup", [](Shell&, Snapshot& s) { on_stage(s, 12, 0, 0); s.ui.new_pick = uint8_t(NewType::Keygroup); }}, // Push: Samples
     {"stageemptykit", [](Shell&, Snapshot& s) { // Drum opened: where its samples come from; B1 BACK to the types
          on_stage(s, 12, 0, 0); s.ui.new_sources = true; s.ui.new_type = uint8_t(NewType::Drum); s.ui.new_pick = 0; s.ui.new_for = 12;
-     }},
-    {"stageemptymidi", [](Shell&, Snapshot& s) { // MIDI opened: the port
-         on_stage(s, 12, 0, 0); s.ui.new_sources = true; s.ui.new_type = uint8_t(NewType::Midi); s.ui.new_pick = 1;
      }},
     {"stageemptyslide", [](Shell&, Snapshot& s) { // the wheel just moved: Keygroup on its way to the middle
          on_stage(s, 12, 0, 0); s.ui.new_pick = uint8_t(NewType::Keygroup); s.ui.new_pick_from = 0; s.now = 1000; s.ui.new_pick_at = 960;
@@ -1246,29 +1200,9 @@ const Preview previews[] {
          s.ui.page = PageId::Keys; s.ui.held_pads = 1u << 4 | 1u << 9; s.playing = true;
          s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
-    // Prog pads (model/progression.h): bank A of a 20-chord progression, a pad held, bank B, the wheel just turned,
-    // K1 KEY moved, and storing (notes held on Chromatic with STORE on B2; then the pad to take them).
-    {"keysprog", [](Shell&, Snapshot& s) { prog_scene(s); }},
-    {"keysprogheld", [](Shell&, Snapshot& s) { prog_scene(s); s.ui.held_pads = 1u << 4; }},
-    {"keysprogbank", [](Shell&, Snapshot& s) { prog_scene(s); s.project.tracks[0].bank = 1; }},
-    {"keysprogpick", [](Shell&, Snapshot& s) {
-         prog_scene(s); s.ui.prog_shown_at = s.now ? s.now : 1;
-         std::snprintf(s.ui.prog_prev, sizeof(s.ui.prog_prev), "Major 7ths"); std::snprintf(s.ui.prog_next, sizeof(s.ui.prog_next), "Sus Chords");
-     }},
-    {"keysprogkey", [](Shell&, Snapshot& s) { prog_scene(s); s.project.tracks[0].prog_shift = 3; s.ui.turning = 0; s.ui.turned_at = s.now; }},
-    {"keysprogstore", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Keys; s.playing = true;
-         auto& t = s.project.tracks[0]; t.layout = PadLayout::Chromatic; t.octave = 2;
-         s.ui.held_pads = 1u << 0 | 1u << 3 | 1u << 7 | 1u << 10;
-     }},
-    {"keysprogstorepad", [](Shell&, Snapshot& s) {
-         prog_scene(s);
-         for (unsigned n = 16; n < prog_chords; ++n) s.project.tracks[0].prog.chords[n] = ProgChord {};
-         for (unsigned n = 12; n < 16; ++n) s.project.tracks[0].prog.chords[n] = ProgChord {};
-         s.ui.prog_storing = true; s.ui.prog_store_count = 4;
-         const uint8_t am7[] {45, 48, 52, 55};
-         for (unsigned n = 0; n < 4; ++n) s.ui.prog_store_keys[n] = am7[n];
-     }},
+    // Found OS: an instrument's PAD BANK octaves: Bank H, its pads past MIDI 127 dark; and the arp on, named in the header.
+    {"keysbankh", [](Shell&, Snapshot& s) { s.ui.page = PageId::Keys; s.playing = true; s.project.tracks[0].octave = 7; }},
+    {"keysarp", [](Shell&, Snapshot& s) { s.ui.page = PageId::Keys; s.playing = true; s.project.tracks[0].arp = true; s.ui.held_pads = 1u << 2; }},
     // Found OS, the Render layout's Chords page: pad 5 the last played; pad 10 held; Shift (Genre, Size, Bass); Minus
     // held (the wheel's Deviation); Plus held (the wheel's Humanize).
     {"keysrender", [](Shell&, Snapshot& s) { render_scene(s); }},
@@ -1284,10 +1218,6 @@ const Preview previews[] {
          s.ui.drum_voices.entry = t.plugin;
          for (unsigned k = 0; k < 11; ++k) std::snprintf(s.ui.drum_voices.names[k].data(), s.ui.drum_voices.names[k].size(), "%s", voices[k]);
          s.ui.held_pads = 1u << 1;
-     }},
-    {"transpose", [](Shell&, Snapshot& s) { // Keys, Shift + K3 turning: Transpose on the Shift card
-         s.ui.page = PageId::Keys; s.ui.shift = true; s.ui.shift_used = true; s.project.tracks[0].transpose = -3; s.playing = true;
-         s.ui.turning = 2; s.ui.turned_at = s.now;
      }},
     {"sounds", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Sounds; s.ui.track = 2; s.ui.sounds_cursor = 2; s.playing = true;
@@ -1954,15 +1884,8 @@ const Preview previews[] {
          auto& pad = s.project.tracks[3].pads[8]; pad.start = 18000; pad.end = 150000;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    // The STEMS sheet (Shift + B3 on a kit pad's TRIM): before SEPARATE, and the job two thirds done.
-    {"stems", [](Shell&, Snapshot& s) { stems_scene(s); }},
-    {"stemsrun", [](Shell&, Snapshot& s) {
-         stems_scene(s);
-         s.ui.stems_sheet.running = true;
-         s.stems.busy = true; s.stems.fraction = 0.64f; s.stems.seconds_left = 6;
-     }},
     // Keygroup tracks: Stage on the one sound, B1 ZONES (or TRIM on a WAV), TUNE, AMP ENV, FILTER, FILT ENV; B2 PLAY,
-    // ARP, CHORD; B3 the track's MIX, SENDS, FX.
+    // ARP; B3 the track's MIX, SENDS, FX.
     {"kgzones", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim); }},
     {"kgtrim", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim, true); }},
     {"kgtune", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Tune); }},
@@ -2740,13 +2663,9 @@ const Preview previews[] {
          auto& t = s.project.tracks[3]; t.levels = true; t.levels_pad = 1; t.last_pad = 1; t.levels_kind = uint8_t(LevelsKind::Filter);
          t.pads[1].cutoff = 70; s.sample.frames = 26460; s.ui.levels_hit = 5;
      }},
-    {"levelssynth", [](Shell&, Snapshot& s) { // 16 Levels on a synth: its last note, by Tune
-         s.ui.page = PageId::Keys; s.ui.levels_held = true; s.ui.track = 0; s.playing = true;
-         auto& t = s.project.tracks[0]; t.levels = true; t.levels_kind = uint8_t(LevelsKind::Tune); s.ui.levels_hit = 3;
-     }},
     {"shift", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.shift = true; s.playing = true; }},
-    {"shiftkeys", [](Shell&, Snapshot& s) { // Shift held on Keys: the Transpose card; Full Level and Rec Quantize on
-         s.ui.page = PageId::Keys; s.ui.shift = true; s.project.tracks[0].transpose = 2;
+    {"shiftkeys", [](Shell&, Snapshot& s) { // Shift held on Keys: Full Level and Rec Quantize on (Found OS: an instrument has no Transpose)
+         s.ui.page = PageId::Keys; s.ui.shift = true;
          s.ui.settings.toggle_full_level(); s.ui.settings.rec_quantize = true;
      }},
     {"shiftkit", [](Shell&, Snapshot& s) { // a kit track on Pads: Save sample, Reverse, Copy pad; metronome on Rec
@@ -2780,26 +2699,7 @@ const Preview previews[] {
              ref.keys[key / 64] |= uint64_t(1) << (key % 64);
          s.ui.levels_hit = 2; s.ui.levels_value = 52;
      }},
-    {"levelsscalesynth", [](Shell&, Snapshot& s) { // and on a synth: D Dorian from D3 in the track's octave, pad 10 hit
-         s.ui.page = PageId::Keys; s.ui.levels_held = true; s.ui.track = 0; s.playing = true;
-         auto& t = s.project.tracks[0]; t.levels = true; t.levels_kind = uint8_t(LevelsKind::Scale); t.octave = 3;
-         s.project.root = 2; s.project.scale = 2; s.ui.levels_hit = 9;
-     }},
     {"exit", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = true; }},
-    // Updates from the card (shell/update.h): question, install in progress, failed install.
-    {"updateask", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Project; s.ui.project_cursor = 0; preview_projects(s);
-         s.ui.ask = UiState::Ask::InstallUpdate; std::snprintf(s.ui.update.version, sizeof s.ui.update.version, "v0.2.0");
-     }},
-    {"updating", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Project; preview_projects(s);
-         s.ui.update.phase = uint8_t(UpdatePhase::Writing); std::snprintf(s.ui.update.version, sizeof s.ui.update.version, "v0.2.0");
-     }},
-    {"updatefailed", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Project; preview_projects(s);
-         s.ui.update.phase = uint8_t(UpdatePhase::Failed); s.ui.update.error = uint8_t(UpdateError::CardFull);
-         std::snprintf(s.ui.update.version, sizeof s.ui.update.version, "v0.2.0");
-     }},
     {"loading", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.loading = true; s.ui.loading_total = s.ui.loading_left = s.ui.loading_samples = 40; std::strncpy(s.project.name, "PROJECT 1", sizeof s.project.name - 1); }},
     {"loadingsamples", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Stage; s.ui.loading = true; s.ui.loading_samples = s.ui.loading_total = 40; s.ui.loading_samples_in = 28; s.ui.loading_left = 12;
@@ -3917,6 +3817,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     }
     if (argc == 3 && !std::strcmp(argv[1], "--melodee-boot")) return boot_frames(argv[2]);
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-render-check")) return render_check(); // Found OS: the Render layout
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-instrument-check")) return instrument_check(); // Found OS: one note a pad
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
     // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC

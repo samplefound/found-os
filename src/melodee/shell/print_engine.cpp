@@ -771,10 +771,11 @@ std::unique_ptr<NoteSource> open_notes(PrintEngine& engine, const PrintJob& job,
     return made;
 }
 
-// A sample's name for a key: flats, so no "#" (Melodee's paths keep "#" for a program's pad), C4 = MIDI 60 as Melodee names it.
+// A sample's name for a key: flats, so no "#" (Melodee's paths keep "#" for a program's pad). Found OS: C3 = MIDI 60,
+// as Akai names it (model/scales.h note_name()).
 std::string key_word(unsigned key) {
     static const char* names[] {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
-    return std::string(names[key % 12]) + std::to_string(int(key / 12) - 1);
+    return std::string(names[key % 12]) + std::to_string(int(key / 12) - 2);
 }
 } // namespace
 

@@ -43,7 +43,6 @@ In Basic, a kit pad has the stock app's seven pages: **TRIM**, **TUNE** and
   travel further.
 - **SHIFT** + **K1**–**K3**: zoom in at that point.
 - **SHIFT** + **B1**: Loop Lock. **SHIFT** + **B2**: Normalize.
-  **SHIFT** + **B3**: Stems (see [Stems](#stems)).
 
 A stereo sample's waveform shows both sides, left above right, on every
 Stage page and on Chop.
@@ -379,15 +378,6 @@ slices Auto aims for. SHOTS always makes one slice for each sound. No slice is
 shorter than 80 % of an eighth note (150 ms where there is no beat), and Auto
 keeps its cuts that far from your hand cuts.
 
-**B2** (**CLEAN**) on Auto finds the cuts on the sample's drums alone. The
-first time, Melodee separates the sample as **STEMS** does (with **BEST**
-off: about 15 seconds for 13 seconds of sound); the header shows
-**SEPARATING** and the time left, and **B1** (**CANCEL**) calls it off. Then
-the picture shows the drums stem and the cuts are found on it, so hits under
-chords or a voice count too. The pads still play the sample, and **KIT**
-lays the drums stem. Press **B2** again to cut from the sample. The four
-stems stay in `Melodee/Samples/Stems`.
-
 A chop holds at most 128 slices: if a type needs more, the last slice runs to
 the end, and Melodee says so.
 
@@ -568,43 +558,11 @@ the pads play that track.
 - **Save Sample** (**SHIFT** + **SAMPLE SELECT**): name the pad's region and
   save it as a WAV file in `Melodee/Samples`.
 
-## Stems
-
-Stems separates a pad's sample into four new samples: its drums, its bass,
-its music (all other instruments) and its vocals.
-
-1. Select the pad and open **TRIM**.
-2. Press **SHIFT** + **B3** (**STEMS**). The STEMS sheet shows the four
-   empty pads the stems go on, the sample's length and how long the job
-   takes. **STEMS** in the Menu on Stage opens the same sheet.
-3. **B2** (**BEST**) is on at first: the stems are separated up to
-   16 kHz, in two passes. Turn it off for a job about three times
-   quicker that separates up to 11 kHz in one pass; the highs above that
-   are shared out as the band below them is.
-4. Press **B3** (**SEPARATE**) or **Push**.
-
-![STEMS](../images/screens/stems.png)
-
-With **BEST** on, a 13-second sample takes about 40 seconds and a
-60-second sample under 2 minutes; with it off, about 15 and 40 seconds.
-You can leave the sheet and keep playing while the job runs. To stop it,
-press **B1** (**CANCEL**) on the sheet.
-
-When the job is done, **DRUMS**, **BASS**, **MUSIC** and **VOCALS** are on
-the next four empty pads after the sample's pad. Each plays as the
-sample's pad does: the same start, end, loop, tuning, warp, envelope and
-filter, and the same slices in Chop. Played together, the four give the
-sample back. One Undo removes all four. The files are in `Melodee/Samples/Stems`.
-
-Stems needs a sample of one second or more and four empty pads on the
-track. It does not work on a sampled instrument. **BEST** needs more
-memory: when a long sample does not fit, the notice says whether it fits
-with **BEST** off.
-
 ## 16 Levels
 
-Tap **16 LEVELS** to spread the last pad (or a plug-in track's last note)
-over all 16 pads. Tap it again to go back. 16 Levels has no page of its
+Tap **16 LEVELS** to spread the last pad (or a MIDI track's last note)
+over all 16 pads. A keygroup or plug-in track has no 16 Levels: the screen
+says **16 Levels: kits only**. Tap it again to go back. 16 Levels has no page of its
 own: the page in view stays.
 
 Hold **16 LEVELS** to set it up from any page. The cards show **LEVELS**
@@ -626,48 +584,16 @@ to choose the type:
   With more than 16 keys, hold **16 LEVELS** and press **−** / **+** for the
   next 16. On an instrument with one sound per key, such as a drum kit, 16
   Levels opens in Zones when Scale or Tune was chosen.
-- **Chords**: each pad plays a chord of the track's chord progression, with
-  the pad's one sample at every note of the chord. Hold **16 LEVELS** and
-  turn the encoder to pick a progression from the card: Melodee's own in
-  `Melodee/Progressions`, and the `.progression` files of MPC expansions.
-  **K2** (**KEY**) moves the progression to another key and **K3**
-  (**VOICING**) sets how the notes are spread. A kit plays the first 16
-  chords; pads with no chord stay dark. On an instrument track the chords
-  are those of the bank in view, as on the Keys page's Prog layout.
 
-While you hold **16 LEVELS**, **B1**–**B3** are its keys. They change with
-the type:
-
-| Type | B1 | B2 | B3 |
-| --- | --- | --- | --- |
-| Any type but Chords | **SCALE** | **CHORDS** | |
-| Chords | **SCALE** | **FILE** | **SET** |
-
-- **SCALE** and **CHORDS** choose that type and turn 16 Levels on, in one
-  press.
-- **FILE** lists the progression files on the card. Turn the encoder to a
-  file and push it, or press **B3** (**PICK**). **B1** (**BACK**) leaves the
-  progression as it was. The file the track plays has a check. You can let
-  go of **16 LEVELS** while the list is open.
-- **SET** makes a chord of your own. Tap the pad the chord goes on. Then
-  **K1** (**ROOT**), **K2** (**CHORD**: m7, maj9, 7sus4 and so on) and **K3**
-  (**INVERSION**) set it; tap the pad to hear it. **B3** (**DONE**) saves the
-  progression and waits for the next pad. **B1** (**BACK**) puts the chord
-  back as it was; pressed again it leaves SET. A track with no progression
-  starts a new one, named Mine 1, Mine 2 and so on, in
-  `Melodee/Progressions`. A progression from another folder is saved there
-  as a copy.
-
-With Chords on, holding **16 LEVELS** shows the chord of each pad, laid out
-as the pads. The header's first chip reads **CHORDS** on every page while
-the pads play chords.
+While you hold **16 LEVELS**, **B1** (**SCALE**) chooses Scale and turns 16
+Levels on, in one press.
 
 For Velocity, Filter and Tune, **K2** (**LOW**) sets pad 1's value and **K3**
 (**HIGH**) pad 16's. Hold **16 LEVELS** and press **−** / **+** to change the
-octave in Scale, Tune and Chords. Letting go after a hold does not turn 16
+octave in Scale and Tune. Letting go after a hold does not turn 16
 Levels on or off.
 
-In Scale and Chords, a sample that holds one note, such as a bass note, a
+In Scale, a sample that holds one note, such as a bass note, a
 sung note or a synth note, plays from that note, so pad 1 plays the root of
 the key. A chord stab plays from its chord's root. Melodee finds the note
 when the sample is loaded or recorded. A drum or a phrase plays as if it
@@ -675,7 +601,7 @@ were a C, as do the samples of projects saved with older versions.
 
 While 16 Levels is on a kit pad, a MIDI keyboard plays that pad on every key.
 On a sample that holds one note, each key plays its own note. On other
-samples, C4 (key 60) plays the sample as the pad plays it. An instrument
+samples, C3 (key 60) plays the sample as the pad plays it. An instrument
 plays at its real pitch.
 
 ![Holding 16 LEVELS: Scale](../images/screens/levelsscale.png)

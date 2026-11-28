@@ -4,10 +4,8 @@
 #include "melodee/web/card_files.h"
 #include "melodee/web/web_bundle.h"
 #include "melodee/plugin/plugin_files.h"
-#include "melodee/shell/update.h"
 #include <fcntl.h>
 #include <unistd.h>
-#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <vector>
@@ -15,7 +13,6 @@
 namespace melodee::web {
 namespace fs = std::filesystem;
 namespace {
-constexpr uint64_t update_limit = uint64_t(1) << 30;       // sd_update::zips_at() looks at nothing bigger
 constexpr uint64_t plugin_limit = (uint64_t(4) << 30) - 1; // a FAT32 card's largest file
 constexpr uint64_t room_margin = uint64_t(8) << 20;
 
@@ -52,23 +49,9 @@ bool room_for(const fs::path& folder, uint64_t length) {
     return !error && space.available >= length + room_margin;
 }
 
-const char* phase_word(uint8_t phase) {
-    switch (UpdatePhase(phase)) {
-    case UpdatePhase::Saving: return "saving";
-    case UpdatePhase::Checking: return "checking";
-    case UpdatePhase::Writing: return "writing";
-    case UpdatePhase::Starting: return "starting";
-    case UpdatePhase::Failed: return "failed";
-    default: return "none";
-    }
-}
 } // namespace
 
 bool WebApp::start(std::string& error) {
-    {
-        std::lock_guard<std::mutex> held(lock);
-        closing = false;
-    }
     auto serve = [this](const Request& request, const Body& body) { return handle(request, body); };
     if (!server.start(port, serve, error) && !server.start(spare_port, serve, error)) return false;
     std::string name_error; // without the name the page still opens at the address
@@ -77,21 +60,13 @@ bool WebApp::start(std::string& error) {
 }
 
 void WebApp::stop() {
-    {
-        std::lock_guard<std::mutex> held(lock);
-        closing = true;
-    }
-    published.notify_all();
     mdns.stop();
     server.stop();
 }
 
 void WebApp::publish(const Facts& now) {
-    {
-        std::lock_guard<std::mutex> held(lock);
-        facts = now;
-    }
-    published.notify_all();
+    std::lock_guard<std::mutex> held(lock);
+    facts = now;
 }
 
 bool WebApp::take_note(std::string& text) {
@@ -111,7 +86,6 @@ Reply WebApp::handle(const Request& request, const Body& body) {
     const bool get = request.method == "GET" || request.method == "HEAD";
     if (get && request.path == "/status") return status();
     if (get && request.path == "/plugins") return plugins();
-    if (request.method == "POST" && request.path == "/update") return upload_update(request, body);
     if (request.method == "POST" && request.path == "/plugin") return upload_plugin(request, body);
     if (request.method == "POST" && request.path == "/plugin/delete") return delete_plugin(request);
     if (get && request.path == "/list") return list_files(request);
@@ -128,9 +102,6 @@ Reply WebApp::handle(const Request& request, const Body& body) {
 Reply WebApp::status() {
     Facts f = current();
     std::string out = "{\"version\":" + json_text(f.version) + ",\"card\":" + (f.card.empty() ? "false" : "true")
-        + ",\"offer\":" + (f.offer_version.empty() ? std::string("null") : json_text(f.offer_version))
-        + ",\"phase\":" + json_text(phase_word(f.phase))
-        + ",\"error\":" + json_text(update_error_text(UpdateError(f.error)))
         + ",\"card_free\":" + std::to_string(f.card_free) + ",\"card_total\":" + std::to_string(f.card_total) + "}";
     return {200, "application/json; charset=utf-8", out};
 }
@@ -151,35 +122,6 @@ Reply WebApp::plugins() {
     return {200, "application/json; charset=utf-8", out + "]}"};
 }
 
-Reply WebApp::upload_update(const Request& request, const Body& body) {
-    Facts f = current();
-    if (f.card.empty()) return fail(409, "No SD card in the MPC, or it is mounted on a computer");
-    if (update_running(f.phase)) return fail(409, "An update is installing");
-    auto name = request.query.count("name") ? safe_name(request.query.at("name"), ".zip") : std::string();
-    if (name.empty()) return fail(400, "Choose the Found OS release .zip");
-    if (request.length == 0) return fail(400, "The file is empty");
-    if (request.length > update_limit) return fail(413, "Too big for a Found OS release");
-    const fs::path card = f.card;
-    if (!room_for(card, request.length)) return fail(507, "The SD card is full");
-    const fs::path temp = card / ".melodee-upload.part";
-    if (!receive(body, request.length, temp)) return fail(400, "The upload stopped before the end");
-    const fs::path zip = card / name; // the same release sent again takes the place of the copy already there
-    std::error_code error;
-    fs::rename(temp, zip, error);
-    if (error) { fs::remove(temp, error); return fail(500, "Could not write to the SD card"); }
-    // The service thread checks the card again: wait for that check, at most 30 s (sd-update.sh's check reads every zip).
-    std::unique_lock<std::mutex> held(lock);
-    const uint64_t before = facts.scans;
-    rescan.store(true);
-    bool checked = published.wait_for(held, std::chrono::seconds(30), [&] { return facts.scans > before || closing; }) && !closing;
-    Facts after = facts;
-    held.unlock();
-    if (checked && after.offer_zip == zip.string())
-        return {200, "application/json; charset=utf-8", "{\"offered\":" + json_text(after.offer_version) + "}"};
-    fs::remove(zip, error);
-    if (!checked) return fail(500, "The MPC did not check the card");
-    return fail(400, "Not a newer signed Found OS release (this MPC runs " + after.version + ")");
-}
 
 Reply WebApp::upload_plugin(const Request& request, const Body& body) {
     Facts f = current();

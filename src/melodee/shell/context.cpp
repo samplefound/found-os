@@ -20,7 +20,6 @@
 #include <cmath>
 #include "melodee/engine/take_recorder.h"
 #include "melodee/model/chords.h"
-#include "melodee/shell/progression_jobs.h"
 #include "melodee/model/scales.h"
 #include "melodee/model/project_file.h"
 #include "melodee/model/scene_links.h"
@@ -343,7 +342,7 @@ void Context::open(PageId page) {
     if (page == PageId::Tracks || page == PageId::Sends) page = PageId::Mixer; // gone with the mixer (docs/MIXER_PLAN.md step 6)
     if (page != PageId::Stage && page != PageId::Plugins && page != PageId::Samples && page != PageId::Record)
         ui.new_for = -1; // an empty track's Stage left: no going back to where it was picked
-    if (page != PageId::Samples) ui.new_kit = -1;
+    if (page != PageId::Samples) { ui.new_kit = -1; ui.new_chop = -1; } // Found OS: a Sample track's Chop waits in Samples alone
     ui.sheet_open = false;
     ui.move_open = false;
     ui.map_open = false;
@@ -395,6 +394,7 @@ void Context::select_track(unsigned t) {
     ui.held_step = -1;
     if (ui.page == PageId::Sounds) ui.sounds_cursor = track().preset;
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
+    if (ui.page == PageId::Keys && !render_pads(track())) open(PageId::Stage); // Found OS: the Chords page is Render's alone
 }
 
 void Context::note(unsigned t, int key, int velocity) {
@@ -471,18 +471,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
         if (t.levels) { // 16 Levels: one kit pad, soft to loud, its filter swept, or in pitch
             auto level = levels_of(project, t, pad);
             ui.levels_hit = int8_t(pad); ui.levels_value = int16_t(level.shown);
-            if (level.none) return; // Zones: a pad past the instrument's last key; Chords: a pad with no chord
-            if (LevelsKind(t.levels_kind % unsigned(LevelsKind::Count)) == LevelsKind::Chords && !drum_pads(t)) {
-                // Chords: the pad's sample at each note of the progression's chord, as so many notes of the pad
-                std::array<int, notes_per_step> chord {};
-                unsigned count = levels_chord(t, pad, chord);
-                for (unsigned n = 0; n < count; ++n) {
-                    pad_keys[pad][n] = pad_note(int(sampler_first_note + t.levels_pad), levels_chord_semitones(chord[n], levels_root_shift(project, t)));
-                    key(pad_keys[pad][n], velocity, true); // played, recorded and kept as any pad's note
-                }
-                follow_zone(t.levels_pad, level.semitones, velocity);
-                return;
-            }
+            if (level.none) return; // Zones: a pad past the instrument's last key
             pad_keys[pad][0] = pad_note(int(sampler_first_note + t.levels_pad), level.semitones); // what it plays, so Seq Record keeps it
             int v = level.velocity ? level.velocity : velocity;
             if (t.repeat || t.arp) { // Note Repeat or the arp: the level repeats, its release lets go of it (a Note On pad too)
@@ -505,37 +494,24 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
         return;
     }
     if (!t.used()) return;
-    if (ui.prog_storing) prog_store_pad(*this, pad); // Keys storing a chord: it goes on this pad, then the pad plays it
-    if (t.levels) { // 16 Levels on a synth: the last note on all sixteen, soft to loud or in pitch; Scale the key's notes
+    if (t.levels && !render_engine(t)) { // 16 Levels on a MIDI track: the last note on all sixteen, soft to loud or in pitch
         auto level = levels_of(project, t, pad);
         ui.levels_hit = int8_t(pad); ui.levels_value = int16_t(level.shown);
-        if (level.none) return; // Chords: a pad with no chord
-        if (LevelsKind(t.levels_kind % unsigned(LevelsKind::Count)) == LevelsKind::Chords && !drum_pads(t)) { // the progression's chord
-            std::array<int, notes_per_step> chord {};
-            unsigned count = levels_chord(t, pad, chord);
-            for (unsigned n = 0; n < count; ++n) {
-                pad_keys[pad][n] = int16_t(std::clamp(chord[n], 0, 127));
-                key(pad_keys[pad][n], velocity, true);
-            }
-            return;
-        }
+        if (level.none) return;
         pad_keys[pad][0] = int16_t(level.key >= 0 ? level.key : std::clamp(int(t.last_note) + level.semitones, 0, 127));
         key(pad_keys[pad][0], level.velocity ? level.velocity : velocity, true);
         return;
     }
-    int v = t.layout == PadLayout::Levels ? level_velocity(pad) : velocity;
+    // Found OS: one note a pad (Worn PK, 2026-11-27): Melodee's one-pad chord and its Chords and Prog layouts are gone,
+    // and an instrument has no 16 Levels; a pad past MIDI 127 plays nothing (model/scales.h pad_note()).
+    int v = t.layout == PadLayout::Levels && !render_engine(t) ? level_velocity(pad) : velocity;
     if (ui.page == PageId::Sounds) v = ui.audition_velocity;
-    std::array<int, notes_per_step> keys {};
-    unsigned count = 1;
-    keys[0] = pad_note(project, t, pad).key;
+    const int note = pad_note(project, t, pad).key;
+    if (note < 0 || note > 127) return;
     if (drum_pads(t) && t.engine == EngineKind::Midi) t.last_pad = uint8_t(16 * drum_bank(t) + pad % 16); // the drum PADS' K2 maps (roadmap P4)
-    if ((t.chord || t.layout == PadLayout::Prog) && t.layout != PadLayout::Levels) count = chord_notes(project, t, pad, keys); // Prog: the pad's chord
-    if (!count) return; // a Prog pad with no chord on it
-    if (t.layout != PadLayout::Levels) t.last_note = uint8_t(std::clamp(keys[0], 0, 127));
-    for (unsigned n = 0; n < count; ++n) {
-        pad_keys[pad][n] = int16_t(std::clamp(keys[n], 0, 127));
-        key(pad_keys[pad][n], v, true);
-    }
+    if (t.layout != PadLayout::Levels) t.last_note = uint8_t(note);
+    pad_keys[pad][0] = int16_t(note);
+    key(pad_keys[pad][0], v, true);
     ui.chord_pad = int8_t(pad);
 }
 
@@ -712,18 +688,17 @@ void Context::apply(const Binding& b, int value) {
     case Kind::InputWet: project.input_wet = value != 0; send({Type::InputWet, 0, 0, 0, int16_t(project.input_wet)}); break;
     case Kind::Root: project.root = uint8_t(value); break; // (Found OS: Render's chords follow on MIDI out's next pass, render_pump())
     case Kind::Scale: project.scale = uint8_t(value); break;
-    case Kind::Layout: {
+    case Kind::Layout: { // Found OS: `value` a place in the track's layout_choices() (model/scales.h)
+        std::array<PadLayout, layout_choice_most> layouts {};
+        const unsigned count = layout_choices(t, layouts);
+        const PadLayout to = layouts[unsigned(std::clamp(value, 0, int(count) - 1))];
         const bool was_render = render_pads(t);
-        if (PadLayout(value) == PadLayout::Drums) use_drum_pads(t);
-        else t.layout = PadLayout(value);
-        ui.prog_storing = false;
-        if (t.layout == PadLayout::Prog) prog_layout_on(*this);
+        if (to == PadLayout::Drums) use_drum_pads(t);
+        else t.layout = to;
         if (was_render && !render_pads(t)) render_off(ui.track); // Found OS: leaving Render, its notes stop
         render_warm();                                           // and coming to it, its chords are made now
         break;
     }
-    case Kind::ProgKey: t.prog_shift = int8_t(((value - int(t.prog.root)) % 12 + 12 + 6) % 12 - 6); break; // the nearest way: -6..5
-    case Kind::ProgVoicing: t.prog_voicing = uint8_t(value % int(ProgVoicing::Count)); break;
     // Found OS, the Render layout on Keys (shell/render_jobs.cpp): by Render's rules, the chords made again at once.
     case Kind::RenderVoicing: render_set_voicing(ui.track, unsigned(b.id) % 16, value); break;
     case Kind::RenderStrum: render_set_strum(ui.track, value); break;
@@ -734,10 +709,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::RenderDeviation: render_set_deviation(ui.track, value); break;
     case Kind::RenderHumanize: render_set_humanize(ui.track, value); break;
     case Kind::RenderDeal: render_deal_rows(ui.track, unsigned(b.id), value); break; // `value` takes on, round
-    case Kind::BuildRoot: levels_chord_card(*this, 0, value); break; // 16 Levels' SET (shell/levels_keys.h)
-    case Kind::BuildChord: levels_chord_card(*this, 1, value); break;
-    case Kind::BuildInvert: levels_chord_card(*this, 2, value); break;
-    case Kind::Transpose: t.transpose = int8_t(std::clamp(value, -12, 12)); break;
+    case Kind::Transpose: t.transpose = int8_t(std::clamp(value, -12, 12)); break; // a MIDI track's (an instrument has none)
     case Kind::Engine: {
         std::array<EngineKind, size_t(EngineKind::Count)> engines {};
         unsigned count = available_engines(engines);
@@ -1035,9 +1007,6 @@ void Context::apply(const Binding& b, int value) {
     case Kind::ArpMode: t.arp_mode = uint8_t(value); send({Type::Arp, ui.track, 0, 1, int16_t(value)}); break;
     case Kind::ArpRate: t.arp_rate = uint8_t(value); send({Type::Arp, ui.track, 0, 2, int16_t(value)}); break;
     case Kind::ArpOctaves: t.arp_octaves = uint8_t(value); send({Type::Arp, ui.track, 0, 3, int16_t(value)}); break;
-    case Kind::ChordType: t.chord_type = uint8_t(value); break;
-    case Kind::ChordVoicing: t.chord_voicing = uint8_t(value); break;
-    case Kind::ChordInvert: t.chord_invert = uint8_t(value); break;
     case Kind::RecSource: {
         unsigned code = input_choices(project, ui.track, ui.settings.input).code_at(value);
         if (code >= input_track_code) set_input_source(InputSource::Track, code - input_track_code);
@@ -1116,7 +1085,6 @@ void Context::apply(const Binding& b, int value) {
         if (!t.arp_latch) { send({Type::Arp, ui.track, 0, 0, 0}); if (t.arp) send({Type::Arp, ui.track, 0, 0, 1}); }
         break;
     case Kind::ArpOn: set_arp(value != 0); break; // Shift + K2 on Stage's ARP
-    case Kind::ChordOn: t.chord = value != 0; break; // Shift + K1 on Stage's CHORD
     case Kind::LevelsType: { // K1 on 16 Levels: Scale, Tune, Velocity (and Filter on a kit, Zones on an instrument's pad)
         std::array<LevelsKind, 6> types {};
         unsigned count = levels_types(project, t, types);
@@ -1151,6 +1119,10 @@ void Context::apply(const Binding& b, int value) {
         break;
     }
     case Kind::LoopLevel: case Kind::LoopPan: case Kind::LoopSend: case Kind::LoopBus: set_loop_mix(*this, ui.loop, b.kind, value); break;
+    // Found OS: Melodee's chord cards (Stage's CHORD, the Prog layout's, 16 Levels' SET), never bound now; kept in
+    // Binding::Kind so its numbers stay.
+    case Kind::ChordType: case Kind::ChordVoicing: case Kind::ChordInvert: case Kind::ChordOn:
+    case Kind::ProgKey: case Kind::ProgVoicing: case Kind::BuildRoot: case Kind::BuildChord: case Kind::BuildInvert: break;
     case Kind::None: break;
     }
 }
@@ -2088,10 +2060,8 @@ Slices Context::type_chop(bool* capped) const {
     auto loaded = library->slot(ui.chop_sample);
     int amount = ui.chop_amount[size_t(ui.chop_mode) % ui.chop_amount.size()];
     if (ui.chop_mode == ChopMode::Beats) amount = int(division_sixteenths(unsigned(std::max(amount, 0)), project.bar_ticks() / sixteenth_ticks)); // in 16ths
-    if (ui.chop_mode == ChopMode::Auto) { // engine/auto_chop.h: by what the sample is (with CLEAN, its DRUMS stem)
-        const auto read = chop_cut_slot() == ui.chop_sample ? loaded : library->slot(chop_cut_slot());
-        return auto_chop(read.autos, auto_slice_count(amount), ui.chop_from, ui.chop_to, loaded.frames, read.hits, read.hit_count, read.beats, capped);
-    }
+    if (ui.chop_mode == ChopMode::Auto) // engine/auto_chop.h: by what the sample is
+        return auto_chop(loaded.autos, auto_slice_count(amount), ui.chop_from, ui.chop_to, loaded.frames, loaded.hits, loaded.hit_count, loaded.beats, capped);
     return chop(ui.chop_mode, amount, ui.chop_from, ui.chop_to, loaded.frames, loaded.hits, loaded.hit_count, project.tempo, &loaded.beats, capped);
 }
 
@@ -2101,7 +2071,7 @@ void Context::rechop() {
     bool capped = false, full = false;
     const uint32_t frames = chop_frames(project, ui);
     uint32_t clear = 0; // Auto keeps an eighth note (or 150 ms) clear of a hand cut: no sliver beside one
-    if (ui.chop_mode == ChopMode::Auto) { const auto read = library->slot(chop_cut_slot()); clear = auto_keep_clear(read.autos, read.beats); }
+    if (ui.chop_mode == ChopMode::Auto) { const auto read = library->slot(ui.chop_sample); clear = auto_keep_clear(read.autos, read.beats); }
     ui.slices = with_hand(type_chop(&capped), ui.chop_hand, frames, &full, clear); // the cuts made by hand stay
     if (capped || full) notice("128 slices, the most: the last runs to the end");
     snap_slices();
@@ -2156,7 +2126,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
     unsigned pad = 0, laid = 0;
     std::string said;
     if (play == SlicePlay::Kit) { // one pad a sound, kicks first; the hats in one mute group
-        const unsigned from = chop_cut_slot(); // with CLEAN on: the sounds and the pads from the DRUMS stem
+        const unsigned from = ui.chop_sample;
         const auto loaded = library->slot(from);
         bool hats = false;
         std::array<int, max_slices> sound_of; // each slice's sound, so the pattern plays its pad

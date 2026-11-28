@@ -44,7 +44,6 @@ choices made outside Settings are kept there too:
 - Input Config
 - Your starred sounds
 - **PREVIEW** in the sample browser, on or off
-- **BEST** (**B2**) on a sample's stems
 - How Chop's **TO PADS** plays the slices: **POLY**, **MONO**, **THRU** or **KIT**
 - The Chop type picked last (**K3** on Chop)
 
@@ -69,8 +68,7 @@ switch: what a project holds keeps playing, and Full shows it again.
 
 These still work in Basic by their own keys: every track type, Step Edit's
 **TRIG** and **EUCLID** cards, freeze (**SAMPLE RECORD** on a plug-in
-track), the auto sampler, a sample's stems (**SHIFT** + **B3** on
-**TRIM**), stems and MPC export on Song, the buses' effect chains.
+track), the auto sampler, stems and MPC export on Song, the buses' effect chains.
 
 ## Usage log
 

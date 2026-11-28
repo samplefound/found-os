@@ -49,10 +49,10 @@ Around the project:
   [Files on the card](projects-and-files.md#files-on-the-card)).
 - **The web page**: connect the MPC to a computer with USB-C and open
   **http://melodee.local** while Melodee runs. Its tabs are **Device**
-  (updates and plug-in zips), **Files** (the card's files), **Quickstart**
+  (plug-in zips), **Files** (the card's files), **Quickstart**
   and **Manual** (this guide).
-- **Updates**: a release zip copied to the card, or sent from the web page,
-  updates Melodee (see [Update Melodee](projects-and-files.md#update-melodee)).
+- **Updates**: Found OS has no updater; copy a new version to the card by
+  hand (see [Updating Found OS](projects-and-files.md#updating-found-os)).
 
 ---
 

@@ -1,5 +1,5 @@
 // Melodee's web page: the link to the MPC in the header on every page, the
-// device page's update and plug-in uploads, and the docs' side lists.
+// device page's plug-in upload, and the docs' side lists. (Found OS: no update upload.)
 "use strict";
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -17,12 +17,12 @@ function link(state, word) {
 async function status() {
   try {
     const s = await (await fetch("/status", {cache: "no-store"})).json();
-    link(update.watching ? "busy" : "on", "MPC " + s.version);
+    link("on", "MPC " + s.version);
     device.show(s);
     last = s;
     return s;
   } catch (e) {
-    link(update.watching === "install" ? "busy" : "off", update.watching === "install" ? "Restarting" : "Not connected");
+    link("off", "Not connected");
     device.lost();
     return null;
   }
@@ -46,7 +46,6 @@ const device = {
       $("#g-card").style.width = "0";
     }
     if (s.card !== this.card) { this.card = s.card; plugins(); }
-    update.follow(s);
     panels.forEach(p => p.ready());
   },
   lost() {
@@ -88,7 +87,7 @@ function Panel(el, path) {
       xhr.setRequestHeader("X-Melodee", "1");
       xhr.setRequestHeader("Content-Type", "application/zip");
       xhr.upload.onprogress = e => { if (e.lengthComputable) self.bar(e.loaded / e.total); };
-      xhr.upload.onload = () => { self.bar(1); self.say(path === "/update" ? "Checking the zip…" : "Unzipping…"); };
+      xhr.upload.onload = () => { self.bar(1); self.say("Unzipping…"); };
       xhr.onerror = () => { sending = self.busy = false; self.say("The MPC stopped answering", "bad"); self.ready(); done(null); };
       xhr.onload = () => {
         sending = false;
@@ -105,61 +104,13 @@ function Panel(el, path) {
   drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
   drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); if (!self.busy) self.pick(e.dataTransfer.files[0]); });
-  $("[data-send]", el).addEventListener("click", () => self.file && self.send(el.id === "update" ? update.sent : installed));
+  $("[data-send]", el).addEventListener("click", () => self.file && self.send(installed));
   return self;
 }
 
-const panels = device.here ? [Panel($("#update"), "/update"), Panel($("#plugins"), "/plugin")] : [];
-const [updatePanel, pluginPanel] = panels;
+const panels = device.here ? [Panel($("#plugins"), "/plugin")] : [];
+const [pluginPanel] = panels;
 
-// The update: sent, asked on the MPC, then the MPC's own steps, then the restart.
-const update = {
-  watching: null, from: "",
-  order: ["send", "ask", "saving", "checking", "writing", "starting"],
-  step(name, how) {
-    const at = this.order.indexOf(name);
-    $$("#update .steps li").forEach((li, i) => {
-      li.className = i < at ? "done" : i === at ? how || "now" : "";
-    });
-  },
-  sent(r) {
-    if (!r) { update.step("send", "failed"); return; }
-    if (r.error) { updatePanel.busy = false; updatePanel.say(r.error, "bad"); update.step("send", "failed"); updatePanel.ready(); return; }
-    update.watching = "offer";
-    update.from = last ? last.version : "";
-    update.step("ask", "now wait");
-    updatePanel.say("Press INSTALL on the MPC to update to " + r.offered, "ask");
-  },
-  follow(s) {
-    if (!updatePanel) return;
-    if (this.watching && this.from && s.version !== this.from) {
-      this.watching = null;
-      $$("#update .steps li").forEach(li => li.className = "done");
-      updatePanel.busy = false;
-      updatePanel.say("Updated to " + s.version, "ok");
-      return;
-    }
-    if (!this.watching) return;
-    const words = {saving: "Saving the project…", checking: "Checking the update…", writing: "Copying to the card…", starting: "Restarting…"};
-    if (s.phase === "failed") {
-      this.step(this.order[Math.max(2, this.order.indexOf(this.lastPhase || "saving"))], "failed");
-      updatePanel.say(s.error || "Update failed", "bad");
-      this.watching = null;
-      updatePanel.busy = false;
-    } else if (words[s.phase]) {
-      this.watching = "install";
-      this.lastPhase = s.phase;
-      this.step(s.phase);
-      updatePanel.say(words[s.phase], "ask");
-    } else if (this.watching === "offer" && !s.offer) {
-      this.watching = null;
-      this.step("ask", "failed");
-      updatePanel.busy = false;
-      updatePanel.say("LATER on the MPC: not installed", "");
-    }
-  },
-};
-if (device.here) update.step("none");
 
 function installed(r) {
   pluginPanel.busy = false;

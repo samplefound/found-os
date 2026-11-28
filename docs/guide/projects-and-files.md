@@ -186,10 +186,8 @@ While Melodee runs, connect the MPC to a computer with USB-C and open
 four tabs:
 
 - **Device**: the version running, the card's free space and the plug-ins
-  in `Melodee/Plugins`. Drop a Melodee release zip on **Update** and press
-  **Send** (see [Update Melodee](#update-melodee)), or a plug-in's
-  `-mpc-sample.zip` on **Plug-ins** and press **Install** (see
-  [What runs](plug-ins.md#what-runs)).
+  in `Melodee/Plugins`. Drop a plug-in's `-mpc-sample.zip` on **Plug-ins**
+  and press **Install** (see [What runs](plug-ins.md#what-runs)).
 - **Files**: the folders on the card. Play audio files in the browser,
   download files, upload files (with **Upload** or by dropping them on the
   list), make folders and delete files or folders. The browser asks before
@@ -201,33 +199,7 @@ four tabs:
 Uploads wait while the card is on a computer with SD card access. When
 Melodee stops, the MPC's own web page comes back.
 
-## Update Melodee
+## Updating Found OS
 
-1. Download the new release zip (`Melodee-MPC-Sample-<version>.zip`).
-   Do not unzip it.
-2. Copy the zip to the top level of the card, with **SD card access** or
-   a card reader. Or send it from a browser: with the MPC connected to the
-   computer by USB-C, open **http://melodee.local** (or **http://192.168.155.1**), choose the zip
-   under **Update** and press **Send**.
-3. When playback is stopped, Melodee asks **Update to <version>?**. Press
-   **B3** (**INSTALL**). To keep this version for now, press **B1**
-   (**LATER**). Melodee asks again after SD card access or the next time
-   it starts.
-4. Melodee saves the project, checks the zip, writes it to the card and
-   restarts. The header then shows **Updated to <version>**. Melodee
-   deletes the zip from the card.
-
-![Update question](../images/screens/updateask.png)
-
-Melodee only offers official releases. A zip that was changed, or that
-did not come from Melodee's releases page, is ignored. If the update fails
-(for example, the card is full), the screen shows the reason and nothing is
-changed. Press **B1** to close it. The previous version stays on the card
-in `autorun/melodee.prev`.
-
-Melodee 0.1.0 cannot update this way. To move from 0.1.0, install the new
-version by hand, as in [Install](../../README.md#install).
-
----
-
-Previous: [MIDI and sync](midi-and-sync.md) · [Contents](../GUIDE.md) · Next: [Settings](settings.md)
+Found OS has no updater: copy a new version to the card by hand. A Melodee
+release zip on the card, or sent from the web page, is never installed.

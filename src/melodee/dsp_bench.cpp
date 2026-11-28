@@ -153,7 +153,7 @@ int strip_bench(unsigned count, bool full, double seconds, unsigned rate) {
 // the old way), spin (µs the workers wait awake for a run that follows within the block), linger (1: after every
 // run; with mode=split spin=200, the way it was before roadmap P2), pin (1: this thread on core 1, the workers on
 // cores 2, 3, ...; give threads=2), tracks (16); strips (N: the mixer's strips alone, strip_bench) and strip (full,
-// usual).
+// usual); runaway (0: the runaway guard off, engine/runaway.h).
 int dsp_bench(int argc, char** argv) {
     double seconds = 10;
     unsigned rate = 48000, threads = 3, spin = 200, tracks = track_count;
@@ -175,6 +175,7 @@ int dsp_bench(int argc, char** argv) {
         else if (key == "tracks") tracks = std::min<unsigned>(unsigned(std::atoi(value.c_str())), track_count);
         else if (key == "strips") strips = std::min<unsigned>(unsigned(std::atoi(value.c_str())), 64);
         else if (key == "strip") strips_full = value != "usual";
+        else if (key == "runaway") runaway_guard_on = value != "0"; // the runaway guard off, for its own cost (Found OS 0.8.1)
         else { std::fprintf(stderr, "dsp-bench: no key %s\n", key.c_str()); return 1; }
     }
     if (strips) return strip_bench(strips, strips_full, seconds, rate);
@@ -242,10 +243,10 @@ int dsp_bench(int argc, char** argv) {
     for (float us : took) mean += us;
     mean /= std::max<size_t>(took.size(), 1);
     auto at = [&](double q) { return sorted.empty() ? 0.0f : sorted[std::min(sorted.size() - 1, size_t(q * sorted.size()))]; };
-    std::printf("MELODEE_DSP_BENCH guard=%u/%u mode=%s linger=%d pin=%d threads=%u spin=%u tracks=%u rate=%u realtime=%d blocks=%u period_us=%.0f "
+    std::printf("MELODEE_DSP_BENCH runaway=%d guard=%u/%u mode=%s linger=%d pin=%d threads=%u spin=%u tracks=%u rate=%u realtime=%d blocks=%u period_us=%.0f "
                 "mean_us=%.0f p50_us=%.0f p99_us=%.0f max_us=%.0f over=%u cpu_pct=%.1f audio_thread_pct=%.1f workers_pct=%.1f "
                 "parallel_blocks=%llu calls_lost=%u\n",
-                host.guard_steals(), host.guard_blocks(), whole ? "whole" : "split", int(linger), int(pinned), threads, spin, tracks, rate, int(realtime), blocks, period_ns / 1000.0, mean, at(0.5),
+                int(runaway_guard_on.load()), host.guard_steals(), host.guard_blocks(), whole ? "whole" : "split", int(linger), int(pinned), threads, spin, tracks, rate, int(realtime), blocks, period_ns / 1000.0, mean, at(0.5),
                 at(0.99), sorted.empty() ? 0.0f : sorted.back(), over, 100 * cpu / wall, 100 * own / wall, 100 * (cpu - own) / wall,
                 (unsigned long long)host.render_parallel_blocks(), host.calls_lost());
     return 0;

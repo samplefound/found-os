@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Fetch the pinned dependencies without the stem separator's (Worn PK doesn't want stems, question 46)."""
+"""Fetch the pinned dependencies (no stem separator: Found OS has none, Worn PK doesn't want stems, question 46)."""
 from pathlib import Path
 import importlib.util
 import subprocess
@@ -24,6 +24,5 @@ if not juce.exists():
 if subprocess.check_output(["git", "-C", str(juce), "rev-parse", "HEAD"], text=True).strip() != base.JUCE_REVISION:
     raise SystemExit("JUCE revision mismatch; remove build/deps/JUCE and rebuild")
 app = load(ROOT / "src/melodee/dependencies.py", "app_dependencies")
-app.prepare_stems = lambda root: None
 app.prepare(ROOT)
-print("dependencies ready, stems left out")
+print("dependencies ready")

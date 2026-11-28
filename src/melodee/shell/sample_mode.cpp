@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/sample_mode.h"
 #include "melodee/shell/features.h"
-#include "melodee/shell/progression_jobs.h"
 #include "melodee/engine/sampler.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/sample_library.h"
@@ -23,6 +22,9 @@ PadSound* kit_pad(Context& c, const char* job) {
 // Sample alone: Stage, the selected track's sound, from any page; on Stage, home (B1's first page; hubs plan R-a).
 void open_sample_page(Context& c) {
     auto& ui = c.ui;
+    // Found OS: on Render's pads the Chords page (Keys) is the sound's home, the mockup's first tab; Melodee only
+    // ever showed Keys while Sample was held, so nothing else reached it (Worn PK on the unit, 2026-11-27).
+    if (render_pads(c.track())) { if (ui.page != PageId::Keys) c.open(PageId::Keys); return; }
     if (ui.page == PageId::Stage) { if (c.track().used()) stage_go(ui, 0, 0); return; }
     c.open(PageId::Stage);
 }
@@ -42,15 +44,12 @@ void sample_button(Context& c, bool pressed) {
     // A tap opens; a hold that showed its sheet and did nothing is only a look.
     if (ui.sample_held && !ui.sample_used && c.now - ui.sample_down < sample_sheet_ms) open_sample_page(c);
     ui.sample_held = false;
-    prog_store_back(c); // a chord stored on Keys and no pad picked for it: none
 }
 
 bool sample_key(Context& c, unsigned key) {
     auto& ui = c.ui;
     if (!ui.sample_held || ui.shift) return false;
     ui.sample_used = true; // its release opens nothing more
-    if (ui.prog_storing) { if (key == 0) prog_store_back(c); return true; } // Keys storing a chord: B1 BACK
-    if (key == 1 && prog_can_store(c)) { prog_store_begin(c); return true; } // pads held on Keys: B2 STORE
     const auto& t = c.track();
     if (!t.used()) { c.open(PageId::Stage); return true; } // an empty track: what it becomes
     if (stage_opens_edit(t, key)) { c.open(PageId::Edit); return true; } // a MIDI track's B3 EDIT
@@ -91,6 +90,11 @@ void chop_button(Context& c) {
         else c.open(PageId::Trim);
         return;
     }
+    open_chop(c, false);
+}
+
+void open_chop(Context& c, bool manual) {
+    auto& ui = c.ui;
     if (c.track().engine != EngineKind::Sampler || !c.pad().used()) return;
     if (c.refuse_instrument("Chop")) return;
     const auto& pad = c.pad();
@@ -99,8 +103,8 @@ void chop_button(Context& c) {
         ui.chop_sample = pad.sample; ui.chop_from = pad.start; ui.chop_to = pad.end;
         ui.chop_slice = 0; ui.chop_zoom = 0; ui.chop_zoom_auto = false; ui.chop_focus = 0; ui.chop_fine = false; ui.chop_view = {}; ui.chop_heard_at = 0;
         ui.chop_hand.clear(); // another region: none of the last one's hand cuts
-        if (!c.restore_chop()) { // as it was left, else cut afresh by the type picked last
-            ui.chop_mode = ChopMode(ui.settings.chop_mode % unsigned(ChopMode::Count));
+        if (!c.restore_chop()) { // as it was left, else cut afresh by the type picked last (a Sample track's first: Manual)
+            ui.chop_mode = manual ? ChopMode::Manual : ChopMode(ui.settings.chop_mode % unsigned(ChopMode::Count));
             c.rechop();
         }
     }
@@ -113,17 +117,18 @@ void levels_button(Context& c) {
     auto& ui = c.ui;
     bool kit = t.engine == EngineKind::Sampler;
     if (!t.used() && !ui.shift) { c.notice("16 Levels: an empty track"); return; }
-    if (ui.shift) { // the type: Melodee's Scale first (the most played), Tune, Zones (an instrument's pad), Velocity, Filter (kit pads), Chords
-        static const LevelsKind kit_order[] {LevelsKind::Scale, LevelsKind::Tune, LevelsKind::Velocity, LevelsKind::Filter, LevelsKind::Chords};
-        static const LevelsKind instrument_order[] {LevelsKind::Scale, LevelsKind::Tune, LevelsKind::Zones, LevelsKind::Velocity, LevelsKind::Filter, LevelsKind::Chords};
-        static const LevelsKind synth_order[] {LevelsKind::Scale, LevelsKind::Tune, LevelsKind::Velocity, LevelsKind::Chords};
+    if (render_engine(t)) { c.notice("16 Levels: kits only"); return; } // Found OS: an instrument plays one note a pad
+    if (ui.shift) { // the type: Melodee's Scale first (the most played), Tune, Zones (an instrument's pad), Velocity, Filter (kit pads)
+        static const LevelsKind kit_order[] {LevelsKind::Scale, LevelsKind::Tune, LevelsKind::Velocity, LevelsKind::Filter};
+        static const LevelsKind instrument_order[] {LevelsKind::Scale, LevelsKind::Tune, LevelsKind::Zones, LevelsKind::Velocity, LevelsKind::Filter};
+        static const LevelsKind synth_order[] {LevelsKind::Scale, LevelsKind::Tune, LevelsKind::Velocity};
         static const LevelsKind empty_order[] {LevelsKind::Scale};
         static const LevelsKind drum_order[] {LevelsKind::Velocity}; // Drums pads: another pitch is another drum
         bool drums = drum_pads(t);
         if (kit && !t.levels) t.levels_pad = t.last_pad; // the pad 16 Levels opens on decides Zones
         bool instrument = kit && levels_instrument(c.project, t);
         const LevelsKind* order = !t.used() ? empty_order : instrument ? instrument_order : kit ? kit_order : drums ? drum_order : synth_order;
-        unsigned count = !t.used() ? 1 : instrument ? 6 : kit ? 5 : drums ? 1 : 4, at = 0;
+        unsigned count = !t.used() ? 1 : instrument ? 5 : kit ? 4 : drums ? 1 : 3, at = 0;
         for (unsigned n = 0; n < count; ++n) if (unsigned(order[n]) == t.levels_kind) at = n;
         t.levels_kind = uint8_t(order[(at + 1) % count]);
         ui.levels_hit = -1;
@@ -138,7 +143,6 @@ void levels_button(Context& c) {
     t.levels = true;
     if (kit) t.levels_pad = t.last_pad;
     if (kit) t.levels_kind = uint8_t(levels_opening(c.project, t)); // a drum instrument's pad in Zones, a plain one's not
-    if (t.levels_kind == unsigned(LevelsKind::Chords) && t.prog.empty()) c.notice("Chords: no progression"); // held + the encoder picks one
     c.notice(std::string("16 Levels: ") + levels_kind_name(LevelsKind(t.levels_kind)));
 }
 
@@ -157,12 +161,6 @@ void levels_nudge(Context& c, int way) {
         for (unsigned n = 0; n < 16; ++n) if (!levels_of(c.project, t, n).none) last = levels_of(c.project, t, n).shown;
         std::string keys = last >= 0 ? note_name(levels_of(c.project, t, 0).shown) + "\xe2\x80\x93" + note_name(last) : std::string("none");
         c.notice(std::string("Pads ") + keys + (pages > 1 ? " (" + std::to_string(page + 1) + "/" + std::to_string(pages) + ")" : std::string()));
-        return;
-    }
-    if (kind == LevelsKind::Chords) { // the chords an octave down or up (a kit's sample, a synth's notes)
-        t.octave = int8_t(std::clamp(t.octave + way, kit ? kit_lowest_octave : 0, 7));
-        const int octave = t.octave - 2; // 2: the progression as its file has it
-        c.notice(octave ? std::string("Octave ") + (octave > 0 ? "+" : "") + std::to_string(octave) : std::string("Octave 0, as it is"));
         return;
     }
     if (!kit && kind == LevelsKind::Scale) { // a synth: the track's octave, and the notes the pads now play

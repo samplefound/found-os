@@ -7,7 +7,7 @@ Previous: [Plug-ins](plug-ins.md) · [Contents](../GUIDE.md) · Next: [Audio tra
 | Key | Pages |
 | --- | --- |
 | **B1** | **PRESETS** (or **PLUG-IN**), **PANEL** (a plug-in that draws its own screen), **EDIT** |
-| **B2** | **ARP**, **CHORD** |
+| **B2** | **ARP** |
 | **B3** | **FX** |
 
 Hold **SHIFT** on a **B1** page for the plug-in's own keys:
@@ -48,17 +48,11 @@ The track's level, pan and sends are on the [mixer](mixer-and-effects.md#the-mix
 
 **ARP**: **K1** mode (Up, Down, Up-down, Random, Order), **K2** rate (1/4 to
 1/64T), **K3** octaves (1–4). **SHIFT** + **K1** gate, **SHIFT** + **K2**
-turns the arpeggiator on or off, **SHIFT** + **K3** hold. The arpeggiator is separate from
+turns the arpeggiator on or off, **SHIFT** + **K3** hold. While it is on,
+the header says **ARP**. The arpeggiator is separate from
 **NOTE REPEAT**: Note Repeat plays every pad held together on each step.
 
 ![ARP](../images/screens/stagearp.png)
-
-**CHORD**: one pad plays a chord from the scale. **K1** type (Triad, Dia 7,
-Sus2, Sus4, Power, Dia 9), **K2** voicing (Close, Open, Drop 2, Spread),
-**K3** inversion. **SHIFT** + **K1** turns chords on or off. **SHIFT** +
-**K3** hold.
-
-![CHORD](../images/screens/stagechord.png)
 
 **FX**: the track's effect chain. The cards edit the selected slot. Push the
 encoder for the next slot. After the last effect comes the **+**: push there
@@ -79,7 +73,7 @@ Melodee keeps the **PREVIEW** setting when you restart.
 | Key | Pages |
 | --- | --- |
 | **B1** | **TRIM** (**ZONES** on an instrument), **TUNE**, **AMP ENV**, **FILTER**, **FILT ENV** |
-| **B2** | **PLAY**, **ARP**, **CHORD** |
+| **B2** | **PLAY**, **ARP** |
 | **B3** | **FX** |
 
 ![ZONES on a keygroup track](../images/screens/keygroupzones.png)
@@ -97,18 +91,18 @@ project's keygroup tracks open as keygroup tracks.
 When a sample is loaded or recorded, Melodee finds the note it holds: a bass
 note, a sung note, a synth note, or the root of a chord stab. A keygroup
 track of that one sample plays it at its own pitch on the key of that note,
-between G3 and F#4. The pads and a MIDI keyboard then play the notes they
+between G2 and F#3 (Akai's note names, C3 is note 60). The pads and a MIDI keyboard then play the notes they
 name.
 
 1. Make a keygroup track and load a bass note played in E.
-2. Play E4 on the pads or a MIDI keyboard. The sample plays as recorded.
-3. Play D4. The sample plays a tone lower.
+2. Play E3 on the pads or a MIDI keyboard. The sample plays as recorded.
+3. Play D3. The sample plays a tone lower.
 
 - A drum, a phrase, a noise or a sliding pitch has no note. It plays at its
-  own pitch on C4 (note 60).
+  own pitch on C3 (note 60).
 - An instrument (SFZ, program, EXS, DecentSampler, SoundFont) keeps the
   notes set in its file.
-- Samples in projects saved with older versions play on C4, as before.
+- Samples in projects saved with older versions play on C3 (note 60), as before.
 - **TUNE** moves the sample from there.
 - An MPC 3 export plays the sample from the same note.
 
@@ -268,85 +262,46 @@ the scale and **K3** the pad layout.
 
 ![Keys](../images/screens/keys.png)
 
-- **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic, Chords,
-  16 Levels, Drums or Prog). Drums lays the pads out as a kit's; see
-  [Drum machine plug-ins](plug-ins.md#drum-machine-plug-ins). Prog plays
-  chord progressions; see [Chord progressions](#chord-progressions).
-- **−** / **+**: octave.
-- **SHIFT** + **K3**: transpose the pads −12 to +12 semitones.
+- **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic, Drums on a
+  plug-in track, or Render). Drums lays the pads out as a kit's; see
+  [Drum machine plug-ins](plug-ins.md#drum-machine-plug-ins). Render plays
+  chords; see [Chords](#chords).
+- **PAD BANK**: up an octave. **SHIFT** + **PAD BANK**: down an octave. Bank
+  A starts on the root in octave 0 (A0 for a key of A), and each bank is an
+  octave higher, up to Bank H. A new track starts on Bank C. The bank lights
+  show the bank. A pad past the highest note is dark.
+- A pad plays one note. A keygroup or plug-in track always plays Poly and has
+  no 16 Levels or transpose. **−** / **+** do nothing here.
+- On a MIDI track, **−** / **+** set the octave and **SHIFT** + **K3**
+  transposes the pads −12 to +12 semitones.
 - Encoder push: open Edit.
 
 The key and scale belong to the project. The layout belongs to each track.
 To play the scale on a MIDI keyboard's white keys, see
 [Play the scale on the white keys](midi-and-sync.md#play-the-scale-on-the-white-keys).
 
-## Chord progressions
+## Chords
 
-The quickest way to chords, on any track but an audio track or one on the
-Drums layout: hold **16 LEVELS** and press
-**B2** (**CHORDS**). The pads then play the track's chord progression. Hold
-**16 LEVELS** again for **B2** (**FILE**), the progression files on the
-card, and **B3** (**SET**), to make chords of your own. See
-[16 Levels](kits-and-sampling.md#16-levels). The encoder Menu's **HERE** on
-Stage has **CHORDS** and **CHORD FILE** too.
+Render is the only way to chords. On a keygroup or plug-in track, hold
+**SAMPLE** and turn **K3** to **Render**. Each pad then plays one of
+Render's chords in the project's key, and a tap of **SAMPLE** opens the
+Chords page. **PAD BANK** does not change Render's chords.
 
-The **Prog** layout plays a chord progression: each pad plays one chord.
-Melodee reads MPC 3 progression files (`.progression`). A progression has up
-to 48 chords, 16 in each of pad banks A to C.
-
-![Prog layout](../images/screens/keysprog.png)
-
-1. Hold **SAMPLE** on an instrument track to see **Keys**.
-2. Turn **K3** to **Prog**.
-3. Turn the encoder to select a progression. Its name shows on the screen.
-4. Play the pads. Press **PAD BANK** for banks B and C.
-
-The chord marked as the root in the file is in the track's color. A pad
-with no chord is dark.
-
-| Control | Action |
-| --- | --- |
-| Encoder | Select the progression |
-| **K1** | Key. All chords move to the new key. |
-| **K2** | Voicing: File (as in the file), Close, Open or Spread |
-| **K3** | Layout |
-| **−** / **+** | Octave |
-| **PAD BANK** | Banks A–C |
-
-Melodee looks for progressions in these folders on the SD card:
-
-- `Melodee/Progressions` (your own progressions)
-- `Progressions`
-- `Melodee/Samples/Expansions` (in each expansion's folders)
-
-### Make your own chords
-
-1. On **Keys**, set **K3** to Scale, Chromatic or Chords.
-2. Hold the pads of the chord. **B2** shows **STORE**.
-3. Press **B2**. The layout changes to **Prog**. Empty pads are outlined.
-4. Press the pad for the chord. To cancel, press **B1** (**BACK**).
-
-![Store a chord](../images/screens/keysprogstore.png)
-
-Melodee saves the progression to `Melodee/Progressions` on the SD card. A
-new progression is named Mine 1, Mine 2 and so on. When you add a chord to a
-progression from another folder, Melodee saves the changed copy in
-`Melodee/Progressions` and does not change the original file.
-
-The project keeps the progression of each track, its key and its voicing.
+A project saved with Melodee's chord options (the Chords or Prog layout, a
+track's chord, or 16 Levels' Chords type) opens on Scale, a note a pad.
 
 ## MIDI tracks
 
 A MIDI track sends its pads, patterns and arpeggiator to an external
 instrument on its own port and channel.
 
-To make one: select an empty track, turn to **MIDI** and push the encoder.
-Turn to **Out jack**, **USB-C** or **All USB** and push again.
+The track types no longer offer **MIDI**: a MIDI track comes from a project
+that already has one.
 
 | Key | Pages |
 | --- | --- |
 | **B1** | **DEVICE**, **PROGRAM**, **CC** |
-| **B2** | **ARP**, **CHORD** |
+| **B2** | **ARP** |
 | **B3** | **EDIT**: opens the Edit pages. |
 
 **DEVICE**: **K1** port (the MIDI Out jack, USB-C, all USB devices, or a

@@ -10,7 +10,6 @@
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/pad_fx_info.h"
 #include "melodee/engine/voice_tap.h"
-#include "melodee/model/chords.h"
 #include "melodee/model/pad_params.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/lesson.h"
@@ -185,9 +184,10 @@ Look kit_base(const PadScene& s, unsigned pad) {
     if (kit == t.last_pad) return kit_hue(s, kit, full); // the pad selected, empty too: what the pages edit and load into
     return used ? kit_hue(s, kit, dim) : Look {};
 }
-// Where `key` sits in the track's key, 0 its root: the project's root moved by the track's transpose, as its Scale pads are.
+// Where `key` sits in the track's key, 0 its root: the project's root moved by the track's transpose, as its Scale pads
+// are (Found OS: an instrument has none, model/scales.h pad_transpose()).
 unsigned key_degree(const Project& project, const Track& t, int key) {
-    return unsigned(((key - int(project.root) - t.transpose) % 12 + 12) % 12);
+    return unsigned(((key - int(project.root) - pad_transpose(t)) % 12 + 12) % 12);
 }
 bool in_key(const Project& project, unsigned degree) { return (scales()[project.scale % scales().size()].mask >> degree) & 1; }
 // A pad's note by its place in the key (Keys and 16 Levels alike): the key's roots in track `at`'s colour, its other
@@ -207,18 +207,7 @@ Look keys_base(const PadScene& s, unsigned pad) {
     // Found OS, Render: every pad a chord, Dim in the track's color, the last pad played Mid (K1 VOICING's); held, Full
     // (in_hand), red while it writes.
     if (render_pads(t)) return track(selected_index(s), pad == render_last_pad(s.ui.chord_pad) ? mid : dim);
-    if (prog_pads(t)) { // Prog: a pad with a chord white, the file's Root chord in the track's colour, a pad with none dark
-        const auto& chord = t.prog.chords[prog_index(t, pad)];
-        if (!chord.used()) return {};
-        return chord.root ? track(selected_index(s), mid) : white(dim);
-    }
-    if (t.layout == PadLayout::Chords) // a held pad's chord: its other notes in the track's color Full, as the pad held
-        for (unsigned h = 0; h < 16; ++h) {
-            if (h == pad || !held(s, h)) continue;
-            std::array<int, notes_per_step> keys {};
-            unsigned count = chord_notes(s.project, t, h, keys);
-            for (unsigned n = 0; n < count; ++n) if (keys[n] == key) return track(selected_index(s), full);
-        }
+    if (key < 0) return {}; // Found OS: an instrument's pad past MIDI 127, silent and dark (model/scales.h pad_note())
     return note_look(s.project, selected_index(s), key_degree(s.project, t, key));
 }
 // 16 Levels: what each pad plays of the one sound, from the lowest pad's to the highest's.
@@ -230,7 +219,6 @@ Look levels_base(const PadScene& s, unsigned pad) {
     if (!t.levels || (kind == LevelsKind::Filter && t.engine != EngineKind::Sampler)) kind = LevelsKind::Velocity;
     auto lv = levels_of(s.project, t, pad);
     if (kind == LevelsKind::Zones && levels_instrument(s.project, t)) return lv.none ? Look {} : track(at, full); // a pad a key, the rest dark
-    if (kind == LevelsKind::Chords) return lv.none ? Look {} : track(at, full); // a pad a chord of the progression, the rest dark
     if (kind == LevelsKind::Zones) kind = LevelsKind::Scale; // its pad no instrument: played as Scale
     if (kind == LevelsKind::Tune || kind == LevelsKind::Scale) { // notes: the key's roots in the track's colour, its other notes white
         // Scale goes up the key from its root on pad 1. Tune: a synth's pad plays its last note moved; a kit's sample
@@ -665,6 +653,7 @@ Look record_keys_look(const PadScene& s, unsigned pad) {
     const auto& source = s.project.tracks[from];
     if (levels_on(source) || !source.used() || drum_pads(source)) return track(from, dim); // its levels: the one note; its drums
     int key = pad_note(s.project, source, pad).key; // its keys, as on its own pages
+    if (key < 0) return {}; // Found OS: past MIDI 127
     return note_look(s.project, from, key_degree(s.project, source, key));
 }
 

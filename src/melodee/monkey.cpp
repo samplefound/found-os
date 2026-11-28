@@ -7,8 +7,13 @@
 // Erase, Mute, Loop, Note Repeat, Sample, Shift) stays on after its button is
 // up, no pad sounds after it is up, no step or pattern stays held. Seeded, so a
 // failure prints the moves that led to it and runs again the same way.
+// Found OS: every second seed starts with instruments (two keygroup tracks and a plug-in track in A minor) and
+// holds the instrument rule (Worn PK, 2026-11-27: "One pad plays one note, nothing else"): a pad press on a
+// keygroup or plug-in track holds one key at most, and with the track's arp and Note Repeat off and its pads not
+// Render's, starts exactly one note when it plays (Capture's ring counts every note played).
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
+#include "melodee/model/scales.h"
 #include "melodee/pages/page.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/snapshot.h"
@@ -29,7 +34,7 @@ using B = SurfaceButton;
 
 class Monkey {
 public:
-    explicit Monkey(unsigned seed) : rng(seed), seed(seed) { restart(); }
+    explicit Monkey(unsigned seed) : rng(seed), seed(seed), instruments(seed % 2 == 0) { restart(); }
 
     // `steps` moves; the number of invariants broken (the first few are printed with their moves).
     unsigned run(unsigned steps) {
@@ -52,6 +57,8 @@ private:
     SurfaceLights lights;
     std::mt19937 rng;
     unsigned seed, step = 0, failures = 0;
+    bool instruments = false; // Found OS: this seed starts with instrument tracks
+    unsigned instrument_presses = 0;
     uint32_t now = 1000;
     std::array<bool, size_t(B::Count)> held {};
     std::array<bool, 16> pad_held {};
@@ -61,7 +68,16 @@ private:
     void restart() {
         shell = std::make_unique<Shell>(host);
         shell->load_engine();
-        note("-- start");
+        if (instruments) { // as the Keygroup and Plugin cards leave them (a plug-in track with no plug-in loaded: silent here)
+            auto& c = shell->context();
+            shell->project().root = 9; shell->project().scale = 1;
+            c.load_sound(0, EngineKind::Keygroup, 0);
+            c.load_sound(1, EngineKind::Plugin, 0);
+            c.load_sound(2, EngineKind::Keygroup, 0);
+            shell->project().tracks[2].layout = PadLayout::Chromatic;
+            c.select_track(0);
+        }
+        note(instruments ? "-- start, with instruments" : "-- start");
     }
     unsigned pick(unsigned n) { return std::uniform_int_distribution<unsigned>(0, n - 1)(rng); }
     void note(const std::string& what) {
@@ -86,8 +102,27 @@ private:
         e.midi.value = down ? velocity : 0;
         pad_held[p] = down;
         note(std::string(down ? "pad " : "pad up ") + std::to_string(p + 1));
+        auto& c = shell->context();
+        const uint32_t before = c.capture_ring->written;
         shell->surface(e, now);
+        if (down) one_note_a_pad(p, c.capture_ring->written - before);
     }
+    // Found OS, the instrument rule: what a press of pad `p` left held, and the notes it started.
+    void one_note_a_pad(unsigned p, uint32_t started) {
+        auto& c = shell->context();
+        unsigned keys = 0;
+        for (auto k : c.pad_keys[p]) keys += k >= 0;
+        if (!keys || (c.render_held >> p & 1)) return; // it played nothing of its own, or Render's chord (its player's)
+        const auto& t = shell->project().tracks[c.pad_track[p] % track_count];
+        if (!render_engine(t)) return; // a kit's or a MIDI track's
+        ++instrument_presses;
+        if (keys > 1) fail("pad " + std::to_string(p + 1) + " on an instrument holds " + std::to_string(keys) + " keys");
+        else if (!t.arp && !t.repeat && !render_pads(t) && started != 1)
+            fail("pad " + std::to_string(p + 1) + " on an instrument started " + std::to_string(started) + " notes, not one");
+    }
+public:
+    unsigned guarded() const { return instrument_presses; }
+private:
     void control(SurfaceControl c, int value, int delta) {
         static const char* const names[] {"volume", "K1", "K2", "K3", "fader", "wheel"};
         SurfaceEvent e;
@@ -232,12 +267,14 @@ int monkey(unsigned first, unsigned seeds, unsigned steps) {
         std::puts("MELODEE_MONKEY retained preview edit or light snapshot check failed");
         return 1;
     }
-    unsigned failed = 0;
+    unsigned failed = 0, guarded = 0;
     for (unsigned s = first; s < first + seeds; ++s) {
         auto m = std::make_unique<Monkey>(s); // large: off the stack
         if (m->run(steps)) ++failed;
+        guarded += m->guarded();
     }
-    std::printf("MELODEE_MONKEY seeds=%u moves=%u failed=%u\n", seeds, steps, failed);
+    std::printf("MELODEE_MONKEY seeds=%u moves=%u instrument_presses=%u failed=%u\n", seeds, steps, guarded, failed);
+    if (seeds >= 2 && !guarded) { std::puts("MELODEE_MONKEY no instrument pad was played: the rule went unchecked"); return 1; }
     return failed ? 1 : 0;
 }
 

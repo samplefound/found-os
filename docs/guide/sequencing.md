@@ -381,7 +381,8 @@ In both modes:
   the rest later. The last step's notes fall off the end.
 - Otherwise **SHIFT** + **K1**–**K3** set the pattern length, Q and time
   signature.
-- **−** / **+** change the octave (on a kit, the bank).
+- **−** / **+** change the octave (on a kit, the bank; on a keygroup or
+  plug-in track, nothing: **PAD BANK** changes the octave).
 - Encoder push, **SEQ** or **SHIFT** + **SEQ** go back to Sequences,
   Patterns, Roll or Motion, whichever was open last on the track.
 

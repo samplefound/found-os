@@ -7,8 +7,11 @@
 #include <cstdint>
 
 // An empty track's Stage: what it can become, as a carousel (pages/stage_page.cpp),
-// in two steps as on the MPC: the track type (Drum, Keygroup, Plugin, MIDI, Audio), then
-// where it comes from (a Drum's samples, a MIDI track's port). The wheel moves
+// in two steps as on the MPC: the track type (Drum, Sample, Keygroup, Plugin, Audio), then
+// where it comes from (a Drum's samples). Found OS: Sample is a kit for one sample chopped
+// across the pads (Worn PK, 2026-11-27: "Kits in my head are pre-built drum kits and not chopped
+// samples"): a kit named SAMPLE, Samples to pick it, then Chop on it, on Manual. MIDI's card is
+// gone (MIDI tracks are being cut; their code stays for now). The wheel moves
 // along it, Push opens the type's sources (a type with one goes straight on) or
 // makes the source in the middle, B1 BACK goes back to the types. Picked with a pad
 // (Tracks, Pad Bank held, Song's lanes) or Push on Tracks, the track goes straight
@@ -22,20 +25,20 @@ namespace melodee {
 
 class Context;
 
-enum class NewChoice : uint8_t { Plugin, Kit, Samples, Keygroup, Record, MidiOut, MidiUsb, MidiAllUsb, Audio, Count };
+enum class NewChoice : uint8_t { Plugin, Kit, Samples, Keygroup, Record, MidiOut, MidiUsb, MidiAllUsb, Audio, Sample, Count };
 constexpr unsigned new_choice_count = unsigned(NewChoice::Count);
 
 // The track types, in the MPC's order, and each one's sources (the first is the one the carousel opens on,
 // a type with one source makes it at once).
-enum class NewType : uint8_t { Drum, Keygroup, Plugin, Midi, Audio, Count };
+enum class NewType : uint8_t { Drum, Sample, Keygroup, Plugin, Audio, Count }; // UI only: never saved
 constexpr unsigned new_type_count = unsigned(NewType::Count);
 struct NewSources { NewChoice items[3]; uint8_t count, first; };
 constexpr NewSources type_sources(NewType type) {
     switch (type) {
     case NewType::Drum: return {{NewChoice::Samples, NewChoice::Kit, NewChoice::Record}, 3, 0};
+    case NewType::Sample: return {{NewChoice::Sample}, 1, 0};
     case NewType::Keygroup: return {{NewChoice::Keygroup}, 1, 0};
     case NewType::Plugin: return {{NewChoice::Plugin}, 1, 0};
-    case NewType::Midi: return {{NewChoice::MidiOut, NewChoice::MidiUsb, NewChoice::MidiAllUsb}, 3, 1}; // USB-C first
     case NewType::Audio: return {{NewChoice::Audio}, 1, 0};
     default: return {{NewChoice::Plugin}, 1, 0};
     }
@@ -91,7 +94,7 @@ void new_track_push(Context& c);
 void new_track_types(Context& c);
 // A source made: the track made, one undo step.
 void make_new_track(Context& c, NewChoice choice);
-// A sample loaded: a kit made for Samples goes back to the page it was picked on.
+// A sample loaded: a kit made for Samples goes back to the page it was picked on; a Sample track opens Chop on it.
 void new_track_landed(Context& c);
 // B1 CANCEL at the top of Samples: back, and a kit just made there for its first sample empty again.
 void samples_cancel(Context& c);

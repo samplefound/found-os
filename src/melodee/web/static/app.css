@@ -69,15 +69,6 @@ button:disabled { background: var(--line); color: var(--dim); cursor: default; }
 .say { min-height: 22px; margin: 12px 0 0; font-size: 14px; color: var(--sec); }
 .say.ok { color: var(--play); } .say.bad { color: var(--rec); } .say.ask { color: var(--amber); }
 
-/* The update's steps, as the MPC's update sheet names them; each lights as it comes. */
-.steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 16px 0 0; padding: 0; }
-.steps li { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; padding: 4px 9px; border-radius: 6px;
-  border: 1px solid var(--line); color: var(--dim); }
-.steps li.done { color: var(--tone); border-color: color-mix(in srgb, var(--tone) 45%, transparent); }
-.steps li.now { color: var(--bg); background: var(--tone); border-color: var(--tone); }
-.steps li.now.wait { background: var(--amber); border-color: var(--amber); }
-.steps li.failed { color: var(--bg); background: var(--rec); border-color: var(--rec); }
-
 /* Plug-ins as lanes: a stripe in a track colour, the name, its format. */
 .lanes { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .lanes li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px 12px 8px 18px; background: var(--quiet); border-radius: 9px; overflow: hidden; }
@@ -88,8 +79,7 @@ button:disabled { background: var(--line); color: var(--dim); cursor: default; }
 .lanes li.off .chip { border-color: var(--dim); color: var(--mid); }
 .lanes .why { font-size: 12px; color: var(--mid); white-space: nowrap; }
 .lanes li.new { background: color-mix(in srgb, var(--stripe, var(--mint)) 14%, var(--quiet)); }
-/* Installed plug-ins: under both upload panels, two lanes a row, scrolling past a few rows. */
-.panel.installed { grid-column: 1 / -1; }
+/* Installed plug-ins: beside the upload panel (Found OS: no update panel), two lanes a row, scrolling past a few rows. */
 #plugin-list { display: grid; grid-template-columns: 1fr 1fr; align-content: start; margin: 0; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
 #plugin-list .empty { grid-column: 1 / -1; }
 #plugin-list li { flex: none; }

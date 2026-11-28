@@ -272,9 +272,8 @@ void Context::files_landed() {
         else if (!melodee::load_bank(bank_bytes.bytes, bank)) notice("Load Bank: not a bank file");
         else load_bank(bank, name);
     }
-    stems_landed(); // a sample's four stems together (shell/stems_jobs.cpp)
     for (auto& p : pending_files) {
-        if (p.slot < 0 || p.land >= 3) continue; // 3 and up: stems, landed above
+        if (p.slot < 0 || p.land >= 3) continue; // 3 and up: Melodee's separated stems, gone in Found OS
         auto loaded = library->slot(unsigned(p.slot));
         if (!loaded.ready) continue; // still being made
         if (p.land == 2 && loaded.streamed && !loaded.shaped) continue; // a long take's cuts land on its hits, once found

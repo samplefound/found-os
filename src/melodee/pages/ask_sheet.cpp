@@ -11,7 +11,6 @@
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/delete_jobs.h"
 #include "melodee/shell/step_edit.h"
-#include "melodee/shell/update.h"
 #include "melodee/ui/widgets.h"
 
 namespace melodee {
@@ -137,14 +136,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.lines = {"Its four loops are cleared.", "Undo can't bring them back."};
         verb = "TURN OFF"; verb_glyph = Icon::Power;
         break;
-    case Ask::InstallUpdate: // newer release on the card (shell/update.h)
-        sheet.icon = Icon::Card;
-        sheet.title = "Update to " + juce::String(s.ui.update.version) + "?";
-        sheet.lines = {"The project is saved first,", "then Found OS restarts."};
-        sheet.chip = juce::String("INSTALLED ") + melodee_version();
-        sheet.chip_colour = colour::sec;
-        verb = "INSTALL"; verb_glyph = Icon::Check; cancel = "LATER";
-        break;
+    case Ask::InstallUpdate: break; // Found OS: Melodee's updater is gone (shell/update.h), never asked
     case Ask::DeleteFile: { // Erase in a browser (shell/delete_jobs.h): a file, a folder, a program, a plug-in
         const auto what = DeleteWhat(s.ui.ask_target);
         const bool plugin = what == DeleteWhat::Plugin || what == DeleteWhat::PluginFolder;

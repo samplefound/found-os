@@ -52,10 +52,14 @@ public:
         c.open(PageId::Keys);
         blocks(4);
 
-        // K3 LAYOUT on Keys reaches Render on a keygroup track, and picks it; its chords are made then.
+        // K3 LAYOUT on Keys reaches Render on a keygroup track, and picks it; its chords are made then. Found OS 0.8: the
+        // card turns through the track's layouts (model/scales.h layout_choices()), Render last.
+        std::array<PadLayout, layout_choice_most> layouts {};
+        const int render_at = int(layout_choices(project.tracks[0], layouts)) - 1;
         auto cards = page_bindings(project, shell->ui(), c.pattern());
-        expect(cards[2].kind == Binding::Kind::Layout && cards[2].max == int(PadLayout::Render), "LAYOUT reaches Render on a keygroup track");
-        c.apply(cards[2], int(PadLayout::Render));
+        expect(cards[2].kind == Binding::Kind::Layout && cards[2].max == render_at && layouts[size_t(render_at)] == PadLayout::Render,
+               "LAYOUT reaches Render on a keygroup track");
+        c.apply(cards[2], render_at);
         expect(project.tracks[0].layout == PadLayout::Render && render_pads(project.tracks[0]), "K3 picks Render");
         expect(c.render_state && c.render_state->fresh(project, 0), "its chords made as it was picked");
         const render::Grid grid = c.render_grid(0);
@@ -142,6 +146,9 @@ public:
         expect(!c.render_state->busy(0) && !c.holds_notes(0), "another track selected: its notes stop");
         pad(3, false, 0, 50 * second + 10 * ms);
         c.select_track(0);
+        expect(shell->ui().page == PageId::Stage, "an empty track on the way left the Chords page");
+        button(SurfaceButton::Sample, true, 50 * second + 500 * ms); button(SurfaceButton::Sample, false, 50 * second + 550 * ms);
+        expect(shell->ui().page == PageId::Keys, "a Sample tap: back on the Chords page");
         roll(4, 51 * second);
         c.send({Command::Type::AllNotesOff, 255});
         expect(!c.render_state->busy(0), "All Notes Off stops Render's notes, waiting ones too");
@@ -156,7 +163,7 @@ public:
         sample.sample_held = true;
         cards = page_bindings(project, sample, c.pattern());
         expect(cards[2].kind == Binding::Kind::Layout, "Sample held: K3 LAYOUT");
-        c.apply(cards[2], int(PadLayout::Scale));
+        c.apply(cards[2], 0); // Scale, the first
         expect(!c.render_state->busy(0) && project.tracks[0].layout == PadLayout::Scale, "Render left: its notes stop");
         pad(7, false, 0, 53 * second + 10 * ms);
         project.tracks[0].layout = PadLayout::Render;
@@ -217,15 +224,29 @@ public:
         cards = page_bindings(project, ui, c.pattern());
         shifted = page_bindings(project, ui, c.pattern(), true);
         expect(ui.sample_held && cards[0].kind == Kind::Root && cards[1].kind == Kind::Scale && cards[2].kind == Kind::Layout
-               && cards[2].max == int(PadLayout::Render), "Sample held: ROOT, SCALE, LAYOUT");
+               && cards[2].max == render_at, "Sample held: ROOT, SCALE, LAYOUT");
         expect(shifted[0].kind == Kind::Root && shifted[2].kind == Kind::Layout, "Sample held with Shift: the same");
-        c.apply(cards[2], int(PadLayout::Scale));
+        c.apply(cards[2], 0); // Scale
         expect(project.tracks[0].layout == PadLayout::Scale && !render_pads(project.tracks[0]), "Sample held, K3 leaves Render");
         button(SurfaceButton::Sample, false, 62 * second); // held a second: a look, no page opens
         expect(ui.page == PageId::Keys && !ui.sample_held, "Sample let go: still on Keys");
         cards = page_bindings(project, ui, c.pattern());
-        c.apply(cards[2], int(PadLayout::Render));
+        c.apply(cards[2], render_at);
         expect(render_pads(project.tracks[0]), "and back to Render");
+
+        // How a person reaches the Chords page: a Sample tap on Render's pads, from any page. Melodee only showed
+        // Keys while Sample was held, and this check once opened it in code, so 0.7-test shipped with no way there.
+        auto tap_sample = [&](uint64_t at) { button(SurfaceButton::Sample, true, at); button(SurfaceButton::Sample, false, at + 50 * ms); };
+        c.open(PageId::Stage);
+        tap_sample(62 * second + 100 * ms);
+        expect(ui.page == PageId::Keys && !ui.sample_held, "a Sample tap on Render's pads opens the Chords page");
+        tap_sample(62 * second + 300 * ms);
+        expect(ui.page == PageId::Keys, "a second tap stays on it");
+        c.select_track(1);
+        expect(ui.page == PageId::Stage, "an empty track leaves the Chords page for Stage");
+        c.select_track(0);
+        tap_sample(62 * second + 500 * ms);
+        expect(ui.page == PageId::Keys && render_pads(project.tracks[0]), "back on track 1, a tap opens it again");
 
         // The wheel: all four rows a take on; a pad held, its row alone.
         auto takes = [&](unsigned row) { return c.render_state->takes(project, 0, row); };
@@ -244,7 +265,7 @@ public:
         expect(rs.rows == was.rows, "undo: the row dealt back");
 
         // Minus held: the wheel sets Deviation, the strip shows it alone, and its release does not move the octave;
-        // Plus held: Humanize. A tap of either is the octave, as on every Keys page.
+        // Plus held: Humanize. A tap of either does nothing (Found OS 0.8: an instrument's octave is PAD BANK's).
         const int8_t octave = project.tracks[0].octave;
         button(SurfaceButton::Minus, true, 65 * second);
         cards = page_bindings(project, ui, c.pattern());
@@ -269,10 +290,10 @@ public:
         const uint8_t humanize = rs.hum;
         button(SurfaceButton::Minus, true, 67 * second);
         button(SurfaceButton::Minus, false, 67 * second + 80 * ms);
-        expect(project.tracks[0].octave == std::max(octave - 1, 0) && rs.hum == humanize && rs.dev == was.dev, "a tap of Minus: the octave down");
+        expect(project.tracks[0].octave == octave && rs.hum == humanize && rs.dev == was.dev, "a tap of Minus: nothing moves");
         button(SurfaceButton::Plus, true, 67 * second + 200 * ms);
         button(SurfaceButton::Plus, false, 67 * second + 280 * ms);
-        expect(project.tracks[0].octave == octave, "a tap of Plus: back up");
+        expect(project.tracks[0].octave == octave, "a tap of Plus: nothing moves");
         // Shift + Minus undoes and Shift + Plus redoes, Render's steps as any.
         button(SurfaceButton::Shift, true, 68 * second);
         button(SurfaceButton::Minus, true, 68 * second + 50 * ms);
