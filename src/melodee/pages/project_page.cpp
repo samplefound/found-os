@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // PROJECT (Shift + Pad 16): the open project's three jobs as tiles under
-// the keys: B1 SAVE AS (the Name sheet, then a file of its own; the project
-// saves itself in the background, shell/autosave.h), B2 OPEN (the list), B3
+// the keys: B1 SAVE (to its own file, Autosave On or Off; with no file yet
+// SAVE AS, the Name sheet first), Shift + B1 SAVE AS (the Name sheet, then a
+// file of its own, the old one left as it was), B2 OPEN (the list), B3
 // NEW (asks first, as the MPC does). The wheel moves the highlight across
-// the three, Push presses it (SAVE AS first). Settings and About are Shift + Pad 8's.
+// the three, Push presses it (SAVE first). Settings and About are Shift + Pad 8's.
 // The list behind OPEN: projects are files on the SD card, as many as it
 // holds, in folders; SD card access at the top lends the card to a computer
 // (pages/card_access_page.cpp). Each row a glyph first and its facts last.
@@ -88,6 +89,12 @@ void sort_view(ProjectStore::View& v, unsigned by_name) {
 }
 juce::String count_text(unsigned n, const char* one, const char* many) { return juce::String(n) + " " + (n == 1 ? one : many); }
 
+// Found OS, B1 on the tiles (Worn PK, 2026-11-27: "Yes, B1 SAVE"): SAVE, to the open project's own file with no
+// Name sheet, whether Autosave is On or Off. SAVE AS, a new name and a new file with the old one left as it was,
+// while the project has no file yet and always with Shift held. Under Autosave On, B1 was SAVE AS alone, and each
+// press left a copy on the card ("Project 1 2", "Project 1 3").
+bool saves_in_place(const std::string& project_path, bool shift) { return !project_path.empty() && !shift; }
+
 // The three jobs as tiles under the keys.
 void draw_tiles(Paint& p, const Snapshot& s, const ProjectStore::View& v) {
     Header h = header_of(s);
@@ -96,9 +103,9 @@ void draw_tiles(Paint& p, const Snapshot& s, const ProjectStore::View& v) {
     else if (!s.project_path.empty()) h.left.push_back(pill(Icon::Check, "SAVED", colour::play));
     h.right.push_back(label(s.project.name));
     unsigned pick = s.ui.project_pick % 3; // the wheel's tile, raised; Push presses its key
-    // The project saves itself: B1 saves it under a new name. Autosave Off (issue 18): B1 saves it to its file
-    // (SAVE AS while it has none; SAVE AS NEW stays on its sheet in the list).
-    bool by_hand = !s.ui.settings.autosave && !s.project_path.empty();
+    // B1 SAVE to the project's file; SAVE AS while it has none, and while Shift is held (its key and tile say so).
+    // SAVE AS NEW stays on the open project's sheet in the list.
+    bool by_hand = saves_in_place(s.project_path, s.ui.shift);
     SoftKeys keys {{by_hand ? "SAVE" : "SAVE AS", "OPEN", "NEW"}, int(pick), colour::text};
     keys.glyphs = {Icon::Save, Icon::Folder, Icon::Plus};
     frame(p, s, keys, h);
@@ -379,9 +386,9 @@ void push(Context& c) {
 }
 
 void soft(Context& c, int key) {
-    if (!c.ui.project_list) { // SAVE, OPEN, NEW
-        if (key == 0 && !c.ui.settings.autosave && !c.project_path.empty()) { c.save_project(); c.notice("Saved"); } // Autosave Off: SAVE
-        else if (key == 0) c.name_project(true); // SAVE AS: the Name sheet, then a file of its own (the project saves itself otherwise)
+    if (!c.ui.project_list) { // SAVE (Shift: SAVE AS), OPEN, NEW
+        if (key == 0 && saves_in_place(c.project_path, c.ui.shift)) { c.save_project(); c.notice("Saved"); } // SAVE: its own file, Autosave On or Off
+        else if (key == 0) c.name_project(true); // SAVE AS: the Name sheet, then a file of its own, the old one left as it was
         if (key == 1) open_list(c);
         if (key == 2) c.ask_new_project(); // asks first, as the MPC does; the open one is saved first if it has a file
         return;

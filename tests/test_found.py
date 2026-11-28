@@ -68,6 +68,16 @@ class FoundTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_INSTRUMENT_CHECK checks=\d+ failed=0")
 
+    def test_project_b1_saves_in_place(self):
+        """Project's B1 SAVE writes the open project's own file, Autosave On or Off; SHIFT + B1 SAVE AS makes a new one;
+        no file yet, B1 is SAVE AS; status says melodee_unsaved (Worn PK, 2026-11-27; src/melodee/project_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-project-check"], capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_PROJECT_CHECK checks=\d+ failed=0")
+
     def test_no_melodee_updater(self):
         """Melodee's updater is gone (a Melodee release zip must never install over Found OS): nothing in the app calls
         the base's installer (drivers/sd_update.h, install/sd-update.sh), and the web page takes no release zip."""

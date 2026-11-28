@@ -2114,8 +2114,11 @@ while following.
 ### Project and system
 
 - **Project** (Shift + Pad 16): the open project's three jobs as tiles under
-  the keys: **B1 SAVE** (to its file in one press, or with no file yet the
-  Name sheet first; Push too), **B2 OPEN** (the list), **B3 NEW** (asks
+  the keys: **B1 SAVE** (to its file in one press, Autosave On or Off, or
+  with no file yet the Name sheet first; Push too; Found OS, Worn PK
+  2026-11-27), **Shift + B1 SAVE AS** (the Name sheet, then a new file, the
+  old one left as it was; B1 reads SAVE AS while Shift is held), **B2 OPEN**
+  (the list), **B3 NEW** (asks
   first: B3 NEW, B2 KIT, B1 CANCEL, saying whether it is saved first; NEW has
   no tracks and opens the track types on track 1, KIT puts the MPC's factory
   kit on track 1). A save frees
@@ -2141,9 +2144,8 @@ while following.
   patterns)** (its first kit onto the selected track, one undo) first.
   Settings and About are Shift + Pad 8's.
   **Autosave Off** (Settings > SEQ, issue 18; `Settings::autosave`, On by
-  default, `autosave=` in the settings file): no background save. B1 reads
-  **SAVE** (to the project's file; SAVE AS while it has none, SAVE AS NEW on
-  its sheet); the open project's sheet gains **REVERT** (TO SAVED, second
+  default, `autosave=` in the settings file): no background save. B1 is
+  **SAVE**, as with it On; the open project's sheet gains **REVERT** (TO SAVED, second
   card) while it has a file and changes: pressed twice, the file is opened
   again. NEW asks with "Its changes are lost" and saves nothing; LOAD of
   another project says CHANGES LOST and asks once more; Exit's POWER OFF

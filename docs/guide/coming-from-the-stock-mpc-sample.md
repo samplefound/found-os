@@ -43,7 +43,8 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
   turn, it opens the Tempo page.
 - Push the encoder to move to the next knob card. Melodee adds one thing to
   the encoder: hold it to open the Menu (see [The Menu](basics.md#the-menu)).
-- The project saves in the background. **SHIFT** + **Pad 16**, **B1**
+- The project saves in the background. On **Project** (**SHIFT** +
+  **Pad 16**), **B1** (**SAVE**) saves it at once and **SHIFT** + **B1**
   (**SAVE AS**) saves it under a new name.
 - Knob FX, Pad FX, Flex Beat and the master compressor work as on the stock
   app, with the stock effects in the stock order.

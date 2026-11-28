@@ -37,6 +37,8 @@
 //                                    a press, a strum, a release, Seq Record and what stops its notes
 //   --melodee-instrument-check       Found OS: one note a pad on a keygroup or plug-in track, PAD BANK's octaves,
 //                                    an old project's chords as Scale, the Sample track (src/melodee/instrument_check.cpp)
+//   --melodee-project-check          Found OS: the Project page's B1 SAVE and SHIFT + B1 SAVE AS onto a project store
+//                                    in a folder of its own, and status's melodee_unsaved (src/melodee/project_check.cpp)
 // Returns the exit code, or nothing when argv names neither.
 namespace melodee {
 std::optional<int> run_tool(int argc, char** argv);
@@ -45,4 +47,5 @@ int dsp_bench(int argc, char** argv); // --melodee-dsp-bench
 int print_spike(int argc, char** argv); // --melodee-print-spike
 int render_check(); // --melodee-render-check (Found OS)
 int instrument_check(); // --melodee-instrument-check (Found OS)
+int project_check(); // --melodee-project-check (Found OS)
 }

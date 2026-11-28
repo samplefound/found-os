@@ -14,6 +14,7 @@
 
 struct Hardware;
 struct StorageSpace;
+class Platform;
 
 // Projects as files on the card, run on the service thread: Melodee/Projects
 // on the first card ($MELODEE_PROJECTS on a host), in folders. The MIDI
@@ -102,6 +103,9 @@ public:
 
     // Service thread.
     void service(Hardware& hardware);
+    // Found OS: the same with the platform alone, all of the hardware it reads (the card's mounts), so a check can
+    // run it on a host with $MELODEE_PROJECTS (src/melodee/project_check.cpp).
+    void service(const Platform& platform);
     // Service thread: the card came back from a computer (SD card access): look for it and list it again.
     void rescan() { root.clear(); ticks = 0; }
 

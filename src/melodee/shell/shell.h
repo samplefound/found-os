@@ -135,6 +135,9 @@ private:
     unsigned follows_total() const;    // roadmap P5: follow actions come on every track since start
     std::atomic<uint32_t> capture_kept {0}; // roadmap P5: notes the capture ring holds, for `status`
     std::atomic<uint32_t> loading_now {0}, load_us_now {0}; // the Loading sheet (bit 0) and samples left; the last parked build
+    // Found OS: the project has changes its file has not (Context::dirty, the Project page's UNSAVED), for `status`:
+    // restarting the app saves nothing, so a session reads it before it restarts the app for a new build.
+    std::atomic<uint32_t> unsaved_now {0};
     std::atomic<uint64_t> button_levels {0};
     std::atomic<uint64_t> pad_rungs {0}, pad_hues {0}; // each pad's rung and hue (shell/pad_light.h), 4 bits a pad, for `status`
     PadGlow pad_glow; // each pad's sound as last lit, fading (shell/pad_lights.h)

@@ -264,12 +264,16 @@ Record the plug-in track the same way as the kit in
 
 Melodee saves the project by itself, three seconds after you last used a
 control while nothing plays. A new project is saved as **Project 1**,
-**Project 2** and so on. To give it a name of its own:
+**Project 2** and so on. To save at once, press **SHIFT** + **Pad 16** to
+open **Project**, then **B1** (**SAVE**).
+
+To save it under a name of its own:
 
 1. Press **SHIFT** + **Pad 16** to open **Project**.
-2. Press **B1** (**SAVE AS**).
+2. Hold **SHIFT** and press **B1** (**SAVE AS**). A project with no file
+   yet reads **SAVE AS** without **SHIFT**.
 
-![Project: SAVE AS, OPEN, NEW](images/screens/project.png)
+![Project: SAVE, OPEN, NEW](images/screens/project.png)
 
 Melodee asks for a name. The pads type like phone
 keys: each pad shows the letter it types next. Pad 14 types a space, pad 15
@@ -277,6 +281,10 @@ switches to digits and pad 16 deletes. Turn the encoder to move the cursor.
 Press **B3** (**SAVE**) or push the encoder to save. Press **B1** to cancel.
 
 ![Naming a project](images/screens/nameproject.png)
+
+If the project had a file already, that file stays on the card as it was.
+To rename the project without a copy, press **B2** (**OPEN**), push the
+encoder on the open project and pick **RENAME**.
 
 Projects are saved in `Melodee/Projects` on the card. To open another
 project, press **B2** (**OPEN**) on the Project page.

@@ -3,8 +3,11 @@
 // Render goes to the track's player; the notes it makes now go out at once, and the rest of a strum from
 // render_pump() on MIDI out's pass, each with hit_ns set to its own time, so the engine plays it on its frame
 // (EngineHost::send_at) and Seq Record places it where it was heard. A release goes to the player, never to
-// pad_keys. Render's notes go straight to the engine: never through Note Repeat or the arp (Context::key()'s
-// reroute), since the player already plays the chord in time. Recorded notes get their lengths as their offs go out.
+// pad_keys. Render's notes go straight to the engine, or with the track's arp on (and Note Repeat off) into the arp, as
+// Context::key() sends a pad's: each note the player starts is a key pressed, each it stops a key let go (none while
+// latched), so a strum's later notes join the keys as they come (Worn PK, 2026-11-27: "I want Arp to work with Render
+// chords"). Never through Note Repeat: the player already plays the chord in time. Recorded notes get their lengths as
+// their offs go out; under the arp the press is not written, the arp's notes are, as they play (take_arp_notes()).
 #include "melodee/shell/context.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/render_pads.h"
@@ -49,8 +52,11 @@ void Context::render_release(unsigned pad) {
     render_out();
 }
 
-// As key() sends a pad's note when Note Repeat and the arp are off: to the engine, into the take (Seq Record) and into
-// Capture's ring, on the track it is Render's on, at its own time.
+// As key() sends a pad's note: to the engine, into the take (Seq Record) and into Capture's ring, on the track it is
+// Render's on, at its own time. Found OS: with the track's arp on and Note Repeat off, to the arp instead, as key()
+// sends it there: a note started is an arp key pressed (not written: the arp's notes are), a note stopped its release,
+// none while latched. Which way a note went is the track's at the time: set_arp() and set_repeat() stop Render's notes
+// before they change it, so a note's off always goes the way its on went.
 void Context::render_out() {
     if (!render_state || render_state->out.empty()) return;
     auto& r = *render_state;
@@ -62,8 +68,13 @@ void Context::render_out() {
     for (const auto& n : r.sending) {
         hit_ns = n.at;
         ui.track = uint8_t(n.track % track_count);
-        note(n.track, n.key, n.on ? n.velocity : 0);
-        if (n.on && (render_writes >> n.track & 1)) record(n.key, n.velocity);
+        const auto& t = project.tracks[ui.track];
+        if (t.arp && !t.repeat) {
+            if (n.on || !t.arp_latch) send({Command::Type::ArpKey, ui.track, 0, n.key, int16_t(n.on ? n.velocity : 0)});
+        } else {
+            note(n.track, n.key, n.on ? n.velocity : 0);
+            if (n.on && (render_writes >> n.track & 1)) record(n.key, n.velocity);
+        }
         if (!n.on) record_release(n.key);
         keep_played(n.track, n.key, n.velocity, n.on);
     }

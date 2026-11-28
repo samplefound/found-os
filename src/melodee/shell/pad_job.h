@@ -32,9 +32,9 @@ inline const char* pad_job(const Project& project, const UiState& ui) {
     }
     const auto& t = project.tracks[ui.track % track_count];
     if (t.levels || (t.engine != EngineKind::Sampler && t.layout == PadLayout::Levels)) return "LEVELS"; // 16 Levels on
-    // Found OS: the arp on changes what a pad plays, so it is named (Worn PK, 2026-11-27), but not where Note Repeat
-    // takes the pads first (Context::key()) or on Render's pads, whose chords play straight.
-    if (t.used() && t.arp && !t.repeat && !render_pads(t)) return "ARP";
+    // Found OS: the arp on changes what a pad plays, so it is named (Worn PK, 2026-11-27), on Render's pads too, whose
+    // chords go into it (shell/render_jobs.cpp), but not where Note Repeat takes the pads first (Context::key()).
+    if (t.used() && t.arp && !t.repeat) return "ARP";
     return "";
 }
 

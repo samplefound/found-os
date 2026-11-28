@@ -416,8 +416,8 @@ void Context::follow_zone(unsigned kit, int semitones, int velocity) {
 
 // One key of a pad press: to Note Repeat when it is on, else to the arp when
 // that is on, else straight to the engine; every press also goes into the ring
-// Capture reads (roadmap P5). Found OS: a Render pad's notes do not come here; they go straight to the engine,
-// never to Note Repeat or the arp, since Render's player already plays its chord in time (render_out()).
+// Capture reads (roadmap P5). Found OS: a Render pad's notes do not come here; render_out() sends them the same
+// way, straight or into the arp, never to Note Repeat, since Render's player already plays its chord in time.
 void Context::key(int k, int velocity, bool down, int cutoff) {
     auto& t = track();
     if (t.repeat) {
@@ -460,7 +460,11 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
     if (!down) return;
     pad_track[pad] = ui.track;
     auto& t = track();
-    if (render_pads(t)) { // Found OS: the pad's Render chord, by Render's player (straight: no Note Repeat or arp)
+    if (render_pads(t)) { // Found OS: the pad's Render chord, by Render's player (into the arp when it is on, render_out())
+        if (!t.repeat && t.arp && t.arp_latch && !held_pads() && !render_held) { // a fresh latch: the old chord goes,
+            render_off(ui.track);                                                  // a strum of it still coming in too
+            send({Type::Arp, ui.track, 0, 0, 0}); send({Type::Arp, ui.track, 0, 0, 1});
+        }
         render_press(pad, ui.page == PageId::Sounds ? ui.audition_velocity : velocity);
         return;
     }
@@ -2306,11 +2310,11 @@ void Context::send_song(const Song& song) {
 void Context::set_arp(unsigned track, bool on) {
     uint8_t n = uint8_t(track % track_count);
     auto& t = project.tracks[n];
+    render_off(n); // Found OS: Render's notes stop first, the way they went (straight or into the arp, render_out())
     t.arp = on;
     // Notes the pads hold on that track stop; the arp starts with what is pressed next.
     for (unsigned p = 0; p < pad_keys.size(); ++p)
         if (pad_track[p] == n) for (auto& k : pad_keys[p]) if (k >= 0) { note(n, k, 0); k = -1; }
-    render_off(n); // Found OS: Render's too (its notes never go to the arp)
     if (on) {
         send({Type::Arp, n, 0, 1, t.arp_mode}); send({Type::Arp, n, 0, 2, t.arp_rate});
         send({Type::Arp, n, 0, 3, int16_t(t.engine == EngineKind::Sampler ? 1 : t.arp_octaves)}); // a kit repeats its pad
@@ -2322,11 +2326,11 @@ void Context::set_arp(unsigned track, bool on) {
 void Context::set_repeat(unsigned track, bool on) {
     uint8_t n = uint8_t(track % track_count);
     auto& t = project.tracks[n];
+    render_off(n); // Found OS: Render's notes stop first, the way they went (into the arp too); they never go to Note Repeat
     t.repeat = on;
     // Notes the pads hold on that track stop; Note Repeat starts with what is pressed next.
     for (unsigned p = 0; p < pad_keys.size(); ++p)
         if (pad_track[p] == n) for (auto& k : pad_keys[p]) if (k >= 0) { note(n, k, 0); k = -1; }
-    render_off(n); // Found OS: Render's too (its notes never go to Note Repeat)
     if (on) {
         send({Type::Repeat, n, 0, 2, t.repeat_rate});
         send({Type::Repeat, n, 0, 5, int16_t(ui.settings.repeats_by_pressure())}); // Settings > PADS: Repeat velocity

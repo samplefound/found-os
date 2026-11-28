@@ -1533,14 +1533,17 @@ void button_remap() {
         Track audio; audio.engine = EngineKind::Audio; CHECK(levels_keys(audio).key[0] == LevelsKey::None);
         Track keygroup; load_sound(keygroup, EngineKind::Keygroup, 0); CHECK(levels_keys(keygroup).key[0] == LevelsKey::None);
         Track plugin; synth(plugin, 0); CHECK(levels_keys(plugin).key[0] == LevelsKey::None);
-        // The pads chip says LEVELS on a kit's 16 Levels; ARP while an instrument's arp is on (not on Render's pads).
+        // The pads chip says LEVELS on a kit's 16 Levels; ARP while an instrument's arp is on, on Render's pads too (Found
+        // OS: their chords go into it), but not under Note Repeat.
         UiState j; j.track = 0; j.page = PageId::Stage;
         auto with = std::make_unique<Project>(*project);
         with->tracks[0].levels = true; with->tracks[0].levels_kind = uint8_t(LevelsKind::Scale); CHECK(std::string(pad_job(*with, j)) == "LEVELS");
         synth(with->tracks[1], 0); j.track = 1;
         CHECK(std::string(pad_job(*with, j)).empty());
         with->tracks[1].arp = true; CHECK(std::string(pad_job(*with, j)) == "ARP");
-        with->tracks[1].layout = PadLayout::Render; CHECK(std::string(pad_job(*with, j)).empty());
+        with->tracks[1].layout = PadLayout::Render; CHECK(std::string(pad_job(*with, j)) == "ARP");
+        with->tracks[1].repeat = true; CHECK(std::string(pad_job(*with, j)).empty());
+        with->tracks[1].repeat = false;
         // The MENU's HERE on Stage: no CHORDS, CHORD FILE or STEMS.
         std::array<MenuItem, menu_here_max> items {};
         UiState m; m.track = 0; m.page = PageId::Stage;

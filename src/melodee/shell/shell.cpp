@@ -1149,6 +1149,7 @@ std::string Shell::summary() const {
            // A project load: the Loading sheet up (and its samples still to come), the audio thread's parks, the last build.
            " melodee_loading=" + std::to_string(loading_now.load() & 1) + "/" + std::to_string(loading_now.load() >> 1) +
            " melodee_parks=" + std::to_string(host.parks()) + " melodee_load_us=" + std::to_string(load_us_now.load()) +
+           " melodee_unsaved=" + std::to_string(unsaved_now.load()) + // Found OS: changes not in the project's file yet
            " melodee_pattern_ticks=" + std::to_string(pattern_ticks.load()) + " melodee_events=" + std::to_string(pattern_events.load()) +
            " melodee_q=" + std::to_string(pattern_q.load()) + " melodee_first_tick=" + std::to_string(first_tick.load()) +
            " melodee_signature=" + std::to_string(signature_now.load() / 100) + "/" + std::to_string(signature_now.load() % 100) +

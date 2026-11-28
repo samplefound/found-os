@@ -389,6 +389,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         pattern_events.store(uint32_t(shown.events.size()), std::memory_order_relaxed);
         capture_kept.store(context_.capture_ring->count(), std::memory_order_relaxed); // roadmap P5
         loading_now.store(uint32_t(ui_.loading) | uint32_t(ui_.loading_left) << 1, std::memory_order_relaxed); // parked loads
+        unsaved_now.store(context_.dirty ? 1 : 0, std::memory_order_relaxed); // Found OS: melodee_unsaved
         load_us_now.store(context_.load_us, std::memory_order_relaxed);
         pattern_q.store(shown.q(), std::memory_order_relaxed);
         first_tick.store(shown.events.empty() ? 0 : shown.events.front().tick, std::memory_order_relaxed);

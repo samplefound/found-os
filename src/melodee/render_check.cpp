@@ -6,11 +6,13 @@
 // note (All Notes Off) stops what still sounds. The host tests (tests/melodee.cpp, render_layout) hold the chords and
 // the player to Render's rules; this holds the wiring. And the Chords page's controls (pages/keys_page.cpp): its cards
 // and their undo, Sample held, the wheel's deal, Minus and Plus held for Deviation and Humanize (and their taps, and
-// Shift + Minus / Plus), and what the screen is given. Run by tests/test_found.py.
+// Shift + Minus / Plus), and what the screen is given. Found OS 0.8.3: Render's chords through the track's arp (arp()).
+// Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/bindings.h"
+#include "melodee/shell/pad_job.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/snapshot.h"
@@ -18,6 +20,7 @@
 #include "runtime/app.h"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -319,11 +322,179 @@ public:
         }
         expect(names, "the screen: each pad's name, band and numeral");
         pad(6, false, 0, 69 * second + 50 * ms);
+
+        arp(out);
         std::printf("MELODEE_RENDER_CHECK checks=%u failed=%u\n", checks, failures);
         return failures;
     }
 
 private:
+    // Found OS 0.8.3: Render's chords through the arp (Worn PK, 2026-11-27: "I want Arp to work with Render chords").
+    // With the track's arp on, a Render pad's chord goes into it as the keys held, and the engine plays them one at a
+    // time at its rate; let go, it stops, unless HOLD is on, when a new Render pad's chord takes the old one's place.
+    // Seq Record writes the arp's notes, not the chord. The arp off, the chord plays straight again. The engine's notes
+    // are read as Pad MIDI Out sends them (channel 1, Always), from its queue as each block is rendered.
+    struct Heard { uint8_t key = 0; uint64_t frame = 0; };
+    std::vector<Heard> listen(unsigned count) { // `count` blocks rendered: the notes they started
+        std::vector<Heard> heard;
+        for (unsigned n = 0; n < count; ++n) {
+            blocks(1);
+            MidiOutEvent e;
+            while (host.take_midi(e)) if (e.kind == MidiOutEvent::Kind::NoteOn) heard.push_back({e.a, e.frame});
+        }
+        return heard;
+    }
+    void arp(QuietOut& out) {
+        auto& c = shell->context();
+        auto& project = shell->project();
+        auto& t = project.tracks[0];
+        c.open(PageId::Keys);
+        c.render_set_strum(0, 0); c.render_set_direction(0, 0); c.render_set_humanize(0, 0); // every note at once, as struck
+        host.send({Command::Type::MidiTrack, 0, 0, 1, 1}); // Pad MIDI Out on channel 1, Always
+        listen(8);
+        const render::Grid grid = c.render_grid(0);
+        auto keys = [&](unsigned p) { // a pad's chord as the arp holds it: lowest first, each key once
+            std::vector<uint8_t> k(grid.pad[p].notes, grid.pad[p].notes + grid.pad[p].n);
+            std::sort(k.begin(), k.end());
+            k.erase(std::unique(k.begin(), k.end()), k.end());
+            return k;
+        };
+        auto played = [](const std::vector<Heard>& heard) { std::vector<uint8_t> k; for (const auto& h : heard) k.push_back(h.key); return k; };
+        auto set_of = [](std::vector<uint8_t> k) { std::sort(k.begin(), k.end()); k.erase(std::unique(k.begin(), k.end()), k.end()); return k; };
+        auto names = [](const std::vector<uint8_t>& k) { std::string s; for (auto n : k) s += " " + std::to_string(n); return s; };
+        const double sixteenth = 44100.0 * 60 / (project.tempo / 10.0) / 4; // frames, at the arp's 1/16
+        const unsigned step = unsigned(sixteenth / 128) + 1;                  // blocks a step
+        const auto a = keys(0);
+        unsigned other = 1; // a pad whose chord lacks a note of pad 1's, so pad 1's left held would show
+        for (; other < 15; ++other) {
+            const auto k = keys(other);
+            if (!std::includes(k.begin(), k.end(), a.begin(), a.end())) break;
+        }
+        const auto b = keys(other);
+        expect(a.size() >= 3 && b.size() >= 3 && !std::includes(b.begin(), b.end(), a.begin(), a.end()), "two Render pads with different chords");
+
+        // On, a press: the chord's keys held, played one at a time at 1/16, lowest first (Up), round again.
+        c.set_arp(0, true);
+        expect(std::string(pad_job(project, shell->ui())) == "ARP", "the header's ARP chip on Render's pads");
+        t.repeat = true;
+        expect(std::string(pad_job(project, shell->ui())).empty(), "no ARP chip under Note Repeat");
+        t.repeat = false;
+        unsigned before = c.capture_ring->written;
+        pad(0, true, 100, 0);
+        expect(c.capture_ring->written - before == grid.pad[0].n && (c.render_held & 1), "the press: the chord into Capture's ring, the pad Render's");
+        auto heard = listen(step * unsigned(2 * a.size() + 1));
+        std::vector<uint8_t> twice = a;
+        twice.insert(twice.end(), a.begin(), a.end());
+        auto first = played(heard);
+        if (first.size() > twice.size()) first.resize(twice.size());
+        expect(first == twice, "the arp holds the chord's " + std::to_string(a.size()) + " keys, lowest first and round again:" + names(played(heard)));
+        bool even = heard.size() >= 2;
+        for (size_t n = 1; n < heard.size(); ++n) even &= std::abs(double(heard[n].frame - heard[n - 1].frame) - sixteenth) < 64;
+        expect(even, "one note at a time, a sixteenth apart");
+        pad(0, false, 0, 0);
+        expect(!c.render_held && !c.holds_notes(0), "let go: nothing held");
+        listen(step); // a step that fell as it let go
+        expect(listen(step * 4).empty(), "let go, the arp stops");
+
+        // HOLD: the chord plays on after the release; a fresh Render press replaces it, and only its chord is held.
+        const Binding hold {Binding::Kind::ArpHold, 0, 0, 1, 0};
+        c.apply(hold, 1);
+        expect(t.arp_latch, "HOLD on");
+        pad(0, true, 100, 0);
+        listen(step);
+        pad(0, false, 0, 0);
+        listen(step);
+        heard = listen(step * unsigned(2 * a.size() + 1));
+        expect(heard.size() >= 2 * a.size() && set_of(played(heard)) == a, "HOLD: the chord plays on after the release:" + names(played(heard)));
+        pad(other % 16, true, 100, 0);
+        listen(step);
+        heard = listen(step * unsigned(2 * b.size() + 1));
+        expect(heard.size() >= 2 * b.size() && set_of(played(heard)) == b, "HOLD: a new Render pad's chord replaces the held one:" + names(played(heard)));
+        pad(other % 16, false, 0, 0);
+        expect(!listen(step * 2).empty(), "HOLD: and plays on after its release");
+        c.apply(hold, 0);
+        listen(step);
+        expect(listen(step * 4).empty(), "HOLD off: the held chord goes");
+
+        // A strum: its later notes join the arp's keys as MIDI out's pass sends them.
+        c.render_set_strum(0, 2);
+        uint64_t at = now_ns();
+        pad(3, true, 100, at);
+        for (uint64_t now = at; now <= at + 200 * ms; now += ms) pump(now, out);
+        heard = listen(step * unsigned(2 * keys(3).size() + 2));
+        expect(set_of(played(heard)) == keys(3), "a strum's later notes join the arp:" + names(played(heard)));
+        pad(3, false, 0, at + 300 * ms);
+        pump(at + 400 * ms, out);
+        c.render_set_strum(0, 0);
+        listen(step * 2);
+
+        // Switching under a held chord: the arp off, or Note Repeat on, and what the arp held stops (render_off() first,
+        // the way the notes went: an off sent straight would leave the arp holding them).
+        pad(0, true, 100, 0);
+        expect(!listen(step * 2).empty(), "a chord in the arp");
+        c.set_repeat(0, true);
+        listen(step);
+        expect(!c.render_state->busy(0) && listen(step * 4).empty(), "Note Repeat on under it: the arp lets go of it");
+        c.set_repeat(0, false);
+        pad(0, false, 0, 0);
+        pad(0, true, 100, 0);
+        expect(!listen(step * 2).empty(), "a chord in the arp again");
+        c.set_arp(0, false);
+        listen(step);
+        expect(!c.render_state->busy(0) && listen(step * 4).empty(), "the arp turned off under it: it stops");
+        pad(0, false, 0, 0);
+        c.set_arp(0, true);
+
+        // Seq Record: the arp's notes as single notes, each where it played, none on another's tick: not the chord.
+        auto& p = c.pattern();
+        const std::vector<Event> had = p.events;
+        c.play();
+        blocks(8);
+        c.set_recording(true);
+        blocks(8);
+        pad(0, true, 100, 0);
+        bool pressed_written = false;
+        for (const auto& h : c.held_notes) pressed_written |= h.key >= 0;
+        expect(!pressed_written, "Seq Record with the arp: the press itself not written");
+        for (unsigned n = 0; n < step * 6; n += 4) { blocks(4); pump(now_ns(), out); }
+        pad(0, false, 0, 0);
+        blocks(4);
+        pump(now_ns(), out);
+        c.set_recording(false);
+        c.stop();
+        blocks(4);
+        pump(now_ns(), out);
+        std::vector<Event> added;
+        std::vector<Event> left = had;
+        for (const auto& e : p.events) {
+            auto same = std::find_if(left.begin(), left.end(), [&](const Event& o) { return o.tick == e.tick && o.key == e.key && o.pitch == e.pitch; });
+            if (same != left.end()) left.erase(same); else added.push_back(e);
+        }
+        bool single = added.size() >= 4, chord = true, short_ = true;
+        std::string where;
+        for (size_t n = 0; n < added.size(); ++n) {
+            where += " " + std::to_string(added[n].key) + "@" + std::to_string(added[n].tick);
+            chord &= std::binary_search(a.begin(), a.end(), added[n].key);
+            short_ &= added[n].length <= sixteenth_ticks;
+            for (size_t m = 0; m < n; ++m) single &= added[m].tick != added[n].tick;
+        }
+        expect(single && chord, "Seq Record with the arp: its notes one at a time, from the chord:" + where);
+        expect(short_, "each as long as the arp's gate");
+
+        // The arp off: the chord plays straight again, every note together.
+        c.set_arp(0, false);
+        listen(step * 2);
+        expect(std::string(pad_job(project, shell->ui())).empty(), "the arp off: no ARP chip");
+        pad(0, true, 100, 0);
+        heard = listen(4);
+        bool together = heard.size() == grid.pad[0].n;
+        for (const auto& h : heard) together &= h.frame == heard[0].frame;
+        expect(together && set_of(played(heard)) == a, "the arp off: the chord straight, every note together:" + names(played(heard)));
+        pad(0, false, 0, 0);
+        listen(4);
+        host.send({Command::Type::MidiTrack, 0, 0, 0, 0});
+    }
+
     static constexpr uint64_t ms = 1000000, second = 1000 * ms;
     EngineHost host;
     std::unique_ptr<Shell> shell;

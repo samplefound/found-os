@@ -8,8 +8,11 @@ Press **SHIFT** + **Pad 16**.
 
 ![Project](../images/screens/project.png)
 
-- **B1** (**SAVE AS**): save the project under a new name. The old file
-  stays as it was.
+- **B1** (**SAVE**): save the project to its own file, at once. The tile
+  under it says **SAVED** or **UNSAVED**. A project with no file yet reads
+  **SAVE AS** and asks for a name first.
+- **SHIFT** + **B1** (**SAVE AS**): save the project under a new name. The
+  old file stays as it was. While **SHIFT** is held, **B1** reads **SAVE AS**.
 - **B2** (**OPEN**): the list of projects.
 - **B3** (**NEW**): start a new project (asks first). The question says
   whether the open project is saved first or its changes are lost.
@@ -27,18 +30,21 @@ long as nothing plays, records or prints. A new project gets a file of its
 own the first time: **Project 1**, **Project 2** and so on.
 
 - The Project page shows **SAVED**, or **UNSAVED** until the next save.
-- While the sequencer plays, nothing is saved. Stop, and the save follows.
+  **B1** (**SAVE**) saves at once, without waiting.
+- While the sequencer plays, nothing is saved in the background. Stop, and
+  the save follows.
 - An MPC project you open is not saved in the background. Press **B1**
   (**SAVE AS**) to give it a file of its own.
 - The Exit screen saves before it powers off or leaves.
 - Undo and redo are not saved with the project.
-- To keep an earlier state, press **B1** (**SAVE AS**) before you go on.
+- To keep an earlier state, press **SHIFT** + **B1** (**SAVE AS**) before
+  you go on.
 
 To save only when you choose, turn **Autosave** off in
 [Settings](settings.md) (**SEQ**). Then:
 
-- **B1** reads **SAVE** and writes the project to its file. A project
-  with no file yet still gets **SAVE AS**.
+- Nothing saves in the background. **B1** (**SAVE**) writes the project
+  to its file, as it does with **Autosave** on.
 - To go back to what was last saved, open the list, push the open project
   and pick **REVERT** (**TO SAVED**). Push it again to confirm.
 - **NEW**, **LOAD** of another project and the Exit screen don't save.

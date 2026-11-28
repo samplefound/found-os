@@ -49,7 +49,8 @@ The track's level, pan and sends are on the [mixer](mixer-and-effects.md#the-mix
 **ARP**: **K1** mode (Up, Down, Up-down, Random, Order), **K2** rate (1/4 to
 1/64T), **K3** octaves (1–4). **SHIFT** + **K1** gate, **SHIFT** + **K2**
 turns the arpeggiator on or off, **SHIFT** + **K3** hold. While it is on,
-the header says **ARP**. The arpeggiator is separate from
+the header says **ARP**. Render's chords play through it too; see
+[Chords](#chords). The arpeggiator is separate from
 **NOTE REPEAT**: Note Repeat plays every pad held together on each step.
 
 ![ARP](../images/screens/stagearp.png)
@@ -286,6 +287,15 @@ Render is the only way to chords. On a keygroup or plug-in track, hold
 **SAMPLE** and turn **K3** to **Render**. Each pad then plays one of
 Render's chords in the project's key, and a tap of **SAMPLE** opens the
 Chords page. **PAD BANK** does not change Render's chords.
+
+With **ARP** on (Stage's **ARP** page, **SHIFT** + **K2**), Render's chords
+play through the arpeggiator. Hold a pad and the arp plays its chord one
+note at a time, in its **MODE** and at its **RATE**. Let go and it stops.
+With **HOLD** on, it plays on after you let go, and the next pad you press
+replaces the chord. A strummed chord's notes join the arp as they come, so
+**Order** plays them in **DIRECTION**'s order. Recording writes the arp's
+notes, not the chord. Turning **ARP** on or off stops whatever is sounding.
+With **NOTE REPEAT** on, Render's chords play straight.
 
 A project saved with Melodee's chord options (the Chords or Prog layout, a
 track's chord, or 16 Levels' Chords type) opens on Scale, a note a pad.

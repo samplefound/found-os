@@ -266,10 +266,12 @@ ProjectStore::SettingsFile ProjectStore::read_settings_file(const std::string& r
     return out;
 }
 
-void ProjectStore::service(Hardware& hardware) {
+void ProjectStore::service(Hardware& hardware) { service(hardware.platform); }
+
+void ProjectStore::service(const Platform& platform) {
     // The root: $MELODEE_PROJECTS, else Melodee/Projects on the first card, looked for every few seconds.
     if (++ticks % 600 == 1) {
-        auto storage = hardware.platform.storage();
+        auto storage = platform.storage();
         std::string found = projects_root(storage);
         const StorageSpace* card = first_card(storage);
         uint64_t free_bytes = card ? card->free_bytes : 0;

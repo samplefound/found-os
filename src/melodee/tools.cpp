@@ -2159,6 +2159,10 @@ const Preview previews[] {
          s.ui.page = PageId::Project; s.playing = true;
          preview_projects(s);
      }},
+    {"projectshift", [](Shell&, Snapshot& s) { // Found OS (Worn PK, 2026-11-27): Shift held, B1 SAVE AS, a new name and file
+         s.ui.page = PageId::Project; s.ui.shift = true;
+         preview_projects(s);
+     }},
     {"projectlist", [](Shell&, Snapshot& s) { // OPEN: the list, the open project in hand
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 3;
          preview_projects(s);
@@ -3818,6 +3822,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--melodee-boot")) return boot_frames(argv[2]);
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-render-check")) return render_check(); // Found OS: the Render layout
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-instrument-check")) return instrument_check(); // Found OS: one note a pad
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-project-check")) return project_check(); // Found OS: B1 SAVE, SHIFT + B1 SAVE AS
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
     // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC
