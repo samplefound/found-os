@@ -1,8 +1,8 @@
 [submodule "base"]
 	path = base
-	url = ../sample-base.git
+	url = ../found-os-base.git
 	branch = main
 [submodule "core"]
 	path = core
-	url = ../ellic-core.git
+	url = ../found-os-core.git
 	branch = main
