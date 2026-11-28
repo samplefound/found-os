@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/context.h"
+#include "melodee/model/scales.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/print_player.h"
 #include "melodee/plugin/plugin_rack.h"
@@ -45,9 +46,11 @@ void Context::print(const PrintAsk& ask) {
 }
 
 void Context::freeze(const PrintAsk& ask) {
-    if (!printer) return;
     const unsigned t = ask.track % track_count;
     const auto& tr = project.tracks[t];
+    // Found OS 0.9: a frozen track plays no Generate, so a kit whose pattern Generate plays live is not frozen (PRINT it first).
+    if (generate_pads(tr) && !tr.generate.printed.test(tr.pattern % pattern_count)) { notice("Freeze: Generate plays live"); return; }
+    if (!printer) return;
     if (project_path.empty()) { printer->note("save the project first: its prints go beside its file"); return; }
     if (!tr.used() || tr.engine == EngineKind::Midi) { printer->note("track " + std::to_string(t + 1) + " has no sound to freeze"); return; }
     if (tr.engine == EngineKind::Sampler) // a print holds the kit, not pads sent to submixes

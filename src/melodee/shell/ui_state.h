@@ -36,6 +36,7 @@ enum class PageId : uint8_t { Stage, Keys, Sounds, Edit, Roll, Motion, Patterns,
                             AutoSample,                        // the AUTO SAMPLE sheet: Resample (Shift + Pad 11) on a plug-in track
                             Stems,                             // Melodee's STEMS sheet (stem separation), gone in Found OS: kept so the numbers stay
                             Mixer,                             // the mixer (docs/MIXER_PLAN.md): Pad FX + Knob FX
+                            Generate,                          // Found OS 0.9: GENERATE, a Generate kit's groove (pages/generate_page.cpp)
                             Count };
 
 // Takeover (shell/takeover.h): a pot or the fader drives its value once it has
@@ -321,6 +322,14 @@ struct UiState {
     uint32_t sample_down = 0;   // ms: when Sample went down (its sheet shows sample_sheet_ms after)
     bool pad_fx_down = false, knob_fx_down = false; // Pad FX, Knob FX down (their own jobs wait for the release)
     bool fx_chord_used = false;                     // both went down together: the MIX hub, and neither's own job
+    // Found OS 0.9, Generate's punch-ins (Worn PK, 2026-11-28): on a Generate kit, Pad FX held turns the pads into them
+    // (a tap opens Pad FX on its GENERATE bank). When it went down, and whether a punch-in was pressed meanwhile (its
+    // release then opens nothing); the pads whose press went to a punch-in (a bit each, their release goes there too);
+    // Pad FX showing the GENERATE bank, before Melodee's three (PAD BANK steps through all four on a Generate kit).
+    uint32_t pad_fx_at = 0;
+    bool pad_fx_used = false;
+    uint16_t generate_held = 0;
+    bool punch_generate = false;
     // Seq held (shell/seq_layer.h): the Sequence layer on any page. When it went down, whether a control
     // did something meanwhile (its release then goes nowhere), and whether B1-B3 left for an editor (the
     // sheet stays away until Seq is let go). Each track's editor last open (0 none yet, then 1 + EditorKind).
@@ -395,7 +404,7 @@ struct UiState {
     int8_t chord_pad = -1;        // Chord: the pad played last (Found OS: Render's last pad too, K1 VOICING's)
     // Found OS, the Render layout on Keys: Minus (-1) or Plus (+1) held, 0 neither. Meanwhile the wheel sets Deviation
     // or Humanize and the knob strip shows that one card; `render_nudge_turned`: it did, so its release does not also
-    // do the tap's job (shell/shell.cpp).
+    // do the tap's job (shell/shell.cpp). Found OS 0.9: the same on GENERATE, Minus the Ghosts take, Plus Feel.
     int8_t render_nudge = 0;
     bool render_nudge_turned = false;
     uint8_t sampler_row = 0;      // Envelope and Cloud: their second row

@@ -37,6 +37,7 @@
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/sample_mode.h"
 #include "melodee/shell/render_pads.h"
+#include "melodee/shell/generate_source.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/shift_pads.h"
 #include "surface/controls.h"
@@ -64,9 +65,10 @@ void let_go(Context& c, Button b) {
     case Button::Loop: ui.loop_held = ui.loop_grip = ui.loop_shift_held = false; break;
     case Button::SixteenLevels: ui.levels_held = ui.levels_used = false; break;
     case Button::NoteRepeat: repeat_button(c, false); break; // held, the repeat ends with it
-    case Button::Minus: case Button::Plus: // Found OS: held on Keys in Render, the wheel's Deviation or Humanize ends
+    case Button::Minus: case Button::Plus: // Found OS: held on Keys in Render (or GENERATE), the wheel's second job ends
         if ((b == Button::Plus) == (ui.render_nudge > 0)) { ui.render_nudge = 0; ui.render_nudge_turned = false; }
         break;
+    case Button::PadFx: ui.pad_fx_down = false; break; // Found OS 0.9: Generate's punch-ins end with it (a pad held still lets go there)
     default: break;
     }
 }
@@ -77,10 +79,16 @@ Shell::Shell(EngineHost& host)
       context_(*project_, *patterns_, ui_, host) {
     starting_project(*project_, *patterns_);
     context_.card = &card_link;
+    context_.generate_state = std::make_shared<GenerateSource>(); // Found OS 0.9: Generate, the engine's live source
 }
+
+// Found OS 0.9: the engine no longer asks this shell's live source (set again by the next shell's load_engine()).
+Shell::~Shell() { host.set_live_source(nullptr); }
 
 void Shell::load_engine() {
     host.load(*project_, *patterns_);
+    host.set_live_source(context_.generate_state.get()); // before audio runs (Found OS 0.9: Generate)
+    context_.generate_loaded();
 }
 
 void Shell::start_settings(const std::string& text) {
@@ -134,6 +142,8 @@ void Shell::midi_output(MidiOutput& out, MidiIo::Clock::time_point at, uint32_t 
     fader_rest(context_); // a pitch bend the fader left, back to the middle once nothing holds it there
     context_.flush_motion(); // recorded Motion the audio thread has not had yet (roadmap P1)
     context_.take_arp_notes(); // and Note Repeat's notes under Seq Record
+    context_.generate_takes(); // Found OS 0.9: a Generate take's hits
+    context_.generate_tick();  // and its grooves built, the engine told what changed
     // Found OS: a Render strum's later notes, each as it comes due (shell/render_jobs.cpp); the next wakes this pass.
     const auto ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(at.time_since_epoch()).count());
     if (const uint64_t next = context_.render_pump(ns); next != UINT64_MAX)
@@ -332,7 +342,7 @@ void Shell::press(Button b, bool pressed) {
         const bool tap = !ui.render_nudge_turned;
         ui.render_nudge = 0;
         ui.render_nudge_turned = false;
-        if (tap && ui.page == PageId::Keys) page_spec(ui.page).nudge(context_, b == Button::Plus ? 1 : -1);
+        if (tap && (ui.page == PageId::Keys || ui.page == PageId::Generate)) page_spec(ui.page).nudge(context_, b == Button::Plus ? 1 : -1);
         return;
     }
     if (b == Button::Play && !pressed && ui.fill) context_.fill(false); // Fill lasts while Play is held
@@ -390,12 +400,20 @@ void Shell::press(Button b, bool pressed) {
         // when let go. Shift + either acts as it goes down (the cases below).
         switch (fx_chord(ui, b, pressed)) {
         case FxChord::Mix: context_.open(PageId::Mixer); end_copy_away(); return;
-        case FxChord::Wait: return;
+        case FxChord::Wait:
+            if (pressed && b == Button::PadFx) { ui.pad_fx_at = context_.now; ui.pad_fx_used = false; } // Found OS 0.9: a tap or a hold
+            return;
         case FxChord::Own:
             if (pressed) break; // Shift: below, as printed
             if (ui.exit_open || ui.ask != UiState::Ask::None) return; // let go under a sheet: nothing
-            if (b == Button::KnobFx) context_.knob_fx_button();
-            else context_.open(PageId::Punch);
+            if (b == Button::KnobFx) { context_.knob_fx_button(); return; }
+            // Found OS 0.9, a Generate kit (Worn PK, 2026-11-28): held (a punch-in pressed, or held as long as Note
+            // Repeat's hold), the pads were Generate's punch-ins and nothing opens; a tap opens Pad FX on its GENERATE bank.
+            if (generate_pads(context_.track())) {
+                if (ui.pad_fx_used || context_.now - ui.pad_fx_at >= pad_fx_hold_ms) return;
+                ui.punch_generate = true;
+            }
+            context_.open(PageId::Punch);
             return;
         }
     }
@@ -687,7 +705,10 @@ void Shell::pot(unsigned n, int position, bool syncing) {
 // knob strip shows that card alone (bindings.cpp render_cards()); the job a tap does waits for the release (press()).
 // The other of the two going down meanwhile does nothing. False off Keys in Render: the button does what it does.
 bool Shell::render_nudge_press(int way) {
-    if (ui_.page != PageId::Keys || !render_pads(context_.track())) return false;
+    // Found OS 0.9: GENERATE too, Minus held the Ghosts take, Plus held Feel (Worn PK, 2026-11-28).
+    const bool render = ui_.page == PageId::Keys && render_pads(context_.track());
+    const bool generate = ui_.page == PageId::Generate && generate_pads(context_.track());
+    if (!render && !generate) return false;
     if (!ui_.render_nudge) { ui_.render_nudge = int8_t(way < 0 ? -1 : 1); ui_.render_nudge_turned = false; }
     return true;
 }
@@ -727,6 +748,7 @@ void Shell::wheel(int delta) {
 void Shell::pad(unsigned pad, uint8_t velocity, bool down) {
     if (card_owns_controls(ui_)) { // the pads only play the selected track's sound
         if (down) ui_.held_pads |= 1u << pad; else ui_.held_pads &= ~(1u << pad);
+        if (!down) context_.generate_punch_release(pad); // Found OS 0.9: a punch-in pressed before lets go
         context_.play_pad(pad, down ? ui_.settings.velocity(velocity) : 0, down);
         return;
     }
@@ -754,6 +776,7 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
     if (down && ui_.erase) ui_.erase_used = true; // Erase + pad: its release deletes nothing
     if (!down) { // a release goes where its press went
         pad_let_go[pad % 16] = context_.now + 1; // its light fades from here
+        if (context_.generate_punch_release(pad)) return; // Found OS 0.9: a punch-in's pad
         if (ui_.name.open()) return;
         if (loop_held_pad(context_, pad, false)) return;
         if (seq_pad(context_, pad, false)) return;
@@ -775,6 +798,7 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
     case PadContext::RecordKeys: context_.record_key(pad, velocity, true); return; // a take of Melodee's own sound: the instrument
     case PadContext::Mute: mute_pad(context_, pad, kit_pads()); return; // mute; with Shift, solo
     case PadContext::SamplePick: sample_pad(context_, pad); return; // Sample held: the pad becomes the last pad, unheard
+    case PadContext::GeneratePunch: ui_.pad_fx_used = true; context_.generate_punch(pad, true); return; // Found OS 0.9: Pad FX held on a Generate kit
     case PadContext::LoopNow: ui_.shift_used = true; loop_grid_pad(context_, pad, true); return; // the loop grid: at once
     case PadContext::Shift: // the printed Shift + pad jobs, on every page but the browser (its next empty pad)
         ui_.shift_used = true;
@@ -978,6 +1002,26 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
             if (const auto* grid = context_.render_state->made(ui_.track)) render_chords_of(*grid, chords);
         chords.held = context_.render_held_here();
         chords.last = uint8_t(render_last_pad(ui_.chord_pad));
+    }
+    { // Found OS 0.9: the selected track's Generate groove as last built (generate_tick() builds it), never here, and where
+      // its clock is; a Generate take, armed (its pattern's bars) or running (the bar of its pass playing).
+        auto& g = out.generate;
+        g.shown = false; g.count = 0; g.clock = -1;
+        if (generate_pads(project_->tracks[ui_.track % track_count]) && context_.generate_state) {
+            context_.generate_state->view(ui_.track, g);
+            if (host.playing()) g.clock = context_.generate_state->clock(ui_.track);
+        }
+        auto& k = out.generate_take;
+        k = {};
+        if (const int t = context_.generate_take.track; t >= 0) {
+            const bool running = host.live_take_state() == EngineHost::LiveTakeState::Running && host.live_take_track() == t;
+            const uint32_t bar = std::max(project_->bar_ticks(), 1u);
+            const auto& pattern = patterns_->at[unsigned(t) % track_count][unsigned(std::max(context_.generate_take.pattern, 0)) % pattern_count];
+            k.state = running ? 2 : 1;
+            k.track = int8_t(t);
+            k.bars = uint8_t(std::min<uint32_t>(running ? host.live_take_bars() : (pattern.length + bar - 1) / bar, 255));
+            k.bar = uint8_t(running ? std::min<unsigned>(host.live_take_bar(), 255) : 0);
+        }
     }
     out.project_path = context_.project_path; out.project_folder = context_.project_folder; out.dirty = context_.dirty;
     if (store_ && (ui_.page == PageId::Project || ui_.exit_open)) store_->view(out.projects);

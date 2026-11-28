@@ -44,7 +44,10 @@ class Shell {
 public:
     // Starts with starting_project(); the engine host is loaded from it before audio runs.
     explicit Shell(EngineHost& host);
-    void load_engine(); // load the starting state before audio runs
+    ~Shell();
+    Shell(const Shell&) = delete;
+    Shell& operator=(const Shell&) = delete;
+    void load_engine(); // load the starting state before audio runs (and set Generate, the engine's live source)
 
     // MIDI thread.
     void surface(const SurfaceEvent& event, uint32_t now_ms);
@@ -121,7 +124,7 @@ private:
     void press(SurfaceButton button, bool pressed); // button() inside its undo step (shell/undo_scope.h)
     void pot(unsigned index, int position, bool syncing);
     void wheel(int delta);
-    bool render_nudge_press(int way); // Found OS: Minus or Plus down on Keys in Render (UiState::render_nudge)
+    bool render_nudge_press(int way); // Found OS: Minus or Plus down on Keys in Render, or on GENERATE (UiState::render_nudge)
     void pad(unsigned pad, uint8_t velocity, bool down);
     void hit(unsigned pad, uint8_t velocity, bool down); // pad() inside its undo step
     void check_pickup(unsigned index, const Binding& binding);

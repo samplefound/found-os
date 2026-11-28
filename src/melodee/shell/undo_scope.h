@@ -26,7 +26,7 @@ namespace melodee {
 class Context;
 
 struct UndoScope {
-    enum class Kind : uint8_t { None, Pad, Mix, Chain, Master, Sound, Song, Chop, Pattern, Tempo, Render }; // Render: Found OS, a track's Render settings
+    enum class Kind : uint8_t { None, Pad, Mix, Chain, Master, Sound, Song, Chop, Pattern, Tempo, Render, Generate }; // Render: Found OS, a track's Render settings; Generate: Found OS 0.9, its Generate settings
     Kind kind = Kind::None;
     uint8_t track = 0;
     uint16_t index = 0; // Pad: the kit pad (0..127); Chain: the chain's number; Pattern: the track's pattern
@@ -46,7 +46,7 @@ UndoScope press_scope(const Project& project, const UiState& ui, SurfaceButton b
 // The selected track's pattern playing now.
 UndoScope pattern_scope(const Project& project, const UiState& ui);
 // The edit's name, shown on undo: "A01", "Mix", "T3 FX", "Bus A FX", "Master FX", "Knob FX", "T2 sound", "Song", "Chop",
-// "T1 P3", "Tempo", "T1 Render".
+// "T1 P3", "Tempo", "T1 Render", "T1 Generate".
 std::string scope_name(const Project& project, const UiState& ui, const UndoScope& scope);
 // Freeze plan F2c: whether a change in `scope` changes what a frozen track's prints are made of: its sound, a kit pad,
 // a frozen pattern, its chain (Post FX prints) or a kit pad's effects. The mix, the master and the song stay live.

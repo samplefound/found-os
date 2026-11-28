@@ -105,10 +105,12 @@ inline PlaceBar place_bar_of(const Snapshot& s) {
         place_segments(bar, length, bar_ticks, beat);
         bar.position = (s.playing ? s.position : s.ui.locate) % length;
     }
+    // Found OS 0.9: a Generate take waits while armed and records while it runs (Worn PK, 2026-11-28).
+    const bool take_armed = s.generate_take.state == 1, take_running = s.generate_take.state == 2;
     if (!s.playing) {
         bar.held = true;
-        bar.tone = s.ui.rec_armed ? PlaceBar::Tone::Waiting : PlaceBar::Tone::Stopped;
-    } else bar.tone = s.ui.recording ? PlaceBar::Tone::Recording : PlaceBar::Tone::Playing;
+        bar.tone = s.ui.rec_armed || take_armed ? PlaceBar::Tone::Waiting : PlaceBar::Tone::Stopped;
+    } else bar.tone = s.ui.recording || take_running ? PlaceBar::Tone::Recording : take_armed ? PlaceBar::Tone::Waiting : PlaceBar::Tone::Playing;
     return bar;
 }
 

@@ -121,11 +121,101 @@ type.
 
 Hold **SAMPLE** on a kit to see **Pads**: the bank in view, each pad with
 its own waveform. While you hold it, press a pad to select it without
-playing it, and turn **K1** pitch, **K2** volume, **K3** pan of the last pad.
+playing it, and turn **K1** pitch and **K2** volume of the last pad, and **K3**
+(**LAYOUT**) to choose **Kit** or **Generate** (below). **SHIFT** + **K1** is the
+pad's pan, **SHIFT** + **K2** and **K3** the project's key and scale.
 **B1**–**B3** open Stage's pages. On **Step Edit** and **Roll** the editor stays
 in view and the header names the held pad.
 
 ![Pads](../images/screens/pads.png)
+
+## Generate
+
+Generate, Sample Found's drum groove engine, plays a groove on a kit, locked to
+the bar: two bars of kick, snare, hats and ghost notes, played on the kit's own
+pads over and over through the pattern. The pads still play the kit while it
+runs, with every kit option (16 Levels, mute groups and the rest).
+
+### Turn it on
+
+Hold **SAMPLE** on a kit and turn **K3** (**LAYOUT**) to **Generate**; **Kit**
+turns it off. The first time, the kit gets a groove at random. While
+**SAMPLE** is held, each pad Generate plays shows its role: **KICK**,
+**SNARE**, **HAT**, **OPEN**, **PEDAL**, **GHOST K** and **GHOST S**.
+
+Generate plays each role on the pad its note is on in the kit's pad note map.
+A kit fitted for Generate brings its map when it loads. A kit with no map
+uses the fixed pads: A05 kick, A06 snare, A07 closed hat, A08 open hat, A03
+pedal hat, A01 ghost kick and A09 ghost snare. To change the sound of a role,
+put another sample on its pad. A role whose pad has no sample stays silent.
+
+### The GENERATE page
+
+Press **SAMPLE** on a Generate kit to open **GENERATE**, from any page. It
+shows the groove's number and name, and its two bars as four lanes, **KICK**,
+**SNARE**, **HATS** and **GHOSTS**, each hit as tall as it is loud. The header
+shows the **Feel**.
+
+| Control | Job |
+| --- | --- |
+| Encoder | **Groove**, 1 to 100. A new groove starts with each **Take** Original and each **Density** As played. |
+| **K1**, **K2**, **K3** | The Kick, Snare and Hats **Take**: Original, or Take 1 to 20, each a new part for that drum. |
+| **SHIFT** + **K1**, **K2**, **K3** | Their **Density**, Sparsest to Busiest. |
+| **+** held + encoder | **Feel**: Mechanical, Rigid, Loose, Sloppy or Drunk. |
+| **−** held + encoder | The Ghosts **Take**. |
+| **B1** (**GROOVE**) | This page. On a printed pattern, Generate plays it live again. |
+| **B2** (**KIT**) | The kit's own Stage. Press **SAMPLE** to come back. |
+| **B3** (**PRINT**) | The groove as notes (below). |
+
+**SHIFT** + **−** undoes a change.
+
+![GENERATE](../images/screens/generate.png)
+
+### Punch-ins
+
+Hold **PAD FX** on a Generate kit and, while you hold it, the pads are
+Generate's punch-ins:
+
+| Pad | Punch-in | Pad | Punch-in |
+| --- | --- | --- | --- |
+| A01 | Hold | A09 | Fill all |
+| A02 | Drop | A10 | Fill no hats |
+| A03 | Cut | A11 | Fill hats |
+| A05 | Half-time | A12 | Strip |
+| A06 | Repeat 1/4 | A13 | Roll snare |
+| A07 | Repeat 1/8 | A14 | Speed roll |
+| | | A15 | Roll kick |
+| | | A16 | Flam |
+
+A punch-in starts on the 16th note after you press its pad and stops on the
+16th note after you let go. Press one while **Hold** (A01) is down and it
+stays on until you press it again; tap **Hold** alone to let them all go. A04
+and A08 have none.
+
+Tap **PAD FX** to open Pad FX on its **GENERATE** bank, the same punch-ins;
+**PAD BANK** steps on to the other banks. Play punch-ins there, then press
+**B3** (**KEEP**) to keep them in the pattern: they play with it while
+Generate plays it live. **ERASE** + **KEEP** takes them out.
+
+### PRINT and Record
+
+**PRINT** (**B3** on GENERATE) writes the groove as it plays now as notes
+over the whole pattern, each on its kit pad. Generate then goes quiet on that
+pattern, and the page says **PRINTED**. A pattern with no length yet gets
+Generate's two bars. **B1** (**GROOVE**) makes it live again; its notes stay.
+A new pattern starts live.
+
+To keep the punch-ins you play as notes, record instead. On a pattern
+Generate plays live, **SEQ RECORD** arms a take, even while playing, and the
+header shows **REC 1-4** (the pattern's bars). The take starts at the top of
+the pattern, after the count-in when it is on, records exactly one pass of
+what Generate plays, punch-ins and all, and stops by itself; meanwhile the
+header shows the bar, **REC 2/4**. Then the pattern is printed. **SEQ RECORD**
+again, or **STOP**, calls a take off and keeps nothing. On a printed pattern
+**SEQ RECORD** records as on any kit.
+
+A track can't be frozen while Generate plays its pattern live: **PRINT** it
+first.
 
 ## Loading samples
 
@@ -516,7 +606,7 @@ hours; without one, 60 seconds. With the length Free, a take also ends by
 itself after a quiet stretch.
 
 On Record, **B1** (**MONITOR**) sets monitoring, **B2** (**INPUT**) opens
-Input Config, and **B3** (**PRINT**) opens the PRINT sheet to
+Input Config, and **B3** (**FREEZE**) opens the FREEZE sheet to
 [freeze the track](tracks.md#freeze-a-track).
 
 **Input Config** (**SHIFT** + **SAMPLE**, or **B2** on Record) sets the

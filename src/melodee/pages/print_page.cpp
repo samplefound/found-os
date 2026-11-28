@@ -61,9 +61,10 @@ void draw(Paint& p, const Snapshot& s) {
     for (unsigned n = 0; n < pattern_count; ++n) { notes += s.sketches[t][n].notes; picked += s.sketches[t][n].notes && lit_at(n); }
 
     Header h = header_of(s);
-    if (printing) h.left.push_back(pill(Icon::Snow, ours ? "PRINTING " + juce::String(job.through + (job.pattern >= 0)) + "/" + juce::String(job.count)
-                                                        : juce::String("PRINTING"), colour::ice));
-    else h.left.push_back(chip(deep ? Icon::DeepSnow : Icon::Snow, deep ? "DEEP" : "PRINT", colour::ice));
+    // Found OS 0.9: the sheet is FREEZE on the screen (PRINT is Generate's, Worn PK 2026-11-28); its names inside stay print.
+    if (printing) h.left.push_back(pill(Icon::Snow, ours ? "FREEZING " + juce::String(job.through + (job.pattern >= 0)) + "/" + juce::String(job.count)
+                                                        : juce::String("FREEZING"), colour::ice));
+    else h.left.push_back(chip(deep ? Icon::DeepSnow : Icon::Snow, deep ? "DEEP" : "FREEZE", colour::ice));
     h.left.push_back(bank_pill(s));
     h.right.push_back(tag_of(s, t));
     SoftKeys keys {{"CANCEL", printing ? "" : "ALL", printing ? "" : "FREEZE"}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};

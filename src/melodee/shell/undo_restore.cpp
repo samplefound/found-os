@@ -21,6 +21,7 @@ bool same(const MasterState& a, const MasterState& b) { return a == b; }
 bool same(const ChopState& a, const ChopState& b) { return a == b; }
 bool same(const TempoState& a, const TempoState& b) { return a == b; }
 bool same(const RenderSettings& a, const RenderSettings& b) { return a == b; }
+bool same(const GenerateSettings& a, const GenerateSettings& b) { return a == b; } // Found OS 0.9
 bool same(const Pattern& a, const Pattern& b) { return a == b; } // its events are on the heap
 bool same(const TrackMotion& a, const TrackMotion& b) { return a == b; } // and its motion
 } // namespace
@@ -44,6 +45,7 @@ std::unique_ptr<Edit> Context::scope_edit(const UndoScope& s, const std::string&
     case S::Chop: e->chop_before = std::make_unique<ChopState>(chop_of(ui)); break;
     case S::Tempo: e->tempo_before = std::make_unique<TempoState>(tempo_of(project)); break;
     case S::Render: e->render_before = std::make_unique<RenderSettings>(project.tracks[s.track % track_count].render); break; // Found OS
+    case S::Generate: e->generate_before = std::make_unique<GenerateSettings>(project.tracks[s.track % track_count].generate); break; // Found OS 0.9
     case S::Pattern:
         e->pattern = int16_t(s.index);
         e->pattern_before = std::make_unique<Pattern>(patterns.at[s.track % track_count][s.index % pattern_count]);
@@ -76,6 +78,7 @@ bool Context::finish_scope(Edit& e) {
     part(e.chop_before, e.chop_after, chop_of(ui));
     part(e.tempo_before, e.tempo_after, tempo_of(project));
     part(e.render_before, e.render_after, project.tracks[e.track % track_count].render);
+    part(e.generate_before, e.generate_after, project.tracks[e.track % track_count].generate); // Found OS 0.9
     return changed;
 }
 

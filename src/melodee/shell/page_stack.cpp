@@ -8,7 +8,7 @@ namespace {
 // the back stack instead of growing it, so Back leaves the group.
 int page_group(PageId page) {
     switch (page) {
-    case PageId::Stage: case PageId::Keys: case PageId::Pads: return 1;
+    case PageId::Stage: case PageId::Keys: case PageId::Pads: case PageId::Generate: return 1;
     case PageId::StepEdit: case PageId::Patterns: case PageId::Scenes: case PageId::Roll: case PageId::Motion: case PageId::ModPage: return 2;
     case PageId::Mixer: case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: return 3;
     case PageId::Trim: case PageId::PadPage: case PageId::PlayPage: case PageId::EnvelopePage:

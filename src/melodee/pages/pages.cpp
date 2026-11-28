@@ -59,6 +59,7 @@ const PageSpec& page_spec(PageId page) {
     case PageId::AutoSample: return auto_sample_page;
     case PageId::Stems: return stage_page; // Found OS: Melodee's STEMS sheet is gone; never opened
     case PageId::Mixer: case PageId::Tracks: case PageId::Sends: return mixer_page; // the last two gone with it (step 6)
+    case PageId::Generate: return generate_page; // Found OS 0.9: a Generate kit's groove
     case PageId::Trim: // lives on Stage now (Context::open lands there)
     case PageId::Stage:
     default: return stage_page;

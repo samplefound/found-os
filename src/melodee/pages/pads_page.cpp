@@ -8,10 +8,17 @@
 // steps through them and bank lights A-H show which. Muted pads (mute mode)
 // are drawn dim. The pots follow the last pad hit: pitch, level, pan. Push
 // opens the map of the sampler's pages for that pad.
+//
+// Found OS 0.9 (Worn PK, 2026-11-28; the mockup's screen 1): K3 is the kit's LAYOUT, Kit or Generate; its pan moves to
+// Shift + K1, the project's key to Shift + K2 and K3. On Generate each pad Generate plays shows its role in a chip in
+// its drum's color where its waveform was (KICK, SNARE, HAT, OPEN, PEDAL, GHOST K, GHOST S): the pad the kit's pad
+// note map gives the role's note, when it holds a sample. A role with no such pad plays silent, as on the Live 3.
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/pages/sampler_common.h"
 #include "melodee/shell/sampler_map.h"
+#include "melodee/shell/generate_source.h"
+#include "melodee/model/scales.h"
 #include "melodee/ui/waveform.h"
 #include <cstdio>
 
@@ -35,6 +42,12 @@ void draw(Paint& p, const Snapshot& s) {
     constexpr float gap = 4, top = zone::picture_y + 4, grid_w = zone::width - 2 * zone::pad;
     constexpr float w = (grid_w - 3 * gap) / 4, ch = (zone::picture_h - 8 - 3 * gap) / 4;
     auto lines = bank_lines(s.heads, bank); // what sounds: how far through, how strong
+    std::array<int8_t, sampler_pads> role_of; // Found OS 0.9: each kit pad's role on Generate, -1 none
+    role_of.fill(-1);
+    if (generate_pads(track))
+        for (unsigned r = 0; r < generate_roles.size(); ++r)
+            if (int pad = pad_of_note(track.pad_notes, generate_roles[r].note); pad >= 0 && track.pads[size_t(pad)].used() && role_of[size_t(pad)] < 0)
+                role_of[size_t(pad)] = int8_t(r);
     for (unsigned n = 0; n < 16; ++n) {
         unsigned kit = bank * 16 + n, row = 3 - n / 4, column = n % 4;
         float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
@@ -45,7 +58,13 @@ void draw(Paint& p, const Snapshot& s) {
         if (!last && (held || sounding)) p.fill(x, y, w, ch, pc.withAlpha(0.25f), 3); // it sounds: lit
         // Its waveform, start to end, bars from the middle.
         float wx = x + 5, wy = y + 4, ww = w - 10, wh = ch - 19;
-        if (s.pad_waves_shown & (1u << n)) {
+        if (role_of[kit] >= 0) { // Found OS 0.9: its role on Generate, in its drum's color (the pad in hand: the ground's)
+            const auto& role = generate_roles[size_t(role_of[kit])];
+            const auto style = caps_text(last ? pc : colour::bg);
+            const float tw = p.width(role.chip, style);
+            p.fill(x + 4, y + 3, tw + 8, 14, last ? colour::bg : role.drum < 3 ? knob_shade(s.ui.track, role.drum) : colour::mid, 3);
+            p.text(role.chip, x + 8, y + 3, tw + 1, 14, style);
+        } else if (s.pad_waves_shown & (1u << n)) {
             const auto& wave = s.pad_waves[n];
             float bw = ww / float(wave.size());
             auto ink = last ? ink_on(pc).withAlpha(0.9f) : pc.withAlpha(0.75f);

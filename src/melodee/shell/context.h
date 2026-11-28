@@ -46,6 +46,7 @@ class InputRoute;
 struct CardLink;
 struct LoadedSample;
 class RenderPads; // Found OS: the Render layout (shell/render_pads.h)
+class GenerateSource; // Found OS 0.9: the Generate layout (shell/generate_source.h)
 namespace render { struct Settings; struct Grid; }
 
 class Context {
@@ -132,7 +133,7 @@ public:
     // pad-fx C (round 2): the punches heard as spans (ui.spans), each from where it starts (its grid line, quantized) to where it
     // let go, its depth the deepest its pad's pressure gave; B3 KEEP lays the last pass's into the selected
     // track's pattern, where they fell (one undo), and Erase + KEEP, once B3 says so, takes the kept ones out.
-    void open_span(int kind, uint8_t depth);
+    void open_span(int kind, uint8_t depth, uint32_t grid = 0); // grid: ticks it starts on (0: the snap grid's, as set)
     void close_span(int kind);
     void keep_punches();
     void erase_punches();
@@ -832,6 +833,40 @@ public:
     void render_wheel(int delta);
     // The pads held on Render's player of the selected track, a bit each (pad 1 bit 0).
     uint16_t render_held_here() const;
+    // Found OS 0.9, the Generate layout on a kit (shell/generate_source.h, shell/generate_jobs.cpp). The engine's live
+    // source, made by the shell and set on the engine host before audio runs (none in a print host). What the engine
+    // was last told of each track (Generate plays it, its printed patterns, its kit's pad note map): generate_tick()
+    // builds each Generate track's groove when its settings change and tells the engine whatever differs now (a
+    // layout turned, a kit or a project loaded, PRINT, a take, B1 GROOVE, an undo), so nothing has to remember to.
+    std::shared_ptr<GenerateSource> generate_state;
+    uint16_t generate_live_sent = 0;
+    std::array<std::bitset<pattern_count>, track_count> generate_printed_sent {};
+    std::array<PadNotes, track_count> generate_notes_sent = [] { std::array<PadNotes, track_count> a {}; a.fill(chromatic_pad_notes()); return a; }();
+    std::array<uint8_t, 16> generate_pad_track {}; // the track each punch-in pad's press went to (UiState::generate_held)
+    void generate_tick();       // MIDI thread, often (and after any change of Generate's): as above
+    void generate_loaded();     // a project switched to: the engine took its tracks whole
+    void generate_set(const Binding& b, int value); // apply()'s Generate kinds; a new groove starts its drums clean
+    void generate_wheel(int delta);                 // GENERATE's wheel: the Groove (Plus held: Feel; Minus: the Ghosts take)
+    bool generate_live_here() const;                // the selected track's pattern plays Generate live (not printed)
+    void generate_print();                          // GENERATE's B3 PRINT: the groove as notes, the pattern printed (one undo)
+    void generate_live();                           // B1 GROOVE on a printed pattern: live again (one undo), its notes stay
+    void generate_punch(unsigned pad, bool down);   // a punch-in pad on the selected track (Pad FX held, or its GENERATE bank)
+    bool generate_punch_release(unsigned pad);      // a pad let go whose press went to a punch-in: it lets go there; else false
+    // Record on a Generate track (Worn PK, 2026-11-28: deliberate): SEQ RECORD on a live pattern arms a take of one
+    // pass from the pattern's next top (EngineHost's LiveTake), again lets it go; false where it is not Generate's
+    // (a printed pattern records as ever). generate_takes(): what a take caught, written as one undo step when it ends
+    // whole (the pattern printed then), dropped when it is cut short. generate_take_off(): it is let go now.
+    bool generate_record();
+    void generate_takes();
+    void generate_take_off();
+    struct GenerateTake {
+        int track = -1, pattern = -1;
+        bool began = false, lengthened = false; // its pass has begun; a Free pattern given Generate's two bars for it
+        std::vector<Event> hits;
+        std::unique_ptr<Edit> edit;              // the pattern and settings as they were when it was armed
+    };
+    GenerateTake generate_take;
+    void generate_take_end(bool whole);
     void key(int key, int velocity, bool down, int cutoff = -1); // cutoff: a 16 Levels Filter pad's, to the arp
     // Ends whatever `pad` still sounds, on the track it played. Every pad release comes here, whichever
     // page or layer took it (the shell), so a page change while a pad is down never leaves a note on.

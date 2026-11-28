@@ -25,6 +25,9 @@ void open_sample_page(Context& c) {
     // Found OS: on Render's pads the Chords page (Keys) is the sound's home, the mockup's first tab; Melodee only
     // ever showed Keys while Sample was held, so nothing else reached it (Worn PK on the unit, 2026-11-27).
     if (render_pads(c.track())) { if (ui.page != PageId::Keys) c.open(PageId::Keys); return; }
+    // Found OS 0.9: on a Generate kit GENERATE is the sound's home, from any page; a second tap stays (Worn PK, 2026-11-28).
+    // Its B2 KIT opens the kit's own Stage, and a tap there comes back here.
+    if (generate_pads(c.track())) { if (ui.page != PageId::Generate) c.open(PageId::Generate); return; }
     // Found OS: an instrument's home is its INFO (B1), whichever page it was left on (Worn PK, 2026-11-27, on the
     // keygroup layout: "A SAMPLE tap opens INFO"; plug-in tracks alike).
     if (render_engine(c.track())) { stage_go(ui, 0, 0); if (ui.page != PageId::Stage) c.open(PageId::Stage); return; }

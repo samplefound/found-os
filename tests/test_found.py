@@ -2,6 +2,7 @@
 """Found OS's own pieces, built for the host: labels in mixed case (src/melodee/ui/mixed_case.h)."""
 import os
 from pathlib import Path
+import platform
 import subprocess
 import tempfile
 import unittest
@@ -49,6 +50,49 @@ class FoundTests(unittest.TestCase):
             got = hashlib.sha256((ROOT / "src/melodee/render" / name).read_bytes()).hexdigest()
             self.assertEqual(got, digest, name + " differs from Render's own")
 
+    def test_generate_matches_generates_own_code(self):
+        """Generate's engine in Found OS (generate_groove.h) against Generate for MPC's plugin: grooves, takes and
+        densities, Feel, the punch-ins' lists, and the punch-ins 32nd by 32nd and through the plugin's run()."""
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp) / "found_generate"
+            # -ffp-contract=off as tools/generate_fixture.c is built, for the hits' times to the last bit (see there)
+            subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O1", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror",
+                            "-I" + str(ROOT / "src"), "-I" + str(ROOT / "tests"), str(ROOT / "tests/found_generate.cpp"),
+                            "-o", str(binary)], check=True)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=300)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("generate ok", result.stdout)
+
+    def test_generate_engine_is_generates_own(self):
+        """src/melodee/generate: Generate for MPC's statistics and license, unchanged (f732783). Change them in Generate, then copy them again."""
+        import hashlib
+        want = {"gen_stats.h": "eda40c7fcfed480af11ba08932f682e1c230b9139b245601a135bcaa6c7d5163",
+                "LICENSE.md": "448c0e1397a83d78a53844919b00c98af5dffa7120ef6646d657065e94ac8861"}
+        for name, digest in want.items():
+            got = hashlib.sha256((ROOT / "src/melodee/generate" / name).read_bytes()).hexdigest()
+            self.assertEqual(got, digest, name + " differs from Generate's own")
+
+    @unittest.skipUnless(platform.system() == "Linux" and platform.machine() == "aarch64"
+                         and all((ROOT / "build/obj" / o).is_file() for o in ("juce_core.o", "juce_core_CompilationTime.o", "juce_core_zlib.o")),
+                         "needs make's aarch64 JUCE objects")
+    def test_mpc_pad_note_maps(self):
+        """A fitted kit's pad note map read from an .xpm, an .xty and an .xpj kit track onto the kit (Found OS 0.9, the
+        core's shell/mpc_program.cpp and mpc_project.cpp; tests/found_pad_notes.cpp), with JUCE as make built it."""
+        sources = ["shell/mpc_program.cpp", "shell/mpc_project.cpp", "shell/mpc_wav_slices.cpp", "engine/keygroup.cpp", "engine/sfz.cpp",
+                   "engine/engine_info.cpp", "engine/sample_data.cpp", "model/project.cpp", "model/pattern.cpp"]
+        objects = ["juce_core.o", "juce_core_CompilationTime.o", "juce_core_zlib.o"]
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp) / "found_pad_notes"
+            subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-I" + str(ROOT / "src"),
+                            "-I" + str(ROOT / "core/src"), "-I" + str(ROOT / "base/src"), "-I" + str(ROOT / "build/deps/JUCE/modules"),
+                            "-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1", "-DJUCE_STANDALONE_APPLICATION=1", "-DJUCE_USE_CURL=0",
+                            "-DJUCE_WEB_BROWSER=0", "-DNDEBUG", str(ROOT / "tests/found_pad_notes.cpp"),
+                            *[str(ROOT / "core/src/melodee" / s) for s in sources], *[str(ROOT / "build/obj" / o) for o in objects],
+                            "-ldl", "-pthread", "-lrt", "-o", str(binary)], check=True)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=60, env={**os.environ, "TMPDIR": temp})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("pad notes ok", result.stdout)
+
     def test_render_layout_through_the_shell(self):
         """The Render layout as a hand plays it: a press, a strum from MIDI out's pass, Seq Record, what stops it."""
         binary = ROOT / "build/foundos"
@@ -67,6 +111,17 @@ class FoundTests(unittest.TestCase):
         done = subprocess.run([str(binary), "--melodee-instrument-check"], capture_output=True, text=True, timeout=120)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_INSTRUMENT_CHECK checks=\d+ failed=0")
+
+    def test_generate_layout_through_the_shell(self):
+        """Generate on a kit as a hand plays it (Worn PK, 2026-11-28), listening to the engine: K3 LAYOUT, a SAMPLE tap,
+        the groove, takes, densities, Feel and Ghosts, the kit's map, the punch-ins and KEEP, PRINT and undo, a take of
+        one pass, Freeze refused while live, the project's file (src/melodee/generate_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-generate-check"], capture_output=True, text=True, timeout=180)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_GENERATE_CHECK checks=\d+ failed=0")
 
     def test_project_b1_saves_in_place(self):
         """Project's B1 SAVE writes the open project's own file, Autosave On or Off; SHIFT + B1 SAVE AS makes a new one;

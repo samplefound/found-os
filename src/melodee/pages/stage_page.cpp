@@ -937,7 +937,7 @@ void frozen_picture(Paint& p, const Snapshot& s) {
         }
     } else { // that pattern plays live (not frozen, or its print not ready yet)
         bool waiting = f.plays(live) && s.print.busy && s.print.track == t;
-        p.text(waiting ? "PRINTING" : "LIVE", x, y, w, h, caps_text(waiting ? colour::ice : colour::mid), juce::Justification::centred);
+        p.text(waiting ? "FREEZING" : "LIVE", x, y, w, h, caps_text(waiting ? colour::ice : colour::mid), juce::Justification::centred); // Found OS 0.9: PRINT is Generate's
     }
     if (s.playing && s.positions[t] >= 0 && sketch.length) { // the playhead
         float at = x + w * float(uint32_t(s.positions[t]) % sketch.length) / float(sketch.length);

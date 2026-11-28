@@ -176,6 +176,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         if (change.back && ui_.page == PageId::CardAccess) { context_.open(PageId::Project); context_.notice("Card ejected"); }
     }
     notice_tick();
+    context_.generate_takes(); // Found OS 0.9: a Generate take's hits, and its grooves built (MIDI out's pass does it too)
+    context_.generate_tick();
     autosave_tick(now);
     usage_tick(now);
     context_.chop_tick(now); // Chop: a moved cut heard once, gone still
@@ -584,6 +586,9 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     bool keys = key_pads();
     auto job = [&](B button) { return button_has_job(project, ui, button, kit, erase_pots, keys); };
     auto on = [&](B button, bool lit) { set(button, lit && job(button) ? L::Bright : job(button) ? L::Dim : L::Off); };
+    // Found OS 0.9: a Generate take flashes Seq Record while armed, as Seq Record's own arm does, and lights it while it runs.
+    auto generate_armed = [&] { return context_.generate_take.track >= 0 && host.live_take_state() != EngineHost::LiveTakeState::Running; };
+    const bool generate_running = context_.generate_take.track >= 0 && host.live_take_state() == EngineHost::LiveTakeState::Running;
     if (card_owns_controls(ui)) { // SD card access: every mode waits; only the transport answers (B1-B3 have no lights)
         for (B button : {B::Sample, B::Seq, B::PadFx, B::KnobFx, B::Shift, B::PadBank, B::Erase, B::NoteRepeat, B::Chop, B::Mute,
                          B::Loop, B::SixteenLevels, B::SampleSelect, B::TapTempo, B::Minus, B::Plus, B::SampleRecord, B::SeqRecord, B::WheelPush})
@@ -610,8 +615,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         set(B::Seq, L::Bright);
         set(B::Erase, ui.erase || ui.copying == UiState::Copying::Patterns ? L::Bright : L::Dim);
         set(B::WheelPush, L::Dim);
-        if (ui.rec_armed || (ui.recording && host.count_in())) set(B::SeqRecord, (now / 250) % 2 ? L::Bright : L::Dim);
-        else set(B::SeqRecord, ui.recording ? L::Bright : L::Dim);
+        if (ui.rec_armed || (ui.recording && host.count_in()) || generate_armed()) set(B::SeqRecord, (now / 250) % 2 ? L::Bright : L::Dim);
+        else set(B::SeqRecord, ui.recording || generate_running ? L::Bright : L::Dim);
         set(B::Play, playing ? L::Bright : L::Dim);
         set(B::Stop, L::Dim);
         button_levels.store(levels, std::memory_order_relaxed);
@@ -655,8 +660,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     on(B::Play, playing);
     on(B::Stop, false);
     // Seq Record: bright while recording, flashing while armed (Play starts the take) or counting in.
-    if (ui.rec_armed || (ui.recording && host.count_in())) set(B::SeqRecord, (now / 250) % 2 ? L::Bright : L::Dim);
-    else on(B::SeqRecord, ui.recording);
+    if (ui.rec_armed || (ui.recording && host.count_in()) || generate_armed()) set(B::SeqRecord, (now / 250) % 2 ? L::Bright : L::Dim);
+    else on(B::SeqRecord, ui.recording || generate_running);
     // Tap Tempo flashes on the beat while playing.
     unsigned beat = project.beat_ticks();
     on(B::TapTempo, ui.settings.tap_light && playing && ticks % beat < beat / 3); // Settings > LIGHTS > Tap Tempo light

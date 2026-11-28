@@ -132,6 +132,22 @@ Manrope Project Authors), VT323 (The VT323 Project Authors).
 each `OFL.txt`. Melodee Pixel is Melodee's own (`src/melodee/ui/fonts/`,
 `tools/gen_pixel_font.py`).
 
+## Generate and Render
+
+Found OS's Generate layout (0.9) plays drum grooves from Generate for MPC's own
+engine, in `src/melodee/generate/`: `gen_stats.h`, copied unchanged, and
+`generate_groove.h`, the plugin's engine ported. Copyright (C) 2026 Sample
+Found, under the PolyForm Shield License 1.0.0 (`src/melodee/generate/LICENSE.md`),
+not the AGPL. Generate's statistics were measured from the Groove MIDI Dataset,
+Copyright Google LLC, under the Creative Commons Attribution 4.0 International
+License, and from a notebook of written drum patterns. The Render layout's
+chords come in the same way from Render for MPC's engine, in
+`src/melodee/render/`, also Sample Found's under the PolyForm Shield License
+1.0.0 (`src/melodee/render/LICENSE.md`). The glue around both
+(`src/melodee/shell/generate_*`, `render_*`) is Found OS's, under the AGPL. A
+build with either engine inside is for Worn PK's own unit: sharing one is a
+license decision to make first, and the dataset's credit goes with it.
+
 ## Engines
 
 Melodee's sound engines, sequencer and effects are written for this

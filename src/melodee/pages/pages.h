@@ -37,7 +37,7 @@ extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, 
     pad_mix_page, pad_filter_page, filter_env_page, knob_fx_page, compressor_page, flex_beat_page,
     fader_page, midi_config_page, card_access_page, looper_page, plugins_page,
     plugin_presets_page, print_page, auto_sample_page,
-    mixer_page;
+    mixer_page, generate_page;
 // Shift + pad on Samples: the file under the cursor onto the next empty pad (false elsewhere).
 bool samples_shift_pad(Context& c);
 // The sampler's ten pages share their soft keys: B1 / B2 / B3 their groups, as the MPC (sampler_common.cpp, shell/sampler_map.h).

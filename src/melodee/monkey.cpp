@@ -10,7 +10,8 @@
 // Found OS: every second seed starts with instruments (two keygroup tracks and a plug-in track in A minor) and
 // holds the instrument rule (Worn PK, 2026-11-27: "One pad plays one note, nothing else"): a pad press on a
 // keygroup or plug-in track holds one key at most, and with the track's arp and Note Repeat off and its pads not
-// Render's, starts exactly one note when it plays (Capture's ring counts every note played).
+// Render's, starts exactly one note when it plays (Capture's ring counts every note played). Found OS 0.9: those seeds
+// have a Generate kit too (track 4), and no punch-in of its outlives its pad, nor Pad FX held its button.
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
@@ -75,6 +76,9 @@ private:
             c.load_sound(1, EngineKind::Plugin, 0);
             c.load_sound(2, EngineKind::Keygroup, 0);
             shell->project().tracks[2].layout = PadLayout::Chromatic;
+            c.load_sound(3, EngineKind::Sampler, 0); // Found OS 0.9: a Generate kit, its groove built and the engine told
+            shell->project().tracks[3].layout = PadLayout::Generate;
+            c.generate_tick();
             c.select_track(0);
         }
         note(instruments ? "-- start, with instruments" : "-- start");
@@ -201,10 +205,16 @@ private:
                 fail("pad " + std::to_string(p + 1) + " up, its Render chord still held");
                 c.render_held = uint16_t(c.render_held & ~(1u << p)); // once
             }
+        for (unsigned p = 0; p < 16; ++p) // Found OS 0.9: a Generate punch-in lets go with its pad
+            if (!pad_held[p] && (ui.generate_held >> p & 1)) {
+                fail("pad " + std::to_string(p + 1) + " up, its Generate punch-in still held");
+                shell->ui().generate_held = uint16_t(ui.generate_held & ~(1u << p)); // once
+            }
         const std::pair<bool, B> layers[] {{ui.shift, B::Shift}, {ui.erase, B::Erase}, {ui.pad_bank, B::PadBank}, {ui.seq_held, B::Seq},
                                            {ui.mute, B::Mute}, {ui.sample_held, B::Sample}, {ui.loop_held, B::Loop}, {ui.repeat_held, B::NoteRepeat},
                                            {ui.levels_held, B::SixteenLevels},
-                                           {ui.render_nudge < 0, B::Minus}, {ui.render_nudge > 0, B::Plus}}; // Found OS: Keys in Render
+                                           {ui.render_nudge < 0, B::Minus}, {ui.render_nudge > 0, B::Plus}, // Found OS: Keys in Render, GENERATE
+                                           {ui.pad_fx_down, B::PadFx}}; // Found OS 0.9: Generate's punch-ins while it is held
         for (const auto& [on, b] : layers)
             if (on && !held[size_t(b)]) fail(std::string(surface_buttons[size_t(b)].name) + " still held after it was let go");
     }

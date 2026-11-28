@@ -25,6 +25,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/render/render_chords.h"
+#include "melodee/shell/generate_source.h"
 #include "melodee/shell/fader_job.h"
 #include "melodee/shell/input_choices.h"
 #include "melodee/shell/looper_jobs.h"
@@ -56,6 +57,9 @@ ui::Header header_of(const Snapshot& s) {
     h.playing = s.playing;
     h.recording = s.ui.recording;
     h.armed = s.ui.rec_armed && !s.ui.recording; // Seq Record armed: Play starts the take
+    const auto& gen = s.generate_take; // Found OS 0.9: a Generate take, armed or running (Record on a Generate track)
+    if (gen.state == 2) h.recording = true;
+    if (gen.state == 1) h.armed = true;
     char bpm[16];
     int tempo = int(s.tempo);
     if (tempo % 10) std::snprintf(bpm, sizeof(bpm), "%d.%d", tempo / 10, tempo % 10);
@@ -74,6 +78,10 @@ ui::Header header_of(const Snapshot& s) {
     }
     // Count-In: the beat counted before the take, an amber metronome chip.
     if (s.count_in) h.left.push_back(ui::chip(ui::Icon::Metro, juce::String(s.count_in), ui::colour::amber));
+    // Found OS 0.9 (Worn PK, 2026-11-28: Record on a Generate track shows where it starts and ends): armed, the bars its
+    // pass will take ("REC 1-4"); running, the bar of it playing ("REC 2/4").
+    if (gen.state == 1) h.left.push_back(ui::chip(gen.bars > 1 ? "REC 1-" + juce::String(gen.bars) : juce::String("REC 1"), ui::colour::rec));
+    if (gen.state == 2) h.left.push_back(ui::chip("REC " + juce::String(std::max<unsigned>(gen.bar, 1)) + "/" + juce::String(gen.bars), ui::colour::rec));
     if (s.following) h.left.push_back(ui::chip(s.following_mtc ? "EXT MTC" : "EXT CLOCK", ui::colour::text)); // MIDI clock / MTC in leads (phase 9, 9b)
     // A render as it plays (Resample, the song's mixdown), or Resample waiting for its pad.
     if (s.ui.rendering) {
@@ -166,6 +174,7 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         if (!b.bound()) continue;
         if (second[n].bound()) c.shift = s.ui.shift ? 2 : 1;
         if (s.ui.page == PageId::Stage) c.focus = int(n) == stage_focus(s.ui, s.track()); // the wheel's card
+        if (s.ui.page == PageId::Generate) c.focus = s.ui.render_nudge && n == 0; // Found OS 0.9: - or + held, the wheel turns it
         if (s.ui.page == PageId::FaderPage) c.focus = followed.bound() && followed.kind == b.kind && followed.id == b.id;
         // A bus or the master belongs to no track: its cards are neutral.
         bool neutral = s.ui.page == PageId::Bus || s.ui.page == PageId::Master;
@@ -254,7 +263,9 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::Layout: { // Found OS: a place in the track's layout_choices() (model/scales.h)
         std::array<PadLayout, layout_choice_most> layouts {};
         const unsigned count = layout_choices(track, layouts);
-        c.label = "LAYOUT"; c.value = layout_name(layouts[unsigned(std::clamp(b.value, 0, int(count) - 1))]);
+        const PadLayout shown = layouts[unsigned(std::clamp(b.value, 0, int(count) - 1))];
+        c.label = "LAYOUT"; c.value = layout_name(shown);
+        if (track.engine == EngineKind::Sampler && shown == PadLayout::Scale) c.value = "Kit"; // Found OS 0.9: a kit's own pads (Worn PK, 2026-11-28)
         break;
     }
     // Found OS: Melodee's chord cards (Stage's CHORD, the Prog layout's, 16 Levels' SET), never bound now.
@@ -883,6 +894,14 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::RenderDeviation: c.label = "DEVIATION"; c.value = render::dev_word[std::clamp(b.value, 0, 2)]; break;
     case Kind::RenderHumanize: c.label = "HUMANIZE"; c.value = render::hum_word[std::clamp(b.value, 0, 4)]; break;
     case Kind::RenderDeal: break; // the wheel's alone: no card
+    // Found OS 0.9, the Generate layout: Generate's own words (shell/generate_source.h).
+    case Kind::GenerateGroove: c.label = "GROOVE"; c.value = juce::String(b.value + 1); break;
+    case Kind::GenerateFeel: c.label = "FEEL"; c.value = generate_feel_word(unsigned(std::max(b.value, 0))); break;
+    case Kind::GenerateTake:
+        c.label = generate_drum_name(unsigned(b.id));
+        c.value = b.value ? "Take " + juce::String(b.value) : juce::String("Original");
+        break;
+    case Kind::GenerateDensity: c.label = generate_drum_name(unsigned(b.id)); c.value = generate_density_word(unsigned(std::max(b.value, 0))); break;
     case Kind::None: break;
     }
 }

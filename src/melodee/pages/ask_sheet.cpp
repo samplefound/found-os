@@ -181,9 +181,9 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.accent = colour::ice;
         sheet.title = "Unfreeze track " + juce::String(which + 1) + "?";
         if (deep) sheet.lines = {"Its plug-ins load again,", "then it plays live."};
-        else sheet.lines = {"Its sound plays live again.", "Prints stay until what made them changes."};
+        else sheet.lines = {"Its sound plays live again.", "Its frozen sound stays until what made it changes."};
         unsigned kept = s.prints_kept[which];
-        sheet.chip = count_of(kept, "PRINT", "PRINTS");
+        sheet.chip = count_of(kept, "FREEZE", "FREEZES"); // Found OS 0.9: the freeze's word (PRINT is Generate's)
         sheet.chip_colour = colour::ice;
         sheet.name = "TRACK " + juce::String(which + 1);
         verb = "UNFREEZE"; verb_glyph = Icon::Snow; accent = colour::ice;

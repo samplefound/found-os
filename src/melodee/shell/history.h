@@ -201,6 +201,7 @@ struct Edit {
     std::unique_ptr<ChopState> chop_before, chop_after;
     std::unique_ptr<TempoState> tempo_before, tempo_after; // the wheel, K1, B1 / B3, Minus / Plus and Tap Tempo
     std::unique_ptr<RenderSettings> render_before, render_after; // Found OS: a track's Render settings (`track`), Keys' cards and wheel
+    std::unique_ptr<GenerateSettings> generate_before, generate_after; // Found OS 0.9: its Generate settings (`track`): GENERATE's cards and wheel, PRINT, a take
     std::unique_ptr<PluginSwap> plugin; // a plug-in replaced (its track's name and pads in track_before / after)
     std::unique_ptr<SceneState> scene_before, scene_after; // a sequence kept or cleared
     std::unique_ptr<JamList> jams_before, jams_after;      // a jam deleted (JAMS' ERASE)

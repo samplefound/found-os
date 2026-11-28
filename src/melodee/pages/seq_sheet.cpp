@@ -49,7 +49,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
     // the pads chip names it: PATTERNS, the selected track's (shell/pad_job.h)
     const bool printing = s.ui.seq_print; // freeze plan F2c: Seq held + Sample Record, the pads freeze or thaw
     const auto& frozen = s.freeze[t];
-    h.left.push_back(printing ? chip(Icon::Snow, "PRINT", colour::ice) : bank_pill(s));
+    h.left.push_back(printing ? chip(Icon::Snow, "FREEZE", colour::ice) : bank_pill(s)); // Found OS 0.9: PRINT is Generate's
     h.right.push_back(tag_of(s, t));
     header(p, h);
 

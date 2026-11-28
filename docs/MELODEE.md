@@ -142,7 +142,7 @@ cards.
 | Wheel | Moves the cursor or the value; turned while a pot was touched last with Shift, fine edit (on Roll: marks notes; the wheel alone walks each chord's notes, then the next step) | |
 | Push | Opens or confirms | Back along the page stack (16 deep; on Song a marker, on Project up a folder) |
 | − / + | Lists move as the wheel does; on play pages the octave (16 Levels held: its octave or Zones' page; on Roll the pitch: the chord in the step, then a semitone); Settings and Tempo the value; Song markers; Patterns the track; sampler pages and Punch the bank | Undo / redo, on every page; Shift + − undoes as it is let go, and held 0.4 s opens the undo list |
-| Sample Record | Record on a kit (there it ends the take and opens Stage's TRIM on the pad; B3 PRINT the PRINT sheet); the PRINT sheet on a PLUGIN or MIDI track (Print and freeze, below); with Seq held, the pattern pads freeze or thaw | Audio Recall: the last 25 s onto the next empty pad |
+| Sample Record | Record on a kit (there it ends the take and opens Stage's TRIM on the pad; B3 FREEZE the FREEZE sheet); the FREEZE sheet on a PLUGIN or MIDI track (Print and freeze, below); with Seq held, the pattern pads freeze or thaw | Audio Recall: the last 25 s onto the next empty pad |
 | Seq Record | Stopped: arms (flashing), Play starts; playing: records at once; recording: stops recording, playback goes on | Recall (Capture): what every track played last into the pattern it plays when empty, else its next empty pattern, no page |
 | Stop | Stop (on Record, ends the take) | All notes off |
 | Play | Play from the start (on Song from the cursor); held while playing, Fill (FILL trig conditions play) | Continue from where it stopped or the wheel put it |
@@ -228,7 +228,7 @@ grammar (`shell/pad_light.h`):
 | Mute mode | Muted Dim red, heard Mid (kit pads flaring), soloed white, silenced by a solo Faint |
 | Song | The lane picked Full, a clip under the cursor Mid, clips elsewhere Dim, not in the song Faint |
 | Seq held | The pattern playing Full, queued blinking, with notes Dim, frozen white (Dim; playing Full); + Shift a column, white by how many tracks hold notes there; + Erase red; a copy's source white, where it lands Faint (red where it replaces); + Sample Record the patterns to freeze white |
-| PRINT sheet | Patterns lit for printing Full, others with notes Faint; printing: done white, the one printing blinking white, waiting Dim |
+| FREEZE sheet | Patterns lit for printing Full, others with notes Faint; printing: done white, the one printing blinking white, waiting Dim |
 | A deep-frozen track | Its own pads dark: they play nothing |
 | Patterns | As the Seq held pads: the selected track's patterns of the bank in view as the cells show them |
 | Step Edit, STEPS mode | The bar's steps by velocity (accent Full, 90 and up Mid, softer Dim, empty Faint), past the pattern's end Faint while a step there would make it longer (else dark), the playhead white (red while recording); on a kit the last pad's lane |
@@ -1037,8 +1037,8 @@ sends too, a stereo pair a bus after the print's own two channels (PRNT
 names the buses): a frozen kit plays them into its buses at its level, pan
 and mute, as its pads send live.
 
-**PRINT sheet.** Sample Record on a PLUGIN or MIDI track opens it. On a
-kit, Sample Record opens Record as before; B3 PRINT there opens the same
+**FREEZE sheet** (called PRINT until Found OS 0.9, when PRINT became Generate's). Sample Record on a PLUGIN or MIDI track opens it. On a
+kit, Sample Record opens Record as before; B3 FREEZE there opens the same
 sheet. The pads are the track's patterns of the bank in view
 (Minus / Plus: the bank): lit ones are printed (a snowflake in the
 corner, the one playing ringed), a tap leaves one out or takes it back,
@@ -1054,7 +1054,7 @@ Shift + B1 UNFREEZE plays it live again at once (a deep-frozen one thaws)
 and closes the sheet; with no pattern lit B3 reads UNFREEZE and does the
 same. Neither asks: the prints stay for the next freeze.
 
-While prints are made the header shows PRINTING n/m, each pad its print's
+While prints are made the header shows FREEZING n/m, each pad its print's
 progress (a ring filling; done ones solid with a snowflake), and the
 column the speed against real time and the time left. The track plays
 live until its last print is ready, then switches on a bar line and the
@@ -1064,7 +1064,7 @@ its synth's audio back in real time) and B3 does nothing.
 
 **Seq held + Sample Record.** While Seq stays down, each pattern pad
 freezes or thaws its pattern of the selected track. The Sequence sheet
-shows PRINT, the frozen patterns ice white with a snowflake, FROZEN n of
+shows FREEZE, the frozen patterns ice white with a snowflake, FROZEN n of
 m and CPU. On the release of Seq the prints are made and the track
 freezes with those patterns (none left: it plays live again). Patterns
 not frozen play live.
@@ -1077,7 +1077,7 @@ what the print holds (tap, tail, bars). Cards whose values a print holds
 are dim with a snowflake on every page. The Sequence sheet marks frozen
 patterns with a snowflake; with Seq held their pads light white.
 
-**Deep freeze.** Shift + B3 DEEP FREEZE on the PRINT sheet, or on a
+**Deep freeze.** Shift + B3 DEEP FREEZE on the FREEZE sheet, or on a
 frozen track's Stage, freezes the whole track (every pattern with notes,
 whatever is lit, at Post FX) and then unloads the track's plug-in and the
 plug-ins on its chain, which saves their RAM as well as the CPU. They are
@@ -1085,7 +1085,7 @@ let go once the print plays and the engine has been quiet for a second
 (8 s at most). The pads play nothing and stay dark, MIDI keyboard notes
 and the arp too; a pattern without a print is silent. The glyph is the
 snowflake on a filled ice tile, on Stage, the MENU's header, the Sequence sheet and
-the PRINT sheet; Stage shows DEEP FREEZE and PADS OFF. Seq held + Sample
+the FREEZE sheet; Stage shows DEEP FREEZE and PADS OFF. Seq held + Sample
 Record does not pick patterns on a deep-frozen track. A plug-in a bus or
 the master also uses stays loaded. Built-in chain effects and a kit's
 samples stay in memory.

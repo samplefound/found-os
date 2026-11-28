@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/model/project.h"
+#include "melodee/model/scales.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/seq_layer.h"
@@ -23,6 +24,7 @@ enum class PadContext : uint8_t {
     RecordKeys,   // a take of Melodee's own sound: the instrument it records
     Mute,         // mute mode: tracks or kit pads (the Looper: its loops); Shift solos
     SamplePick,   // Sample held on a kit: the pad becomes the last pad, unheard
+    GeneratePunch, // Found OS 0.9: Pad FX held on a Generate kit: Generate's punch-ins (shell/generate_jobs.cpp)
     LoopNow,      // Shift + pads 9-12 on the Looper: play or stop at once
     Shift,        // the printed Shift + pad jobs (on Samples, the next empty pad)
     ResamplePick, // Resample: the pad that gets the render
@@ -41,6 +43,11 @@ struct PadFacts {
     bool key_pads = false;    // the page's pads play a synth's (or MIDI or plug-in track's) keys (Shell::key_pads)
 };
 
+// Found OS 0.9: Pad FX held this long on a Generate kit is a hold (its punch-ins, nothing opens), as Note Repeat's tap or
+// hold (shell/note_repeat.h repeat_hold_ms); a punch-in pressed meanwhile makes it one sooner.
+constexpr uint32_t pad_fx_hold_ms = 400;
+inline bool generate_punch_held(const UiState& ui, const Track& track) { return ui.pad_fx_down && !ui.knob_fx_down && !ui.shift && generate_pads(track); }
+
 inline PadContext pad_context(const UiState& ui, const Track& track, const PadFacts& facts, unsigned pad) {
     using C = PadContext;
     if (facts.card) return C::Page;
@@ -51,6 +58,7 @@ inline PadContext pad_context(const UiState& ui, const Track& track, const PadFa
     if (ui.copying == UiState::Copying::Patterns) return C::PatternCopy;
     if (ui.seq_held) return C::SeqLayer;
     if (facts.record_keys && !ui.shift) return C::RecordKeys; // Shift + pad jobs stay
+    if (generate_punch_held(ui, track)) return C::GeneratePunch;
     if (ui.mute_mode()) return C::Mute;
     if (ui.sample_held && track.engine == EngineKind::Sampler && !track.levels) return C::SamplePick;
     if (ui.shift && ui.page == PageId::Looper && pad % 16 >= 8 && pad % 16 < 12) return C::LoopNow;

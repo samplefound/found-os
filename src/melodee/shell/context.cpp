@@ -42,6 +42,7 @@
 #include "melodee/shell/mpc_wav_slices.h"
 #include "melodee/shell/update.h"
 #include <ctime>
+#include <random>
 #include <filesystem>
 #include <chrono>
 #include <cstdio>
@@ -73,11 +74,15 @@ void Context::send(const Command& command) {
     case Type::MidiAudio: case Type::Monitor: case Type::LoopMonitor: case Type::InputTaken: case Type::RecordGain:
     case Type::RecordSource: case Type::KeyedRoot: case Type::ExtSync: case Type::MtcIn: case Type::RepeatKey: case Type::ArpKey:
     case Type::PunchOn: case Type::PunchOff: break;
+    // Found OS 0.9: the live source's (shell/generate_jobs.cpp). A punch-in is a gesture; the rest tell the engine what
+    // the project says already (a layout, a print, a kit's map), which marked it then.
+    case Type::LivePad: case Type::LiveTake: case Type::LiveOn: case Type::LivePrinted: case Type::PadNotes: break;
     default: dirty = true; ++heavy_serial;
     }
     // A note played by hand or by MIDI in plays at the frame it came in, a block late, not at the next block's start.
     switch (command.type) {
     case Type::NoteOn: case Type::NoteOff: case Type::PadNote: case Type::ArpKey: case Type::RepeatKey: case Type::Pressure: case Type::Control: case Type::Audition:
+    case Type::LivePad: // Found OS 0.9: a punch-in lands where its pad was pressed
         host.send_at(command, hit_ns);
         break;
     default: host.send(command);
@@ -210,6 +215,7 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     load_loop_files(*this, path); // its loops, from beside its file (docs/LOOPER.md)
     midi_audio_sent.fill(0);      // roadmap P4 (M5): the MIDI tracks' inputs told again
     sysex_on_load(*this);         // and their SysEx sent where ON LOAD says (M4)
+    generate_loaded();            // Found OS 0.9: its Generate tracks' grooves built, as the engine took them
 }
 
 bool Context::reformat() {
@@ -345,6 +351,7 @@ void Context::open(PageId page) {
                 if (stage_kit_page(g.groups[group].pages[sub].kind) == page) stage_go(ui, group, sub);
         page = PageId::Stage;
     }
+    if (page == PageId::Generate && !generate_pads(track())) page = PageId::Stage; // Found OS 0.9: GENERATE is a Generate kit's alone
     if (page == PageId::Trim) { // Trim lives on Stage now: a kit's B1 TRIM (the sampler pages' B1 and Chop come here)
         if (track().engine == EngineKind::Sampler) stage_go(ui, 0, 0);
         page = PageId::Stage;
@@ -407,6 +414,7 @@ void Context::select_track(unsigned t) {
     if (ui.page == PageId::Sounds) ui.sounds_cursor = track().preset;
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
     if (ui.page == PageId::Keys && !render_pads(track())) open(PageId::Stage); // Found OS: the Chords page is Render's alone
+    if (ui.page == PageId::Generate && !generate_pads(track())) open(PageId::Stage); // Found OS 0.9: GENERATE is a Generate kit's alone
 }
 
 void Context::note(unsigned t, int key, int velocity) {
@@ -713,6 +721,14 @@ void Context::apply(const Binding& b, int value) {
         else t.layout = to;
         if (was_render && !render_pads(t)) render_off(ui.track); // Found OS: leaving Render, its notes stop
         render_warm();                                           // and coming to it, its chords are made now
+        // Found OS 0.9: a kit coming to Generate for the first time (its settings as new) arrives on a random groove, as
+        // Generate for MPC does when it opens (Claude's call); the groove is built and the engine told at once.
+        if (generate_pads(t) && t.generate == GenerateSettings {}) {
+            const auto seed = uint32_t(std::chrono::steady_clock::now().time_since_epoch().count()) ^ (uint32_t(ui.track) << 24);
+            t.generate.groove = uint8_t(std::minstd_rand(seed ? seed : 1)() % GenerateSettings::grooves);
+        }
+        if (ui.page == PageId::Generate && !generate_pads(t)) open(PageId::Stage);
+        generate_tick();
         break;
     }
     // Found OS, the Render layout on Keys (shell/render_jobs.cpp): by Render's rules, the chords made again at once.
@@ -725,6 +741,8 @@ void Context::apply(const Binding& b, int value) {
     case Kind::RenderDeviation: render_set_deviation(ui.track, value); break;
     case Kind::RenderHumanize: render_set_humanize(ui.track, value); break;
     case Kind::RenderDeal: render_deal_rows(ui.track, unsigned(b.id), value); break; // `value` takes on, round
+    // Found OS 0.9, the Generate layout on GENERATE (shell/generate_jobs.cpp): the groove built again at once.
+    case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity: generate_set(b, value); break;
     case Kind::Transpose: t.transpose = int8_t(std::clamp(value, -12, 12)); break; // a MIDI track's (an instrument has none)
     case Kind::Engine: {
         std::array<EngineKind, size_t(EngineKind::Count)> engines {};
@@ -1780,6 +1798,11 @@ void Context::commit_edit(Edit&& edit) {
         if (!(now_motion == *edit.motion_before)) { edit.motion_after = std::make_unique<TrackMotion>(std::move(now_motion)); changed = true; }
         else edit.motion_before.reset();
     }
+    if (edit.generate_before) { // Found OS 0.9: PRINT, B1 GROOVE, a take: the track's Generate settings (its printed bits)
+        const auto& now_generate = project.tracks[edit.track % track_count].generate;
+        if (now_generate != *edit.generate_before) { edit.generate_after = std::make_unique<GenerateSettings>(now_generate); changed = true; }
+        else edit.generate_before.reset();
+    }
     if (changed) edits.push(std::move(edit));
 }
 
@@ -1828,6 +1851,10 @@ void Context::apply_edit(const Edit& e, bool after) {
     if (const auto& m = after ? e.render_after : e.render_before) { // Found OS: a track's Render settings, its chords made now
         project.tracks[e.track % track_count].render = *m;
         if (render_state) render_grid(e.track); // (made already when nothing it is made from changed)
+    }
+    if (const auto& m = after ? e.generate_after : e.generate_before) { // Found OS 0.9: its Generate settings back whole (no reset)
+        project.tracks[e.track % track_count].generate = *m;
+        generate_tick(); // the groove built as it was, the engine told what is printed
     }
     if (const auto& m = after ? e.name_after : e.name_before) { auto& tr = project.tracks[e.track % track_count]; tr.set_name(m->text); tr.named = m->named; }
     if (const auto& m = after ? e.master_after : e.master_before) restore_master(*m);
@@ -2387,8 +2414,8 @@ void Context::play(bool external) {
     played_song = ui.page == PageId::Song;
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
-    // A loop armed while stopped counts in as a recording does (docs/LOOPER.md).
-    bool count = (ui.recording || host.looper().armed()) && ui.settings.count_in && !external;
+    // A loop armed while stopped counts in as a recording does (docs/LOOPER.md); Found OS 0.9: so does a Generate take.
+    bool count = (ui.recording || host.looper().armed() || generate_take.track >= 0) && ui.settings.count_in && !external;
     if (played_song) send({Type::Play, uint8_t(count), 0, ui.song_cursor, 1});
     else send({Type::Play, uint8_t(count)});
     if (external) send({Type::ExtSync, 0, 0, 3}); // the ticks wait for the clock's pulses
@@ -2407,7 +2434,7 @@ void Context::play_continue(bool external) {
     if (host.playing()) return;
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
-    bool count = (ui.recording || host.looper().armed()) && ui.settings.count_in && !external;
+    bool count = (ui.recording || host.looper().armed() || generate_take.track >= 0) && ui.settings.count_in && !external;
     if (played_song) send({Type::Play, uint8_t(count), 0, uint16_t(host.song_bar()), 1}); // from the bar it stopped in
     else { Command c {Type::Play, uint8_t(count)}; c.position = uint32_t(played_ticks(ui.locate, track().speed)); send(c); } // as the track plays it
     if (external) send({Type::ExtSync, 0, 0, 3});
@@ -2513,6 +2540,7 @@ void Context::set_recording(bool on) {
 // it records at once; recording, it stops recording and playback goes on.
 void Context::seq_record() {
     if (ui.recording) { set_recording(false); return; }
+    if (generate_record()) return; // Found OS 0.9: on a pattern Generate plays live, a take of it, armed first (shell/generate_jobs.cpp)
     if (frozen_edit(ui.track)) return; // freeze plan F2c: "Unfreeze track N?" first
     if (track().used() && track().off && !host.song_playing()) { // off in its sequence: a new take in its first empty pattern, kept
         int empty = -1;
@@ -2532,6 +2560,7 @@ void Context::stop() {
     ui.rec_armed = false;
     if (ui.recording) set_recording(false);
     send({Type::Stop});
+    generate_take_off(); // Found OS 0.9: a Generate take armed lets go, as Seq Record's arm does; one running was cut short
 }
 
 // The tempo in play: the global one, or with BPM per pattern the lead pattern's own.

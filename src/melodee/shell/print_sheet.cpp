@@ -5,6 +5,7 @@
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/context.h"
+#include "melodee/model/scales.h"
 #include "melodee/shell/print_engine.h"
 #include <cstring>
 #include <string>
@@ -131,6 +132,8 @@ void Context::print_sheet_go(bool deep_freeze) {
     const unsigned t = sheet.track % track_count;
     if (sheet.printing) return;
     if (project.tracks[t].engine == EngineKind::Midi) { notice("MIDI tracks: later"); return; }
+    // Found OS 0.9: a frozen track plays no Generate (freeze() says so too): PRINT the live pattern first.
+    if (generate_pads(project.tracks[t]) && !project.tracks[t].generate.printed.test(project.tracks[t].pattern % pattern_count)) { notice("Freeze: Generate plays live"); return; }
     if (project_path.empty()) { notice("Save the project first"); return; }
     if (!printer) return;
     if (deep_freeze && deep(t)) { notice(track_word(t) + " is deep frozen"); return; }
@@ -169,7 +172,7 @@ void Context::print_sheet_cancel() {
     if (print_was.frozen()) prints.freeze[t] = print_was;
     else go_live(t); // nothing was let go yet (freeze plan F2d: a deep freeze's plug-ins wait for its print)
     sheet.printing = false;
-    notice("Print called off");
+    notice("Freeze called off");
     back();
 }
 
@@ -228,7 +231,7 @@ void Context::seq_print_end() {
     ask.mode = PrintAsk::Freeze;
     if (!frozen(t)) live_load[t] = host.track_load(t);
     freeze(ask);
-    if (frozen(t)) { freeze_last[t] = prints.freeze[t]; notice("Printing " + track_word(t)); }
+    if (frozen(t)) { freeze_last[t] = prints.freeze[t]; notice("Freezing " + track_word(t)); }
 }
 
 // ---- freeze plan F2d: Shift + B3 DEEP FREEZE on a frozen track's Stage

@@ -86,8 +86,8 @@ The frozen track plays the prints instead of its sound and its effect
 chain. This saves CPU. The pads still play the sound live.
 
 1. Select the track.
-2. Press **SAMPLE RECORD** to open the **PRINT** sheet. On a kit, press
-   **SAMPLE RECORD** for Record, then **B3** (**PRINT**).
+2. Press **SAMPLE RECORD** to open the **FREEZE** sheet. On a kit, press
+   **SAMPLE RECORD** for Record, then **B3** (**FREEZE**).
 3. The pads are the track's patterns. Lit pads are printed. Tap a pad to
    leave its pattern out or take it back. **B2** (**ALL**) lights every
    pattern with notes. **−** / **+** change the bank of patterns.
@@ -97,7 +97,7 @@ chain. This saves CPU. The pads still play the sound live.
    pass and its tail) or **Cut** (one pass).
 6. Press **B3** (**FREEZE**).
 
-![The PRINT sheet](../images/screens/print.png)
+![The FREEZE sheet](../images/screens/print.png)
 
 Beside the pads the sheet shows how many patterns are lit, the space the
 prints take on the card, and the CPU the freeze saves. While the prints
@@ -110,7 +110,7 @@ go of **SEQ**. The other patterns play live.
 
 **SHIFT** + **B3** (**DEEP FREEZE**) freezes every pattern with notes and
 also unloads the track's plug-ins to save memory; its pads then play
-nothing. It works on the PRINT sheet and on a frozen track's Stage.
+nothing. It works on the FREEZE sheet and on a frozen track's Stage.
 
 MIDI tracks cannot be frozen yet: their sheet says **MIDI TRACKS** Later.
 
@@ -123,7 +123,7 @@ Changing anything a print is made of (the sound, a pad, the chain, a
 frozen pattern's notes) asks **Unfreeze track N?** first: **B3**
 (**UNFREEZE**) or **B1** (**CANCEL**).
 
-To unfreeze, open the **PRINT** sheet and press **SHIFT** + **B1**
+To unfreeze, open the **FREEZE** sheet and press **SHIFT** + **B1**
 (**UNFREEZE**), or press **B3** (**UNFREEZE**) with no pattern lit. A
 deep-frozen track shows **THAWING** while its plug-ins load again; the
 prints play meanwhile. The prints stay on the card. At the next freeze,

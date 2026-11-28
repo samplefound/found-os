@@ -97,6 +97,10 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     case Kind::RenderVoicing: case Kind::RenderStrum: case Kind::RenderDirection: case Kind::RenderGenre: case Kind::RenderSize:
     case Kind::RenderBass: case Kind::RenderDeviation: case Kind::RenderHumanize: case Kind::RenderDeal:
         return of(S::Render, ui);
+    // Found OS 0.9: the Generate layout's settings, the track's (Track::generate). No freeze holds them: a frozen track
+    // never plays Generate (Freeze is refused while a pattern of it is live).
+    case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity:
+        return of(S::Generate, ui);
     default: return {};
     }
 }
@@ -189,6 +193,7 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Chop: return "Chop";
     case S::Tempo: return "Tempo";
     case S::Render: return "T" + std::to_string(s.track + 1) + " Render";
+    case S::Generate: return "T" + std::to_string(s.track + 1) + " Generate";
     case S::Pattern: return "T" + std::to_string(s.track + 1) + " P" + std::to_string(s.index + 1);
     default: (void)project; return {};
     }

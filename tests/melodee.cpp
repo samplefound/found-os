@@ -3860,12 +3860,12 @@ void fader_and_takeover() {
         Pattern pattern;
         UiState at; at.track = 3; at.page = PageId::Compressor;
         CHECK(fader_twin(fader_job(*project, at), page_bindings(*project, at, pattern)) == 2); // AMOUNT, K3
-        at.page = PageId::Pads; // the last pad's PITCH, VOLUME, PAN
+        at.page = PageId::Pads; // the last pad's PITCH, VOLUME (Found OS 0.9: K3 LAYOUT, its pan on SHIFT + K1)
         CHECK(fader_twin(fader_job(*project, at), page_bindings(*project, at, pattern)) == -1); // Kit Volume: no card
         kit.fader_target = uint8_t(FaderTarget::PadVolume);
         CHECK(fader_twin(fader_job(*project, at), page_bindings(*project, at, pattern)) == 1);
         kit.fader_target = uint8_t(FaderTarget::PadPan);
-        CHECK(fader_twin(fader_job(*project, at), page_bindings(*project, at, pattern)) == 2);
+        CHECK(fader_twin(fader_job(*project, at), page_bindings(*project, at, pattern)) == -1); // pan is SHIFT + K1's: the header says it
         kit.fader_on = false;
         CHECK(fader_twin(fader_job(*project, at), page_bindings(*project, at, pattern)) == -1);
         kit.fader_on = true; kit.fader_target = uint8_t(FaderTarget::KitVolume);
@@ -4602,11 +4602,19 @@ void projects_and_polish() {
         UiState ui;
         Pattern pattern;
         using K = Binding::Kind;
-        for (PageId page : {PageId::Pads, PageId::Tempo}) {
-            ui.page = page;
-            auto shifted = page_bindings(*p, ui, pattern, true);
-            CHECK(shifted[0].kind == K::Root && shifted[1].kind == K::Scale && shifted[1].max == int(scales().size()) - 1);
-        }
+        ui.page = PageId::Tempo;
+        auto shifted = page_bindings(*p, ui, pattern, true);
+        CHECK(shifted[0].kind == K::Root && shifted[1].kind == K::Scale && shifted[1].max == int(scales().size()) - 1);
+        // Found OS 0.9 (Worn PK, 2026-11-28): on a kit's Pads, SHIFT + K1 is the pad's pan, the key on SHIFT + K2 and K3;
+        // K3 is the kit's LAYOUT (Kit or Generate).
+        ui.page = PageId::Pads;
+        shifted = page_bindings(*p, ui, pattern, true);
+        CHECK(!shifted[0].bound() && shifted[1].kind == K::Root && shifted[2].kind == K::Scale && shifted[2].max == int(scales().size()) - 1);
+        CHECK(page_bindings(*p, ui, pattern, false)[2].kind == K::Layout && page_bindings(*p, ui, pattern, false)[2].max == 1);
+        p->tracks[0].pads[0].sample = 0;
+        shifted = page_bindings(*p, ui, pattern, true);
+        CHECK(shifted[0].kind == K::PadPan);
+        p->tracks[0].pads[0].sample = no_sample;
         // 16 Levels held, on any page (no page of its own): K1 the type; of type Scale K2 the root and K3 the scale,
         // of the others the two ends. Let go, the page's own cards; of type Loop, none of its own.
         ui.page = PageId::Stage; ui.levels_held = true;
@@ -8750,8 +8758,10 @@ void drum_layout() {
 // settings kept in RNDR. What a press does through the shell (recorded notes and their lengths) is checked in the
 // program itself (--melodee-render-check, tests/test_found.py).
 void render_layout() {
-    // Listed after Prog, named, and offered on LAYOUT (Keys K3) on a keygroup or synth track alone.
-    CHECK(unsigned(PadLayout::Render) == 6 && unsigned(PadLayout::Count) == 7 && std::string(layout_name(PadLayout::Render)) == "Render");
+    // Listed after Prog, named, and offered on LAYOUT (Keys K3) on a keygroup or synth track alone. Found OS 0.9: Generate
+    // after it, a kit's (core/tests/core_tests.cpp generate_layout_model()).
+    CHECK(unsigned(PadLayout::Render) == 6 && unsigned(PadLayout::Generate) == 7 && unsigned(PadLayout::Count) == 8
+          && std::string(layout_name(PadLayout::Render)) == "Render");
     auto project = std::make_unique<Project>();
     project->root = 9; project->scale = 1; // A natural minor: Render's own start
     load_sound(project->tracks[0], EngineKind::Keygroup, 0);
@@ -12070,7 +12080,7 @@ void pad_value_erase() {
             for (const auto& b : page_bindings(*project, ui, none, false)) {
                 if (!b.bound()) continue;
                 int value = -999;
-                const bool choice = b.kind == Kind::PadFilterType || (b.kind == Kind::PadCloud && b.id == 0);
+                const bool choice = b.kind == Kind::PadFilterType || (b.kind == Kind::PadCloud && b.id == 0) || b.kind == Kind::Layout; // Found OS 0.9: the kit's LAYOUT on Pads
                 CHECK(pad_reset_value(b, value) == !choice && erase_resets(b) == !choice);
                 if (choice) continue;
                 CHECK(value >= b.min && value <= b.max);

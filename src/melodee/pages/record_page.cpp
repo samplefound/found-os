@@ -40,7 +40,7 @@ void draw(Paint& p, const Snapshot& s) {
     else if (s.speaker_quieted) h.left.push_back(pill(Icon::SpeakerOff, "", colour::amber));
     h.right.push_back(tag_of(s, s.ui.track));
     bool kit = s.track().engine == EngineKind::Sampler;
-    SoftKeys keys {{"MONITOR", "INPUT", kit ? "PRINT" : ""}, -1, c}; // B3 PRINT (freeze plan F2c): the kit's PRINT sheet
+    SoftKeys keys {{"MONITOR", "INPUT", kit ? "FREEZE" : ""}, -1, c}; // B3 FREEZE (freeze plan F2c): the kit's FREEZE sheet (Found OS 0.9: PRINT is Generate's)
     if (kit) keys.glyphs[2] = Icon::Snow;
     keys.toggles = 1;
     keys.lit = in.monitor != Monitor::Off ? 1 : 0;

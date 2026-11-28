@@ -139,6 +139,11 @@ struct Binding {
         // Deviation or Humanize; the wheel's deal (id: the rows, a bit each, the top row bit 0; its value so many takes,
         // never kept). Each an index into Render's own words (render/render_chords.h).
         RenderVoicing, RenderStrum, RenderDirection, RenderGenre, RenderSize, RenderBass, RenderDeviation, RenderHumanize, RenderDeal,
+        // Found OS 0.9, the Generate layout on GENERATE (shell/generate_source.h), the selected track's Generate settings
+        // (Track::generate): the wheel's Groove (0..99, shown + 1), held Plus Feel's stop (0..4), K1-K3 and held Minus a
+        // drum's take (id the drum, 0 kick .. 3 ghosts; 0 Original .. 20), Shift + K1-K3 a drum's density (id the drum,
+        // 0..6, 3 as played).
+        GenerateGroove, GenerateFeel, GenerateTake, GenerateDensity,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
@@ -158,8 +163,8 @@ struct Binding {
         return min + (position * (max - min) + 63) / 127;
     }
 };
-// Kind is a byte and Binding::key() keeps it in one: 245 kinds of 256 so far (2026-11-27); new ones go on the end.
-static_assert(unsigned(Binding::Kind::RenderDeal) < 255, "Binding::Kind outgrows its byte");
+// Kind is a byte and Binding::key() keeps it in one: 249 kinds of 256 so far (2026-11-28); new ones go on the end.
+static_assert(unsigned(Binding::Kind::GenerateDensity) < 255, "Binding::Kind outgrows its byte");
 
 // Found OS, the Render layout on Keys (shell/render_pads.h): its cards for `track` (K1 the last pad's voicing, K2
 // Strum, K3 Direction; while Minus is held Deviation alone on K1, while Plus is held Humanize alone on K1), its Shift
@@ -167,6 +172,12 @@ static_assert(unsigned(Binding::Kind::RenderDeal) < 255, "Binding::Kind outgrows
 std::array<Binding, 3> render_cards(const Track& track, const UiState& ui);
 std::array<Binding, 3> render_shift_cards(const Track& track);
 Binding render_deal_card(unsigned rows);
+// Found OS 0.9, the Generate layout on GENERATE (pages/generate_page.cpp): K1-K3 the Kick, Snare and Hats take (Plus
+// held: Feel alone on K1; Minus held: the Ghosts take alone on K1), the Shift row their densities, and the wheel's
+// Groove (Plus held: Feel; Minus held: the Ghosts take). Each the track's own (Track::generate).
+std::array<Binding, 3> generate_cards(const Track& track, const UiState& ui);
+std::array<Binding, 3> generate_shift_cards(const Track& track);
+Binding generate_wheel_card(const Track& track, const UiState& ui);
 
 // The cards for a page; `pattern` is the selected track's playing pattern.
 // While Shift is held a card with a second parameter (shift_bindings())

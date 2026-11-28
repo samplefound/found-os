@@ -33,6 +33,7 @@
 #include "melodee/model/generators.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/render_pads.h"
+#include "melodee/shell/pad_context.h"
 #include <algorithm>
 
 namespace melodee {
@@ -696,6 +697,26 @@ std::array<Binding, 3> render_shift_cards(const Track& track) {
 }
 Binding render_deal_card(unsigned rows) { return {Kind::RenderDeal, int32_t(rows & 0xf), -64, 64, 0}; }
 
+// Found OS 0.9, the Generate layout on GENERATE: Generate's own ranges (model/project.h GenerateSettings).
+std::array<Binding, 3> generate_cards(const Track& track, const UiState& ui) {
+    using G = GenerateSettings;
+    const auto& g = track.generate;
+    if (ui.render_nudge > 0) return {Binding {Kind::GenerateFeel, 0, 0, G::stops - 1, g.stop}, Binding {}, Binding {}};
+    if (ui.render_nudge < 0) return {Binding {Kind::GenerateTake, 3, 0, G::takes - 1, g.take[3]}, Binding {}, Binding {}};
+    return {Binding {Kind::GenerateTake, 0, 0, G::takes - 1, g.take[0]}, Binding {Kind::GenerateTake, 1, 0, G::takes - 1, g.take[1]},
+            Binding {Kind::GenerateTake, 2, 0, G::takes - 1, g.take[2]}};
+}
+std::array<Binding, 3> generate_shift_cards(const Track& track) {
+    using G = GenerateSettings;
+    const auto& g = track.generate;
+    return {Binding {Kind::GenerateDensity, 0, 0, G::densities - 1, g.dens[0]}, Binding {Kind::GenerateDensity, 1, 0, G::densities - 1, g.dens[1]},
+            Binding {Kind::GenerateDensity, 2, 0, G::densities - 1, g.dens[2]}};
+}
+Binding generate_wheel_card(const Track& track, const UiState& ui) {
+    if (ui.render_nudge) return generate_cards(track, ui)[0]; // Plus held: Feel; Minus held: the Ghosts take
+    return {Kind::GenerateGroove, 0, 0, GenerateSettings::grooves - 1, track.generate.groove};
+}
+
 Binding length_card(const Project& project, const UiState& ui, const Pattern& pattern) {
     uint32_t shown = free_shown(pattern, ui.column_ticks), bar = std::max(project.bar_ticks(), 1u);
     int low = free_offered(pattern, ui.column_ticks) ? -1 : 0, top = int(pattern_length_count) - 1;
@@ -758,6 +779,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     if (ui.seq_held) return pattern_shift_cards(project, ui, pattern); // Seq held: the pattern's, on any page
     if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
     if (ui.levels_held) return {}; // 16 Levels held: no Shift row
+    if (generate_punch_held(ui, track)) return {}; // Found OS 0.9: Pad FX held on a Generate kit
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
         if (pads == PageId::Keys && render_pads(track)) return {}; // Found OS: Render's key, scale and Layout alone
         UiState on = ui; on.page = pads; on.sample_held = false;
@@ -865,13 +887,24 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         return effect_row(chain * 64 + slot * 8, c.slots[slot], 1 - ui.fx_row[UiState::cursor_of(chain)] % 2);
     }
     case PageId::Punch: // an MPC Pad FX in hand: Shift + K1-K3 are Melodee's depth, snap and tail
+        if (ui.punch_generate && generate_pads(track)) return {}; // Found OS 0.9: Generate's punch-ins have no settings
         if (ui.punch_selected < 0 || !punch_is_mpc(PunchKind(ui.punch_selected))) return {};
         return {Binding {Kind::PunchDepth, 0, 0, 100, project.punch_depth}, Binding {Kind::PunchSnap, 0, 0, 3, project.punch_snap},
                 Binding {Kind::PunchTail, 0, 0, 2, project.punch_tail}};
     case PageId::Compressor: // Shift + K3: In Boost
         return {Binding {}, Binding {}, Binding {Kind::CompBoost, 0, 0, 24, project.compressor.boost}};
     case PageId::Stage: return stage_bindings(project, ui, pattern, true);
-    case PageId::Pads: case PageId::Tempo: return project_key(project); // Shift + K1 / K2: the project's key, no synth track needed
+    case PageId::Pads: { // Found OS 0.9 (Worn PK, 2026-11-28): Shift + K1 the pad's pan, beside its pitch; the project's key on
+        // Shift + K2 (root) and Shift + K3 (scale)
+        if (track.engine != EngineKind::Sampler) return project_key(project);
+        const auto& pad = track.pads[track.last_pad % sampler_pads];
+        const auto key = project_key(project);
+        return {pad.used() ? Binding {Kind::PadPan, 0, -50, 50, pad.pan} : Binding {}, key[0], key[1]};
+    }
+    case PageId::Generate: // Found OS 0.9: the Kick, Snare and Hats density; none while Minus or Plus holds its one card
+        if (generate_pads(track) && !ui.render_nudge) return generate_shift_cards(track);
+        return {};
+    case PageId::Tempo: return project_key(project); // Shift + K1 / K2: the project's key, no synth track needed
     case PageId::TimeCorrect: { // Shift: humanize, its velocity, the groove's amount (a pad picks the groove)
         auto feel = feel_cards(pattern, 0), more = feel_cards(pattern, 1);
         return {feel[2], more[0], more[2]};
@@ -923,6 +956,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return base_bindings(project, on, pattern);
     }
     if (levels_held_cards(project, ui)) return levels_cards(project, track); // 16 Levels held: its settings, on any page
+    if (generate_punch_held(ui, track)) return {}; // Found OS 0.9: Pad FX held on a Generate kit, its punch-ins: no settings
     if (ui.page == PageId::Looper) { // the Looper (docs/LOOPER.md): LOOPS, the loop tracks' MIX, or the loop's sheet
         unsigned l = ui.loop % loop_tracks;
         const auto& m = project.loop_mix[l];
@@ -941,6 +975,9 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::LoopPick, 0, 0, int(loop_tracks) - 1, int(l)}, length, level};
     }
     switch (ui.page) {
+    case PageId::Generate: // Found OS 0.9: Generate's takes (Plus held: Feel; Minus held: the Ghosts take)
+        if (generate_pads(track)) return generate_cards(track, ui);
+        return {};
     case PageId::Keys: // LAYOUT (K3) reaches Render on a keygroup or synth track alone (Found OS, model/scales.h layout_choices())
         if (render_pads(track)) return render_cards(track, ui); // Found OS: Render's (Sample held: the key, above)
         return project_key(project, layout_card(track));
@@ -1115,12 +1152,11 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         if (c.slots[slot].kind == plugin_effect_kind) return plugin_cards(ui, unsigned(c.slots[slot].params[0]));
         return effect_row(chain * 64 + slot * 8, c.slots[slot], ui.fx_row[UiState::cursor_of(chain)]); // a keyed kind's KEY last (roadmap P4)
     }
-    case PageId::Pads: {
+    case PageId::Pads: { // Found OS 0.9: a kit's K3 is LAYOUT, Kit or Generate (Worn PK, 2026-11-28); its pan on Shift + K1
         if (track.engine != EngineKind::Sampler) return favourite_bindings(track); // a synth: its own three
         const auto& pad = track.pads[track.last_pad % sampler_pads];
-        if (!pad.used()) return {};
-        return {Binding {Kind::PadPitch, 0, -24, 24, pad.pitch}, Binding {Kind::PadLevel, 0, 0, 127, pad.level},
-                Binding {Kind::PadPan, 0, -50, 50, pad.pan}};
+        if (!pad.used()) return {Binding {}, Binding {}, layout_card(track)};
+        return {Binding {Kind::PadPitch, 0, -24, 24, pad.pitch}, Binding {Kind::PadLevel, 0, 0, 127, pad.level}, layout_card(track)};
     }
     case PageId::Trim: // K1 start, K2 end, K3 the loop point (Shift: zoom at each)
         return pad_page_bindings(project, track, ui, ui.page, false);
@@ -1170,6 +1206,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     case PageId::CloudPage:
         return pad_page_bindings(project, track, ui, ui.page, ui.sampler_row != 0);
     case PageId::Punch: { // the MPC's Pad FX pressed last: its K1-K3 (as on the MPC); else depth, snap, tail
+        if (ui.punch_generate && generate_pads(track)) return {}; // Found OS 0.9: Generate's punch-ins have no settings
         if (ui.punch_selected >= 0 && punch_is_mpc(PunchKind(ui.punch_selected))) {
             unsigned mpc = unsigned(ui.punch_selected) - punch_mpc_first;
             std::array<Binding, 3> out;

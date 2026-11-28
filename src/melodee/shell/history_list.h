@@ -71,7 +71,7 @@ inline HistoryKind history_kind(const Edit& e) {
     if (e.pad >= 0 || !e.pads_before.empty()) return HistoryKind::Pad;
     if (e.chain >= 0 || e.master_before) return HistoryKind::Effects;
     if (e.mix_before) return HistoryKind::Mix;
-    if (e.sound_before || e.render_before) return HistoryKind::Sound; // Found OS: Render's settings, what the pads play
+    if (e.sound_before || e.render_before || e.generate_before) return HistoryKind::Sound; // Found OS: Render's and Generate's settings, what the pads play
     return HistoryKind::Other;
 }
 

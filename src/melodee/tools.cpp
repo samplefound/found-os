@@ -25,6 +25,7 @@
 #include "melodee/model/project_file.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/render_pads.h"
+#include "melodee/shell/generate_source.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/engine/auto_probe.h"
@@ -786,6 +787,28 @@ void render_scene(Snapshot& s, int held = -1) {
     s.ui.held_pads = s.render_chords.held;
 }
 
+// Found OS 0.9, GENERATE (pages/generate_page.cpp; the mockup's screens): track 4's kit on Generate, the mockup's groove
+// 44 (Neon_Snap as Generate writes it) with Kick Take 4, Snare Take 2 and Hats Take 7, its map fitted as an HHDP kit's
+// (the kick, snare and hats on A01-A04, their old notes on A05-A08), playing in the second bar. Built here as the MIDI
+// thread builds it (shell/generate_source.h), into the snapshot as Shell::snapshot() copies it.
+void generate_scene(Shell& shell, Snapshot& s, unsigned stop = 0) {
+    s.ui.page = PageId::Generate; s.ui.track = 3; s.playing = true;
+    auto& t = s.project.tracks[3];
+    t.layout = PadLayout::Generate;
+    t.generate = GenerateSettings {};
+    t.generate.groove = 43; t.generate.stop = uint8_t(stop);
+    t.generate.take = {4, 2, 7, 0};
+    t.pad_notes = chromatic_pad_notes();
+    for (unsigned n = 0; n < 4; ++n) { t.pad_notes[n] = uint8_t(40 + n); t.pad_notes[4 + n] = uint8_t(36 + n); }
+    auto& source = *shell.context().generate_state;
+    source.update(3, t.generate);
+    source.view(3, s.generate);
+    s.generate.clock = 5.4f;
+    s.positions[3] = int(5.4 * ticks_per_quarter);
+    s.position = uint32_t(s.positions[3]);
+    s.pattern.length = 8 * ticks_per_quarter; s.pattern.free = false; s.pattern.events.clear();
+}
+
 void looper_sheet(Snapshot& s, unsigned l) {
     looper_scene(s);
     s.ui.loop_sheet = true; s.ui.loop = uint8_t(l); s.ui.track = 3;
@@ -1258,6 +1281,39 @@ const Preview previews[] {
     {"keysrendershift", [](Shell&, Snapshot& s) { render_scene(s); s.ui.shift = true; }},
     {"keysrenderminus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = -1; }},
     {"keysrenderplus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = 1; }},
+    // Found OS 0.9, GENERATE: as it plays (keys B), Shift held (the densities), + held (Feel, at Loose), - held (the Ghosts
+    // take), a printed pattern, a take armed and running (REC), SAMPLE held (K3 LAYOUT, the roles on the pads), Pad FX
+    // on its GENERATE bank (Roll snare held) and PAD FX held on GENERATE (the same, over the page).
+    {"generate", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); }},
+    {"generateshift", [](Shell& shell, Snapshot& s) {
+         generate_scene(shell, s); s.ui.shift = true;
+         s.project.tracks[3].generate.dens = {3, 4, 2, 3};
+         shell.context().generate_state->update(3, s.project.tracks[3].generate);
+         shell.context().generate_state->view(3, s.generate); s.generate.clock = 5.4f;
+     }},
+    {"generateplus", [](Shell& shell, Snapshot& s) { generate_scene(shell, s, 2); s.ui.render_nudge = 1; }},
+    {"generateminus", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); s.ui.render_nudge = -1; }},
+    {"generateprinted", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); s.project.tracks[3].generate.printed.set(s.project.tracks[3].pattern % pattern_count); }},
+    {"generaterec", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); s.playing = false; s.generate.clock = -1; s.generate_take = {1, 3, 0, 4}; }},
+    {"generaterecording", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); s.generate_take = {2, 3, 2, 4}; }},
+    {"generatesample", [](Shell& shell, Snapshot& s) {
+         generate_scene(shell, s); s.ui.sample_held = true; s.ui.sample_down = s.now - 1000;
+         s.project.tracks[3].last_pad = 0; pad_waves(s);
+     }},
+    {"padfxgenerate", [](Shell& shell, Snapshot& s) {
+         generate_scene(shell, s); s.ui.page = PageId::Punch; s.ui.punch_generate = true; s.ui.generate_held = 1u << 12;
+         const uint32_t bar = s.project.bar_ticks();
+         s.positions[3] = int(bar + bar * 25 / 32); s.ticks = 4 * 2 * bar + uint32_t(s.positions[3]);
+         s.ui.spans[0] = {4ull * 2 * bar + bar + bar / 2, 0, uint8_t(live_punch_base + 12), 3, 100, 2, 1, false};
+         s.ui.span_count = 1;
+     }},
+    {"padfxgenerateheld", [](Shell& shell, Snapshot& s) {
+         generate_scene(shell, s); s.ui.pad_fx_down = true; s.ui.pad_fx_used = true; s.ui.pad_fx_at = s.now - 1000; s.ui.generate_held = 1u << 12;
+         const uint32_t bar = s.project.bar_ticks();
+         s.positions[3] = int(bar + bar * 25 / 32); s.ticks = 4 * 2 * bar + uint32_t(s.positions[3]);
+         s.ui.spans[0] = {4ull * 2 * bar + bar + bar / 2, 0, uint8_t(live_punch_base + 12), 3, 100, 2, 1, false};
+         s.ui.span_count = 1;
+     }},
     {"keysdrums", [](Shell&, Snapshot& s) { // Keys on Drums pads, a MIDI track's (Found OS 0.8.6: no plug-in track has Drums), Snare held
          s.ui.page = PageId::Keys; s.ui.track = 4; s.playing = true;
          auto& t = s.project.tracks[4];
@@ -3890,6 +3946,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-render-check")) return render_check(); // Found OS: the Render layout
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-instrument-check")) return instrument_check(); // Found OS: one note a pad
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-project-check")) return project_check(); // Found OS: B1 SAVE, SHIFT + B1 SAVE AS
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-generate-check")) return generate_check(); // Found OS 0.9: the Generate layout
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
     // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC

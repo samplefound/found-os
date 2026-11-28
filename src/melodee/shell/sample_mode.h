@@ -15,7 +15,8 @@
 // the MPC), B1-B3 open Stage's sections, and after sample_sheet_ms the screen
 // shows the track's pads (Pads on a kit, Keys otherwise) but on Steps and
 // Roll, which stay in view with the held sound named in the header.
-// Found OS: on a track whose pads are Render's, a tap opens the Chords page (PageId::Keys) instead, its home.
+// Found OS: on a track whose pads are Render's, a tap opens the Chords page (PageId::Keys) instead, its home. Found OS
+// 0.9: on a Generate kit, GENERATE (PageId::Generate).
 namespace melodee {
 
 constexpr uint32_t sample_sheet_ms = 300;

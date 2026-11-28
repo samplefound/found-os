@@ -49,6 +49,25 @@ struct RenderChords {
 // The chords of `grid` into `out` (shell/render_jobs.cpp); `held` and `last` are the caller's.
 void render_chords_of(const render::Grid& grid, RenderChords& out);
 
+// Found OS 0.9, the Generate layout on a kit (pages/generate_page.cpp): the selected track's groove as the MIDI thread
+// last built it (shell/generate_source.h), copied by Shell::snapshot(), which never builds it. Its number (0..99, shown
+// + 1), its name as Generate writes it, and each hit as it plays: where in the two bars (quarter notes, Feel's timing
+// in it), its drum (0 kick, 1 snare, 2 hats, 3 ghosts) and how loud (1..3, as Generate's lanes draw it). `clock`: where
+// the track's clock is in those two bars, -1 while it does not play. `shown`: the groove is in.
+struct GenerateView {
+    bool shown = false;
+    uint8_t groove = 0;
+    std::array<char, 32> name {};
+    struct Hit { float at = 0; uint8_t drum = 0, level = 0; };
+    std::array<Hit, 256> hits {};
+    uint16_t count = 0;
+    float clock = -1;
+};
+// Found OS 0.9: a Generate take (Record on a Generate track, EngineHost::live_take_state()): its state (EngineHost::
+// LiveTakeState: 0 none, 1 armed, 2 running, 3 ended), its track (-1 none), the bar of its pass playing and the pass's
+// bars while it runs.
+struct GenerateTakeShown { uint8_t state = 0; int8_t track = -1; uint8_t bar = 0, bars = 0; };
+
 struct Snapshot {
     // Shell::snapshot()'s own, kept from frame to frame: what the kits and pattern sketches below were last copied
     // at, so a frame in which neither can have changed leaves them as they are. A new Snapshot is always filled
@@ -129,6 +148,8 @@ struct Snapshot {
     bool dirty = false;
     std::array<int16_t, 16> held_keys {};         // Arp: the first key of each pad held
     RenderChords render_chords;                   // Found OS: the Render layout's chords, while the selected track plays them
+    GenerateView generate;                        // Found OS 0.9: the Generate layout's groove, while the selected track plays it
+    GenerateTakeShown generate_take;              // Found OS 0.9: a Generate take, armed or running
     uint32_t now = 0;                        // ms, for transient highlights
     // The Looper (docs/LOOPER.md): each loop as the engine shows it, its waveform and its track's meter; the
     // engine on and its clock (ticks), for bar.beat.

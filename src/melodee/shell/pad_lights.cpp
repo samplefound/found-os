@@ -18,6 +18,7 @@
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/render_pads.h"
+#include "melodee/shell/generate_source.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/sequences.h"
 #include "melodee/shell/track_copy.h"
@@ -679,8 +680,15 @@ Look knob_fx_look(const PadScene& s, unsigned pad) {
     }
     return k.track_on(pad) ? track(pad, full) : s.project.tracks[pad].used() ? track(pad, dim) : Look {};
 }
+// Found OS 0.9, Generate's punch-ins (Pad FX held on a Generate kit, or its GENERATE bank): each in the track's color,
+// held white; A04 and A08, which have none, dark.
+Look generate_punch_look(const PadScene& s, unsigned pad) {
+    if (!generate_punch_name(pad)) return {};
+    return s.ui.generate_held >> (pad % 16) & 1 ? white(full) : track(selected_index(s), dim);
+}
 Look punch_look(const PadScene& s, unsigned pad) {
     const auto& ui = s.ui;
+    if (ui.punch_generate && generate_pads(selected(s))) return generate_punch_look(s, pad);
     int kind = punch_on_pad(s.project.punch_bank, pad);
     if (kind < 0) return {};
     unsigned at = selected_index(s);
@@ -854,6 +862,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
             }
             break;
         case PadContext::SamplePick: look = play_look(s, snd, pad); break; // the pad hit becomes the last pad
+        case PadContext::GeneratePunch: look = generate_punch_look(s, pad); break; // Found OS 0.9
         case PadContext::Shift: look = shift_look(s, pad); break;
         case PadContext::ResamplePick: look = resample_look(s, pad); break;
         case PadContext::PadCopy: look = copy_look(s, pad); break;

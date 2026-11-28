@@ -16,6 +16,7 @@
 #include "melodee/shell/note_repeat.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/seq_layer.h"
+#include "melodee/shell/pad_context.h"
 #include "melodee/ui/widgets.h"
 #include <algorithm>
 #include <cstring>
@@ -29,15 +30,22 @@ void draw_overlays(Paint& p, const Snapshot& s) {
     bool sheet = s.ui.name.open() || s.ui.exit_open;
     bool seq = !tracks && seq_sheet_shown(s.ui, s.now); // Seq held a moment: the Sequence sheet
     bool sound = !tracks && !seq && sample_sheet_shown(s.ui, s.now); // Sample held a moment: the track's pads
-    if (!sheet && !tracks && !seq && !sound) draw_sampler_map(p, s); // under the notice and the cards
+    // Found OS 0.9: Pad FX held on a Generate kit (as long as a hold, or a punch-in pressed): Pad FX's GENERATE bank, the
+    // punch-ins the pads are now (the mockup's screen 5), over a cleared screen.
+    bool punch = !tracks && !seq && !sound && generate_punch_held(s.ui, s.track()) && (s.ui.pad_fx_used || s.now - s.ui.pad_fx_at >= pad_fx_hold_ms);
+    if (!sheet && !tracks && !seq && !sound && !punch) draw_sampler_map(p, s); // under the notice and the cards
     if (tracks && !sheet) draw_track_overlay(p, s);
     if (seq && !sheet) draw_seq_sheet(p, s);
     if (sound && !sheet) { // Pads, or Keys, over a cleared screen; the cards stay what K1-K3 turn on the page beneath
         p.fill(0, 0, zone::width, zone::height, colour::bg);
         (s.track().engine == EngineKind::Sampler ? pads_page : keys_page).draw(p, s);
     }
+    if (punch && !sheet) {
+        p.fill(0, 0, zone::width, zone::height, colour::bg);
+        punch_page.draw(p, s);
+    }
     if (!sheet && s.ui.ask != UiState::Ask::None) draw_ask_sheet(p, s); // B1 Cancel / B3 Do it before an erase
-    if (!sheet && s.ui.ask == UiState::Ask::None && !tracks && !seq && !sound) draw_fader_header(p, s);
+    if (!sheet && s.ui.ask == UiState::Ask::None && !tracks && !seq && !sound && !punch) draw_fader_header(p, s);
     draw_notice(p, s); // over the fader's line: a copy in hand or what an undo did comes first
     if (!sheet && s.ui.menu && s.ui.ask == UiState::Ask::None) draw_menu(p, s); // the MENU over the page (shell/menu.h)
     else if (!sheet && s.ui.history && s.ui.ask == UiState::Ask::None) draw_history(p, s); // the undo list (shell/history_list.h)

@@ -9,6 +9,8 @@
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/pad_fx_info.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/generate_source.h"
+#include "melodee/model/scales.h"
 #include <algorithm>
 
 namespace melodee {
@@ -103,9 +105,19 @@ void Context::set_punch_target(unsigned target) {
 
 void Context::step_punch_bank(int way) {
     punch_release();
+    static const char* const names[] {"Found OS 1", "Found OS 2", "MPC"};
+    // Found OS 0.9: on a Generate kit the GENERATE bank comes first, then Melodee's three (Worn PK, 2026-11-28), PAD BANK
+    // (or Minus / Plus) stepping through all four; it is the page's, not the project's.
+    if (generate_pads(track())) {
+        int at = ui.punch_generate ? 0 : 1 + int(project.punch_bank % punch_banks);
+        at = (at + int(punch_banks) + 1 + way) % int(punch_banks + 1);
+        ui.punch_generate = at == 0;
+        if (at) { project.punch_bank = uint8_t(at - 1); dirty = true; }
+        notice(std::string("Pad FX bank: ") + (at ? names[project.punch_bank % punch_banks] : "Generate"));
+        return;
+    }
     project.punch_bank = uint8_t((int(project.punch_bank) + int(punch_banks) + way) % int(punch_banks));
     dirty = true; // as set_punch_target()
-    static const char* const names[] {"Found OS 1", "Found OS 2", "MPC"};
     notice(std::string("Pad FX bank: ") + names[project.punch_bank % punch_banks]);
 }
 
@@ -153,10 +165,10 @@ void Context::set_pad_fx_param(unsigned mpc, unsigned n, int value) {
 // pad-fx C (round 2): a punch heard from the next line of its snap grid (where the engine starts it), while playing;
 // quantize off, from now. The first in a later pass of the selected track's pattern begins a new take: the last
 // one's punches go, and one still sounding carries on into it from the loop's start.
-void Context::open_span(int kind, uint8_t depth) {
+void Context::open_span(int kind, uint8_t depth, uint32_t on_grid) {
     if (!host.playing() || kind < 0) return;
     unsigned snap = project.punch_snap & 3;
-    uint32_t grid = project.punch_quantize ? 16 * sixteenth_ticks / (4u << snap) : 1, now = host.ticks();
+    uint32_t grid = on_grid ? on_grid : project.punch_quantize ? 16 * sixteenth_ticks / (4u << snap) : 1, now = host.ticks();
     uint64_t from = uint64_t((now + grid - 1) / grid) * grid;
     int position = host.position_of(ui.track % track_count);
     if (position >= 0) {
@@ -233,11 +245,12 @@ void Context::keep_punches() {
 // Erase + pad on Pad FX (pad-fx C): the pad's punch taken out of the selected track's pattern wherever it is kept.
 void Context::erase_kept_punch(unsigned pad) {
     int kind = punch_on_pad(project.punch_bank, pad);
+    if (ui.punch_generate && generate_pads(track())) kind = generate_punch_name(pad) ? int(live_punch_base + pad % 16) : -1; // Found OS 0.9
     if (kind < 0) return;
     unsigned t = ui.track % track_count, n = track().pattern % pattern_count;
     auto& punches = patterns.at[t][n].punches;
     auto is = [&](const PatternPunch& e) { return e.kind == uint8_t(kind); };
-    std::string name = punch_title(PunchKind(kind));
+    std::string name = is_live_punch(uint8_t(kind)) ? generate_punch_name(unsigned(kind - live_punch_base)) : punch_title(PunchKind(kind));
     if (std::none_of(punches.begin(), punches.end(), is)) { notice(name + " not kept"); return; }
     edit_pattern(t, n, "Erase punches", [&] {
         punches.erase(std::remove_if(punches.begin(), punches.end(), is), punches.end());
