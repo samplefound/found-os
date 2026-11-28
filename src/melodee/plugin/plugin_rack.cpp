@@ -631,6 +631,7 @@ public:
     }
     std::string stage;                   // the RAM copy it runs from, removed with it
     PluginFormat format = PluginFormat::Vst3;
+    std::string maker;                   // Found OS: who made it, as it says (Stage's INFO), empty when it does not
     PluginProgramList programs;          // its named programs, as it listed them on opening (a CLAP one's: once found)
     int program = -1;                    // the one picked last here (under the rack's lock)
     bool switching = false;              // a pick queued for the rack's thread (under the rack's lock)
@@ -928,6 +929,7 @@ void PluginRack::panel(unsigned entry, unsigned row, PluginPanel& out) const {
     }
     out.instrument = h->instrument;
     out.qlinks = h->qlinks;
+    put(out.maker, sizeof(out.maker), h->maker);
     const auto& layout = h->layout;
     out.rows = uint16_t(layout.rows());
     out.row = uint16_t(out.rows ? std::min<unsigned>(row, out.rows - 1u) : 0);
@@ -1510,6 +1512,7 @@ void PluginRack::load(const Job& job) {
     auto handle = std::make_unique<PluginHandle>(std::move(instance), is_instrument, device_rate, rate);
     handle->stage = stage.string();
     handle->format = file.format;
+    handle->maker = description.manufacturerName.trim().toStdString();
     handle->programs = named_programs(*handle->instance);
     // A CLAP plug-in's presets, or an MPC plug-in folder's .xpl files: looked for once it plays (find_presets()).
     handle->finding = file.format == PluginFormat::Clap || has_mpc_presets(file);

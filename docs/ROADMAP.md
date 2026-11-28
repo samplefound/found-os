@@ -232,7 +232,7 @@ behaviour changed.
   sample's own frames at its rate over the device's, by a straight line
   between frames, as instruments' zones did. Hits are found in a 44.1 kHz
   mono sum made for the analysis only; the stems program gets a 44.1 kHz
-  conversion for its job only. Instruments' `Melodee/Cache` files are laid
+  conversion for its job only. Instruments' `FoundOS/Cache` files are laid
   out at the source's own rate (cache version 3). The by-ear check at
   48 kHz of a 44.1 kHz sample (linear reading where the copy was
   band-limited) is owed; a 4-point read in the voice is the fix if it is
@@ -354,7 +354,7 @@ behaviour changed.
   SoundFont support and inMusic's open-source packages hold libsndfile, FLAC
   and mpg123 but no SoundFont or DecentSampler reader. The browser opens an
   `.sf2` as a folder of its presets; the file is mapped, never read whole,
-  and only the preset loaded has its sounds laid out in `Melodee/Cache`, then
+  and only the preset loaded has its sounds laid out in `FoundOS/Cache`, then
   streamed and mlock-pinned as an SFZ's. `.dspreset` XML is read with JUCE's
   XmlDocument into a plain tree, then as an SFZ.
 - P3: status gains `melodee_pad_layers`, `melodee_layer_play`,

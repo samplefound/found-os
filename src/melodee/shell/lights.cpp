@@ -89,7 +89,7 @@ void Shell::notice_tick() {
     const uint32_t resets = EngineHost::fx_resets();
     if (resets != runaway_seen_) {
         runaway_seen_ = resets;
-        context_.notice(runaway_notice(EngineHost::fx_reset_last()));
+        context_.notice(runaway_notice(EngineHost::fx_reset_last(), &context_.project)); // an instrument named by its plug-in
     }
 }
 

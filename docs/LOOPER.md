@@ -19,7 +19,7 @@ Status: Kerem's answers of 2026-11-10. **Built** (L1–L5), checked on the MPC o
 | --- | --- |
 | Where a loop's audio goes | Four tracks of their own, **L1–L4**, there while the Looper is on: each a mix strip (level, pan, mute, solo, send and bus) and an effect chain of six, beside the sixteen tracks. The sixteen tracks keep every pad. |
 | How it opens | First answer: **Loop double-tapped** (within 450 ms) or **held** half a second, the first tap's toggle taken back. Since round 2 (no double taps, a tap acts on release) it is **LOOPER** on Tracks, and, Kerem 2026-11-12, **Loop and 16 Levels pressed together**, in either order, from any page ("I press both, I'm in looper"). **16 Levels** of type **Loop** (Shift + 16 Levels) opens it too, as in the plugin. |
-| Saved | With the project: each loop's audio as `Melodee/Projects/<project> Loops/Loop N.wav` (24-bit stereo, at the loop's own rate: the device's when it was taken), its values in the project file (frame counts in 44.1 kHz frames) (`LOOP`: settings and a self-sized record a loop; `LPMX`: L1–L4's strips and chains). The folder is not listed on Project and goes with its project (rename, move, duplicate, delete). A loop saved stopped comes back stopped. |
+| Saved | With the project: each loop's audio as `FoundOS/Projects/<project> Loops/Loop N.wav` (24-bit stereo, at the loop's own rate: the device's when it was taken), its values in the project file (frame counts in 44.1 kHz frames) (`LOOP`: settings and a self-sized record a loop; `LPMX`: L1–L4's strips and chains). The folder is not listed on Project and goes with its project (rename, move, duplicate, delete). A loop saved stopped comes back stopped. |
 
 ## What it does
 
@@ -78,7 +78,7 @@ Each loop is in one state: **Empty**, **Armed** (waits for its boundary),
   (rendered on the service thread while it plays on; Push again cancels),
   then the overdub starts. Fitting forgets the undo; a loop too long for its
   memory at the new tempo cannot be fitted.
-- **Commit to pad** (kit tracks): the loop as `Melodee/Samples/Looper/L<n> Loop m.wav`
+- **Commit to pad** (kit tracks): the loop as `FoundOS/Samples/Looper/L<n> Loop m.wav`
   (the number counts up) onto the selected kit's next empty pad, one undo;
   **+ note** also writes one note at bar 1 of the kit's pattern as long as
   the loop, and stops the loop. A loop recording or overdubbing cannot be

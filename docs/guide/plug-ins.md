@@ -6,13 +6,13 @@ Melodee hosts VST3, LV2, CLAP and VST2 plug-ins, instruments and effects.
 
 ## What runs
 
-Put plug-ins in `Melodee/Plugins` on the card (the `Plugins` folder inside
-the `Melodee` folder at the top level), in any subfolders. Earlier versions
+Put plug-ins in `FoundOS/Plugins` on the card (the `Plugins` folder inside
+the `FoundOS` folder at the top level), in any subfolders. Earlier versions
 read a `Plugins` folder at the top level of the card: move its contents into
-`Melodee/Plugins`. Projects saved with an earlier version find their
+`FoundOS/Plugins`. Projects saved with an earlier version find their
 plug-ins there.
 
-The plug-in picker opens on `Melodee/Plugins` (the header says
+The plug-in picker opens on `FoundOS/Plugins` (the header says
 **PLUGINS**), and after that on the folder and row you left it on. Press
 **B1** (**BACK**) to go up a folder, as far as the top of the card, to load
 a plug-in kept anywhere else on the card. At the top of the card the header
@@ -56,18 +56,18 @@ The Melodee synths are Open MPC plug-ins:
 Each has factory presets, pad pressure and its own mod matrix. They are free
 downloads: [Melodee Poly](https://github.com/keremimo/mpc-vst-melodee-poly/releases/latest), [Melodee PD](https://github.com/keremimo/mpc-vst-melodee-pd/releases/latest) and
 [Melodee Chip](https://github.com/keremimo/mpc-vst-melodee-chip/releases/latest). From each release, download the
-`-mpc-sample.zip` and copy it into `Melodee/Plugins`. The next time the plug-in
+`-mpc-sample.zip` and copy it into `FoundOS/Plugins`. The next time the plug-in
 picker opens, Melodee unzips it, deletes the zip and lists the plug-in folder
 (for example `Ellic Studio - VST - Melodee Poly`). A zip that cannot be
 unzipped stays, dimmed, with **Won't unzip** (or **Card full** when the
 card has no room for it). Zips in other folders on the
 card are left as they are. Other MPC plug-in releases install the same
-way: copy their `-mpc-sdk.zip` into `Melodee/Plugins`.
+way: copy their `-mpc-sdk.zip` into `FoundOS/Plugins`.
 
 To install a plug-in without moving the card, connect the MPC to a computer
 with USB-C and open **http://melodee.local** (or **http://192.168.155.1**) while Melodee runs. On
 **Device**, drop the `-mpc-sample.zip` on **Plug-ins** and press **Install**. Melodee
-unzips it into `Melodee/Plugins` and the header shows **Plug-in installed**.
+unzips it into `FoundOS/Plugins` and the header shows **Plug-in installed**.
 An open plug-in picker lists it at once.
 To remove one, press the delete button on its row under **Installed**.
 The same page updates Melodee: drop the release zip on **Update**, press
@@ -102,7 +102,7 @@ On Stage's **PRESETS** page, **K1**–**K3** are **FILTER**, **ECHO** and
 [Stage on a plug-in track](instrument-and-midi-tracks.md#stage-on-a-plug-in-track)).
 
 **EDIT**: once you pick a plug-in, Stage opens on **EDIT**, the third page
-under **B1**. A plug-in that draws its own screen shows it on **PANEL**, the
+under **B2**. A plug-in that draws its own screen shows it on **PANEL**, the
 page before (see [A plug-in's own screen](#a-plug-ins-own-screen)).
 
 ![EDIT: a plug-in's parameters](../images/screens/pluginedit.png)
@@ -120,7 +120,7 @@ page before (see [A plug-in's own screen](#a-plug-ins-own-screen)).
 - A page with an envelope (attack, decay, sustain, release) or a filter
   (cutoff and resonance) draws it above the row.
 - A page file sets the pages by hand: which parameters, their order, shorter
-  names and a picture. Put it in `Melodee/Plugin Pages/` on the card; some
+  names and a picture. Put it in `FoundOS/Plugin Pages/` on the card; some
   plug-ins bring their own, and Melodee has one for Neural Amp Modeler. The
   format is in [Plug-in page files](../PLUGIN_PAGES.md).
 - A page file can bring a skin: the maker's own art for the page, with its
@@ -167,7 +167,7 @@ plug-in's programs is not listed twice. A CLAP plug-in's presets, and an
 MPC plug-in's preset files, show a moment
 after it loads; until then the page says **LOOKING**. The first time,
 Melodee reads every preset file, which takes a while for a plug-in with
-thousands. It keeps what it read in `Melodee/Plugin Data/.cache`, so later
+thousands. It keeps what it read in `FoundOS/Plugin Data/.cache`, so later
 it reads only new or changed files.
 
 The project saves each plug-in's state, so presets and edits come back when
@@ -175,12 +175,11 @@ you load the project.
 
 ## Drum machine plug-ins
 
-A drum machine plug-in that names its voices (for example Open MPC drum
-machines) sets its track's pads to **Drums**: pad 1 of bank A plays note 36,
-the drum rack layout of the MPC and most DAWs. Each pad shows the voice it
-plays. For any other drum plug-in, set **K3** to Drums on **Keys**.
-
-![Keys with the Drums layout](../images/screens/keysdrums.png)
+A plug-in track has no **Drums** layout, so a drum machine plug-in plays
+as any plug-in does: one note a pad, on Scale or Chromatic. To reach every
+voice, set **K3** to Chromatic on **Keys**. With the key on C, pad 1 of
+Bank B plays note 36, where the drum rack layout of the MPC and most DAWs
+starts, and each pad after it plays the next note.
 
 ## Plug-in effects
 
@@ -206,7 +205,7 @@ Some plug-ins draw their own page on the MPC Sample. Melodee keeps **B1**–**B3
 and draws nothing over the plug-in's knobs: the plug-in shows where a pot sits
 until it reaches its value. **K1**–**K3** turn the three parameters it names.
 
-- **On a plug-in track**: on Stage, **B1** goes **PRESETS**, **PANEL** (its
+- **On a plug-in track**: on Stage, **B2** goes **PRESETS**, **PANEL** (its
   page), **EDIT** (Melodee's pages of its parameters). On its page the
   encoder, its push and **−** / **+** are the plug-in's. A page with a list of
   its own (an effect chain inside the plug-in) can take **MUTE** and
@@ -232,14 +231,14 @@ Plug-in makers: [Plug-in screens](../PLUGIN_SCREENS.md).
 ### A screen installed apart from the plug-in
 
 A companion screen gives a VST2 plug-in a page of its own without changing
-the plug-in. Copy the screen's folder into `Melodee/Plugin Screens/` on the
-card; the plug-in stays in `Melodee/Plugins/` as it is.
+the plug-in. Copy the screen's folder into `FoundOS/Plugin Screens/` on the
+card; the plug-in stays in `FoundOS/Plugins/` as it is.
 
 - It shows on **PANEL** as a plug-in's own screen does, when the plug-in
   has none of its own.
 - Melodee checks that the screen is for that plug-in and that every
   parameter it uses is where it expects. When one is not, Melodee shows its
-  own pages and says why in `Melodee/Plugin Screens/problems.txt`.
+  own pages and says why in `FoundOS/Plugin Screens/problems.txt`.
 - A screen that stops working is closed: Melodee's pages come back with a
   notice, and the plug-in plays on.
 - Delete the screen's folder to go back to Melodee's pages. Projects never
@@ -255,9 +254,9 @@ It plays amp and pedal captures (`.nam` files) with a cab
 IR. Its MPC Sample build is a free download:
 [Neural Amp Modeler](https://github.com/keremimo/mpc-vst-neural-amp-modeler/releases/latest).
 From the release, download `NeuralAmpModeler-<version>-mpc-sample.zip` and
-copy it into `Melodee/Plugins`. The next time the plug-in picker opens,
+copy it into `FoundOS/Plugins`. The next time the plug-in picker opens,
 Melodee unzips it into the `Neural Amp Modeler` folder. Put the files it plays in
-`Melodee/Plugin Data/Neural Amp Modeler`:
+`FoundOS/Plugin Data/Neural Amp Modeler`:
 
 - `Models`: `.nam` captures, in folders if you like.
 - `IRs`: cab impulse responses (`.wav`).
@@ -275,11 +274,11 @@ about four times that. Melodee leaves it as you set it. A cab IR longer than
 The TONE3000 plug-in plays its amp captures at the size its preset or the
 saved project gives, lite or full. Full takes about three times the
 processor of lite and can crackle. TONE3000 reads its presets from
-`.config/TONE3000/Presets` in `Melodee/Plugin Data`.
+`.config/TONE3000/Presets` in `FoundOS/Plugin Data`.
 
 ## Plugin Data
 
-Plug-ins save their settings and presets in `Melodee/Plugin Data` on the
+Plug-ins save their settings and presets in `FoundOS/Plugin Data` on the
 card, laid out as a Linux home folder. Most use a hidden `.config` folder
 there. On a Mac, press Cmd-Shift-. in Finder to show it.
 

@@ -268,6 +268,72 @@ std::string instrument_zone_file(const std::string& instrument, const std::strin
     return find_beside(fs::path(instrument).parent_path(), sample).string();
 }
 
+// Found OS: what INFO says the instrument does not play, in words (LoadedSample::unheard): what its reader could tell
+// changes the sound (SfzRead::unheard, an MPC keygroup's filter when it is not wide open), then each other setting it
+// skipped, by what it does. A file's own key never reaches the screen; one with no words here is OTHER SETTINGS.
+namespace {
+std::string unheard_words(const SfzRead& read) {
+    static const std::map<std::string, std::string> words {
+        {"fil_type", "FILTER"}, {"filter", "FILTER"}, {"ZonePlay", "LAYER PLAY"}, {"SliceLoop", "LOOP DIRECTION"},
+        {"loop direction", "LOOP DIRECTION"}, {"KeygroupMasterTranspose", "TRANSPOSE"}, {"random sample select", "RANDOM SELECT"},
+        {"reverse", "REVERSE"}, {"loop crossfade", "LOOP CROSSFADE"}, {"loopCrossfade", "LOOP CROSSFADE"},
+        {"group envelope offsets", "ENVELOPE OFFSETS"}, {"modulators", "MODULATORS"}, {"mod LFO", "MOD LFO"},
+        {"vibrato LFO", "VIBRATO"}, {"mod envelope", "MOD ENVELOPE"}, {"envelope delay", "ENVELOPE DELAY"}, {"effects", "EFFECTS"}};
+    std::set<std::string> out = read.unheard;
+    bool other = false;
+    for (const auto& name : read.ignored) {
+        if (name == "FilterType") continue; // in `unheard` when it would change the sound (engine/keygroup.cpp)
+        auto said = words.find(name);
+        if (said != words.end()) out.insert(said->second);
+        else other = true;
+    }
+    if (other) out.insert("OTHER SETTINGS");
+    return joined(out);
+}
+} // namespace
+
+std::vector<std::string> instrument_outline(SfzRead& read, LoadedSample& loaded) {
+    std::vector<std::string> names;
+    std::map<std::string, uint16_t> part_of;
+    for (auto& region : read.regions) {
+        auto found = part_of.find(region.sample);
+        if (found == part_of.end()) {
+            found = part_of.emplace(region.sample, uint16_t(names.size())).first;
+            names.push_back(region.sample);
+        }
+        region.zone.part = found->second;
+        { // as Stage draws it (round 3 "instrument C")
+            const auto& z = region.zone;
+            ZoneShape shape;
+            shape.low_key = z.low_key; shape.high_key = z.high_key; shape.low_velocity = z.low_velocity; shape.high_velocity = z.high_velocity;
+            shape.root = z.root; shape.part = z.part;
+            shape.flags = uint8_t((z.on_release ? ZoneShape::Release : 0) | (z.switch_key >= 0 ? ZoneShape::Switched : 0));
+            shape.round = z.sequence_length > 1 ? uint8_t(std::min<uint32_t>(z.sequence, 255)) : 0;
+            loaded.rounds = std::max(loaded.rounds, z.sequence_length > 1 ? std::min<unsigned>(z.sequence_length, 255) : 0u);
+            loaded.shapes.push_back(shape);
+        }
+        loaded.low_key = std::min(loaded.low_key, region.zone.low_key);
+        loaded.high_key = std::max(loaded.high_key, region.zone.high_key);
+        for (unsigned key = region.zone.low_key; key <= region.zone.high_key; ++key)
+            for (unsigned band = (region.zone.low_velocity - 1u) / 8; band <= (region.zone.high_velocity - 1u) / 8; ++band)
+                loaded.map[key] = uint16_t(loaded.map[key] | (1u << band));
+    }
+    loaded.zones = unsigned(read.regions.size());
+    loaded.parts = unsigned(names.size());
+    loaded.part_state.assign(names.size(), PartState::Waiting);
+    loaded.layers = zone_layers(loaded.shapes);
+    loaded.left = read.left;
+    loaded.ignored = joined(read.ignored);
+    loaded.unheard = unheard_words(read);
+    const auto& e = read.envelope;
+    if (e.attack) loaded.stages[0] = int8_t(*e.attack > 0 ? sfz_attack_step(*e.attack) : 0);
+    if (e.decay) loaded.stages[1] = int8_t(sfz_decay_step(*e.decay));
+    if (e.sustain) loaded.stages[2] = int8_t(sfz_percent_step(*e.sustain));
+    if (e.release) loaded.stages[3] = int8_t(sfz_release_step(*e.release));
+    loaded.velocity = int8_t(std::clamp(read.velocity, 0.0, 100.0));
+    return names;
+}
+
 void SampleLibrary::cancel_landing(unsigned slot) {
     landings.erase(std::remove_if(landings.begin(), landings.end(), [&](const std::shared_ptr<Landing>& l) {
         if (l->slot != slot) return false;
@@ -315,33 +381,14 @@ bool SampleLibrary::begin_landing(InstrumentRead& from) {
     if (!memory_for(held)) return finish_with("Too big for memory");
     l.read = from.read; // kept in `from` too, should the audio thread's queue be full
     auto multi = std::make_shared<Multisample>();
-    std::map<std::string, uint16_t> part_of;
+    // Its zones as Stage and INFO draw them, each region's zone given its file's part (Found OS: one function, so the
+    // instrument check reads an instrument as the unit does).
+    l.names = instrument_outline(l.read, loaded);
+    l.zones.assign(l.names.size(), {});
     for (size_t n = 0; n < l.read.regions.size(); ++n) {
-        auto& region = l.read.regions[n];
-        auto found = part_of.find(region.sample);
-        if (found == part_of.end()) {
-            found = part_of.emplace(region.sample, uint16_t(l.names.size())).first;
-            l.names.push_back(region.sample);
-            l.zones.emplace_back();
-        }
-        region.zone.part = found->second;
-        l.zones[found->second].push_back(uint16_t(n));
+        const auto& region = l.read.regions[n];
+        l.zones[region.zone.part].push_back(uint16_t(n));
         multi->zones.push_back(region.zone);
-        { // as Stage draws it (round 3 "instrument C")
-            const auto& z = region.zone;
-            ZoneShape shape;
-            shape.low_key = z.low_key; shape.high_key = z.high_key; shape.low_velocity = z.low_velocity; shape.high_velocity = z.high_velocity;
-            shape.root = z.root; shape.part = z.part;
-            shape.flags = uint8_t((z.on_release ? ZoneShape::Release : 0) | (z.switch_key >= 0 ? ZoneShape::Switched : 0));
-            shape.round = z.sequence_length > 1 ? uint8_t(std::min<uint32_t>(z.sequence, 255)) : 0;
-            loaded.rounds = std::max(loaded.rounds, z.sequence_length > 1 ? std::min<unsigned>(z.sequence_length, 255) : 0u);
-            loaded.shapes.push_back(shape);
-        }
-        loaded.low_key = std::min(loaded.low_key, region.zone.low_key);
-        loaded.high_key = std::max(loaded.high_key, region.zone.high_key);
-        for (unsigned key = region.zone.low_key; key <= region.zone.high_key; ++key)
-            for (unsigned band = (region.zone.low_velocity - 1u) / 8; band <= (region.zone.high_velocity - 1u) / 8; ++band)
-                loaded.map[key] = uint16_t(loaded.map[key] | (1u << band));
     }
     multi->parts = std::make_unique<ZonePart[]>(l.names.size());
     multi->part_count = unsigned(l.names.size());
@@ -350,18 +397,6 @@ bool SampleLibrary::begin_landing(InstrumentRead& from) {
     multi->mono = l.read.mono; multi->legato = l.read.legato; multi->tied = l.read.tied; multi->glide = float(l.read.glide);
     multi->mono_low = l.read.mono_low; multi->mono_high = l.read.mono_high;
     l.multi = multi;
-    loaded.zones = unsigned(multi->zones.size());
-    loaded.parts = multi->part_count;
-    loaded.part_state.assign(multi->part_count, PartState::Waiting);
-    loaded.layers = zone_layers(loaded.shapes);
-    loaded.left = l.read.left;
-    loaded.ignored = joined(l.read.ignored);
-    const auto& e = l.read.envelope;
-    if (e.attack) loaded.stages[0] = int8_t(*e.attack > 0 ? sfz_attack_step(*e.attack) : 0);
-    if (e.decay) loaded.stages[1] = int8_t(sfz_decay_step(*e.decay));
-    if (e.sustain) loaded.stages[2] = int8_t(sfz_percent_step(*e.sustain));
-    if (e.release) loaded.stages[3] = int8_t(sfz_release_step(*e.release));
-    loaded.velocity = int8_t(std::clamp(l.read.velocity, 0.0, 100.0));
     auto data = std::make_unique<SampleData>();
     data->multi = multi;
     if (!host.offer_sample(slot, data.get())) return false; // the queue is full: built again next pass

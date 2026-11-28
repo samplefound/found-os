@@ -40,6 +40,7 @@ struct PluginPanel {
     uint8_t screen_keys = 0;       // the printed buttons that screen's page takes (screen_key_mute, screen_key_erase)
     char name[32] {};
     char format[8] {};             // VST3, VST2, ARMV7
+    char maker[32] {};             // Found OS: who made it, as it says once open (Stage's INFO); empty when it does not
     char error[64] {};             // why it failed
     uint16_t row = 0, rows = 0;    // rows of three parameters, every page's in turn (plugin/plugin_pages.h)
     uint16_t page = 0, pages = 0;  // the page `row` is on, and how many there are

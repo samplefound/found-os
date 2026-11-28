@@ -6,15 +6,22 @@
 
 namespace melodee::ui {
 
-// The boot animation, screen thread only. From black, the logo fades in
-// from left to right; once it is whole, the backdrop fades in behind it;
-// then the whole frame fades out over the app. Timed from the first draw.
-// A touch (skip()) cuts it short: the frame as it stands fades out.
+// The boot animation, screen thread only. Found OS (Worn PK, 2026-11-27: "I want FOUND OS with the sample FOUND logo
+// pop"; the intro "works the way his Render and Generate intros do on the FM-1"): on the palette's ground a cursor
+// blinks at the line's start, types FOUND OS a letter every 110 ms, returns to where the mark goes, then pops into
+// Sample Found's mark (55 %, 112 %, then whole, 40 ms each); one credit screen in Worn PK's FM-1 words; then the
+// whole frame fades out over the app. The beats are the FM-1's (~/_FM1/app/screen.c), the layout the mockup's
+// (mockups/found-os-logo/make/logo.js). Timed from the first draw, drawn in the palette in use (ui::use_palette()
+// first). A touch (skip()) cuts it short: the frame as it stands fades out.
 class BootAnimation {
 public:
-    static constexpr uint32_t black_ms = 200, wipe_ms = 1200, logo_hold_ms = 300, backdrop_ms = 900,
-                              hold_ms = 900, out_ms = 350;
-    static constexpr uint32_t out_at = black_ms + wipe_ms + logo_hold_ms + backdrop_ms + hold_ms;
+    static constexpr uint32_t cursor_ms = 400, blink_off_ms = 800, blink_on_ms = 1100, type_ms = 1300, letter_ms = 110;
+    static constexpr uint32_t letters = 8; // FOUND OS
+    static constexpr uint32_t return_ms = type_ms + letter_ms * letters; // 2,180: the cursor back where the mark goes
+    static constexpr uint32_t return_off_ms = return_ms + 300, pop_ms = return_ms + 500, pop_frame_ms = 40;
+    static constexpr uint32_t credit_ms = return_ms + 1720; // 3,900
+    static constexpr uint32_t out_at = return_ms + 3720;    // 5,900: the credit screen ends
+    static constexpr uint32_t out_ms = 350;                 // the fade out over the app (Melodee's)
 
     // `now` is any millisecond clock; the first call starts the animation.
     // True while the animation covers the whole screen, so the app need not
@@ -24,13 +31,15 @@ public:
     void skip(uint32_t now);
     // Draws the frame for `now` over whatever the screen holds.
     void draw(juce::Graphics& g, uint32_t now);
+    // The frame `at` ms in, on its own (the boot frame tool and the tests).
+    const juce::Image& frame_at(uint32_t at);
 
 private:
     bool started = false, loaded = false, broken = false;
     uint32_t start = 0, fade_from = out_at; // the elapsed time the fade out starts at
-    juce::Image logo, backdrop, canvas;
-    int logo_left = 0, logo_right = 0; // the columns the logo's pixels span
-    int64_t composed = -1;             // the elapsed time `canvas` shows
+    juce::Image word, cursor, credit, canvas;
+    int64_t composed = -1;                  // the elapsed time `canvas` shows
+    unsigned composed_palette = ~0u;        // and the palette it was drawn in
 
     uint32_t elapsed(uint32_t now);
     void load();

@@ -318,6 +318,41 @@ void piano_pad(Snapshot& s, unsigned pad) {
     s.ui.zone = uint16_t(zone_at(m.shapes, 60, 100)); s.zone_file = "Piano C4 mf rr1";
 }
 
+// Found OS: the same pad holding Book of Memories as Worn PK's card has it (MPC-Sample/Keygroups/Book of Memories.xpm):
+// 19 keygroups, every second note from C2 to C5, each over the keys up to the next, the first from C-2 and the last
+// to G8; three velocity layers (1-64, 65-96, 97-127), a file each, 57 in all. `silent` files did not land, and with
+// `filter` its file asks for a filter that is not wide open (INFO's chips).
+void bom_pad(Snapshot& s, unsigned pad, unsigned silent = 0, bool filter = false) {
+    auto& sound = s.project.tracks[3].pads[pad % sampler_pads];
+    auto& ref = s.project.samples.edit(sound.sample % sample_slots);
+    std::snprintf(ref.path, sizeof(ref.path), "/media/MPC Sample/MPC-Sample/Keygroups/Book of Memories.xpm");
+    std::snprintf(ref.name, sizeof(ref.name), "BOOK OF MEMORIES");
+    ref.frames = 0;
+    sound.play = PadPlay::Gate; sound.start = sound.end = 0; sound.pitch = 0; sound.fine = 0;
+    LoadedSample m;
+    m.name = ref.name; m.path = ref.path; m.instrument = true; m.ready = true;
+    static const uint8_t layers[3][2] {{1, 64}, {65, 96}, {97, 127}};
+    for (unsigned n = 0; n < 19; ++n)
+        for (unsigned v = 0; v < 3; ++v) {
+            ZoneShape z;
+            z.root = uint8_t(48 + 2 * n);
+            z.low_key = uint8_t(n == 0 ? 0 : z.root); z.high_key = uint8_t(n == 18 ? 127 : z.root + 1);
+            z.low_velocity = layers[v][0]; z.high_velocity = layers[v][1];
+            z.part = uint16_t(m.shapes.size());
+            m.shapes.push_back(z);
+        }
+    m.zones = m.parts = unsigned(m.shapes.size());
+    m.parts_failed = silent; m.parts_ready = m.parts - silent;
+    m.part_state.assign(m.shapes.size(), PartState::Landed);
+    for (unsigned n = 0; n < silent; ++n) m.part_state[n * 5 % m.parts] = PartState::Failed;
+    if (silent) m.error = "Files missing";
+    if (filter) { m.ignored = "FilterType"; m.unheard = "FILTER"; }
+    m.low_key = 0; m.high_key = 127; m.layers = 3;
+    for (unsigned key = 0; key < 128; ++key) m.map[key] = 0xffff;
+    ref.zones = uint16_t(m.shapes.size());
+    s.sample = m;
+}
+
 // A voice of the kit's pad A09 heard `into` frames into its region, its envelope `level` (shell/playheads.h, as the
 // trail leaves it in the snapshot): the head and its wake.
 void playing_head(Snapshot& s, double into, float level = 1) {
@@ -866,7 +901,7 @@ void skin_panel(Snapshot& s) {
     }
 }
 
-void plugin_track(Snapshot& s, PluginStatus status, int page = 0) { // on Stage's B1 EDIT
+void plugin_track(Snapshot& s, PluginStatus status, int page = 0) { // on Stage's B2 EDIT (Found OS)
     auto& t = s.project.tracks[2];
     t.engine = EngineKind::Plugin; t.plugin = 0; t.set_name("BASS SYNTH");
     auto edit = stage_find(EngineKind::Plugin, StageKind::PluginEdit);
@@ -891,16 +926,23 @@ void on_stage(Snapshot& s, unsigned track, StageKind kind) {
     on_stage(s, track, f.at.group, f.at.sub);
     if (t.engine == EngineKind::Plugin) plugin_panel(s, t.plugin, t.plugin == 0 ? "Melodee Poly" : "Plug-in", "VST3", true, PluginStatus::Ready);
 }
-// Track 4 as a KEYGROUP track on Stage's `kind`: the .exs choir (or the break as one WAV across the keys) on its one
-// sound, pad 1.
-void keygroup_scene(Snapshot& s, StageKind kind, bool wav = false) {
+// Track 4 as a KEYGROUP track on Stage's `kind`: the .exs choir (or the break as one WAV across the keys, or Book of
+// Memories, Found OS) on its one sound, pad 1.
+enum class KeygroupSound { Choir, Wav, Bom };
+void keygroup_scene(Snapshot& s, StageKind kind, KeygroupSound sound = KeygroupSound::Choir) {
     auto& t = s.project.tracks[3];
     t.engine = EngineKind::Keygroup;
     t.pads[0] = t.pads[8];
     for (unsigned n = 1; n < sampler_pads; ++n) t.pads[n] = PadSound {};
     t.last_pad = 0;
-    t.set_name(wav ? "BREAK" : "CHOIR");
-    if (wav) s.sample = break_sample();
+    t.set_name(sound == KeygroupSound::Wav ? "BREAK" : sound == KeygroupSound::Bom ? "KEYS" : "CHOIR");
+    if (sound == KeygroupSound::Wav) {
+        s.sample = break_sample();
+        auto& ref = s.project.samples.edit(t.pads[0].sample % sample_slots);
+        std::snprintf(ref.path, sizeof(ref.path), "/media/card/FoundOS/Samples/Breaks/Break.wav");
+        std::snprintf(ref.name, sizeof(ref.name), "BREAK");
+        s.sample.path = ref.path;
+    } else if (sound == KeygroupSound::Bom) bom_pad(s, 0);
     else choir_pad(s, 0);
     on_stage(s, 3, kind);
     s.playing = true;
@@ -1032,8 +1074,8 @@ const Preview previews[] {
          on_stage(s, 3, StageKind::Trim); s.sample = break_sample(); s.playing = true; pad_waves(s);
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
      }},
-    {"sampleheldkeys", [](Shell&, Snapshot& s) { // over a plug-in's MIX: its Keys
-         on_stage(s, 0, StageKind::Mix); s.playing = true;
+    {"sampleheldkeys", [](Shell&, Snapshot& s) { // over a plug-in's FX: its Keys
+         on_stage(s, 0, StageKind::Fx); s.playing = true;
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
      }},
     {"sampleheldsteps", [](Shell&, Snapshot& s) { // on Step Edit: the steps stay, the header names the held notes
@@ -1041,9 +1083,13 @@ const Preview previews[] {
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
          s.held_keys.fill(-1); s.held_keys[0] = 48; s.held_keys[2] = 52; s.held_keys[4] = 55; s.ui.held_pads = 1u | 4u | 16u;
      }},
-    {"stagepluginpresets", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, true); }}, // B1: Melodee Poly's presets
-    {"stagepluginface", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, false); }}, // B1, a plug-in with none
-    {"stagepluginedit", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginEdit, true); }},   // B1 again: its parameters
+    {"stagepluginfo", [](Shell&, Snapshot& s) { // Found OS, B1 INFO: the plug-in's name, format and maker
+         stage_plugin(s, StageKind::Info, true); std::snprintf(s.ui.plugin_panel.maker, sizeof(s.ui.plugin_panel.maker), "Ellic Studio");
+     }},
+    {"stagepluginfoopening", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::Info, true); s.ui.plugin_panel.status = PluginStatus::Loading; }},
+    {"stagepluginpresets", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, true); }}, // B2: Melodee Poly's presets
+    {"stagepluginface", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, false); }}, // B2, a plug-in with none
+    {"stagepluginedit", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginEdit, true); }},   // B2 again: its parameters
     {"keylist", [](Shell&, Snapshot& s) { // B3 just pressed on a kit's Stage: its pages by name, FILTER open
          on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;
@@ -1063,13 +1109,15 @@ const Preview previews[] {
          s.ui.menu = menu_here_view; s.ui.menu_row = 0;
      }},
     {"padbankheld", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Arp); s.playing = true; s.ui.pad_bank = true; }}, // Pad Bank held: TRACKS / MOVE / COPY over the page
-    {"stagearp", [](Shell&, Snapshot& s) { on_stage(s, 0, 1, 0); s.playing = true; s.project.tracks[0].arp_octaves = 2; }},
+    {"stagearp", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Arp); s.playing = true; s.project.tracks[0].arp_octaves = 2; }}, // Found OS: B3
     {"stagearpheld", [](Shell&, Snapshot& s) { // keys held: the notes it plays from them, up and down
-         on_stage(s, 0, 1, 0); s.playing = true; auto& t = s.project.tracks[0]; t.arp = true; t.arp_mode = 2;
+         on_stage(s, 0, StageKind::Arp); s.playing = true; auto& t = s.project.tracks[0]; t.arp = true; t.arp_mode = 2;
          s.held_keys.fill(-1); s.held_keys[0] = 50; s.held_keys[4] = 53; s.held_keys[9] = 57;
      }},
     {"stagefx", [](Shell&, Snapshot& s) { on_stage(s, 2, StageKind::Fx); s.playing = true; s.ui.fx_cursor[2] = 1; }},
     {"stagefxempty", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Fx); s.playing = true; }},
+    // Found OS 0.8.6: the TRACK FX page Push on Stage's FX opened, on the same effect: B1 BACK to Stage's FX.
+    {"stagefxedit", [](Shell&, Snapshot& s) { s.ui.page = PageId::Rack; s.ui.track = 2; s.ui.fx_cursor[2] = 1; s.ui.fx_from_stage = true; s.playing = true; }},
     {"stagekitlayers", [](Shell&, Snapshot& s) { on_stage(s, 3, 0, 1); s.sample = break_sample(); s.playing = true; layered_pad(s, LayerPlay::Velocity); }},
     {"stagekitlayersshift", [](Shell&, Snapshot& s) { on_stage(s, 3, 0, 1); s.sample = break_sample(); layered_pad(s, LayerPlay::Random); s.ui.shift = true; }},
     {"stagekitlayershold", [](Shell&, Snapshot& s) { on_stage(s, 3, 0, 1); s.sample = break_sample(); layered_pad(s, LayerPlay::RandomHold); s.ui.shift = true; }}, // Note Repeat keeps one layer a hold
@@ -1210,13 +1258,11 @@ const Preview previews[] {
     {"keysrendershift", [](Shell&, Snapshot& s) { render_scene(s); s.ui.shift = true; }},
     {"keysrenderminus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = -1; }},
     {"keysrenderplus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = 1; }},
-    {"keysdrums", [](Shell&, Snapshot& s) { // Keys on Drums pads: a drum plug-in's eleven voices (9W9's), Low Tom last, Snare held
-         s.ui.page = PageId::Keys; s.playing = true;
-         auto& t = s.project.tracks[0];
+    {"keysdrums", [](Shell&, Snapshot& s) { // Keys on Drums pads, a MIDI track's (Found OS 0.8.6: no plug-in track has Drums), Snare held
+         s.ui.page = PageId::Keys; s.ui.track = 4; s.playing = true;
+         auto& t = s.project.tracks[4];
+         load_sound(t, EngineKind::Midi, 0);
          use_drum_pads(t); t.last_note = 38;
-         const char* voices[] {"Bass Drum", "Snare", "Low Tom", "Med Tom", "Hi Tom", "Rim Shot", "Hand Clap", "Closed Hat", "Open Hat", "Crash", "Ride"};
-         s.ui.drum_voices.entry = t.plugin;
-         for (unsigned k = 0; k < 11; ++k) std::snprintf(s.ui.drum_voices.names[k].data(), s.ui.drum_voices.names[k].size(), "%s", voices[k]);
          s.ui.held_pads = 1u << 1;
      }},
     {"sounds", [](Shell&, Snapshot& s) {
@@ -1283,7 +1329,7 @@ const Preview previews[] {
          s.ui.fx_cursor[0] = 1;
          plugin_panel(s, 4, "Plate Reverb", "VST3", false, PluginStatus::Ready);
      }},
-    {"stagepluginpanel", [](Shell&, Snapshot& s) { // B1 again on a plug-in that draws its own screen: PANEL, its page
+    {"stagepluginpanel", [](Shell&, Snapshot& s) { // B2 again on a plug-in that draws its own screen: PANEL, its page
          stage_plugin(s, StageKind::PluginSound, true); own_screen(s, 0, 0); stage_go(s.ui, EngineKind::Plugin, StageKind::PluginScreen);
      }},
     {"rackpluginscreen", [](Shell&, Snapshot& s) { // an effect that draws its own strip under the slots
@@ -1534,17 +1580,17 @@ const Preview previews[] {
          s.ui.page = PageId::Stage;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
      }},
-    {"stagefrozen", [](Shell&, Snapshot& s) { frozen_scene(s); on_stage(s, 2, 1, 0); }}, // the print of P2 playing; the sound's cards dim
-    {"stagefrozenshift", [](Shell&, Snapshot& s) { frozen_scene(s); on_stage(s, 2, 1, 0); s.ui.shift = true; }}, // Shift + B3: DEEP FREEZE
+    {"stagefrozen", [](Shell&, Snapshot& s) { frozen_scene(s); on_stage(s, 2, 2, 0); }}, // the print of P2 playing; the sound's cards dim
+    {"stagefrozenshift", [](Shell&, Snapshot& s) { frozen_scene(s); on_stage(s, 2, 2, 0); s.ui.shift = true; }}, // Shift + B3: DEEP FREEZE
     {"askunfreeze", [](Shell&, Snapshot& s) { // a sound card turned on a frozen track
-         frozen_scene(s); on_stage(s, 2, 1, 0);
+         frozen_scene(s); on_stage(s, 2, 2, 0);
          s.ui.ask = UiState::Ask::Unfreeze; s.ui.ask_target = 2;
      }},
     // Freeze plan F2d: deep freeze. Shift on the PRINT sheet, a deep-frozen track's Stage, Tracks and Seq sheet, its
     // plug-ins loading again (THAWING), and the question an edit of it asks.
     {"printdeep", [](Shell&, Snapshot& s) { print_scene(s); s.ui.shift = true; }},
-    {"deepfreeze", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 1, 0); }},
-    {"thawing", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 1, 0); s.thawing = 1u << 2; }},
+    {"deepfreeze", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 2, 0); }},
+    {"thawing", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 2, 0); s.thawing = 1u << 2; }},
     {"seqdeep", [](Shell&, Snapshot& s) { deep_scene(s); s.ui.page = PageId::Stage; s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms; }},
     {"askreplace", [](Shell&, Snapshot& s) { // another plug-in picked over Surge XT on track 4
          s.ui.page = PageId::Plugins; s.ui.track = 3; s.ui.plugin_target = UiState::PluginTarget::Instrument;
@@ -1552,7 +1598,7 @@ const Preview previews[] {
          s.ui.ask = UiState::Ask::ReplacePlugin;
      }},
     {"askthaw", [](Shell&, Snapshot& s) {
-         deep_scene(s); on_stage(s, 2, 1, 0);
+         deep_scene(s); on_stage(s, 2, 2, 0);
          s.ui.ask = UiState::Ask::Unfreeze; s.ui.ask_target = 2;
      }},
     {"seqbank", [](Shell&, Snapshot& s) { // Seq held + Pad Bank: bank B, track 3 plays P18, P20 waits for the bar
@@ -1884,21 +1930,24 @@ const Preview previews[] {
          auto& pad = s.project.tracks[3].pads[8]; pad.start = 18000; pad.end = 150000;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    // Keygroup tracks: Stage on the one sound, B1 ZONES (or TRIM on a WAV), TUNE, AMP ENV, FILTER, FILT ENV; B2 PLAY,
-    // ARP; B3 the track's MIX, SENDS, FX.
-    {"kgzones", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim); }},
-    {"kgtrim", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim, true); }},
-    {"kgtune", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Tune); }},
-    {"kgampenv", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::AmpEnv); }},
-    {"kgfilter", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Filter); }},
-    {"kgfiltenv", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::FiltEnv); }},
-    {"kgplay", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Play, true); }},
-    {"kgarp", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Arp); }},
-    {"kgmix", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Mix); }},
-    {"kgsends", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Sends); }},
-    {"kgfx", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Fx); }},
-    {"kgnamed", [](Shell&, Snapshot& s) { // a keygroup named KEYS: its sound's name in the pill, as it differs
-         keygroup_scene(s, StageKind::Trim); s.project.tracks[3].set_name("KEYS");
+    // Keygroup tracks (Found OS, Worn PK 2026-11-27): Stage on the one sound, B1 INFO; B2 TUNE, AMP ENV, FILTER,
+    // FILT ENV, the keys over each without the zones' bands; B3 ARP, FX. No ZONES or PLAY.
+    {"kginfo", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Info, KeygroupSound::Bom); }}, // the mockup's option B
+    {"kginfowav", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Info, KeygroupSound::Wav); }}, // one sample across the keys
+    {"kginfoexs", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Info); }}, // the choir: its roots not evenly spaced
+    {"kginfosilent", [](Shell&, Snapshot& s) { // files that did not land, and a filter it skips that would change the sound
+         keygroup_scene(s, StageKind::Info, KeygroupSound::Bom); bom_pad(s, 0, 4, true);
+     }},
+    {"kginfoempty", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Info); s.project.tracks[3].pads[0] = PadSound {}; s.sample = {}; }},
+    {"kgtune", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Tune, KeygroupSound::Bom); }},
+    {"kgampenv", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::AmpEnv, KeygroupSound::Bom); }},
+    {"kgfilter", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Filter, KeygroupSound::Bom); }},
+    {"kgfiltenv", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::FiltEnv, KeygroupSound::Bom); }},
+    {"kgtunewav", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Tune, KeygroupSound::Wav); }},
+    {"kgarp", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Arp, KeygroupSound::Bom); }},
+    {"kgfx", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Fx, KeygroupSound::Bom); }},
+    {"kgnamed", [](Shell&, Snapshot& s) { // a keygroup named KEYS on TUNE: its sound's name in the pill, as it differs
+         keygroup_scene(s, StageKind::Tune); s.project.tracks[3].set_name("KEYS");
      }},
     {"triminstrument", [](Shell&, Snapshot& s) { // ZONES (TRIM's place) on a pad holding an .exs: a tile a zone over its keys, the one in hand named
          on_stage(s, 3, 0, 0); s.playing = true; choir_pad(s, 8);
@@ -3015,8 +3064,9 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
 }
 
 // The boot animation at 30 frames a second, fading out over the starting
-// project's first page, as DIR/boot-NNN.png.
-int boot_frames(const std::string& folder) {
+// project's first page, as DIR/boot-NNN.png. Found OS: with `times` ("600,1790,..."), the frames at those
+// milliseconds instead, as DIR/boot-at-MS.png; MELODEE_PALETTE picks the palette (by number), as for the previews.
+int boot_frames(const std::string& folder, const std::string& times = {}) {
     EngineHost host;
     Shell shell(host);
     board_project(shell);
@@ -3024,24 +3074,40 @@ int boot_frames(const std::string& folder) {
     shell.snapshot(*snapshot, 100000);
     snapshot->ui = UiState {};
     snapshot->now = 100000;
+    if (auto* v = std::getenv("MELODEE_PALETTE")) snapshot->ui.settings.palette = uint8_t(std::atoi(v));
+    ui::use_palette(snapshot->ui.settings.palette);
     const auto& track = snapshot->project.tracks[snapshot->ui.track];
     snapshot->pattern = shell.patterns().at[snapshot->ui.track][track.pattern];
-    ui::BootAnimation boot;
     unsigned written = 0;
-    for (uint32_t ms = 0;; ms += 1000 / 30) {
+    auto frame = [&](ui::BootAnimation& boot, uint32_t ms, const std::string& name) {
         juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
         {
             juce::Graphics g(image);
+            ui::use_palette(snapshot->ui.settings.palette);
             if (boot.covers(ms)) boot.draw(g, ms);
-            else { draw(g, *snapshot); boot.draw(g, ms); }
+            else { draw(g, *snapshot); ui::use_palette(snapshot->ui.settings.palette); boot.draw(g, ms); }
         }
-        char name[32];
-        std::snprintf(name, sizeof name, "/boot-%03u.png", written++);
         save_png(image, folder + name);
-        if (boot.finished(ms)) break;
+        ++written;
+    };
+    if (!times.empty()) {
+        for (auto& t : juce::StringArray::fromTokens(juce::String(times), ",", "")) {
+            ui::BootAnimation boot;
+            boot.covers(0); // started at 0
+            const uint32_t ms = uint32_t(t.getIntValue());
+            frame(boot, ms, "/boot-at-" + std::to_string(ms) + ".png");
+        }
+    } else {
+        ui::BootAnimation boot;
+        for (uint32_t ms = 0;; ms += 1000 / 30) {
+            char name[32];
+            std::snprintf(name, sizeof name, "/boot-%03u.png", written);
+            frame(boot, ms, name);
+            if (boot.finished(ms)) break;
+        }
     }
-    std::cout << "MELODEE_BOOT frames=" << written << '\n';
-    return written > 1 ? 0 : 1;
+    std::cout << "MELODEE_BOOT frames=" << written << " intro_ms=" << ui::BootAnimation::out_at << " fade_ms=" << ui::BootAnimation::out_ms << '\n';
+    return written > (times.empty() ? 1u : 0u) ? 0 : 1;
 }
 
 // Draws every preview page `rounds` times at 320 x 240 and prints the mean
@@ -3820,6 +3886,7 @@ std::optional<int> run_tool(int argc, char** argv) {
         return error.empty() ? 0 : 1;
     }
     if (argc == 3 && !std::strcmp(argv[1], "--melodee-boot")) return boot_frames(argv[2]);
+    if (argc == 4 && !std::strcmp(argv[1], "--melodee-boot")) return boot_frames(argv[2], argv[3]);
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-render-check")) return render_check(); // Found OS: the Render layout
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-instrument-check")) return instrument_check(); // Found OS: one note a pad
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-project-check")) return project_check(); // Found OS: B1 SAVE, SHIFT + B1 SAVE AS

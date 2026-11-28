@@ -152,13 +152,14 @@ void Context::choose_plugin(const PluginFile& file) {
         tr.plugin = uint8_t(entry);
         send({Type::TrackPlugin, uint8_t(t), 0, 0, int16_t(entry)});
         if (tr.engine != EngineKind::Plugin) load_sound(t, EngineKind::Plugin, 0);
-        if (!file.drums.empty()) use_drum_pads(tr); // a drum machine (8W8, 9W9...): its pads as a kit's, 36 up
-        else if (tr.layout == PadLayout::Drums) tr.layout = PadLayout::Scale; // a drum machine's pads, gone with it
+        // Found OS 0.8.6: no Drums on a plug-in track (model/scales.h layout_choices()), a drum machine's (8W8, 9W9...)
+        // either, which Melodee put on Drums when it was picked; one that was on Drums opens on Scale.
+        if (tr.layout == PadLayout::Drums) tr.layout = PadLayout::Scale;
         std::string name = file.name;
         std::transform(name.begin(), name.end(), name.begin(), [](unsigned char ch) { return char(std::toupper(ch)); });
         tr.name_from(name.c_str());
         if (made) {
-            if (!made->plugin) stage_go(ui, 0, 0); // a new track: B1, its PRESETS (or its face), as a new kit's TRIM
+            if (!made->plugin) stage_go(ui, 0, 0); // a new track: B1, its INFO (Found OS), as a new keygroup's
             made->track_after = std::make_unique<TrackState>(track_state(*this, t));
         }
     } else {

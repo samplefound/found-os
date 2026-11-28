@@ -31,6 +31,7 @@
 #include "melodee/shell/shell.h"
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/sampler_map.h"
 #include "melodee/shell/pad_gap.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/shell/zoom_view.h"
@@ -333,6 +334,17 @@ void Context::open(PageId page) {
         stage_go(ui, EngineKind::Plugin, StageKind::PluginEdit);
         page = PageId::Stage;
     }
+    if (track().engine == EngineKind::Keygroup && is_sampler_page(page)) {
+        // Found OS: a keygroup track has no ZONES (Trim's place) or PLAY page (Worn PK, 2026-11-27). Whatever opens a
+        // sampler page on one (a remote, the page stack) lands on its Stage: the same page there where it has one
+        // (TUNE, AMP ENV, FILTER, FILT ENV), else its INFO.
+        stage_go(ui, 0, 0);
+        const auto& g = stage_groups(EngineKind::Keygroup);
+        for (unsigned group = 0; group < 3; ++group)
+            for (unsigned sub = 0; sub < g.groups[group].count; ++sub)
+                if (stage_kit_page(g.groups[group].pages[sub].kind) == page) stage_go(ui, group, sub);
+        page = PageId::Stage;
+    }
     if (page == PageId::Trim) { // Trim lives on Stage now: a kit's B1 TRIM (the sampler pages' B1 and Chop come here)
         if (track().engine == EngineKind::Sampler) stage_go(ui, 0, 0);
         page = PageId::Stage;
@@ -351,7 +363,7 @@ void Context::open(PageId page) {
     // FX Select on a loop track is set by its caller after this, and on a submix (Shift + Knob FX on the mixer). The
     // chain's own side pages (the plug-in picker, a plug-in's presets) keep it, so coming back lands on that chain.
     auto chain_side = [](PageId p) { return p == PageId::Rack || p == PageId::Plugins || p == PageId::PluginPresets; };
-    if (!(chain_side(page) && chain_side(ui.page))) { ui.fx_loop = -1; ui.fx_sub = -1; ui.mixer_picker = false; }
+    if (!(chain_side(page) && chain_side(ui.page))) { ui.fx_loop = -1; ui.fx_sub = -1; ui.mixer_picker = false; ui.fx_from_stage = false; ui.stage_picker = false; }
     ui.picker_open = false;
     ui.fx_panel = false; // an effect's full page closes with the page
     ui.song_export = false;
@@ -1370,9 +1382,18 @@ void Context::open_mixer_chain(bool picker) {
 }
 
 void Context::picker_done() {
+    if (ui.stage_picker) { stage_fx_back(); return; } // Found OS 0.8.6: from Stage's FX plus: back there, on what was added
     if (!ui.mixer_picker) return;
     ui.mixer_picker = false;
     open(PageId::Mixer); // the channel and its FX block, as they were
+}
+
+// Found OS 0.8.6: from the TRACK FX page Stage's FX opened, back to Stage's FX, on the effect in hand (the two pages
+// share the track's slot cursor, so one moved there with the wheel is the one lit here).
+void Context::stage_fx_back() {
+    ui.fx_from_stage = false; ui.stage_picker = false;
+    open(PageId::Stage);
+    stage_go(ui, track().engine, StageKind::Fx);
 }
 
 void Context::set_step(unsigned t, unsigned at, const Step& value) {

@@ -4,13 +4,23 @@ Previous: [Plug-ins](plug-ins.md) · [Contents](../GUIDE.md) · Next: [Audio tra
 
 ## Stage on a plug-in track
 
+A plug-in track's Stage is laid out as a keygroup track's: **INFO** on
+**B1**, the sound on **B2**, **ARP** and **FX** on **B3**.
+
 | Key | Pages |
 | --- | --- |
-| **B1** | **PRESETS** (or **PLUG-IN**), **PANEL** (a plug-in that draws its own screen), **EDIT** |
-| **B2** | **ARP** |
-| **B3** | **FX** |
+| **B1** | **INFO** |
+| **B2** | **PRESETS** (or **PLUG-IN**), **PANEL** (a plug-in that draws its own screen), **EDIT** |
+| **B3** | **ARP**, **FX** |
 
-Hold **SHIFT** on a **B1** page for the plug-in's own keys:
+**INFO**: the plug-in's name, its format and its maker, when the plug-in
+names one. There is nothing to set on it. Push the encoder to pick another
+plug-in, as **SAMPLE SELECT** does. A tap of **SAMPLE** opens **INFO** from
+any page.
+
+![INFO on a plug-in track](../images/screens/stagepluginfo.png)
+
+Hold **SHIFT** on a **B2** page for the plug-in's own keys:
 
 | Key | With **SHIFT** |
 | --- | --- |
@@ -46,7 +56,7 @@ knob sets one back to off.
 
 The track's level, pan and sends are on the [mixer](mixer-and-effects.md#the-mixer).
 
-**ARP**: **K1** mode (Up, Down, Up-down, Random, Order), **K2** rate (1/4 to
+**ARP** (**B3**): **K1** mode (Up, Down, Up-down, Random, Order), **K2** rate (1/4 to
 1/64T), **K3** octaves (1–4). **SHIFT** + **K1** gate, **SHIFT** + **K2**
 turns the arpeggiator on or off, **SHIFT** + **K3** hold. While it is on,
 the header says **ARP**. Render's chords play through it too; see
@@ -55,9 +65,20 @@ the header says **ARP**. Render's chords play through it too; see
 
 ![ARP](../images/screens/stagearp.png)
 
-**FX**: the track's effect chain. The cards edit the selected slot. Push the
-encoder for the next slot. After the last effect comes the **+**: push there
-to open the effect picker and add one at the end.
+**FX** (**B3**, after **ARP**): the track's effect chain. Turn the encoder
+to move between the effects. After the last effect comes the **+**. The
+encoder stops at the first effect and at the **+**. The lit effect is the one
+**K1**–**K3** set, and the header shows its place, for example **2 / 3**.
+
+![FX](../images/screens/stagefx.png)
+
+- Push the encoder on an effect to edit it on its FX page (every row, and a
+  plug-in's own screen). **B1** (**BACK**) comes back to **FX** on the same
+  effect.
+- Push the encoder on the **+** to open the effect picker and add one at the
+  end. Once you add an effect or a plug-in, or press **B1** (**BACK**), you
+  come back to **FX**.
+- **−** / **+** do not move between the effects.
 
 ## Keygroup tracks
 
@@ -73,13 +94,41 @@ Melodee keeps the **PREVIEW** setting when you restart.
 
 | Key | Pages |
 | --- | --- |
-| **B1** | **TRIM** (**ZONES** on an instrument), **TUNE**, **AMP ENV**, **FILTER**, **FILT ENV** |
-| **B2** | **PLAY**, **ARP** |
-| **B3** | **FX** |
+| **B1** | **INFO** |
+| **B2** | **TUNE**, **AMP ENV**, **FILTER**, **FILT ENV** |
+| **B3** | **ARP**, **FX** |
 
-![ZONES on a keygroup track](../images/screens/keygroupzones.png)
+A keygroup is a finished instrument, so its pages set the whole instrument
+at once. There are no pages for its single zones or for how each sample
+plays. Zone settings saved in an older project still play.
 
-**TUNE** moves every note.
+**INFO**: what the instrument is. There is nothing to set on it.
+
+- Its name, large, then how many velocity **LAYERS** and **FILES** it has.
+- **FORMAT**: XPM, SFZ, EXS, DECENTSAMPLER, SF2, or the sample's own
+  (WAV, AIF and so on).
+- **FOLDER**: the folder it is in.
+- **KEYS**: the lowest and highest key it plays, in Akai's note names
+  (C3 is note 60).
+- **SAMPLED**: where its samples were recorded. When they are evenly
+  spaced it says so (**C2 to C5, every second note**); otherwise it gives
+  the range and how many notes. A single sample shows the note it plays
+  as recorded.
+
+Under them, **INFO** names what is wrong: files that are silent (missing
+or unreadable), zones left out, and settings in the file that Melodee does
+not play and that would change the sound, such as **FILTER NOT PLAYED**. A
+filter that is wide open is not named, since skipping it changes nothing.
+
+Push the encoder on **INFO** to open the browser and load another
+instrument, as **SAMPLE SELECT** does. A tap of **SAMPLE** opens **INFO**
+from any page.
+
+![INFO on a keygroup track](../images/screens/keygroupinfo.png)
+
+**TUNE** moves every note. **TUNE**, **AMP ENV**, **FILTER** and
+**FILT ENV** show the instrument's keys above their picture, the key a pad
+plays lit.
 
 The fader starts on the sound's volume and can take pitch bend. A MIDI
 keyboard's pitch wheel and sustain pedal play it too.
@@ -139,7 +188,7 @@ their octave. While it samples, the marks over the keys light as each note is
 done, and the note being recorded is drawn as it plays: the held part, then
 the release. **B1 CANCEL** stops it and deletes what was made.
 
-When it is done, the program is in **Melodee/Samples/Keygroups/<name>/**:
+When it is done, the program is in **FoundOS/Samples/Keygroups/<name>/**:
 
 - **<name>.xty**: the track file for MPC 3. Melodee's browser shows this
   one.
@@ -263,10 +312,10 @@ the scale and **K3** the pad layout.
 
 ![Keys](../images/screens/keys.png)
 
-- **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic, Drums on a
-  plug-in track, or Render). Drums lays the pads out as a kit's; see
-  [Drum machine plug-ins](plug-ins.md#drum-machine-plug-ins). Render plays
-  chords; see [Chords](#chords).
+- **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic or Render,
+  on a keygroup or plug-in track alike). Render plays chords; see
+  [Chords](#chords). A MIDI track has 16 Levels and Drums instead of Render;
+  Drums lays its pads out as a kit's.
 - **PAD BANK**: up an octave. **SHIFT** + **PAD BANK**: down an octave. Bank
   A starts on the root in octave 0 (A0 for a key of A), and each bank is an
   octave higher, up to Bank H. A new track starts on Bank C. The bank lights
@@ -352,7 +401,7 @@ change rows.
 | **PADS** | **LAYOUT**, as on Keys | **NOTE**: on Drums, the note of the last pad played, with its General MIDI drum name | |
 | **EXPRESS** | **BEND** | **PRESSURE**: how pad pressure goes out (Poly, Channel or Off) | |
 | **AUDIO** | **INPUT** | **MONITOR** | **LEVEL** |
-| **SYSEX** | **FILE**: a `.syx` file in `Melodee/SysEx` on the card | **ON LOAD**: send it when the project loads | Push the encoder to send it now |
+| **SYSEX** | **FILE**: a `.syx` file in `FoundOS/SysEx` on the card | **ON LOAD**: send it when the project loads | Push the encoder to send it now |
 
 The first three slots are the **CC** page's knobs on Stage.
 

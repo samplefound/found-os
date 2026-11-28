@@ -459,8 +459,11 @@ void MelodeeApp::draw(juce::Graphics& g) {
     using namespace melodee;
     uint32_t now = now_ms();
     if (boot_skip.exchange(false, std::memory_order_relaxed)) boot.skip(now);
-    if (boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
     shell.snapshot(*frame, now);
+    // Found OS: the boot intro is drawn in the palette Settings picks (Worn PK, 2026-11-27: "the boot screen follows
+    // the palette"); the settings are read before the first frame (start_settings()).
+    ui::use_palette(frame->ui.settings.palette);
+    if (boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
     frame->audio_rate = session().audio.rate.load(std::memory_order_relaxed);
     frame->audio_periods = session().audio.periods.load(std::memory_order_relaxed);
     frame->audio_xruns = session().audio.xruns.load(std::memory_order_relaxed);

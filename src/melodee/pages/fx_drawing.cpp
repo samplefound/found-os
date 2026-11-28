@@ -241,7 +241,7 @@ void fx_strip(Paint& p, const Chain& chain, unsigned cursor, juce::Colour c, flo
         float x = zone::pad + n * (w + gap), cx = x + w / 2;
         if (n >= count) { // open: a dot, the next one to fill a plus (lit when it is the one in hand)
             if (n == count) {
-                if (n == cursor) p.fill(x, y, w, h, c.withAlpha(0.16f), 4);
+                if (n == cursor) { p.fill(x, y, w, h, c.withAlpha(0.16f), 4); p.ring(x, y, w, h, c, 4, 1.2f); } // lit: ringed (0.8.6)
                 icon(p, Icon::Plus, cx - 7, y + h / 2 - 7, 14, n == cursor ? c : colour::dim, 1.8f);
             } else p.circle(cx, y + h / 2, 2, colour::dim);
             continue;
@@ -250,6 +250,7 @@ void fx_strip(Paint& p, const Chain& chain, unsigned cursor, juce::Colour c, flo
         const auto& info = effect_info(EffectKind(slot.kind));
         bool here = n == cursor;
         p.fill(x, y, w, h, here ? c.withAlpha(0.2f) : colour::surf, 4);
+        if (here) p.ring(x, y, w, h, c, 4, 1.2f); // Found OS 0.8.6: the one in hand ringed in the track's color, as LAYERS rings its layer
         auto ink = slot.bypass ? colour::dim : here ? c : colour::sec;
         icon(p, family_icon(info.family), cx - 9, y + 4, 18, ink, 1.5f);
         juce::String name = info.family == Family::Plugins ? juce::String("Plug-in") : juce::String(info.name);

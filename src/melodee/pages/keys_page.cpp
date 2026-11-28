@@ -13,9 +13,9 @@
 // Melodee's Chords and Prog layouts (and STORE, which made a Prog pad of the notes held) are gone: Render is the
 // only way to chords (Worn PK, 2026-11-27).
 //
-// Drums (K3's layout on a plug-in or MIDI track; a drum plug-in picks it itself): the pads as a
-// kit's, notes 36 up whatever the key, each named by the plug-in's voice
-// there (else its note, a pad without a voice dark), the drum hit last in the
+// Drums (K3's layout on a MIDI track; Found OS 0.8.6: no longer a plug-in track's): the pads as a
+// kit's, notes 36 up whatever the key, each named by a drum plug-in's voice
+// there when one has them (else its note, a pad without a voice dark), the drum hit last in the
 // track's colour. The chip says DRUMS, the pill the bank; Minus / Plus (and
 // Pad Bank) step the bank, A-D.
 //

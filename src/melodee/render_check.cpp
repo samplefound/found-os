@@ -7,10 +7,12 @@
 // the player to Render's rules; this holds the wiring. And the Chords page's controls (pages/keys_page.cpp): its cards
 // and their undo, Sample held, the wheel's deal, Minus and Plus held for Deviation and Humanize (and their taps, and
 // Shift + Minus / Plus), and what the screen is given. Found OS 0.8.3: Render's chords through the track's arp (arp()).
+// Found OS 0.8.6: Render on a plug-in track, its chords into the plug-in and through the arp (plugin_track()).
 // Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
+#include "melodee/plugin/plugin_runner.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/pad_job.h"
 #include "melodee/shell/render_pads.h"
@@ -324,6 +326,7 @@ public:
         pad(6, false, 0, 69 * second + 50 * ms);
 
         arp(out);
+        plugin_track();
         std::printf("MELODEE_RENDER_CHECK checks=%u failed=%u\n", checks, failures);
         return failures;
     }
@@ -493,6 +496,112 @@ private:
         pad(0, false, 0, 0);
         listen(4);
         host.send({Command::Type::MidiTrack, 0, 0, 0, 0});
+    }
+
+    // Found OS 0.8.6: Render on a plug-in track (Worn PK, 2026-11-27: "has Render been built for plug-ins yet?"). The
+    // plug-in here is a stand-in that writes down what it is sent, as Melodee Poly would hear it: each note on, and the
+    // frame of the track's sound it lands on. Render is a plug-in track's third layout, as a keygroup's; a pad plays
+    // its whole chord into the plug-in, every note together, and the release ends them all; with the arp on, the
+    // chord's notes reach it one at a time, a sixteenth apart, lowest first; the arp off, the chord straight again.
+    struct Listener final : PluginRunner {
+        struct On { uint8_t key; uint64_t frame; };
+        std::vector<On> ons;
+        std::vector<uint8_t> offs;
+        uint64_t frames = 0;
+        void midi(uint8_t status, uint8_t key, uint8_t velocity) override {
+            if ((status & 0xf0) == 0x90 && velocity) ons.push_back({key, frames});
+            else if ((status & 0xf0) == 0x80 || (status & 0xf0) == 0x90) offs.push_back(key);
+        }
+        void silence() override {}
+        void render(float*, float*, unsigned n) override { frames += n; }
+    };
+    void plugin_track() {
+        auto& c = shell->context();
+        auto& project = shell->project();
+        auto listener = std::make_unique<Listener>();
+        c.load_sound(1, EngineKind::Plugin, 0);
+        project.tracks[1].plugin = 0;
+        c.send({Command::Type::TrackPlugin, 1, 0, 0, 0});
+        expect(host.offer_plugin(0, listener.get()), "the stand-in plug-in offered to the engine");
+        c.select_track(1);
+        c.open(PageId::Keys);
+        blocks(4);
+        std::array<PadLayout, layout_choice_most> layouts {};
+        const unsigned count = layout_choices(project.tracks[1], layouts);
+        auto cards = page_bindings(project, shell->ui(), c.pattern());
+        expect(count == 3 && layouts[2] == PadLayout::Render && cards[2].kind == Binding::Kind::Layout && cards[2].max == 2,
+               "a plug-in track's LAYOUT: Render third, as a keygroup's");
+        c.apply(cards[2], 2);
+        expect(project.tracks[1].layout == PadLayout::Render && render_pads(project.tracks[1]) && c.render_state->fresh(project, 1),
+               "K3 picks Render on the plug-in track, its chords made");
+        c.render_set_strum(1, 0); c.render_set_direction(1, 0); c.render_set_humanize(1, 0); // every note at once, as struck
+        const render::Grid grid = c.render_grid(1);
+        auto keys = [&](unsigned p) {
+            std::vector<uint8_t> k(grid.pad[p].notes, grid.pad[p].notes + grid.pad[p].n);
+            std::sort(k.begin(), k.end());
+            k.erase(std::unique(k.begin(), k.end()), k.end());
+            return k;
+        };
+        auto names = [](const std::vector<Listener::On>& on) { std::string s; for (const auto& n : on) s += " " + std::to_string(n.key); return s; };
+        auto set_of = [](const std::vector<Listener::On>& on) {
+            std::vector<uint8_t> k;
+            for (const auto& n : on) k.push_back(n.key);
+            std::sort(k.begin(), k.end());
+            k.erase(std::unique(k.begin(), k.end()), k.end());
+            return k;
+        };
+        const auto chord = keys(0);
+        expect(chord.size() >= 3, "pad 1's chord has three notes or more");
+
+        // A press: the whole chord into the plug-in, together; the release: every note off.
+        listener->ons.clear(); listener->offs.clear();
+        pad(0, true, 100, 0);
+        blocks(4);
+        bool together = !listener->ons.empty();
+        for (const auto& on : listener->ons) together &= on.frame == listener->ons[0].frame;
+        expect(listener->ons.size() == grid.pad[0].n && set_of(listener->ons) == chord && together,
+               "a Render pad on a plug-in track: all " + std::to_string(grid.pad[0].n) + " notes of its chord reach the plug-in, together:" + names(listener->ons));
+        pad(0, false, 0, 0);
+        blocks(4);
+        std::vector<uint8_t> offs = listener->offs;
+        std::sort(offs.begin(), offs.end());
+        offs.erase(std::unique(offs.begin(), offs.end()), offs.end());
+        expect(offs == chord, "the release: every note of the chord off at the plug-in");
+
+        // The arp on: the chord's notes one at a time, a sixteenth apart, lowest first (Up), and round again.
+        const double sixteenth = 44100.0 * 60 / (project.tempo / 10.0) / 4; // frames, at the arp's 1/16
+        const unsigned step = unsigned(sixteenth / 128) + 1;                  // blocks a step
+        c.set_arp(1, true);
+        blocks(2);
+        listener->ons.clear();
+        pad(0, true, 100, 0);
+        blocks(step * unsigned(2 * chord.size() + 1));
+        std::vector<uint8_t> first, twice = chord;
+        twice.insert(twice.end(), chord.begin(), chord.end());
+        for (size_t n = 0; n < listener->ons.size() && n < twice.size(); ++n) first.push_back(listener->ons[n].key);
+        bool apart = listener->ons.size() >= 2;
+        for (size_t n = 1; n < listener->ons.size(); ++n) apart &= std::abs(double(listener->ons[n].frame - listener->ons[n - 1].frame) - sixteenth) < 64;
+        expect(first == twice, "the arp on: the chord's " + std::to_string(chord.size()) + " notes reach the plug-in lowest first, and round again:" + names(listener->ons));
+        expect(apart, "one at a time, a sixteenth apart");
+        pad(0, false, 0, 0);
+        blocks(step);
+        listener->ons.clear();
+        blocks(step * 4);
+        expect(listener->ons.empty(), "let go, the arp stops: nothing more reaches the plug-in");
+        c.set_arp(1, false);
+        blocks(2);
+        listener->ons.clear();
+        pad(0, true, 100, 0);
+        blocks(4);
+        together = listener->ons.size() == grid.pad[0].n;
+        for (const auto& on : listener->ons) together &= on.frame == listener->ons[0].frame;
+        expect(together && set_of(listener->ons) == chord, "the arp off: the chord straight into the plug-in again:" + names(listener->ons));
+        pad(0, false, 0, 0);
+        blocks(4);
+        c.select_track(0);
+        c.send({Command::Type::TrackPlugin, 1, 0, 0, int16_t(no_plugin)});
+        host.offer_plugin(0, nullptr);
+        blocks(4);
     }
 
     static constexpr uint64_t ms = 1000000, second = 1000 * ms;

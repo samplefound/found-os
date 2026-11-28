@@ -2,12 +2,17 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/boot.h"
 #include "melodee/ui/boot_art.h"
+#include "melodee/ui/tokens.h"
 #include <algorithm>
+#include <cmath>
 
 namespace melodee::ui {
 namespace {
 
-constexpr int feather = 48; // the wipe's soft edge, in pixels
+// Sample Found's mark: three bars and the sun, as x, y, width and height in its 35 x 32 grid (the FM-1's credit,
+// ~/_FM1/app/screen.c sample_found(); the bars in the palette's text, the sun Sample Found's pink on every palette).
+constexpr int mark_parts[6][4] {{0, 15, 4, 12}, {8, 6, 4, 26}, {16, 18, 4, 10}, {24, 0, 10, 1}, {23, 1, 12, 10}, {24, 11, 10, 1}};
+const juce::Colour sun {0xffec5c80};
 
 juce::Image decode(const char* base64) {
     juce::MemoryOutputStream png;
@@ -20,6 +25,19 @@ juce::Image decode(const char* base64) {
 float smooth(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
     return t * t * (3 - 2 * t);
+}
+
+int js_round(float v) { return int(std::floor(v + 0.5f)); } // the mockup's Math.round, so every edge lands where it did
+
+// The mark at grid unit `k` from (x, y), each part on whole pixels as the mockup rounds them.
+void mark(juce::Graphics& g, float x, float y, float k, juce::Colour ink) {
+    for (int n = 0; n < 6; ++n) {
+        const auto& p = mark_parts[n];
+        const int x0 = js_round(x + p[0] * k), y0 = js_round(y + p[1] * k);
+        const int w = std::max(1, js_round(x + (p[0] + p[2]) * k) - x0), h = std::max(1, js_round(y + (p[1] + p[3]) * k) - y0);
+        g.setColour(n < 3 ? ink : sun);
+        g.fillRect(x0, y0, w, h);
+    }
 }
 
 } // namespace
@@ -40,52 +58,51 @@ void BootAnimation::skip(uint32_t now) { fade_from = std::min(fade_from, elapsed
 
 void BootAnimation::load() {
     loaded = true;
-    logo = decode(boot_logo_png);
-    backdrop = decode(boot_backdrop_png);
-    broken = !logo.isValid() || !backdrop.isValid();
-    if (broken) return;
-    canvas = juce::Image(juce::Image::ARGB, 320, 240, false);
-    // The wipe runs across the logo's own columns, not the whole screen.
-    juce::Image::BitmapData pixels(logo, juce::Image::BitmapData::readOnly);
-    logo_left = 320, logo_right = 0;
-    for (int y = 0; y < 240; ++y)
-        for (int x = 0; x < 320; ++x)
-            if (pixels.getPixelColour(x, y).getAlpha()) {
-                logo_left = std::min(logo_left, x);
-                logo_right = std::max(logo_right, x + 1);
-            }
-    if (logo_left >= logo_right) logo_left = 0, logo_right = 320;
+    word = decode(boot_word_png);
+    cursor = decode(boot_cursor_png);
+    credit = decode(boot_credit_png);
+    broken = !word.isValid() || !cursor.isValid() || !credit.isValid();
+    if (!broken) canvas = juce::Image(juce::Image::ARGB, 320, 240, false);
 }
 
-// The frame `at` ms in, into `canvas`: the logo's columns up to the wipe's
-// edge, over the backdrop at its fade, over black. Both images are
-// premultiplied, so a fade scales all four channels alike.
+// The frame `at` ms in, into `canvas`, in the palette in use: its ground, then what the beat shows (logo.js
+// drawIntro()). The pictures are white on transparency, so each is drawn as a mask in the text color.
 void BootAnimation::compose(uint32_t at) {
-    if (composed == int64_t(at)) return;
+    if (composed == int64_t(at) && composed_palette == palette_in_use) return;
     composed = at;
-    float wipe = smooth(float(int(at) - int(black_ms)) / float(wipe_ms));
-    // Found OS: the edge travels a feather past the logo's last column, so every column ends at full strength.
-    // Stopping at logo_right left the last 48 columns faded, down to 2 % at the edge: the S of "Found OS" looked
-    // cut off and blurry on the unit (Worn PK, 2026-11-26). Melodee's own logo had empty columns there.
-    float edge = float(logo_left - feather) + wipe * float(logo_right - logo_left + 2 * feather);
-    float shown = smooth(float(int(at) - int(black_ms + wipe_ms + logo_hold_ms)) / float(backdrop_ms));
-    float column[320];
-    for (int x = 0; x < 320; ++x) column[x] = std::clamp((edge - float(x)) / float(feather), 0.0f, 1.0f);
-
-    juce::Image::BitmapData out(canvas, juce::Image::BitmapData::writeOnly);
-    juce::Image::BitmapData front(logo, juce::Image::BitmapData::readOnly);
-    juce::Image::BitmapData back(backdrop, juce::Image::BitmapData::readOnly);
-    for (int y = 0; y < 240; ++y) {
-        auto* o = reinterpret_cast<juce::PixelARGB*>(out.getLinePointer(y));
-        auto* l = reinterpret_cast<const juce::PixelARGB*>(front.getLinePointer(y));
-        auto* b = reinterpret_cast<const juce::PixelARGB*>(back.getLinePointer(y));
-        for (int x = 0; x < 320; ++x) {
-            float a = column[x];
-            float under = shown * (1.0f - float(l[x].getAlpha()) * a / 255.0f);
-            auto mix = [&](uint8_t top, uint8_t bottom) { return uint8_t(std::min(255.0f, float(top) * a + float(bottom) * under + 0.5f)); };
-            o[x].setARGB(255, mix(l[x].getRed(), b[x].getRed()), mix(l[x].getGreen(), b[x].getGreen()), mix(l[x].getBlue(), b[x].getBlue()));
-        }
+    composed_palette = palette_in_use;
+    const auto& L = boot_layout;
+    juce::Graphics g(canvas);
+    g.fillAll(colour::bg);
+    g.setColour(colour::text);
+    if (at >= credit_ms) { // the credit screen: the mark at 2x, the lines under it
+        g.drawImageAt(credit, 0, 0, true);
+        mark(g, (320 - 70) / 2.0f, float(L.credit_mark_y), 2, colour::text);
+        return;
     }
+    const uint32_t typed = at < type_ms ? 0 : std::min(letters, (at - type_ms) / letter_ms + 1);
+    if (typed) { // the first `typed` letters: the word left of their reveal
+        g.saveState();
+        g.reduceClipRegion(0, 0, L.reveal[typed], 240);
+        g.drawImageAt(word, 0, 0, true);
+        g.restoreState();
+    }
+    int at_x = -1; // the cursor: blinking at the start, after the last letter as they come, then where the mark goes
+    if (at >= cursor_ms && at < type_ms) { if (at < blink_off_ms || at >= blink_on_ms) at_x = L.x0; }
+    else if (at >= type_ms && typed < letters) at_x = L.cursor[typed];
+    else if (at >= return_ms && at < return_off_ms) at_x = L.return_x;
+    if (at_x >= 0) g.drawImageAt(cursor, at_x - L.x0, 0, true);
+    if (at >= pop_ms) { // the pop: 55 %, 112 %, then whole, round the mark's center
+        const float f = at < pop_ms + pop_frame_ms ? 0.55f : at < pop_ms + 2 * pop_frame_ms ? 1.12f : 1.0f, k = L.k * f;
+        const float cx = float(L.mark_x) + L.mark_w / 2, cy = float(L.mark_y) + 16 * L.k;
+        mark(g, cx - 17.5f * k, cy - 16 * k, k, colour::text);
+    }
+}
+
+const juce::Image& BootAnimation::frame_at(uint32_t at) {
+    if (!loaded) load();
+    if (!broken) compose(at);
+    return canvas;
 }
 
 void BootAnimation::draw(juce::Graphics& g, uint32_t now) {

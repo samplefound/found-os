@@ -119,7 +119,7 @@ void make_new_track(Context& c, NewChoice choice) {
         c.load_sound(t, EngineKind::Keygroup, 0);
         c.track().set_name("KEYS");
         c.track().last_pad = 0;
-        stage_go(ui, 0, 0); // TRIM (ZONES once an instrument is on it)
+        stage_go(ui, 0, 0); // INFO (Found OS: what the instrument is, once one is on it)
     };
     auto midi = [&](unsigned port) {
         c.load_sound(t, EngineKind::Midi, 0);

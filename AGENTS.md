@@ -45,7 +45,6 @@ Studio in the README, About text and release notes, and name Melodee by Kerem
 Kiliç (Ellic Studio) as the origin wherever the fork describes where it comes
 from.
 
-The boot animation's logo and backdrop (`src/melodee/ui/boot_logo.cpp`,
-`src/melodee/ui/boot_backdrop.cpp`) are not under the AGPL (THIRD_PARTY.md,
-Boot art). A fork may keep them, but before any public release of a fork,
-replace both with the fork's own art through `tools/boot_art.py`.
+Melodee's boot logo and backdrop are not under the AGPL (THIRD_PARTY.md,
+Boot art). Found OS replaced both with its own intro (`src/melodee/ui/boot.cpp`,
+`boot_art.cpp`, written by `tools/boot_art.swift`); neither may come back.

@@ -7,14 +7,16 @@
 // track gives the buttons the same jobs: B1 the source, B2 how it plays, B3
 // where it goes. A kit: B1 Trim / Layers / Tune / Amp Env, B2 Play / Colour /
 // Follow / Cloud, B3 Mix / Sends / Filter / Filt Env / Kit filter, on the last pad hit;
-// a PLUGIN track (a synth: Melodee Poly, PD and Chip are plug-ins): B1 its
-// presets (or its face when it has none), its own screen and its parameters,
-// where Shift + B1-B3 are PLUG-INS, PRESETS and TRANSPORT; B2 the arp (Found OS:
-// Melodee's CHORD is gone), B3 mix, sends, effects; a MIDI track: B1 device, program, CC, B2 the
+// Found OS, the instruments alike (Worn PK, 2026-11-27): a KEYGROUP track B1 INFO (what its instrument is, read
+// only), B2 Tune / Amp Env / Filter / Filt Env, B3 Arp / FX; a PLUGIN track (a synth: Melodee Poly, PD and Chip
+// are plug-ins) B1 INFO (the plug-in's name, format and maker), B2 its presets (or its face when it has none), its
+// own screen and its parameters, where Shift + B1-B3 are PLUG-INS, PRESETS and TRANSPORT, B3 Arp / FX (Melodee's
+// CHORD is gone); a MIDI track: B1 device, program, CC, B2 the
 // arp, B3 EDIT (the Edit page); an empty track what it becomes. The wheel fine-edits the card touched last
-// (PRESETS: walks the presets; EDIT: the rows; an empty track: walks its list), Push moves to the next card
-// (PRESETS: the whole list; FX: the next effect, then the open slot, where Push opens the effect picker; an empty
-// track: makes it),
+// (PRESETS: walks the presets; EDIT: the rows; FX: the effects, then the open slot, Found OS 0.8.6; an empty track:
+// walks its list), Push moves to the next card (PRESETS: the whole list; FX: the lit effect's own page, TRACK FX with
+// B1 BACK here, or on the open slot the effect picker; INFO: the browser, to swap the instrument, as SAMPLE SELECT
+// does; an empty track: makes it),
 // Shift + Push is Back.
 // The pads play the track; on a kit the pad played is the pad edited.
 #include "melodee/engine/arp.h"
@@ -350,7 +352,7 @@ void arp_picture(Paint& p, const Snapshot& s) {
 
 // FX: the track's whole chain as a strip of six slots, then the one in hand: its name, family, and what it does
 // drawn (pages/fx_drawing.cpp, as FX Select draws it). The open slot after the last (an empty chain's first): Push and
-// a plus.
+// a plus. The wheel moves the one in hand, the header says its place (Found OS 0.8.6).
 void fx_picture(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     const unsigned count = t.fx.count(), last = count < t.fx.size ? count : count - 1;
@@ -1043,6 +1045,34 @@ void plugin_sound_picture(Paint& p, const Snapshot& s) {
     }
 }
 
+// Found OS, a PLUGIN track's INFO (B1, as a keygroup's): the plug-in's name at poster size, then its format and its
+// maker where it says (once open); while it opens, or when it failed, that under them.
+void plugin_info(Paint& p, const Snapshot& s) {
+    const auto& t = s.track();
+    const auto& panel = s.ui.plugin_panel;
+    if (t.plugin >= max_plugins) {
+        p.text("NO PLUG-IN", px, top + 34, pw, 26, plain(colour::text, type::title, Weight::SemiBold), juce::Justification::centred);
+        icon(p, Icon::Plug, px + pw / 2 - 8, top + 74, 16, colour_of(s), 1.4f);
+        p.text("SAMPLE SELECT", px, top + 94, pw, 14, caps_text(colour::sec), juce::Justification::centred);
+        return;
+    }
+    const bool ours = panel.entry == t.plugin;
+    info_poster(p, plugin_name(s, t.plugin), colour::text);
+    float y = top + 52;
+    const juce::String format = ours ? juce::String::fromUTF8(panel.format) : juce::String();
+    const juce::String maker = ours ? juce::String::fromUTF8(panel.maker) : juce::String();
+    if (format.isNotEmpty()) { info_row(p, y, "FORMAT", format); y += 16; }
+    if (maker.isNotEmpty()) info_row(p, y, "MAKER", maker);
+    const float sy = float(zone::knobs_y) + 6;
+    if (!ours || panel.status == PluginStatus::None || panel.status == PluginStatus::Loading)
+        p.text("OPENING", px + 4, sy, pw - 8, 14, caps_text(colour::sec));
+    else if (panel.status == PluginStatus::Failed || panel.status == PluginStatus::Crashed) {
+        const juce::String why = panel.status == PluginStatus::Crashed ? juce::String("STOPPED") : juce::String("WON'T OPEN");
+        icon(p, Icon::Warn, px + 4, sy + 1, 12, colour::amber, 1.4f);
+        p.text(why, px + 20, sy, pw - 24, 14, caps_text(colour::amber));
+    }
+}
+
 // The last pad's Cloud on or off, as an LED in the header (its K3 on Shift turns it).
 HeaderItem cloud_pill(const Snapshot& s) {
     bool on = s.track().pads[s.track().last_pad % sampler_pads].cloud;
@@ -1104,6 +1134,10 @@ void draw(Paint& p, const Snapshot& s) {
         bool on = t.arp;
         h.left.push_back(pill(on ? Icon::Check : Icon::None, on ? "ON" : "OFF", on ? c : colour::mid));
     }
+    if (page.kind == StageKind::Fx && t.used()) { // Found OS 0.8.6: the lit effect's place among them ("2 / 3"), the wheel's
+        const unsigned count = t.fx.count(), slot = s.ui.fx_cursor[UiState::cursor_of(s.ui.track)];
+        if (slot < count) h.left.push_back(pill(juce::String(slot + 1) + " / " + juce::String(count), c));
+    }
     const bool frozen = frozen_view(s, page); // freeze plan F2c
     if (frozen) {
         h.left.clear();
@@ -1159,6 +1193,7 @@ void draw(Paint& p, const Snapshot& s) {
     case StagePicture::Colours: colours_picture(p, s); break;
     case StagePicture::Region: region_picture(p, s, page); break;
     case StagePicture::Input: input_picture(p, s); break;
+    case StagePicture::Info: if (t.engine == EngineKind::Plugin) plugin_info(p, s); else instrument_info(p, s); break;
     }
 }
 
@@ -1216,6 +1251,18 @@ void soft(Context& c, int key) {
     stage_press(c.ui, c.track(), unsigned(key), stage_skip(c.project, c.ui, c.track()));
 }
 
+// FX (Found OS 0.8.6, Worn PK, 2026-11-27: "I reach for the big wheel to jog back and forth"; asked how, "Wheel only,
+// that's the most intuitive option"): the wheel moves the lit slot through the chain's effects, then its plus (a full
+// chain has none), one a detent, and stops at either end, as the mixer's FX block and the TRACK FX page move theirs.
+// Push opens the lit effect's own page, or on the plus the picker (push()); K1-K3 stay the lit effect's, and Minus and
+// Plus what they were (the octave, a kit's bank).
+void fx_turn(Context& c, int delta) {
+    const auto& chain = c.track().fx;
+    const unsigned at = UiState::cursor_of(c.ui.track), last = std::min<unsigned>(chain.count(), chain.size - 1);
+    c.ui.fx_cursor[at] = uint8_t(std::clamp(int(std::min<unsigned>(c.ui.fx_cursor[at], last)) + delta, 0, int(last)));
+    c.ui.fx_row[at] = 0;
+}
+
 void wheel(Context& c, int delta) {
     const auto& page = stage_page_now(c.ui, c.track(), stage_skip(c.project, c.ui, c.track()));
     auto cards = page_bindings(c.project, c.ui, c.pattern(), false);
@@ -1228,6 +1275,7 @@ void wheel(Context& c, int delta) {
         if (!c.plugin_screen_input(ScreenKey::Wheel, delta)) plugin_rows(c, delta);
         return;
     }
+    if (page.kind == StageKind::Fx && c.track().used()) { fx_turn(c, delta); return; } // the effects and the plus
     int n = stage_focus(c.ui, c.track());
     if (!c.track().used()) { // the carousel: Push makes the card in the middle
         new_pick_turn(c.ui, delta, c.now);
@@ -1247,17 +1295,24 @@ void push(Context& c) {
     if (!t.used()) { new_track_push(c); return; } // the card in the middle: a type's sources, or the track made
     if (page.kind == StageKind::PluginScreen && c.plugin_screen_input(ScreenKey::Push, 1)) return; // its own screen's
     if (page.kind == StageKind::Preset) { c.stage_tick(UINT32_MAX); c.open(PageId::Sounds); return; }
-    if (page.kind == StageKind::Fx) { // the chain's effects, then its open slot (the plus), where Push adds one
-        auto& slot = c.ui.fx_cursor[UiState::cursor_of(c.ui.track)];
-        const unsigned count = t.fx.count(), open = count < t.fx.size ? 1u : 0u;
-        if (open && slot >= count) { // the plus, or an empty chain: the picker on the track's chain, to add after the last
-            c.ui.fx_loop = -1;
-            c.open(PageId::Rack);
-            c.ui.fx_cursor[UiState::cursor_of(c.ui.track)] = uint8_t(count);
+    if (page.kind == StageKind::Info) { // Found OS: INFO has nothing to set, so Push swaps the instrument, as SAMPLE SELECT
+        c.stage_tick(UINT32_MAX);       // does: the browser on a keygroup track, the plug-in picker on a plug-in track
+        if (t.sampled()) { c.open(PageId::Samples); if (c.library) c.library->rescan(); }
+        else c.open(PageId::Sounds);
+        return;
+    }
+    if (page.kind == StageKind::Fx) { // Found OS 0.8.6: on an effect, its own page; on the plus, the picker (fx_turn())
+        const unsigned at = UiState::cursor_of(c.ui.track), count = t.fx.count();
+        const bool plus = count < t.fx.size && c.ui.fx_cursor[at] >= count; // the plus, or an empty chain's first
+        if (!plus) c.ui.fx_cursor[at] = uint8_t(std::min<unsigned>(c.ui.fx_cursor[at], count - 1));
+        c.ui.fx_loop = -1;
+        c.open(PageId::Rack); // TRACK FX, the track's chain (open() leaves no loop's or submix's in place)
+        c.ui.fx_from_stage = true; // its B1 BACK: Stage's FX, on the effect in hand there (Context::stage_fx_back())
+        if (plus) { // the picker on the track's chain, to add after the last; added or backed out of, Stage's FX again
+            c.ui.fx_cursor[at] = uint8_t(count);
             c.ui.picker_open = true; c.ui.picker_items = false; c.ui.picker_replaces = false;
-            return;
-        }
-        slot = uint8_t((slot + 1) % (count + open));
+            c.ui.stage_picker = true;
+        } else c.ui.fx_row[at] = 0; // as the mixer's FX block opens it: every row of the lit effect, from its first
         return;
     }
     if (page.kind == StageKind::PluginSound) { // the whole list (PRESETS; B1 there comes back)

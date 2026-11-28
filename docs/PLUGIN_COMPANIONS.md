@@ -24,14 +24,14 @@ That needs its maker to build it in. A companion does not.
 ## The folder
 
 ```
-Melodee/Plugin Screens/<folder>/
+FoundOS/Plugin Screens/<folder>/
     screen.json
     screen-aarch64.so
     assets/          (its own files, if any)
     LICENSE
 ```
 
-The plug-in stays in Melodee/Plugins as it is. Removing the screen's folder
+The plug-in stays in FoundOS/Plugins as it is. Removing the screen's folder
 leaves the plug-in and every project that uses it as they were; Melodee
 shows its own pages for it again the next time the plug-in opens.
 
@@ -82,7 +82,7 @@ Two screens that fit the same plug-in: neither is used. Settings > SCREEN >
 pages in every case.
 
 A screen that does not fit, cannot be read, or stopped is said in
-Melodee/Plugin Screens/problems.txt, one line each:
+FoundOS/Plugin Screens/problems.txt, one line each:
 
 ```
 Profit-5 Panel: not for this Profit-5: parameter 13 is "Cutoff", not "Cutoff Frequency"

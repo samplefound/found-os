@@ -1745,6 +1745,9 @@ void button_remap() {
         auto plug = std::make_unique<Project>();
         plug->tracks[0].engine = EngineKind::Plugin; // none picked yet
         UiState u; u.page = PageId::Stage; u.track = 0;
+        CHECK(!stage_plugin_page(stage_page_now(u, plug->tracks[0], stage_skip(*plug, u, plug->tracks[0])).kind)); // Found OS: B1 INFO
+        CHECK(!button_has_shift_job(*plug, u, B::TopLeft, false));
+        CHECK(stage_go(u, EngineKind::Plugin, StageKind::PluginSound)); // B2 PRESETS: the plug-in's own keys on Shift
         CHECK(stage_plugin_page(stage_page_now(u, plug->tracks[0], stage_skip(*plug, u, plug->tracks[0])).kind));
         CHECK(button_has_shift_job(*plug, u, B::TopLeft, false) && !button_has_shift_job(*plug, u, B::TopMiddle, false)
               && !button_has_shift_job(*plug, u, B::TopRight, false));
@@ -1753,7 +1756,7 @@ void button_remap() {
         u.plugin_panel.entry = 0; u.plugin_panel.programs = 12;
         CHECK(button_has_shift_job(*plug, u, B::TopMiddle, false));
         CHECK(stage_go(u, EngineKind::Plugin, StageKind::PluginEdit) && button_has_shift_job(*plug, u, B::TopLeft, false));
-        CHECK(stage_go(u, EngineKind::Plugin, StageKind::Arp)); // B2 ARP: Shift + B1-B3 do nothing there
+        CHECK(stage_go(u, EngineKind::Plugin, StageKind::Arp)); // B3 ARP: Shift + B1-B3 do nothing there
         CHECK(!button_has_shift_job(*plug, u, B::TopLeft, false) && !button_has_shift_job(*plug, u, B::TopRight, false));
     }
     l.exit_open = true;
@@ -5417,7 +5420,7 @@ void stage() {
     using K = Binding::Kind;
     // Every engine's table: three buttons of one to five pages (a MIDI track's B3 EDIT opens the Edit page), each named,
     // its parameters the engine's own.
-    for (EngineKind kind : {EngineKind::None, EngineKind::Sampler, EngineKind::Midi, EngineKind::Plugin}) {
+    for (EngineKind kind : {EngineKind::None, EngineKind::Sampler, EngineKind::Midi, EngineKind::Plugin, EngineKind::Keygroup}) {
         const auto& g = stage_groups(kind);
         const auto& info = engine_info(kind);
         for (const auto& group : g.groups) {
@@ -5430,8 +5433,37 @@ void stage() {
             }
         }
     }
-    CHECK(stage_groups(EngineKind::Plugin).groups[0].pages[0].kind == StageKind::PluginSound);
-    CHECK(stage_groups(EngineKind::Plugin).groups[2].pages[0].kind == StageKind::Mix && stage_groups(EngineKind::Sampler).groups[2].pages[0].kind == StageKind::PadMix);
+    CHECK(stage_groups(EngineKind::Plugin).groups[0].pages[0].kind == StageKind::Info && stage_groups(EngineKind::Plugin).groups[1].pages[0].kind == StageKind::PluginSound);
+    CHECK(stage_groups(EngineKind::Plugin).groups[2].pages[0].kind == StageKind::Arp && stage_groups(EngineKind::Sampler).groups[2].pages[0].kind == StageKind::PadMix);
+    { // Found OS, the instruments alike (Worn PK, 2026-11-27): a keygroup B1 INFO, B2 TUNE AMP ENV FILTER FILT ENV, B3 ARP
+      // FX, and no ZONES (TRIM's kind) or PLAY; a plug-in B1 INFO, B2 PRESETS PANEL EDIT, B3 ARP FX. A kit as it was.
+        auto names = [](EngineKind kind, unsigned group) {
+            const auto& g = stage_groups(kind).groups[group];
+            std::string out;
+            for (unsigned n = 0; n < g.count; ++n) out += std::string(n ? " / " : "") + g.pages[n].key;
+            return out;
+        };
+        CHECK(names(EngineKind::Keygroup, 0) == "INFO" && names(EngineKind::Keygroup, 1) == "TUNE / AMP ENV / FILTER / FILT ENV"
+              && names(EngineKind::Keygroup, 2) == "ARP / FX");
+        CHECK(stage_groups(EngineKind::Keygroup).groups[0].pages[0].kind == StageKind::Info);
+        CHECK(!stage_find(EngineKind::Keygroup, StageKind::Trim).found && !stage_find(EngineKind::Keygroup, StageKind::Play).found);
+        CHECK(names(EngineKind::Plugin, 0) == "INFO" && names(EngineKind::Plugin, 1) == "PRESETS / PANEL / EDIT" && names(EngineKind::Plugin, 2) == "ARP / FX");
+        CHECK(stage_find(EngineKind::Plugin, StageKind::Arp).at.group == 2 && stage_find(EngineKind::Keygroup, StageKind::Arp).at.group == 2);
+        CHECK(names(EngineKind::Sampler, 0) == "TRIM / LAYERS / TUNE / AMP ENV" && names(EngineKind::Sampler, 1) == "PLAY / COLOR / FOLLOW / CLOUD"
+              && names(EngineKind::Sampler, 2) == "MIX / SENDS / FILTER / FILT ENV / KIT FILT");
+        CHECK(names(EngineKind::Midi, 0) == "DEVICE / PROGRAM / CC" && names(EngineKind::Midi, 1) == "ARP" && names(EngineKind::Midi, 2) == "EDIT");
+        // INFO, read only: nothing on K1-K3, with Shift or without, on either instrument.
+        auto info_project = std::make_unique<Project>();
+        load_sound(info_project->tracks[0], EngineKind::Keygroup, 0);
+        synth(info_project->tracks[1], 0);
+        Pattern none;
+        for (unsigned t = 0; t < 2; ++t) {
+            UiState at; at.page = PageId::Stage; at.track = uint8_t(t);
+            CHECK(stage_page_now(at, info_project->tracks[t], stage_skip(*info_project, at, info_project->tracks[t])).kind == StageKind::Info);
+            auto k = page_bindings(*info_project, at, none), shifted = page_bindings(*info_project, at, none, true);
+            CHECK(!k[0].bound() && !k[1].bound() && !k[2].bound() && !shifted[0].bound() && !shifted[1].bound() && !shifted[2].bound());
+        }
+    }
     CHECK(stage_groups(EngineKind::Sampler).groups[0].pages[0].kind == StageKind::Trim && stage_groups(EngineKind::Sampler).groups[1].count == 4);
     CHECK(stage_groups(EngineKind::None).groups[2].pages[0].kind == StageKind::NewMidi);
 
@@ -5448,32 +5480,33 @@ void stage() {
     auto cards = [&](bool shift) { return page_bindings(*project, ui, pattern, shift); };
 
     // Every track gives B1-B3 the same jobs (hubs plan, S-B): B1 the source, B2 how it plays, B3 where it goes.
-    // A synth (a PLUGIN track): B1 PRESETS -> EDIT, B2 ARP (Found OS: no CHORD), B3 MIX -> SENDS -> FX; another button
-    // jumps to its own first page; each track keeps its own.
-    CHECK(key() == "PRESETS");
-    stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "EDIT");
-    stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
-    { // A plug-in that draws its own screen (shell/screen_view.h): B1 PRESETS -> PANEL -> EDIT; Plug-in screens off, no PANEL.
+    // A synth (a PLUGIN track; Found OS, as a keygroup): B1 INFO, B2 PRESETS -> EDIT, B3 ARP -> FX (no CHORD; MIX and
+    // SENDS the mixer's); another button jumps to its own first page; each track keeps its own.
+    CHECK(key() == "INFO");
+    stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "INFO"); // its only page
+    stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
+    stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "EDIT");
+    stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
+    { // A plug-in that draws its own screen (shell/screen_view.h): B2 PRESETS -> PANEL -> EDIT; Plug-in screens off, no PANEL.
         ui.plugin_panel.entry = project->tracks[0].plugin; ui.plugin_panel.status = PluginStatus::Ready; ui.plugin_panel.has_screen = true;
-        stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PANEL");
+        stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PANEL");
         CHECK(plugin_screen_place(*project, ui).entry == int(project->tracks[0].plugin) && plugin_screen_place(*project, ui).area == 0);
-        stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "EDIT");
+        stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "EDIT");
         CHECK(plugin_screen_place(*project, ui).entry < 0); // EDIT: Melodee's pages
         ui.settings.plugin_skins = false;
-        stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
-        stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "EDIT");
-        stage_press(ui, project->tracks[0], 0, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
+        stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
+        stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "EDIT");
+        stage_press(ui, project->tracks[0], 1, stage_skip(*project, ui, project->tracks[0])); CHECK(key() == "PRESETS");
         ui.settings.plugin_skins = true;
         ui.plugin_panel = {};
     }
-    stage_press(ui, project->tracks[0], 1, false); CHECK(key() == "ARP");
-    stage_press(ui, project->tracks[0], 1, false); CHECK(key() == "ARP"); // its only page
+    const auto synth_skip = stage_skip(*project, ui, project->tracks[0]); // MIX and SENDS are the mixer's since step 6
+    stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "ARP"); // another button: its first page
+    stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "FX");
+    stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "ARP");
     ui.track = 1; CHECK(key() == "TRIM");
     stage_press(ui, project->tracks[1], 2, false); CHECK(key() == "MIX");
     ui.track = 0; CHECK(key() == "ARP");
-    const auto synth_skip = stage_skip(*project, ui, project->tracks[0]); // MIX and SENDS are the mixer's since step 6
-    stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "FX"); // another button: its first page shown
-    stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "FX"); // its only one
     // PRESETS: the performance knobs, the plug-in open or not; EDIT: its own row of three once it is open (none
     // before). No Shift row on either.
     CHECK(stage_go(ui, EngineKind::Plugin, StageKind::PluginSound) && cards(false)[0].kind == K::Param && !shift_bindings(*project, ui, pattern)[0].bound());
@@ -5519,19 +5552,18 @@ void stage() {
     }
     ui.plugin_panel = {};
 
-    // MIX and SENDS are the mixer's since step 6: a synth's B3 shows FX, and left on either, Stage shows FX.
-    stage_go(ui, 2, 0);
-    CHECK(key() == "FX");
+    // Found OS: a synth's B3 is ARP then FX (MIX and SENDS the mixer's since step 6).
     stage_go(ui, 2, 1);
     CHECK(key() == "FX" && !cards(false)[0].bound());
     // ARP: mode, rate, octaves; Shift + K1 gate, Shift + K3 hold.
-    stage_go(ui, 1, 0);
+    stage_go(ui, 2, 0);
+    CHECK(key() == "ARP");
     CHECK(cards(false)[0].kind == K::ArpMode && cards(false)[1].kind == K::ArpRate && cards(true)[0].kind == K::ArpGate && cards(true)[2].kind == K::ArpHold);
     // Found OS: no CHORD page (Render is the only way to chords): B2 is ARP alone on a synth, a keygroup and a MIDI track.
     CHECK(!stage_find(EngineKind::Plugin, StageKind::Chord).found && !stage_find(EngineKind::Keygroup, StageKind::Chord).found
           && !stage_find(EngineKind::Midi, StageKind::Chord).found && stage_find(EngineKind::Keygroup, StageKind::Arp).found);
     // FX: nothing without effects; with one, its first row and (Shift) its second.
-    stage_go(ui, 2, 2);
+    stage_go(ui, 2, 1);
     CHECK(!cards(false)[0].bound());
     project->tracks[0].fx.slots[0].kind = uint8_t(EffectKind::Echo);
     CHECK(cards(false)[0].kind == K::FxParam && cards(false)[0].id == 0 * 64 + 0 * 8 + 0);
@@ -8606,14 +8638,14 @@ void track_move() {
     CHECK(looks[6].hue == Hue::Red && looks[2].hue == Hue::Track);
 }
 
-// Drums pads (model/scales.h, docs/MELODEE.md Keys): a drum plug-in's or MIDI drum machine's pads play as a kit's,
-// 36 + 16 * bank + pad whatever the key, one lane a drum on Steps, 16 Levels in velocity alone; a drum plug-in says
-// so in its library (plugin/drum_map.h) and the pads light as a kit's.
+// Drums pads (model/scales.h, docs/MELODEE.md Keys): a MIDI drum machine's pads play as a kit's (Found OS 0.8.6: a
+// plug-in track's no longer, layout_choices()), 36 + 16 * bank + pad whatever the key, one lane a drum on Steps, 16
+// Levels in velocity alone; a drum plug-in says so in its library (plugin/drum_map.h) and the pads light as a kit's.
 void drum_layout() {
     auto project = std::make_unique<Project>();
     project->root = 9; project->scale = 1; // A minor: a synth's pads skip and move; Drums pads do not
     auto& t = project->tracks[0];
-    t.engine = EngineKind::Plugin; t.octave = 4; t.transpose = 3;
+    t.engine = EngineKind::Midi; t.octave = 4; t.transpose = 3;
     CHECK(pad_note(*project, t, 0).key != 36 && !drum_pads(t));
     use_drum_pads(t);
     CHECK(drum_pads(t) && t.layout == PadLayout::Drums && std::string(layout_name(t.layout)) == "Drums");
@@ -8643,11 +8675,22 @@ void drum_layout() {
     CHECK(levels_types(t, types) == 1 && types[0] == LevelsKind::Velocity && levels_types(synth, types) == 3 && types[2] == LevelsKind::Velocity);
     for (auto kind : types) CHECK(kind != LevelsKind::Chords); // Found OS: no Chords type
     CHECK(levels_types(kit, types) == 4 && types[3] == LevelsKind::Filter);
-    // K3 on Keys reaches Drums (and Render after it, a plug-in track's: model/scales.h layout_choices()).
+    // K3 on Keys reaches Drums on a MIDI track, its last of Scale, Chromatic, 16 Levels and Drums; a plug-in track's
+    // goes Scale, Chromatic, Render, and one left on Drums shows Scale's place, the first (Found OS 0.8.6,
+    // model/scales.h layout_choices()).
     UiState ui; ui.page = PageId::Keys; ui.track = 0;
     Pattern pattern;
     CHECK(page_bindings(*project, ui, pattern)[2].kind == Binding::Kind::Layout && page_bindings(*project, ui, pattern)[2].max == 3
-          && page_bindings(*project, ui, pattern)[2].value == 2);
+          && page_bindings(*project, ui, pattern)[2].value == 3);
+    {
+        auto plugin = std::make_unique<Project>();
+        plugin->tracks[0].engine = EngineKind::Plugin;
+        plugin->tracks[0].layout = PadLayout::Drums;
+        const auto card = page_bindings(*plugin, ui, pattern)[2];
+        std::array<PadLayout, layout_choice_most> list {};
+        CHECK(card.kind == Binding::Kind::Layout && card.max == 2 && card.value == 0);
+        CHECK(layout_choices(plugin->tracks[0], list) == 3 && list[2] == PadLayout::Render);
+    }
     // The project keeps it: a MIDI track to a drum machine, on bank C.
     {
         auto saved = std::make_unique<Project>();
@@ -8722,7 +8765,7 @@ void render_layout() {
         auto cards = page_bindings(*project, ui, pattern);
         std::array<PadLayout, layout_choice_most> list {};
         const unsigned count = layout_choices(project->tracks[t], list);
-        static const unsigned counts[] {3, 4, 4, 2}; // a keygroup, a synth (Drums too), a MIDI track (16 Levels, Drums), a kit
+        static const unsigned counts[] {3, 3, 4, 2}; // a keygroup, a synth (Found OS 0.8.6: no Drums), a MIDI track (16 Levels, Drums), a kit
         CHECK(cards[2].kind == Binding::Kind::Layout && cards[2].max == int(count) - 1 && count == counts[t]);
         CHECK((list[count - 1] == PadLayout::Render) == (t < 2));
         for (unsigned n = 0; n < count; ++n) CHECK(list[n] != PadLayout::Chords && list[n] != PadLayout::Prog);
@@ -12689,6 +12732,20 @@ void runaway_notices() {
     for (unsigned k = 1; k < unsigned(EffectKind::Count); ++k)
         for (unsigned pad : {0u, 127u})
             CHECK(runaway_notice(packed(RunawayPlace::Pad, (15 * sampler_pads + pad) * pad_slots, uint8_t(k))).size() <= runaway_notice_most);
+    { // Found OS 0.8.6: a PLUGIN track's instrument, by its plug-in's name with its track; too long, or no project, "Plug-in"
+        auto project = std::make_unique<Project>();
+        project->tracks[2].engine = EngineKind::Plugin; project->tracks[2].plugin = 4;
+        std::snprintf(project->plugins[4].name, sizeof(project->plugins[4].name), "%s", "Melodee Poly");
+        project->tracks[3].engine = EngineKind::Plugin; project->tracks[3].plugin = 5;
+        std::snprintf(project->plugins[5].name, sizeof(project->plugins[5].name), "%s", "Vintage Analog Polysynth Deluxe");
+        project->tracks[4].engine = EngineKind::Plugin; project->tracks[4].plugin = 6;
+        std::snprintf(project->plugins[6].name, sizeof(project->plugins[6].name), "%s", "Chip");
+        CHECK(runaway_notice(packed(RunawayPlace::Instrument, 2, 0), project.get()) == "T3 Melodee Poly: ran away");
+        CHECK(runaway_notice(packed(RunawayPlace::Instrument, 4, 0, true), project.get()) == "T5 Chip: ran away, reset");
+        CHECK(runaway_notice(packed(RunawayPlace::Instrument, 3, 0), project.get()) == "T4 Plug-in: ran away, reset");
+        CHECK(runaway_notice(packed(RunawayPlace::Instrument, 2, 0)) == "T3 Plug-in: ran away, reset");
+        CHECK(runaway_notice(packed(RunawayPlace::Instrument, 15, 0), project.get()) == "T16 Plug-in: ran away, reset"); // no plug-in there
+    }
 }
 
 int main() {

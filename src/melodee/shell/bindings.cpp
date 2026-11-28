@@ -668,7 +668,7 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
 
 namespace {
 // Found OS: K3 LAYOUT, a place in the track's layout_choices() (model/scales.h): no Chords or Prog, no 16 Levels on an
-// instrument, Drums on a plug-in or MIDI track, Render last on an instrument.
+// instrument, Drums on a MIDI track alone (Found OS 0.8.6), Render last on an instrument.
 Binding layout_card(const Track& track) {
     std::array<PadLayout, layout_choice_most> layouts {};
     const unsigned count = layout_choices(track, layouts);

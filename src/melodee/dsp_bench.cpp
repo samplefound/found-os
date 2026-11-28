@@ -5,7 +5,9 @@
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/sample_data.h"
 #include "melodee/model/pad_params.h"
+#include "melodee/plugin/plugin_runner.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -76,6 +78,32 @@ std::vector<SampleData> bench_samples() {
 }
 
 namespace {
+// plugins=N (Found OS 0.8.6): the first N tracks are PLUGIN tracks playing this, eight voices of a decaying triangle on
+// the notes the busy project's steps send, so the runaway guard's cost on an instrument reads against runaway=0.
+struct BenchSynth final : PluginRunner {
+    struct Voice { float phase = 0, step = 0, level = 0; };
+    std::array<Voice, 8> voices {};
+    unsigned next = 0;
+    void midi(uint8_t status, uint8_t key, uint8_t velocity) override {
+        if ((status & 0xf0) != 0x90 || !velocity) return;
+        auto& v = voices[next++ % voices.size()];
+        v.phase = 0; v.level = velocity / 512.0f;
+        v.step = float(440.0 * std::pow(2.0, (int(key) - 69) / 12.0) / 48000.0);
+    }
+    void silence() override { for (auto& v : voices) v.level = 0; }
+    void render(float* left, float* right, unsigned frames) override {
+        for (auto& v : voices) {
+            if (v.level < 1e-5f) continue;
+            for (unsigned f = 0; f < frames; ++f) {
+                const float x = v.level * (4 * std::fabs(v.phase - 0.5f) - 1);
+                left[f] += x; right[f] += x;
+                v.phase += v.step; if (v.phase >= 1) v.phase -= 1;
+                v.level *= 0.99997f;
+            }
+        }
+    }
+};
+
 double cpu_seconds(int who) {
     rusage r {};
     getrusage(who, &r);
@@ -153,12 +181,13 @@ int strip_bench(unsigned count, bool full, double seconds, unsigned rate) {
 // the old way), spin (µs the workers wait awake for a run that follows within the block), linger (1: after every
 // run; with mode=split spin=200, the way it was before roadmap P2), pin (1: this thread on core 1, the workers on
 // cores 2, 3, ...; give threads=2), tracks (16); strips (N: the mixer's strips alone, strip_bench) and strip (full,
-// usual); runaway (0: the runaway guard off, engine/runaway.h).
+// usual); runaway (0: the runaway guard off, engine/runaway.h); plugins (N: the first N tracks PLUGIN tracks on a
+// stand-in synth, BenchSynth, Found OS 0.8.6).
 int dsp_bench(int argc, char** argv) {
     double seconds = 10;
     unsigned rate = 48000, threads = 3, spin = 200, tracks = track_count;
     bool whole = true, linger = false, pinned = false;
-    unsigned strips = 0;
+    unsigned strips = 0, plugins = 0;
     bool strips_full = true;
     for (int n = 2; n < argc; ++n) {
         std::string arg = argv[n];
@@ -176,6 +205,7 @@ int dsp_bench(int argc, char** argv) {
         else if (key == "strips") strips = std::min<unsigned>(unsigned(std::atoi(value.c_str())), 64);
         else if (key == "strip") strips_full = value != "usual";
         else if (key == "runaway") runaway_guard_on = value != "0"; // the runaway guard off, for its own cost (Found OS 0.8.1)
+        else if (key == "plugins") plugins = std::min<unsigned>(unsigned(std::atoi(value.c_str())), track_count);
         else { std::fprintf(stderr, "dsp-bench: no key %s\n", key.c_str()); return 1; }
     }
     if (strips) return strip_bench(strips, strips_full, seconds, rate);
@@ -183,6 +213,9 @@ int dsp_bench(int argc, char** argv) {
     auto bank = std::make_unique<PatternBank>();
     busy_project(*project, *bank);
     for (unsigned t = tracks; t < track_count; ++t) project->tracks[t] = Track {};
+    plugins = std::min(plugins, tracks);
+    for (unsigned t = 0; t < plugins; ++t) { project->tracks[t].engine = EngineKind::Plugin; project->tracks[t].plugin = uint8_t(t); }
+    std::vector<BenchSynth> synths(plugins);
     auto samples = bench_samples();
     EngineHost host;
     host.set_render_threads(threads, 150000, pinned);
@@ -197,6 +230,7 @@ int dsp_bench(int argc, char** argv) {
         host.send(c);
     }
     for (unsigned s = 0; s < 4; ++s) host.offer_sample(s, &samples[s]);
+    for (unsigned t = 0; t < plugins; ++t) host.offer_plugin(t, &synths[t]);
     host.send({Command::Type::Compressor, 0, 0, 0, 1});
     host.send({Command::Type::Play});
     // As the audio thread: real-time, a block every period.
@@ -243,10 +277,10 @@ int dsp_bench(int argc, char** argv) {
     for (float us : took) mean += us;
     mean /= std::max<size_t>(took.size(), 1);
     auto at = [&](double q) { return sorted.empty() ? 0.0f : sorted[std::min(sorted.size() - 1, size_t(q * sorted.size()))]; };
-    std::printf("MELODEE_DSP_BENCH runaway=%d guard=%u/%u mode=%s linger=%d pin=%d threads=%u spin=%u tracks=%u rate=%u realtime=%d blocks=%u period_us=%.0f "
+    std::printf("MELODEE_DSP_BENCH runaway=%d plugins=%u guard=%u/%u mode=%s linger=%d pin=%d threads=%u spin=%u tracks=%u rate=%u realtime=%d blocks=%u period_us=%.0f "
                 "mean_us=%.0f p50_us=%.0f p99_us=%.0f max_us=%.0f over=%u cpu_pct=%.1f audio_thread_pct=%.1f workers_pct=%.1f "
                 "parallel_blocks=%llu calls_lost=%u\n",
-                int(runaway_guard_on.load()), host.guard_steals(), host.guard_blocks(), whole ? "whole" : "split", int(linger), int(pinned), threads, spin, tracks, rate, int(realtime), blocks, period_ns / 1000.0, mean, at(0.5),
+                int(runaway_guard_on.load()), plugins, host.guard_steals(), host.guard_blocks(), whole ? "whole" : "split", int(linger), int(pinned), threads, spin, tracks, rate, int(realtime), blocks, period_ns / 1000.0, mean, at(0.5),
                 at(0.99), sorted.empty() ? 0.0f : sorted.back(), over, 100 * cpu / wall, 100 * own / wall, 100 * (cpu - own) / wall,
                 (unsigned long long)host.render_parallel_blocks(), host.calls_lost());
     return 0;

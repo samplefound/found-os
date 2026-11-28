@@ -38,7 +38,7 @@ To install Melodee:
    anything inside them: the MPC does not start an autorun whose files
    have changed.
 3. Optional: to use plug-ins, make a folder named `Plugins` inside the
-   `Melodee` folder on the card (`Melodee/Plugins`) and copy your plug-ins
+   `FoundOS` folder on the card (`FoundOS/Plugins`) and copy your plug-ins
    into it. A plug-in's release zip can go in as it is: Melodee unzips it
    the next time the plug-in picker opens. See
    [Plug-ins](guide/plug-ins.md) for what runs.
@@ -112,7 +112,7 @@ and **B3** for its compressor (see
 ## 4. Load samples into a kit
 
 Melodee reads WAV (16, 24 or 32-bit), MP3, FLAC, Ogg Vorbis and AIFF files (any sample rate;
-a WAV up to 6 hours) from `Melodee/Samples` on the card, or anywhere else on it. It can
+a WAV up to 6 hours) from `FoundOS/Samples` on the card, or anywhere else on it. It can
 also read the MPC's internal factory samples.
 
 1. Select track 1 (hold **PAD BANK**, press pad 1). In a new project it
@@ -215,7 +215,7 @@ STEPS edits the last pad you hit.
 
 Melodee loads VST3, LV2, CLAP and VST2 instruments built for the MPC's ARM processor,
 including the Melodee Poly, Melodee PD and Melodee Chip synths. Put them in
-the `Melodee/Plugins` folder on the card first (see [step 1](#1-install)). The
+the `FoundOS/Plugins` folder on the card first (see [step 1](#1-install)). The
 Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
 
 1. Hold **PAD BANK** and press pad 2 to select track 2.
@@ -228,14 +228,15 @@ Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
    ![Stage on an empty track](images/screens/stageemptysynth.png)
 
 3. Turn the encoder to **Plugin** and push it. The plug-in picker opens on
-   the `Melodee/Plugins` folder.
+   the `FoundOS/Plugins` folder.
 4. Turn the encoder to a plug-in and push the encoder to load it.
    Plug-ins that cannot run on the MPC are dimmed. Once it loads, Melodee
    goes back to the page you were on.
 
    ![The plug-in picker](images/screens/plugins.png)
 
-5. Press **SAMPLE** to open Stage, and play the pads. To set the key and
+5. Press **SAMPLE** to open Stage on **INFO**: the plug-in's name, its
+   format and its maker. Play the pads. To set the key and
    scale the pads play in, hold **SAMPLE** to see **Keys** and turn **K1**
    for the root, **K2** for the scale and **K3** for the pad layout. A pad
    plays one note. Press **PAD BANK** to go up an octave and **SHIFT** +
@@ -244,14 +245,14 @@ Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
 
    ![Keys](images/screens/keys.png)
 
-6. Press **SAMPLE** again for **PRESETS**, the first page of **B1**. Turn
+6. Press **B2** for **PRESETS**, the first page of **B2**. Turn
    the encoder to step through the plug-in's presets, or push it for the
    whole list. **K1**–**K3** are **FILTER**, **ECHO** and **SPACE** on
    every plug-in.
 
    ![Stage PRESETS on a plug-in track](images/screens/stagepluginpresets.png)
 
-7. Press **B1** for **EDIT**, its next page: the plug-in's own parameters
+7. Press **B2** again for **EDIT**, its next page: the plug-in's own parameters
    come on **K1**–**K3**, in rows of three. Turn the encoder to move through
    the rows, and press **−** / **+** for the plug-in's page before or after.
 
@@ -286,7 +287,7 @@ If the project had a file already, that file stays on the card as it was.
 To rename the project without a copy, press **B2** (**OPEN**), push the
 encoder on the open project and pick **RENAME**.
 
-Projects are saved in `Melodee/Projects` on the card. To open another
+Projects are saved in `FoundOS/Projects` on the card. To open another
 project, press **B2** (**OPEN**) on the Project page.
 
 ## 9. Exit Melodee

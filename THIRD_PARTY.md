@@ -7,20 +7,19 @@ full text is in `LICENSE`.
 
 ## Boot art
 
-The boot animation's two images are not covered by the AGPL, and neither
-is licensed with this code:
+Found OS's boot intro is its own (`src/melodee/ui/boot.cpp`, `boot_art.cpp`,
+written by `tools/boot_art.swift`): FOUND OS in Bricolage Grotesque, Sample
+Found's mark, and a credit screen set in IBM Plex Sans. Copyright (C) 2026
+Sample Found. The letters are pictures of the two fonts, each under the SIL
+Open Font License 1.1: Bricolage Grotesque, Copyright 2022 The Bricolage
+Grotesque Project Authors (`assets/fonts/bricolage-grotesque/OFL.txt`; the
+font file is not included), and IBM Plex Sans (below, Screen fonts).
 
-- The Melodee logo (`src/melodee/ui/boot_logo.cpp`): Copyright (C) 2026
-  Kerem Kilic (Ellic Studio), all rights reserved.
-- The night city backdrop (`src/melodee/ui/boot_backdrop.cpp`): Copyright
-  (C) Yasmine Elsen (https://www.smallcutekitty.net), all rights reserved.
-  Made for Kerem Kilic (Ellic Studio), the only one permitted to use it.
-
-A fork may keep both files as they are. No public release of a fork, or of
-any other project built from this code (a binary, an SD card zip, an image
-or any other download), may contain either one: before releasing, replace
-both files with art of the fork's own (`tools/boot_art.py` writes them from
-any two 320 x 240 PNGs).
+Melodee's own boot art, the Melodee logo (Copyright (C) 2026 Kerem Kilic
+(Ellic Studio), all rights reserved) and the night city backdrop (Copyright
+(C) Yasmine Elsen, https://www.smallcutekitty.net, all rights reserved, made
+for Kerem Kilic alone), is not in Found OS's source or its program, and must
+never be added to it.
 
 ## sample-base
 

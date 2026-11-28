@@ -35,7 +35,7 @@ and in amber the audio dropouts since Melodee started.
 Settings are the same for every project. A sample rate change stops
 playback for about a second while the audio restarts.
 
-Melodee keeps the settings on the card, in `Melodee/settings`. These
+Melodee keeps the settings on the card, in `FoundOS/settings`. These
 choices made outside Settings are kept there too:
 
 - **Full Level** (**SHIFT** + **Pad 1**), **Count-In** (**SHIFT** + **Pad 4**)
@@ -76,7 +76,7 @@ On the first Settings page, **K2** (**USAGE LOG**) turns the usage log on
 or off. It is off until you turn it on.
 
 With it on, Melodee writes what your hands do to a file in
-`Melodee/Usage` on the card: the pages you open, presses and turns that
+`FoundOS/Usage` on the card: the pages you open, presses and turns that
 did nothing on a page, undo, MENU picks and lesson steps. It writes no
 project, sample, plug-in or file names. A new file starts each time
 Melodee starts. Send the files to the developer to show where Melodee is

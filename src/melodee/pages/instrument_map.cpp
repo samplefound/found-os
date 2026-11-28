@@ -6,11 +6,16 @@
 // KIT FILT keep a strip of the same keys on top, as a sample's pages keep the whole file over the page, and draw
 // their own picture under it. The other kit pages draw the map. A file still being read is an outline, a silent
 // one amber; what it asked for and is not played is named under the map.
+// Found OS, a KEYGROUP track (Worn PK, 2026-11-27): no ZONES. B1 is INFO (instrument_info(), option B of
+// mockups/instrument-stage): its name large, its layers and files, then its format, folder, the keys it covers and
+// where it was sampled, what is silent, left out or not played under them in words. Its B2 pages keep the keyboard
+// over their picture without the zones' bands ("Yes, remove them"); a kit's keep both.
 #include "melodee/engine/engine_info.h"
 #include "melodee/engine/sampler.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/sampler_common.h"
+#include "melodee/shell/instrument_facts.h"
 #include <algorithm>
 #include <cmath>
 
@@ -176,8 +181,9 @@ void facts_row(Paint& p, const LoadedSample& m, float y) {
 }
 
 // What went wrong, amber, in up to `rows` rows from y: the silent files and why, the zones left out, and what it asked
-// for that is not played, a chip each. Returns the rows it needs (drawing nothing when `draw` is false).
-unsigned problems(Paint& p, const LoadedSample& m, float y, unsigned rows, bool draw) {
+// for that is not played, a chip each. Returns the rows it needs (drawing nothing when `draw` is false). `info`
+// (Found OS, INFO): only what it skips that changes its sound, each in words, "FILTER NOT PLAYED" (LoadedSample::unheard).
+unsigned problems(Paint& p, const LoadedSample& m, float y, unsigned rows, bool draw, bool info = false) {
     struct Item { juce::String text; bool chip = false, warn = false, label = false; juce::Colour c; };
     std::vector<Item> items;
     if (m.parts_failed) {
@@ -185,7 +191,10 @@ unsigned problems(Paint& p, const LoadedSample& m, float y, unsigned rows, bool 
         if (!m.error.empty()) items.push_back({juce::String(m.error).toUpperCase(), false, false, true, colour::amber.withAlpha(0.75f)});
     } else if (!m.error.empty()) items.push_back({juce::String(m.error).toUpperCase(), false, true, false, colour::amber});
     if (m.left) items.push_back({juce::String(m.left) + " LEFT OUT", false, false, false, colour::sec});
-    if (!m.ignored.empty()) {
+    if (info) {
+        for (auto& name : juce::StringArray::fromTokens(juce::String(m.unheard), ",", ""))
+            if (name.trim().isNotEmpty()) items.push_back({name.trim() + " NOT PLAYED", true, false, false, colour::amber});
+    } else if (!m.ignored.empty()) {
         items.push_back({"NOT PLAYED", false, false, true, colour::mid});
         for (auto& name : juce::StringArray::fromTokens(juce::String(m.ignored), ",", ""))
             if (name.trim().isNotEmpty()) items.push_back({name.trim(), true, false, false, colour::amber});
@@ -291,18 +300,20 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
 }
 
 // The strip every drawing page keeps on top: the zones as one band over the keys, the key a hit plays lit.
-// Returns where the page's own drawing may start.
+// Returns where the page's own drawing may start. Found OS, a keygroup track: the keys alone, no band (Worn PK,
+// 2026-11-27, asked whether the B2 pages lose their zone strips: "Yes, remove them").
 float key_strip(Paint& p, const Snapshot& s, int key) {
     const auto& m = s.sample;
     auto c = colour_of(s);
     auto row = instrument_row(m, std::clamp(60 + int(s.track().pads[s.track().last_pad % sampler_pads].pitch), 0, 127), px, pw);
-    int lit = zone_at(m.shapes, key, 100);
-    zone_tiles(p, m, row, top + 2, 9, c, lit, false, false, 0.25f);
+    const bool bands = s.track().engine != EngineKind::Keygroup;
+    if (bands) zone_tiles(p, m, row, top + 2, 9, c, zone_at(m.shapes, key, 100), false, false, 0.25f);
     std::array<juce::Colour, 128> lit_keys {};
     std::array<bool, 128> on {};
     if (key >= 0 && key < 128) { lit_keys[size_t(key)] = c; on[size_t(key)] = true; }
-    keyboard(p, row, top + 13, 12, colour::dim.withAlpha(0.55f), lit_keys, on);
-    return top + 32;
+    const float ky = bands ? top + 13 : top + 2;
+    keyboard(p, row, ky, 12, colour::dim.withAlpha(0.55f), lit_keys, on);
+    return ky + 19;
 }
 
 // TUNE: two octaves (more if Semi goes further) round the key a hit plays, large; where it was (C3, MIDI 60) outlined when
@@ -316,12 +327,12 @@ void tune_picture(Paint& p, const Snapshot& s, float y0) {
     if (hi - lo < 12 && lo >= 12) lo -= 12;
     hi = std::max(lo + 24, (hi + 11) / 12 * 12);
     auto row = key_row(lo, std::min(hi, 127), px, pw);
-    int lit = zone_at(m.shapes, key, 100);
-    zone_tiles(p, m, row, y0, 10, c, lit, false, false, 0.3f);
+    const bool bands = s.track().engine != EngineKind::Keygroup; // Found OS: a keygroup's TUNE has no zone row
+    if (bands) zone_tiles(p, m, row, y0, 10, c, zone_at(m.shapes, key, 100), false, false, 0.3f);
     std::array<juce::Colour, 128> lit_keys {};
     std::array<bool, 128> on {};
     lit_keys[size_t(key)] = c; on[size_t(key)] = true;
-    const float ky = y0 + 13, kh = bottom - 22 - ky;
+    const float ky = bands ? y0 + 13 : y0, kh = bottom - 22 - ky;
     keyboard(p, row, ky, kh, colour::sec.withAlpha(0.85f), lit_keys, on, key != 60 ? 60 : -1, c);
     for (int n = row.lo; n <= row.hi; ++n) // the Cs on their keys
         if (n % 12 == 0 && n != key) p.text(juce::String(note_name(n)), row.x[size_t(n)] + 3, ky + kh - 15, row.w[size_t(n)] - 4, 13, caps_text(colour::bg));
@@ -338,7 +349,71 @@ void tune_picture(Paint& p, const Snapshot& s, float y0) {
     p.text(to, x + aw + 22, y, bw + 1, 14, b);
 }
 
+// INFO's big number and its word after it, on one baseline: "3 LAYERS". Returns the x after it.
+float info_stat(Paint& p, float x, float y, const juce::String& number, const juce::String& word) {
+    auto ns = plain(colour::text, type::value, Weight::Medium), ws = caps_text(colour::mid);
+    const float nw = p.text(number, x, y, p.width(number, ns) + 1, 22, ns);
+    const float ww = p.text(word, x + nw + 5, y + 8.125f, p.width(word, ws) + 1, 14, ws);
+    return x + nw + 5 + ww;
+}
+
 } // namespace
+
+// The name at poster size (PRESET's sound poster: 30 px SemiBold, shrunk to fit, never under the title size).
+void info_poster(Paint& p, const juce::String& name, juce::Colour c) {
+    p.text(name, px + 4, top + 8, pw - 12, 36, p.fit(name, plain(c, 30, Weight::SemiBold), pw - 12, type::title));
+}
+// A row of INFO: its label in capitals, its value after it.
+void info_row(Paint& p, float y, const juce::String& label, const juce::String& value) {
+    constexpr float label_w = 66;
+    p.text(label, px + 4, y + 1, label_w, 13, caps_text(colour::mid));
+    const float room = pw - 4 - label_w;
+    p.text(value, px + 4 + label_w, y, room, 14, p.fit(value, plain(colour::text, type::body, Weight::SemiBold), room, type::floor));
+}
+// INFO's rows: from the picture's top, four end inside it (the knob strip has nothing to set here).
+float info_rows_y() { return top + 80; }
+
+void instrument_info(Paint& p, const Snapshot& s) {
+    const auto& t = s.track();
+    const auto& pad = t.pads[t.last_pad % sampler_pads];
+    const auto& m = s.sample;
+    if (!pad.used()) { // nothing loaded yet: where a sound comes from (Push here, or SAMPLE SELECT)
+        p.text("EMPTY", px, top + 34, pw, 26, plain(colour::text, type::title, Weight::SemiBold), juce::Justification::centred);
+        icon(p, Icon::Folder, px + pw / 2 - 8, top + 74, 16, colour_of(s), 1.4f);
+        p.text("SAMPLE SELECT", px, top + 94, pw, 14, caps_text(colour::sec), juce::Justification::centred);
+        return;
+    }
+    const auto& ref = s.project.samples[pad.sample % sample_slots];
+    const bool read = m.instrument || m.frames; // its file read: the facts are its own
+    const auto facts = instrument_facts(m.path.empty() ? std::string(ref.path) : m.path, ref.name, m.instrument, m.shapes, m.layers,
+                                        m.parts, m.low_key, m.high_key, keyed_root(s.project, t));
+    juce::String name = juce::String::fromUTF8(facts.name.c_str());
+    if (name == name.toUpperCase()) name = name_case(name); // a slot's name in capitals: as the header names it
+    info_poster(p, name, colour::text);
+    if (read) {
+        float x = info_stat(p, px + 4, top + 48, juce::String(facts.layers), facts.layers == 1 ? "LAYER" : "LAYERS") + 18;
+        info_stat(p, x, top + 48, juce::String(facts.files), facts.files == 1 ? "FILE" : "FILES");
+    }
+    float y = info_rows_y();
+    const float rh = 16;
+    info_row(p, y, "FORMAT", facts.format); y += rh;
+    info_row(p, y, "FOLDER", juce::String::fromUTF8(facts.folder.c_str())); y += rh;
+    if (read) {
+        info_row(p, y, "KEYS", facts.keys); y += rh;
+        info_row(p, y, "SAMPLED", facts.sampled);
+    }
+    // Under them, in the knob strip's place (no cards here): what is still being read, then what went wrong.
+    float py = float(zone::knobs_y) + 6;
+    const bool reading = m.instrument && m.parts_ready + m.parts_failed < m.parts;
+    if (!read || reading) {
+        juce::String what = !read ? juce::String(m.error.empty() ? "LOADING" : "")
+                                  : "READING " + juce::String(m.parts_ready + m.parts_failed) + " / " + juce::String(m.parts);
+        if (what.isNotEmpty()) { p.text(what, px + 4, py, pw - 8, 14, caps_text(colour::sec)); py += 15; }
+    }
+    const unsigned room = py > zone::knobs_y + 6 ? 2u : 3u;
+    const unsigned rows = std::min(problems(p, m, 0, room, false, true), room);
+    if (rows) problems(p, m, py, rows, true, true);
+}
 
 void instrument_picture(Paint& p, const Snapshot& s, StageKind kind) {
     const auto& m = s.sample;

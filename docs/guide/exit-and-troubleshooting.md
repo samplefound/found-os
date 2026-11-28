@@ -34,7 +34,7 @@ stock app asks before it runs the card's autorun script: press Yes.
 stock app starts instead. Switch the MPC off and on to start Melodee again.
 On firmware 1.4 the stock app asks to run the card's autorun script each
 time it starts: press Yes to start Melodee again.
-A crash writes a report to `Melodee/Crashes` on the card, one file a crash,
+A crash writes a report to `FoundOS/Crashes` on the card, one file a crash,
 with the last buttons pressed and the pages they were on. Add it when you
 report the problem.
 
@@ -58,7 +58,7 @@ LIBRARY** on Stage's **EDIT** page. If a 32-bit plug-in crashes, its page says
 
 **An instrument or a long sample loads slowly.** An instrument's FLAC,
 Ogg, AIFF and SoundFont samples, and long MP3, FLAC, Ogg and AIFF samples,
-are decoded into `Melodee/Cache` the first time. Later loads are fast. WAV
+are decoded into `FoundOS/Cache` the first time. Later loads are fast. WAV
 samples need no decoding.
 
 When you report a problem, say what you pressed, what you saw, and the

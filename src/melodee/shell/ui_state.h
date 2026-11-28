@@ -484,6 +484,10 @@ struct UiState {
     int8_t fx_loop = -1;
     int8_t fx_sub = -1; // the effect page (Rack) on a mixer submix's chain (Shift + Knob FX on the mixer), -1 none
     bool mixer_picker = false; // the effect picker came from the mixer's FX block (its plus): done or backed out, back there
+    // Found OS 0.8.6: the TRACK FX page (Rack) came from Stage's FX: an effect's Push or the plus's picker. B1 there is
+    // BACK, to Stage's FX on the effect in hand (Context::stage_fx_back()); stage_picker: the picker came from the plus,
+    // so done or backed out, back there too.
+    bool fx_from_stage = false, stage_picker = false;
     // SD card access (shell/card_access.h): the card as the service thread
     // last saw it, copied in on the MIDI thread.
     CardView card;

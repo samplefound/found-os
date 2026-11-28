@@ -53,6 +53,12 @@ juce::String pad_name(const Snapshot& s, unsigned kit, bool short_form);
 // rest the map.
 enum class StageKind : uint8_t;
 void instrument_picture(ui::Paint& p, const Snapshot& s, StageKind kind);
+// Found OS: a keygroup track's INFO (pages/instrument_map.cpp): what its instrument or sample is, read only. Its
+// pieces, which a plug-in track's INFO uses too: the name at poster size, a row of a label and its value, where the rows start.
+void instrument_info(ui::Paint& p, const Snapshot& s);
+void info_poster(ui::Paint& p, const juce::String& name, juce::Colour c);
+void info_row(ui::Paint& p, float y, const juce::String& label, const juce::String& value);
+float info_rows_y();
 // The input source as Record and Input Config name it: "Rear", or a track's "Track 3 Prophet" (with_tap: "Track 3 Post").
 juce::String input_name(const Snapshot& s, bool with_tap);
 juce::String engine_word(EngineKind kind); // "Prophet", "FM6"

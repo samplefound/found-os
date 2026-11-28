@@ -40,11 +40,11 @@ Around the project:
 - **Basic and Full**: Melodee starts on Full, which shows every page in this
   guide. Basic shows the stock app's pages plus tracks, plug-ins, the mixer
   and Song (see [Basic and Full](settings.md#basic-and-full)).
-- **Plug-ins** go in `Melodee/Plugins` on the card. The plug-in picker
+- **Plug-ins** go in `FoundOS/Plugins` on the card. The plug-in picker
   can also load one from any folder on the card (see
   [Plug-ins](plug-ins.md)).
-- **The card**: everything Melodee makes is in the `Melodee` folder, such
-  as projects in `Melodee/Projects` and samples in `Melodee/Samples`. The
+- **The card**: everything Melodee makes is in the `FoundOS` folder, such
+  as projects in `FoundOS/Projects` and samples in `FoundOS/Samples`. The
   only other folder Melodee needs at the card's top is `autorun` (see
   [Files on the card](projects-and-files.md#files-on-the-card)).
 - **The web page**: connect the MPC to a computer with USB-C and open

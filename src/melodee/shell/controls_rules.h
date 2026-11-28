@@ -15,14 +15,15 @@
 //   sends: the cards go SEND, BUS, RETURN from K1 (a kit's KIT SEND counts as SEND); not on Motion, whose cards
 //          are the lanes it holds, in lane order.
 //   seq:   a page of the SEQ hub keeps its row: B1 SEQUENCES or PATTERNS, B2 ROLL, B3 MOTION, MOD, MACRO or none.
-//   mix:   a page of the MIX hub keeps its row: B1 MIXER, B2 empty, B3 FX. Loop and submix chains have their own row.
+//   mix:   a page of the MIX hub keeps its row: B1 MIXER, B2 empty, B3 FX. Loop and submix chains have their own row,
+//          and so has the TRACK FX page Stage's FX opened (Found OS 0.8.6: B1 BACK to it).
 // The hub rows count only when nothing is over the page's own row (controls_overlay).
 namespace melodee {
 
 struct ControlsRow {
     PageId page = PageId::Stage;
     bool overlay = false; // controls_overlay(): a held key, Shift, a sheet, a question or the MENU over the page
-    bool loop_chain = false; // a Looper loop's chain (or a mixer submix's) on the Rack page, not the MIX hub's
+    bool loop_chain = false; // a Looper loop's chain (or a mixer submix's, or one Stage's FX opened) on the Rack page, not the MIX hub's
     bool keys_drawn = true;  // the frame drew a soft-key row (a full-screen sheet may not): the hub rules need one
     std::array<std::string, 3> keys, knobs;
     std::array<bool, 3> back {};
@@ -50,7 +51,7 @@ inline ControlsRow controls_row(const UiState& ui) {
     ControlsRow row;
     row.page = ui.page;
     row.overlay = controls_overlay(ui);
-    row.loop_chain = ui.page == PageId::Rack && (ui.fx_loop >= 0 || ui.fx_sub >= 0);
+    row.loop_chain = ui.page == PageId::Rack && (ui.fx_loop >= 0 || ui.fx_sub >= 0 || ui.fx_from_stage);
     return row;
 }
 

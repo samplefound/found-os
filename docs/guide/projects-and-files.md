@@ -63,7 +63,7 @@ In the list:
 
 - Turn the encoder to move. **K1** jumps, **K2** sorts.
 - Push the encoder or press **B3** to open a folder. **B1** goes back.
-  At the top of `Melodee/Projects`, **B1** goes up to the card's own folders,
+  At the top of `FoundOS/Projects`, **B1** goes up to the card's own folders,
   so a project or kit anywhere on the card can be loaded. At the card's top,
   **B1** closes the list.
 - **B2** switches between the card and the MPC's internal drive
@@ -164,25 +164,25 @@ again and Melodee asks whether to eject anyway.
 | Folder | Contents |
 | --- | --- |
 | `autorun/` | Melodee itself. Do not change it. |
-| `Melodee/Samples/` | Your samples. Melodee writes `Recorded/`, `Edits/`, `Banks/`, `Looper/`, `Expansions/`, `Keygroups/` (auto sampled programs) and `Stems/` (a sample's stems) here. |
-| `Melodee/Projects/` | Projects (`.mldp`), and each project's `Loops`, `Prints` and `Audio` folders |
-| `Melodee/Mixdowns/` | Song mixdowns |
-| `Melodee/Stems/` | A song's stems |
-| `Melodee/MIDI/` | Exported MIDI files |
-| `Melodee/MPC 3/` | MPC 3 projects exported from Song |
-| `Melodee/Ableton/` | Ableton Live Sets exported from Song, a folder each |
-| `Melodee/Progressions/` | Chord progressions you make |
-| `Melodee/Sounds/` | Sounds you save |
-| `Melodee/Cache/` | Decoded instrument samples, and long MP3, FLAC, Ogg and AIFF samples as WAV. Safe to delete: Melodee makes them again. |
-| `Melodee/Plugins/` | VST3, LV2, CLAP and VST2 plug-ins |
-| `Melodee/Plugin Data/` | Plug-in settings and presets |
-| `Melodee/Crashes/` | Crash reports, one file a crash (see [Troubleshooting](exit-and-troubleshooting.md#troubleshooting)) |
-| `Melodee/SysEx/` | `.syx` files for MIDI tracks |
-| `Melodee/settings` | Melodee's settings |
+| `FoundOS/Samples/` | Your samples. Melodee writes `Recorded/`, `Edits/`, `Banks/`, `Looper/`, `Expansions/`, `Keygroups/` (auto sampled programs) and `Stems/` (a sample's stems) here. |
+| `FoundOS/Projects/` | Projects (`.mldp`), and each project's `Loops`, `Prints` and `Audio` folders |
+| `FoundOS/Mixdowns/` | Song mixdowns |
+| `FoundOS/Stems/` | A song's stems |
+| `FoundOS/MIDI/` | Exported MIDI files |
+| `FoundOS/MPC 3/` | MPC 3 projects exported from Song |
+| `FoundOS/Ableton/` | Ableton Live Sets exported from Song, a folder each |
+| `FoundOS/Progressions/` | Chord progressions you make |
+| `FoundOS/Sounds/` | Sounds you save |
+| `FoundOS/Cache/` | Decoded instrument samples, and long MP3, FLAC, Ogg and AIFF samples as WAV. Safe to delete: Melodee makes them again. |
+| `FoundOS/Plugins/` | VST3, LV2, CLAP and VST2 plug-ins |
+| `FoundOS/Plugin Data/` | Plug-in settings and presets |
+| `FoundOS/Crashes/` | Crash reports, one file a crash (see [Troubleshooting](exit-and-troubleshooting.md#troubleshooting)) |
+| `FoundOS/SysEx/` | `.syx` files for MIDI tracks |
+| `FoundOS/settings` | Melodee's settings |
 
 Melodee makes no other folders at the top of the card. `Samples/` and
 `SysEx/` there, where older versions kept them, are still read. Move what
-is in `Samples/` into `Melodee/Samples`, and projects find their samples in
+is in `Samples/` into `FoundOS/Samples`, and projects find their samples in
 the new place.
 
 ## The web page
@@ -192,7 +192,7 @@ While Melodee runs, connect the MPC to a computer with USB-C and open
 four tabs:
 
 - **Device**: the version running, the card's free space and the plug-ins
-  in `Melodee/Plugins`. Drop a plug-in's `-mpc-sample.zip` on **Plug-ins**
+  in `FoundOS/Plugins`. Drop a plug-in's `-mpc-sample.zip` on **Plug-ins**
   and press **Install** (see [What runs](plug-ins.md#what-runs)).
 - **Files**: the folders on the card. Play audio files in the browser,
   download files, upload files (with **Upload** or by dropping them on the

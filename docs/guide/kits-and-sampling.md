@@ -154,7 +154,7 @@ own folder.
 In a folder, MPC kits come first, then instruments, then folders, then
 samples.
 
-The first two rows of `Melodee/Samples`, and of the card's top folder, are
+The first two rows of `FoundOS/Samples`, and of the card's top folder, are
 **STARRED** and **RECENT**. Each shows how many files it holds. Push opens
 one like a folder; **B1** goes back.
 
@@ -163,8 +163,8 @@ one like a folder; **B1** goes back.
 - **RECENT**: the last 16 files you loaded from the browser, newest first.
 
 Each row shows the folder its file is in. A file deleted or moved on the
-card is left out. Melodee keeps the two lists in `Melodee/Starred.txt` and
-`Melodee/Recent.txt`. Push on a MIDI file (a note icon, **MIDI**) puts its notes on the
+card is left out. Melodee keeps the two lists in `FoundOS/Starred.txt` and
+`FoundOS/Recent.txt`. Push on a MIDI file (a note icon, **MIDI**) puts its notes on the
 track's pattern in place of the notes there.
 
 **ERASE** deletes for good; undo does not bring a file back.
@@ -172,28 +172,28 @@ track's pattern in place of the notes there.
 - A folder goes with everything in it.
 - An MPC 3 track file (`.xty`) or program goes with its own data folder, so
   an auto sampled keygroup goes whole. To delete one, press **ERASE** on its
-  folder in `Melodee/Samples/Keygroups`, or on its `.xty` inside.
+  folder in `FoundOS/Samples/Keygroups`, or on its `.xty` inside.
 - A file the open project uses is not deleted (**In use by this project**).
   Take it off its pad or track first, or open another project.
 - Only files on the card can be deleted, and not the folders at the top of
-  the card or anything in the `Melodee` folder outside `Melodee/Samples`.
+  the card or anything in the `FoundOS` folder outside `FoundOS/Samples`.
   Plug-ins are deleted in the plug-in picker, projects on the Project page.
 
-Put your samples in `Melodee/Samples` on the card, or anywhere else on it.
+Put your samples in `FoundOS/Samples` on the card, or anywhere else on it.
 Melodee reads WAV (16, 24 or 32-bit), MP3, FLAC, Ogg Vorbis and AIFF files, any sample
 rate. A sample can be up to 6 hours long. One longer than 10 seconds plays
 from the card, not from memory: a WAV straight from its file, an MP3, FLAC,
-Ogg or AIFF from a WAV that Melodee makes of it in `Melodee/Cache` on the
+Ogg or AIFF from a WAV that Melodee makes of it in `FoundOS/Cache` on the
 card. Making that WAV takes a moment the first time the sample loads; later
 loads use it again. Your own file is not changed. Without a card, or with no
 room on it, a long MP3, FLAC, Ogg or AIFF is read into memory whole. MP3, FLAC, Ogg and AIFF rows show their format at
 the right. A row with a pad chip is a sample this kit already plays. Melodee
-writes recordings and edits into `Melodee/Samples` too. Melodee makes no
-folders at the top of the card: everything it writes is in `Melodee`.
+writes recordings and edits into `FoundOS/Samples` too. Melodee makes no
+folders at the top of the card: everything it writes is in `FoundOS`.
 
 Older versions kept samples in a `Samples` folder at the top of the card.
 Those still load. To tidy the card, move what is in it into
-`Melodee/Samples`: projects then find their samples in the new place.
+`FoundOS/Samples`: projects then find their samples in the new place.
 
 To move samples without taking the card out, connect the MPC to a computer
 with USB-C and open **http://melodee.local** while Melodee runs. On
@@ -213,7 +213,7 @@ icon and its type at the right.
 | SFZ | `.sfz`, shown as **SFZ** |
 | MPC keygroup program | `.xpm` (**XPM**), or `.xty` from MPC 3 (**XTY**) |
 | MPC drum program | `.xpm` or `.xty` with a pads icon: Push opens **LOAD KIT** (see [Loading banks of an MPC kit](#loading-banks-of-an-mpc-kit)) |
-| MPC expansion | `.xpn` with a down arrow: installs into `Melodee/Samples/Expansions` |
+| MPC expansion | `.xpn` with a down arrow: installs into `FoundOS/Samples/Expansions` |
 | Logic EXS24 / Sampler | `.exs` (**EXS**), with its samples in the same folder |
 | SoundFont | `.sf2` (**SF2**): opens as a folder of presets |
 | DecentSampler | `.dspreset` (**DS**): opens with its controls as its own screen sets them |
@@ -222,7 +222,7 @@ icon and its type at the right.
 
 An instrument streams from the card. One made of WAV files opens at once:
 its files are played as they are. FLAC, Ogg, AIFF and SoundFont samples are
-decoded into `Melodee/Cache` on the card the first time, which can take a
+decoded into `FoundOS/Cache` on the card the first time, which can take a
 while for a large library. After that the instrument opens at once.
 
 On an instrument pad, Stage's **TRIM** page shows **ZONES**: the
@@ -250,7 +250,7 @@ on its kit.
 A bank file saves one bank of 16 pads, with their settings and effects.
 
 - To save the bank in view: open the sample browser and press **SHIFT** +
-  **SAMPLE SELECT**. Name the bank. It is saved in `Melodee/Samples/Banks`.
+  **SAMPLE SELECT**. Name the bank. It is saved in `FoundOS/Samples/Banks`.
 - To load a bank: select the bank with **PAD BANK**, then push the encoder
   on a bank file (the stacked-layers icon) in the browser.
 
@@ -305,7 +305,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to D). **SHIFT** + **PAD BANK**: the 16 before. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
 | **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with a pattern of them. |
-| **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `Melodee/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
+| **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `FoundOS/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
 | **SHIFT** + **B3** (**MERGE**) | Join the slice to the one before. |
 | **ERASE** + pad | Take a slice out: it joins the one before (pad 1's joins the one after), and the pads after it move down one. **ERASE** on its own takes out the selected slice. |
@@ -511,7 +511,7 @@ Press **SAMPLE RECORD** on a kit to open **Record**.
 4. To stop, tap the pad again, press **STOP** or push the encoder. To stop
    and open **TRIM**, press **SAMPLE RECORD**.
 
-Takes are saved in `Melodee/Samples/Recorded`. With a card, a take can run up to 6
+Takes are saved in `FoundOS/Samples/Recorded`. With a card, a take can run up to 6
 hours; without one, 60 seconds. With the length Free, a take also ends by
 itself after a quiet stretch.
 
@@ -554,9 +554,9 @@ the pads play that track.
   opens **AUTO SAMPLE** instead (see
   [Auto sample a plug-in](instrument-and-midi-tracks.md#auto-sample-a-plug-in)).
 - **Trim Sample** (**SHIFT** + **Pad 13**): save the pad's region as a new
-  file in `Melodee/Samples/Edits` and set the pad to all of it.
+  file in `FoundOS/Samples/Edits` and set the pad to all of it.
 - **Save Sample** (**SHIFT** + **SAMPLE SELECT**): name the pad's region and
-  save it as a WAV file in `Melodee/Samples`.
+  save it as a WAV file in `FoundOS/Samples`.
 
 ## 16 Levels
 

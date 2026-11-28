@@ -133,6 +133,10 @@ void draw(Paint& p, const Snapshot& s) {
         h.left.push_back(pill("SUBMIX FX", c));
         const auto& name = s.project.subs[sub].name;
         h.right.push_back(label(name[0] ? name_case(name) : "S" + juce::String(sub + 1), colour::mid));
+    } else if (track && s.ui.fx_from_stage) { // Found OS 0.8.6: opened from Stage's FX, B1 BACK there (Context::stage_fx_back())
+        keys = SoftKeys {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
+        h.left.push_back(pill("TRACK FX", c));
+        h.right.push_back(tag_of(s, s.ui.track));
     } else if (track) { keys = mix_keys(s); h.left.push_back(pill("TRACK FX", c)); h.right.push_back(tag_of(s, s.ui.track)); }
     else if (s.ui.page == PageId::Bus) {
         keys = mix_keys(s); keys.accent = c; // a bus belongs to no track: neutral
@@ -307,6 +311,7 @@ void soft(Context& c, int key) {
         if (key == 2) return;
     }
     if (ui.page == PageId::Rack && ui.fx_loop >= 0) { if (key == 0) c.open(PageId::Looper); return; } // a loop track's chain
+    if (ui.page == PageId::Rack && ui.fx_from_stage) { if (key == 0) c.stage_fx_back(); return; } // Found OS 0.8.6: from Stage's FX
     if (ui.page == PageId::Rack && ui.fx_sub >= 0) { // a submix's: B1 the mixer, on it
         if (key == 0) { pick_other(ui, strip_sub(unsigned(ui.fx_sub))); c.open(PageId::Mixer); }
         return;

@@ -15,7 +15,7 @@ picture above the row.
 
 At load, the first file that is for the plug-in wins:
 
-1. The SD card: `Melodee/Plugin Pages/`, any `.json` file in it (read in name
+1. The SD card: `FoundOS/Plugin Pages/`, any `.json` file in it (read in name
    order). Use this to change pages for a plug-in you have.
 2. The plug-in's own package:
 
@@ -32,7 +32,7 @@ At load, the first file that is for the plug-in wins:
 
 A file that is not for the plug-in is passed over. When a file on the card or
 in a package cannot be used, Melodee writes the reason in
-`Melodee/Plugin Pages/problems.txt` (when that folder is on the card), a line
+`FoundOS/Plugin Pages/problems.txt` (when that folder is on the card), a line
 each, and goes on to the next source. Reload the plug-in (pick it again, or
 reopen the project) after changing a file.
 

@@ -13,7 +13,8 @@
 // Echo: ran away", "Pad FX Reverb: ran away, reset", "T3 Space knob: ran away, reset". A sound that turned into
 // something that is not a number ran away as much as a loud one did, and is told the same way. The header holds
 // about 30 capitals beside the BPM and the track's box (UiState::notice 31): a longer one drops ", reset", then
-// the place.
+// the place. A PLUGIN track's instrument (Found OS 0.8.6) is named by its plug-in, as the picker named it, when the
+// project is given: "T3 Melodee Poly: ran away"; a name that will not fit with the track, as "T3 Plug-in".
 namespace melodee {
 
 constexpr size_t runaway_notice_most = 30; // characters
@@ -26,7 +27,7 @@ inline std::string runaway_chain_name(unsigned chain) {
     return "T" + std::to_string(chain + 1);
 }
 
-inline std::string runaway_notice(uint32_t last) {
+inline std::string runaway_notice(uint32_t last, const Project* project = nullptr) {
     const uint32_t site = RunawayLog::site_of(last);
     const unsigned n = runaway_index(site);
     const uint8_t kind = RunawayLog::kind_of(last);
@@ -53,6 +54,17 @@ inline std::string runaway_notice(uint32_t last) {
         what = "strip";
         break;
     case RunawayPlace::Compressor: what = "Compressor"; break;
+    case RunawayPlace::Instrument: { // the track's plug-in, by its name; else, or too long to fit with the track, "Plug-in"
+        const std::string track = "T" + std::to_string(n % track_count + 1);
+        std::string name;
+        if (project) {
+            const auto& t = project->tracks[n % track_count];
+            if (t.engine == EngineKind::Plugin && t.plugin < max_plugins) name = project->plugins[t.plugin].name;
+        }
+        for (const std::string& text : {track + " " + name + ": ran away, reset", track + " " + name + ": ran away"})
+            if (!name.empty() && text.size() <= runaway_notice_most) return text;
+        return track + " Plug-in: ran away, reset";
+    }
     default: break;
     }
     const std::string named = where.empty() ? what : where + " " + what;

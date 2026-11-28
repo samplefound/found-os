@@ -20,6 +20,7 @@
 //   --self-test FILE.wav             the same check, under the name device.py and
 //                                    the SD boot run before leaving the stock app
 //   --melodee-boot DIR               draws the boot animation to DIR/boot-NNN.png, 30 a second
+//   --melodee-boot DIR MS,MS...      (Found OS) the boot intro's frames at those milliseconds, DIR/boot-at-MS.png
 //   --melodee-bench ROUNDS [PAGE...] times drawing each page, ROUNDS draws apiece
 //   --melodee-dsp-bench [KEY=VALUE...] a busy project rendered a block a period at real-time priority, with
 //                                    the render workers: block times and CPU (src/melodee/dsp_bench.cpp)

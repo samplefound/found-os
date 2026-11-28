@@ -5,15 +5,22 @@
 // key's root (Bank A on Akai's octave 0) and Minus and Plus leave it, a project saved with Melodee's chords or 16
 // Levels on an instrument opens and plays Scale, a Sample track opens Chop on Manual once its sample is on A01, and
 // notes are named the Akai way (C3 is MIDI 60). The monkey test (src/melodee/monkey.cpp) holds the same rule across
-// random hands. Run by tests/test_found.py.
+// random hands. Found OS 0.8.5, the instrument Stage (Worn PK, 2026-11-27): a keygroup track's B1 INFO, B2 TUNE,
+// AMP ENV, FILTER, FILT ENV, B3 ARP and FX, no ZONES or PLAY reached by any button or opener; a SAMPLE tap opens
+// INFO and Push there the browser; a plug-in track's ARP on B3 beside FX; a kit as it was; and INFO's facts for Book
+// of Memories, read from its own file when .local/bom holds it (Worn PK's card, never in the repository). Found OS
+// 0.8.6: a plug-in track's layouts are a keygroup's (no Drums), one saved on Drums opens on Scale, and Stage's FX
+// moves between its effects by the wheel (stage_fx()). Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/project_file.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/bindings.h"
+#include "melodee/shell/instrument_facts.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/stage_map.h"
 #include "surface/controls.h"
 #include "surface/leds.h"
 #include "runtime/app.h"
@@ -57,7 +64,8 @@ public:
         c.select_track(0);
         c.open(PageId::Keys);
 
-        // K3 LAYOUT on an instrument: Scale, Chromatic, (Drums on a plug-in track) and Render; no Chords, 16 Levels or Prog.
+        // K3 LAYOUT on an instrument: Scale, Chromatic and Render, a keygroup and a plug-in track alike (Found OS 0.8.6: no
+        // Drums on a plug-in track, Worn PK, 2026-11-27); no Chords, 16 Levels or Prog.
         {
             std::array<PadLayout, layout_choice_most> list {};
             const unsigned keygroup = layout_choices(project.tracks[0], list);
@@ -66,7 +74,16 @@ public:
             expect(keygroup == 3 && list[0] == PadLayout::Scale && list[1] == PadLayout::Chromatic && list[2] == PadLayout::Render && none,
                    "a keygroup's LAYOUT: Scale, Chromatic, Render");
             const unsigned plugin = layout_choices(project.tracks[1], list);
-            expect(plugin == 4 && list[2] == PadLayout::Drums && list[3] == PadLayout::Render, "a plug-in track's LAYOUT: Scale, Chromatic, Drums, Render");
+            bool no_drums = true;
+            for (unsigned n = 0; n < plugin; ++n) no_drums &= list[n] != PadLayout::Drums && list[n] != PadLayout::Levels;
+            expect(plugin == 3 && list[0] == PadLayout::Scale && list[1] == PadLayout::Chromatic && list[2] == PadLayout::Render && no_drums,
+                   "a plug-in track's LAYOUT: Scale, Chromatic, Render, as a keygroup's");
+            c.select_track(1);
+            c.open(PageId::Keys);
+            const auto plugin_cards = page_bindings(project, shell->ui(), c.pattern());
+            expect(plugin_cards[2].kind == Binding::Kind::Layout && plugin_cards[2].max == 2, "a plug-in track's Keys K3: LAYOUT over the three");
+            c.select_track(0);
+            c.open(PageId::Keys);
             const auto cards = page_bindings(project, shell->ui(), c.pattern());
             expect(cards[2].kind == Binding::Kind::Layout && cards[2].max == 2, "Keys K3: LAYOUT over the three");
             const auto shifted = page_bindings(project, shell->ui(), c.pattern(), true);
@@ -109,6 +126,14 @@ public:
 
         // A Sample track (the carousel's second card): a kit named SAMPLE, the browser, then Chop on A01's sample, Manual.
         sample_track();
+
+        // Found OS 0.8.5: the instrument Stage, and INFO's facts.
+        stage_layout();
+        book_of_memories();
+
+        // Found OS 0.8.6: Stage's FX, the wheel between the effects (a keygroup, a plug-in and an audio track; a kit's
+        // chain is on its TRACK FX page, as before).
+        stage_fx();
 
         std::printf("MELODEE_INSTRUMENT_CHECK checks=%u failed=%u\n", checks, failures);
         return failures;
@@ -224,6 +249,12 @@ private:
         saved.tracks[3].layout = PadLayout::Levels;
         load_sound(saved.tracks[4], EngineKind::Sampler, 0);
         saved.tracks[4].levels = true; saved.tracks[4].levels_kind = uint8_t(LevelsKind::Chords);
+        // Found OS 0.8.6: a plug-in track saved on Drums (a 0.8.5 build offered it there) opens on Scale; a MIDI track
+        // keeps its Drums.
+        load_sound(saved.tracks[5], EngineKind::Plugin, 0);
+        use_drum_pads(saved.tracks[5]); saved.tracks[5].bank = 2; saved.tracks[5].octave = 2;
+        load_sound(saved.tracks[6], EngineKind::Midi, 0);
+        use_drum_pads(saved.tracks[6]);
         const auto bytes = save_project(saved, patterns);
         auto opened = std::make_unique<Project>();
         auto opened_patterns = std::make_unique<PatternBank>();
@@ -232,6 +263,9 @@ private:
         for (unsigned t = 0; t < 4; ++t) scale &= opened->tracks[t].layout == PadLayout::Scale && !opened->tracks[t].levels && !opened->tracks[t].chord;
         expect(scale, "Chords, Prog, 16 Levels and the one-pad chord on an instrument: Scale, one note a pad");
         expect(opened->tracks[4].levels && opened->tracks[4].levels_kind == uint8_t(LevelsKind::Scale), "a kit keeps 16 Levels, its Chords type as Scale");
+        expect(opened->tracks[5].engine == EngineKind::Plugin && opened->tracks[5].layout == PadLayout::Scale && !drum_pads(opened->tracks[5]),
+               "a plug-in track saved on Drums opens on Scale (" + std::string(layout_name(opened->tracks[5].layout)) + ")");
+        expect(opened->tracks[6].layout == PadLayout::Drums && drum_pads(opened->tracks[6]), "a MIDI track keeps its Drums");
         start();
         shell->project() = *opened;
         shell->patterns() = *opened_patterns;
@@ -241,6 +275,8 @@ private:
             c.select_track(t);
             expect(notes_of(1) == std::vector<int> {52}, "opened track " + std::to_string(t + 1) + ", pad 2: one note, E (MIDI 52) " + said);
         }
+        c.select_track(5); // the plug-in track that was on Drums: Scale's notes in D major on Bank C, not drum 37
+        expect(notes_of(1) == std::vector<int> {52}, "the plug-in track that was on Drums, pad 2: one note, E (MIDI 52) " + said);
     }
 
     void sample_track() {
@@ -266,6 +302,199 @@ private:
         expect(ui.page == PageId::Chop && ui.chop_mode == ChopMode::Manual, "then Chop on it, Manual");
         std::error_code error;
         std::filesystem::remove_all(folder, error);
+    }
+
+    StageKind stage_kind() {
+        const auto& t = shell->context().track();
+        return stage_page_now(shell->ui(), t, stage_skip(shell->project(), shell->ui(), t)).kind;
+    }
+    void tap(SurfaceButton b) { button(b, true); button(b, false); }
+
+    // The layout Worn PK settled on 2026-11-27, through the buttons: a keygroup's and a plug-in's pages, where a SAMPLE
+    // tap and Push on INFO go, what no opener reaches, and a kit as it was.
+    void stage_layout() {
+        start();
+        auto& c = shell->context();
+        auto& ui = shell->ui();
+        c.load_sound(0, EngineKind::Keygroup, 0);
+        c.load_sound(1, EngineKind::Plugin, 0);
+        c.load_sound(2, EngineKind::Sampler, 0);
+        c.select_track(0);
+        c.open(PageId::Keys);
+        tap(SurfaceButton::Sample);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "a keygroup: a SAMPLE tap opens INFO");
+        // Every page B1-B3 reach, pressed round twice: INFO; TUNE, AMP ENV, FILTER, FILT ENV; ARP, FX.
+        std::vector<StageKind> seen;
+        for (SurfaceButton b : {SurfaceButton::TopLeft, SurfaceButton::TopMiddle, SurfaceButton::TopRight})
+            for (int n = 0; n < 9; ++n) {
+                tap(b);
+                if (std::find(seen.begin(), seen.end(), stage_kind()) == seen.end()) seen.push_back(stage_kind());
+            }
+        const std::vector<StageKind> want {StageKind::Info, StageKind::Tune, StageKind::AmpEnv, StageKind::Filter, StageKind::FiltEnv,
+                                           StageKind::Arp, StageKind::Fx};
+        std::vector<StageKind> sorted = seen, wanted = want;
+        std::sort(sorted.begin(), sorted.end()); std::sort(wanted.begin(), wanted.end());
+        expect(sorted == wanted, "a keygroup's B1-B3: INFO / TUNE, AMP ENV, FILTER, FILT ENV / ARP, FX (" + std::to_string(seen.size()) + " pages)");
+        // Left on TUNE, another page, a tap: INFO again (an instrument's home).
+        tap(SurfaceButton::TopMiddle);
+        expect(stage_kind() == StageKind::Tune, "B2 from ARP: TUNE");
+        c.open(PageId::Keys);
+        tap(SurfaceButton::Sample);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "left on TUNE: a SAMPLE tap opens INFO");
+        // Push on INFO: the browser, to swap the instrument, as SAMPLE SELECT does.
+        tap(SurfaceButton::WheelPush);
+        expect(ui.page == PageId::Samples, "Push on INFO opens the sample browser");
+        // No opener reaches ZONES (TRIM's place) or PLAY on a keygroup; a sampler page it has lands on its own.
+        c.open(PageId::PlayPage);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "PLAY opened on a keygroup: INFO instead");
+        c.open(PageId::Trim);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "TRIM opened on a keygroup: INFO instead");
+        c.open(PageId::PadPage);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Tune, "Tune opened on a keygroup: its Stage TUNE");
+        // A plug-in track: INFO on a tap, ARP and FX on B3.
+        c.select_track(1);
+        c.open(PageId::Keys);
+        tap(SurfaceButton::Sample);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "a plug-in track: a SAMPLE tap opens INFO");
+        tap(SurfaceButton::TopMiddle);
+        expect(stage_kind() == StageKind::PluginSound, "a plug-in track's B2: PRESETS");
+        tap(SurfaceButton::TopRight);
+        expect(stage_kind() == StageKind::Arp, "a plug-in track's B3: ARP");
+        tap(SurfaceButton::TopRight);
+        expect(stage_kind() == StageKind::Fx, "then FX");
+        // A kit, unchanged: B1 TRIM first, its PLAY page still opens, a tap lands where Melodee lands it.
+        c.select_track(2);
+        c.open(PageId::Stage);
+        stage_go(ui, 0, 0);
+        expect(stage_kind() == StageKind::Trim, "a kit's B1: TRIM");
+        tap(SurfaceButton::TopMiddle);
+        expect(stage_kind() == StageKind::Play, "a kit's B2: PLAY");
+        c.open(PageId::PlayPage);
+        expect(ui.page == PageId::PlayPage, "a kit's PLAY page still opens");
+    }
+
+    // Found OS 0.8.6, Stage's FX (Worn PK, 2026-11-27: "I reach for the big wheel to jog back and forth and that doesn't
+    // work. Then I try to hit the + and - and those don't work either"; asked how, "Wheel only"): the wheel moves the lit
+    // slot through the effects and the plus, both ways, and stops at the first and at the plus (at the last effect on a
+    // full chain); Minus and Plus leave it; K1-K3 are the lit effect's; Push on an effect opens TRACK FX on it, whose B1
+    // BACK lands on Stage's FX on the effect in hand there; Push on the plus opens the picker, and adding one or backing
+    // out comes back. On every track whose Stage has FX: a keygroup, a plug-in and an audio track. A kit's Stage has no
+    // FX page (its B3 is MIX, SENDS and the filters); its chain is the TRACK FX page (SHIFT + KNOB FX), where the wheel
+    // already moves so, and Push there still opens the effect's sheet.
+    void stage_fx() {
+        start();
+        auto& c = shell->context();
+        auto& ui = shell->ui();
+        c.load_sound(0, EngineKind::Keygroup, 0);
+        c.load_sound(1, EngineKind::Plugin, 0);
+        c.load_sound(2, EngineKind::Audio, 0);
+        c.load_sound(3, EngineKind::Sampler, 0);
+        const EffectKind three[] {EffectKind::Chorus, EffectKind::Echo, EffectKind::Reverb};
+        for (unsigned t = 0; t < 4; ++t)
+            for (unsigned k = 0; k < 3; ++k) c.set_effect(t, k, three[k]);
+        for (unsigned t = 0; t < 3; ++t) {
+            const std::string name = t == 0 ? "a keygroup" : t == 1 ? "a plug-in track" : "an audio track";
+            c.select_track(t);
+            c.open(PageId::Stage);
+            stage_go(ui, c.track().engine, StageKind::Fx);
+            const unsigned at = UiState::cursor_of(t);
+            ui.fx_cursor[at] = 0;
+            expect(ui.page == PageId::Stage && stage_kind() == StageKind::Fx && c.track().fx.count() == 3, name + ": on Stage's FX, three effects");
+            const int8_t octave = c.track().octave;
+            // The wheel: back from the first stays; on through 2, 3 and the plus; past the plus stays; and back to 1.
+            wheel(-1);
+            expect(ui.fx_cursor[at] == 0, name + ": the wheel back from the first effect stays on it");
+            std::string went;
+            for (int n = 0; n < 4; ++n) { wheel(1); went += " " + std::to_string(ui.fx_cursor[at]); }
+            expect(went == " 1 2 3 3", name + ": the wheel on, 2, 3, the plus, and stops there (slots" + went + ")");
+            went.clear();
+            for (int n = 0; n < 4; ++n) { wheel(-1); went += " " + std::to_string(ui.fx_cursor[at]); }
+            expect(went == " 2 1 0 0", name + ": the wheel back to the first, and stops there (slots" + went + ")");
+            wheel(1);
+            // K1-K3 are the lit effect's (the second, Echo); Minus and Plus move nothing.
+            const auto cards = page_bindings(shell->project(), ui, c.pattern());
+            expect(cards[0].kind == Binding::Kind::FxParam && unsigned(cards[0].id) / 64 == t && unsigned(cards[0].id) % 64 / 8 == 1,
+                   name + ": K1 is the lit effect's");
+            c.apply(cards[0], cards[0].max);
+            expect(c.track().fx.slots[1].params[0] == cards[0].max && c.track().fx.slots[0].params[0] != cards[0].max,
+                   name + ": K1 sets the lit effect, the second");
+            for (SurfaceButton b : {SurfaceButton::Minus, SurfaceButton::Plus, SurfaceButton::Plus}) tap(b);
+            expect(ui.fx_cursor[at] == 1 && stage_kind() == StageKind::Fx, name + ": Minus and Plus leave the lit effect");
+            if (t != 2) expect(c.track().octave == octave, name + ": and its octave");
+            // Push on an effect: TRACK FX on it; B1 BACK: Stage's FX on the same effect.
+            tap(SurfaceButton::WheelPush);
+            expect(ui.page == PageId::Rack && ui.fx_from_stage && ui.fx_loop < 0 && ui.fx_sub < 0 && ui.fx_cursor[at] == 1 && !ui.sheet_open,
+                   name + ": Push on an effect opens TRACK FX on it");
+            tap(SurfaceButton::TopLeft);
+            expect(ui.page == PageId::Stage && stage_kind() == StageKind::Fx && ui.fx_cursor[at] == 1 && !ui.fx_from_stage,
+                   name + ": B1 BACK returns to Stage's FX on the same effect");
+            tap(SurfaceButton::WheelPush);
+            wheel(1); // TRACK FX's own wheel: the third
+            tap(SurfaceButton::TopLeft);
+            expect(ui.page == PageId::Stage && stage_kind() == StageKind::Fx && ui.fx_cursor[at] == 2, name + ": back on the effect moved to there");
+            // Push on the plus: the picker; B1 backs out to Stage's FX; again, and an effect added: Stage's FX on it.
+            wheel(1);
+            tap(SurfaceButton::WheelPush);
+            expect(ui.page == PageId::Rack && ui.picker_open && ui.fx_cursor[at] == 3, name + ": Push on the plus opens the picker");
+            tap(SurfaceButton::TopLeft);
+            expect(ui.page == PageId::Stage && stage_kind() == StageKind::Fx && ui.fx_cursor[at] == 3 && c.track().fx.count() == 3,
+                   name + ": backed out of the picker, Stage's FX again");
+            tap(SurfaceButton::WheelPush);
+            tap(SurfaceButton::WheelPush); // into the family in hand
+            tap(SurfaceButton::WheelPush); // its first effect, added
+            expect(ui.page == PageId::Stage && stage_kind() == StageKind::Fx && c.track().fx.count() == 4 && ui.fx_cursor[at] == 3,
+                   name + ": an effect added from the plus, Stage's FX on it (" + std::to_string(c.track().fx.count()) + " effects)");
+            // A full chain has no plus: the wheel stops on the last effect.
+            for (unsigned k = c.track().fx.count(); k < c.track().fx.size; ++k) c.set_effect(t, k, EffectKind::Drive);
+            for (int n = 0; n < 8; ++n) wheel(1);
+            expect(ui.fx_cursor[at] == c.track().fx.size - 1, name + ": a full chain, the wheel stops on the last effect");
+        }
+        // A kit: no FX page on its Stage; SHIFT + KNOB FX opens TRACK FX, where the wheel moves and stops at the ends.
+        c.select_track(3);
+        c.open(PageId::Stage);
+        bool fx_page = false;
+        const auto& g = stage_groups(EngineKind::Sampler);
+        for (unsigned group = 0; group < 3; ++group)
+            for (unsigned sub = 0; sub < g.groups[group].count; ++sub) fx_page |= g.groups[group].pages[sub].kind == StageKind::Fx;
+        expect(!fx_page, "a kit's Stage has no FX page");
+        button(SurfaceButton::Shift, true); button(SurfaceButton::KnobFx, true); button(SurfaceButton::KnobFx, false); button(SurfaceButton::Shift, false);
+        expect(ui.page == PageId::Rack && !ui.fx_from_stage, "a kit: SHIFT + KNOB FX opens TRACK FX");
+        const unsigned kit = UiState::cursor_of(3);
+        ui.fx_cursor[kit] = 0;
+        std::string went;
+        for (int n = 0; n < 5; ++n) { wheel(1); went += " " + std::to_string(ui.fx_cursor[kit]); }
+        for (int n = 0; n < 5; ++n) { wheel(-1); went += " " + std::to_string(ui.fx_cursor[kit]); }
+        expect(went == " 1 2 3 3 3 2 1 0 0 0", "a kit's TRACK FX: the wheel through the effects and the plus, stopping at both ends (slots" + went + ")");
+        tap(SurfaceButton::WheelPush);
+        expect(ui.page == PageId::Rack && ui.sheet_open, "a kit's TRACK FX: Push on an effect opens its sheet, as before");
+    }
+
+    // INFO's facts for Book of Memories, from the file itself: read as the library reads it (its files beside it), laid
+    // out as the library lays it out (instrument_outline), then said as INFO says it.
+    void book_of_memories() {
+        namespace fs = std::filesystem;
+        const std::string path = ".local/bom/Keygroups/Book of Memories.xpm";
+        if (!fs::exists(path)) {
+            std::printf("MELODEE_INSTRUMENT_CHECK note: %s not here, Book of Memories' INFO not checked\n", path.c_str());
+            return;
+        }
+        std::string error;
+        SfzRead read = read_instrument(path, &error);
+        LoadedSample m;
+        m.instrument = true;
+        m.path = path;
+        instrument_outline(read, m);
+        const auto f = instrument_facts(path, "BOOK OF MEMORIES", true, m.shapes, m.layers, m.parts, m.low_key, m.high_key, 60);
+        expect(error.empty() && m.zones == 57 && m.left == 0, "Book of Memories reads whole: " + std::to_string(m.zones) + " zones, "
+               + std::to_string(m.left) + " left out " + error);
+        expect(f.layers == 3, "INFO: 3 LAYERS (" + std::to_string(f.layers) + ")");
+        expect(f.files == 57, "INFO: 57 FILES (" + std::to_string(f.files) + ")");
+        expect(f.keys == "C-2 to G8", "INFO: KEYS C-2 to G8 (" + f.keys + ")");
+        expect(f.sampled == "C2 to C5, every second note", "INFO: SAMPLED C2 to C5, every second note (" + f.sampled + ")");
+        expect(f.name == "Book of Memories" && f.format == "XPM" && f.folder == "Keygroups",
+               "INFO: Book of Memories, XPM, Keygroups (" + f.name + ", " + f.format + ", " + f.folder + ")");
+        // Its filter is wide open: the file's FilterType stays on a kit's ZONES as before, and INFO names nothing.
+        expect(m.ignored.find("FilterType") != std::string::npos && m.unheard.empty(), "a filter wide open: no NOT PLAYED chip (" + m.unheard + ")");
     }
 
     // A second of a quiet tone, 44.1 kHz, 16-bit, mono.

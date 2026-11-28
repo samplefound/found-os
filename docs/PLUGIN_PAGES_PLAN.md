@@ -44,7 +44,7 @@ three on K1-K3) and at most one **picture** drawn above the cards.
 
 Pages come from the first source that has them:
 
-1. A page file in the card's `Melodee/Plugin Pages/` (the user's or the
+1. A page file in the card's `FoundOS/Plugin Pages/` (the user's or the
    community's; any file name, matched by the IDs inside).
 2. A page file in the plug-in's package (the maker's).
 3. A page file in Melodee's own library (built into the binary).
@@ -139,7 +139,7 @@ pages. Example:
 - Unknown keys and picture kinds are skipped; a parameter that does not
   resolve is dropped from its page. A file that does not parse, matches no
   loaded parameter, or has a version above 1 is skipped for the next source.
-  The reason goes to `Melodee/Plugin Pages/problems.txt` (one line per file,
+  The reason goes to `FoundOS/Plugin Pages/problems.txt` (one line per file,
   rewritten at each load).
 
 Where a maker puts it:
@@ -264,7 +264,7 @@ Each step builds, passes the host tests and runs on the MPC before the next.
 - docs/PLUGIN_PAGES.md: the skin section, with a filmstrip how-to.
 
 **Later.** The web page's Plug-ins tab lists each loaded plug-in's page source
-and problems, and takes a page file upload into `Melodee/Plugin Pages/`.
+and problems, and takes a page file upload into `FoundOS/Plugin Pages/`.
 Level 2: docs/PLUGIN_SCREENS_PLAN.md.
 
 ## PR 34

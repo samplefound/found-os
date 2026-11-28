@@ -219,6 +219,7 @@ public:
     void open_mixer_chain(bool picker);
     // The effect picker closed (an effect added, a plug-in picked or backed out of): from the mixer's plus, the mixer.
     void picker_done();
+    void stage_fx_back(); // Found OS 0.8.6: the TRACK FX page Stage's FX opened, back to that
     // Steps
     void set_step(unsigned track, unsigned step, const Step& value);
     // The pattern's notes changed in the model: the audio thread gets a copy to play.
