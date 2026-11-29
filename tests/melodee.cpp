@@ -1419,23 +1419,24 @@ void button_remap() {
         // A new track: every type, Audio too (Found OS: Drum, Sample, Keygroup, Plugin, Audio; no MIDI).
         CHECK(new_pick_count(f) == 5 && NewType(4) == NewType::Audio);
         { UiState pick = f; pick.new_pick = 3; new_pick_turn(pick, 1, 1000); CHECK(pick.new_pick == 4); } // on to Audio, the end
-        // Stage: a kit pad has the stock app's seven pages; SENDS goes on any track.
+        // Stage: a kit pad has the stock app's seven pages and FX (Found OS 0.9.1, a Drum track's: B1 TRIM; B2 TUNE, AMP
+        // ENV, FILTER, FILT ENV; B3 PLAYBACK, MIX, FX); SENDS goes on any track.
         Track kit; kit.engine = EngineKind::Sampler;
         const auto& g = stage_groups(EngineKind::Sampler);
         StageSkip skip = stage_skip(*project, f, kit);
-        CHECK(stage_shown(g, 0, skip) == 3 && stage_shown(g, 1, skip) == 1 && stage_shown(g, 2, skip) == 3);
+        CHECK(stage_shown(g, 0, skip) == 1 && stage_shown(g, 1, skip) == 4 && stage_shown(g, 2, skip) == 3);
         UiState full_ui = f; full_ui.settings.full_features = true;
         StageSkip none = stage_skip(*project, full_ui, kit);
-        CHECK(stage_shown(g, 0, none) == 4 && stage_shown(g, 1, none) == 4 && stage_shown(g, 2, none) == 5);
+        CHECK(stage_shown(g, 0, none) == 2 && stage_shown(g, 1, none) == 4 && stage_shown(g, 2, none) == 4);
         UiState st = f; st.track = 0;
-        stage_press(st, kit, 0, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Tune);   // TRIM, then TUNE: LAYERS is passed over
-        stage_press(st, kit, 0, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::AmpEnv);
-        stage_press(st, kit, 0, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Trim);
+        stage_press(st, kit, 0, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Trim);   // TRIM alone: LAYERS is passed over
+        stage_press(st, kit, 1, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Tune);
+        stage_press(st, kit, 1, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::AmpEnv);
+        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Play);
         stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::PadMix);
-        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Filter); // MIX, then FILTER: SENDS is passed over
-        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::FiltEnv);
-        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::PadMix); // KIT FILT too
-        stage_go(st, 1, 3); CHECK(stage_page_now(st, kit, none).kind == StageKind::Cloud && stage_page_now(st, kit, skip).kind == StageKind::Play); // left on CLOUD in Full: PLAY in Basic
+        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Fx); // MIX, then FX: SENDS is passed over
+        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Play);
+        stage_go(st, 2, 2); CHECK(stage_page_now(st, kit, none).kind == StageKind::Sends && stage_page_now(st, kit, skip).kind == StageKind::Play); // left on SENDS in Full: PLAYBACK in Basic
         // The cards: Settings' K1 FEATURES and K2 USAGE LOG on the doors; Sequences has the pattern's length, Q and swing.
         Pattern pat;
         UiState b = f; b.page = PageId::SettingsPage;
@@ -4605,11 +4606,13 @@ void projects_and_polish() {
         ui.page = PageId::Tempo;
         auto shifted = page_bindings(*p, ui, pattern, true);
         CHECK(shifted[0].kind == K::Root && shifted[1].kind == K::Scale && shifted[1].max == int(scales().size()) - 1);
-        // Found OS 0.9 (Worn PK, 2026-11-28): on a kit's Pads, SHIFT + K1 is the pad's pan, the key on SHIFT + K2 and K3;
-        // K3 is the kit's LAYOUT (Kit or Generate).
+        // Found OS 0.9 (Worn PK, 2026-11-28): on a kit's Pads, SHIFT + K1 is the pad's pan; K3 is the kit's LAYOUT (Kit or
+        // Generate). Found OS 0.9.1 REVERSES the key on SHIFT + K2 and K3 ("no function for this on the drum kit"): the
+        // Shift row has nothing there, so K2 and K3 stay their own cards (16 Levels held still sets the key for Scale).
         ui.page = PageId::Pads;
         shifted = page_bindings(*p, ui, pattern, true);
-        CHECK(!shifted[0].bound() && shifted[1].kind == K::Root && shifted[2].kind == K::Scale && shifted[2].max == int(scales().size()) - 1);
+        CHECK(!shift_bindings(*p, ui, pattern)[1].bound() && !shift_bindings(*p, ui, pattern)[2].bound());
+        CHECK(!shifted[0].bound() && shifted[1].kind != K::Root && shifted[2].kind == K::Layout);
         CHECK(page_bindings(*p, ui, pattern, false)[2].kind == K::Layout && page_bindings(*p, ui, pattern, false)[2].max == 1);
         p->tracks[0].pads[0].sample = 0;
         shifted = page_bindings(*p, ui, pattern, true);
@@ -4653,7 +4656,7 @@ void projects_and_polish() {
     auto& kit = from->tracks[6];
     kit.pads[0].sample = 0; kit.pads[1].sample = 0; kit.pads[2].sample = 5; kit.pads[40].sample = 9;
     kit.pads[2].pitch = 7; kit.pad_fx.at[2].slots[0].kind = uint8_t(EffectKind::Drive);
-    kit.params[sampler::Filter] = 33;
+    kit.params[sampler::Filter] = 33; kit.params[sampler::Tune] = 5;
     CHECK(kit_track(*from) == 6);
     Track into = project.tracks[0]; // a PROPHET
     into.mix.level = 55;
@@ -4666,7 +4669,9 @@ void projects_and_polish() {
     CHECK(asked == 3 && result.pads == 3 && result.missing == 1);
     CHECK(into.engine == EngineKind::Sampler && into.pads[0].sample == 20 && into.pads[1].sample == 20 && into.pads[2].sample == 21);
     CHECK(into.pads[2].pitch == 7 && into.pad_fx.at[2].slots[0].kind == uint8_t(EffectKind::Drive) && !into.pads[40].used());
-    CHECK(into.params[sampler::Filter] == 33 && into.mix.level == 55); // the kit's own values; the track keeps its strip
+    CHECK(into.params[sampler::Tune] == 5 && into.mix.level == 55); // the kit's own values; the track keeps its strip
+    // Found OS 0.9.1: the kit filter open (KIT FILT is cut, model/project_file.h found_kit_rules()), a Drum track.
+    CHECK(into.params[sampler::Filter] == engine_info(EngineKind::Sampler).params[sampler::Filter].initial && into.drum_kit());
 
     // Bank files: bank C of a kit as a file, every pad value and chain kept, its files listed once.
     kit.pads[32].sample = 5; kit.pads[32].pitch = -3; kit.pads[32].loop = true; kit.pads[32].filter = PadFilter::Bpf2;
@@ -4699,26 +4704,13 @@ void projects_and_polish() {
     CHECK(asked == 2 && put.pads == 3 && put.missing == 0);
     CHECK(other.pads[16].sample == 41 && other.pads[16].pitch == -3 && other.pads[17].sample == 41 && other.pads[31].sample == 40);
     CHECK(!other.pads[20].used() && !other.pad_fx.at[20].count() && other.pad_fx.at[16].slots[0].kind == uint8_t(EffectKind::Drive));
-    CHECK(!other.pad_muted(17) && other.pads[3].sample == 32 && other.params[sampler::Filter] == 33);
+    CHECK(!other.pad_muted(17) && other.pads[3].sample == 32 && other.params[sampler::Tune] == 5);
     asked = 0;
     put = import_bank(loaded, 7, other, [&](const SampleRef&) { ++asked; return -1; }); // no free slot
     CHECK(asked == 2 && put.pads == 0 && put.missing == 3 && !other.pads[112].used());
 
-    // LOAD KIT's banks: one bank of a kit into one bank of the track, only its filled pads; the rest stays.
-    auto counts = kit_bank_pads(kit);
-    CHECK(counts[0] == 3 && counts[1] == 0 && counts[2] == 4 && counts[7] == 0);
-    Track mine = other;
-    mine.pads[48].sample = 50; mine.pads[49].sample = 51; mine.pads[63].sample = 52; mine.set_pad_muted(48, true);
-    mine.pads[0].sample = 53; mine.params[sampler::Filter] = 12;
-    asked = 0;
-    auto in = import_kit_bank(*from, 6, 2, 3, mine, [&](const SampleRef& r) { ++asked; return std::string(r.name) == "KICK" ? 60 : 61; });
-    CHECK(asked == 2 && in.pads == 3 && in.missing == 1 && in.replaced == 3); // pad 34's slot has no file
-    CHECK(mine.pads[48].sample == 61 && mine.pads[48].pitch == -3 && mine.pad_fx.at[48].slots[0].kind == uint8_t(EffectKind::Drive));
-    CHECK(mine.pads[49].sample == 61 && mine.pads[63].sample == 60 && mine.pads[63].group == 3 && !mine.pad_muted(48));
-    CHECK(!mine.pads[50].used() && mine.pads[0].sample == 53 && mine.params[sampler::Filter] == 12); // the rest as it was
-    Track same = mine;
-    in = import_kit_bank(*from, 6, 1, 0, same, [&](const SampleRef&) { return 70; }); // an empty bank of the kit
-    CHECK(in.pads == 0 && in.replaced == 0 && same.pads[0].sample == 53);
+    // Found OS 0.9.1: Melodee's LOAD KIT sheet and its bank merges (import_kit_bank, kit_bank_pads) are cut (Worn PK,
+    // 2026-11-28: "If I select an XPM, I don't want there to be any additional selections"): a kit loads whole.
 
     // Erase + an empty pad: the pads after it move down one through its bank and the next; the bank after stays.
     {
@@ -5442,9 +5434,10 @@ void stage() {
         }
     }
     CHECK(stage_groups(EngineKind::Plugin).groups[0].pages[0].kind == StageKind::Info && stage_groups(EngineKind::Plugin).groups[1].pages[0].kind == StageKind::PluginSound);
-    CHECK(stage_groups(EngineKind::Plugin).groups[2].pages[0].kind == StageKind::Arp && stage_groups(EngineKind::Sampler).groups[2].pages[0].kind == StageKind::PadMix);
+    CHECK(stage_groups(EngineKind::Plugin).groups[2].pages[0].kind == StageKind::Arp && stage_groups(EngineKind::Sampler).groups[2].pages[0].kind == StageKind::Play);
     { // Found OS, the instruments alike (Worn PK, 2026-11-27): a keygroup B1 INFO, B2 TUNE AMP ENV FILTER FILT ENV, B3 ARP
-      // FX, and no ZONES (TRIM's kind) or PLAY; a plug-in B1 INFO, B2 PRESETS PANEL EDIT, B3 ARP FX. A kit as it was.
+      // FX, and no ZONES (TRIM's kind) or PLAY; a plug-in B1 INFO, B2 PRESETS PANEL EDIT, B3 ARP FX. Found OS 0.9.1, a kit
+      // by its kind: B1 TRIM LAYERS, B2 the keygroup's, B3 PLAYBACK MIX SENDS FX (a Sample track's FOLLOW after PLAYBACK).
         auto names = [](EngineKind kind, unsigned group) {
             const auto& g = stage_groups(kind).groups[group];
             std::string out;
@@ -5457,8 +5450,11 @@ void stage() {
         CHECK(!stage_find(EngineKind::Keygroup, StageKind::Trim).found && !stage_find(EngineKind::Keygroup, StageKind::Play).found);
         CHECK(names(EngineKind::Plugin, 0) == "INFO" && names(EngineKind::Plugin, 1) == "PRESETS / PANEL / EDIT" && names(EngineKind::Plugin, 2) == "ARP / FX");
         CHECK(stage_find(EngineKind::Plugin, StageKind::Arp).at.group == 2 && stage_find(EngineKind::Keygroup, StageKind::Arp).at.group == 2);
-        CHECK(names(EngineKind::Sampler, 0) == "TRIM / LAYERS / TUNE / AMP ENV" && names(EngineKind::Sampler, 1) == "PLAY / COLOR / FOLLOW / CLOUD"
-              && names(EngineKind::Sampler, 2) == "MIX / SENDS / FILTER / FILT ENV / KIT FILT");
+        CHECK(names(EngineKind::Sampler, 0) == "TRIM / LAYERS" && names(EngineKind::Sampler, 1) == "TUNE / AMP ENV / FILTER / FILT ENV"
+              && names(EngineKind::Sampler, 2) == "PLAYBACK / MIX / SENDS / FX");
+        Track sample_kit; sample_kit.engine = EngineKind::Sampler; sample_kit.kit_kind = KitType::Sample;
+        CHECK(stage_groups(sample_kit).groups[2].count == 5 && !std::strcmp(stage_groups(sample_kit).groups[2].pages[1].key, "FOLLOW")
+              && stage_groups(sample_kit).groups[1].count == 4);
         CHECK(names(EngineKind::Midi, 0) == "DEVICE / PROGRAM / CC" && names(EngineKind::Midi, 1) == "ARP" && names(EngineKind::Midi, 2) == "EDIT");
         // INFO, read only: nothing on K1-K3, with Shift or without, on either instrument.
         auto info_project = std::make_unique<Project>();
@@ -5473,6 +5469,7 @@ void stage() {
         }
     }
     CHECK(stage_groups(EngineKind::Sampler).groups[0].pages[0].kind == StageKind::Trim && stage_groups(EngineKind::Sampler).groups[1].count == 4);
+    CHECK(stage_groups(EngineKind::Sampler).groups[2].count == 4); // Found OS 0.9.1: PLAYBACK, MIX, SENDS, FX
     CHECK(stage_groups(EngineKind::None).groups[2].pages[0].kind == StageKind::NewMidi);
 
     auto project = std::make_unique<Project>();
@@ -5513,7 +5510,7 @@ void stage() {
     stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "FX");
     stage_press(ui, project->tracks[0], 2, synth_skip); CHECK(key() == "ARP");
     ui.track = 1; CHECK(key() == "TRIM");
-    stage_press(ui, project->tracks[1], 2, false); CHECK(key() == "MIX");
+    stage_press(ui, project->tracks[1], 2, false); CHECK(key() == "PLAYBACK"); // Found OS 0.9.1: a kit's B3 opens on PLAYBACK
     ui.track = 0; CHECK(key() == "ARP");
     // PRESETS: the performance knobs, the plug-in open or not; EDIT: its own row of three once it is open (none
     // before). No Shift row on either.
@@ -5577,9 +5574,9 @@ void stage() {
     CHECK(cards(false)[0].kind == K::FxParam && cards(false)[0].id == 0 * 64 + 0 * 8 + 0);
     CHECK(!cards(true)[0].bound() || cards(true)[0].id == 3);
 
-    // A kit, on the last pad hit: B1 TRIM LAYERS TUNE AMP ENV, B2 PLAY FOLLOW CLOUD, B3 MIX SENDS FILTER FILT ENV
-    // KIT FILT. TRIM start, end, loop, zoom on Shift; MIX K2 the kit's volume;
-    // AMP ENV Shift + K2 Decay From; TUNE Shift + K3 # Beats; PLAY Shift + K2 Pad Link.
+    // A kit, on the last pad hit (Found OS 0.9.1, a Drum track's): B1 TRIM LAYERS, B2 TUNE AMP ENV FILTER FILT ENV, B3
+    // PLAYBACK MIX SENDS FX. TRIM start, end, loop, zoom on Shift; MIX K2 the kit's volume;
+    // AMP ENV Shift + K2 Decay From; TUNE Shift + K3 # Beats; PLAYBACK Shift + K2 Pad Link; FX the track's effects.
     ui.track = 1;
     auto& kit = project->tracks[1];
     kit.pads[5].sample = 0; project->samples.edit(0).frames = 44100; kit.last_pad = 5;
@@ -5588,52 +5585,55 @@ void stage() {
     CHECK(cards(true)[0].kind == K::TrimZoom);
     stage_go(ui, 0, 1); // LAYERS (roadmap P3): the layer in hand, its velocities; Shift + K1 how a hit picks
     CHECK(key() == "LAYERS" && cards(false)[0].kind == K::LayerPick && cards(false)[1].kind == K::LayerLow && cards(true)[0].kind == K::LayerPlayMode);
-    stage_go(ui, 2, 0);
-    CHECK(key() == "MIX" && cards(false)[0].kind == K::PadLevel && cards(false)[1].kind == K::Param && cards(false)[1].id == sampler::Level && cards(false)[2].kind == K::PadPan);
-    stage_go(ui, 0, 3);
-    CHECK(key() == "AMP ENV" && cards(false)[0].kind == K::PadAttack && cards(true)[1].kind == K::PadDecayFrom);
-    stage_go(ui, 0, 2);
-    CHECK(key() == "TUNE" && cards(false)[0].kind == K::PadPitch && cards(true)[2].kind == K::PadBeats);
-    stage_go(ui, 1, 0);
-    CHECK(key() == "PLAY" && cards(false)[0].kind == K::PadMono && cards(true)[1].kind == K::PadLink);
     stage_go(ui, 2, 1);
-    CHECK(key() == "SENDS" && cards(false)[1].kind == K::SendBus);
-    stage_go(ui, 2, 2);
-    CHECK(key() == "FILTER" && cards(false)[2].kind == K::PadFilterType);
-    stage_go(ui, 2, 3);
-    CHECK(key() == "FILT ENV" && cards(false)[2].kind == K::PadFAmount);
-    // B2 PLAY -> COLOUR -> FOLLOW -> CLOUD -> PLAY; B3 ends on KIT FILT.
+    CHECK(key() == "MIX" && cards(false)[0].kind == K::PadLevel && cards(false)[1].kind == K::Param && cards(false)[1].id == sampler::Level && cards(false)[2].kind == K::PadPan);
+    stage_go(ui, 1, 1);
+    CHECK(key() == "AMP ENV" && cards(false)[0].kind == K::PadAttack && cards(true)[1].kind == K::PadDecayFrom);
     stage_go(ui, 1, 0);
-    stage_press(ui, kit, 1, false); CHECK(key() == "COLOR" && cards(false)[0].kind == K::PadColour && !cards(false)[1].bound() && cards(true)[0].kind == K::PadColour);
-    stage_press(ui, kit, 1, false); CHECK(key() == "FOLLOW" && cards(false)[0].id == sampler::Follow && cards(false)[1].id == sampler::FollowHow);
-    stage_press(ui, kit, 1, false);
-    CHECK(key() == "CLOUD" && cards(false)[0].kind == K::PadCloud && cards(false)[0].id == 1 && cards(false)[2].id == 3);
-    CHECK(cards(true)[0].kind == K::PadCloud && cards(true)[0].id == 4 && cards(true)[2].id == 0);
-    stage_press(ui, kit, 1, false); CHECK(key() == "PLAY");
-    // A pad holding an instrument: its zones are its layers, so B1 is ZONES -> TUNE -> AMP ENV, three dots. A track
-    // left on LAYERS shows ZONES on an instrument pad and LAYERS again on a sample pad.
+    CHECK(key() == "TUNE" && cards(false)[0].kind == K::PadPitch && cards(true)[2].kind == K::PadBeats);
+    stage_go(ui, 2, 0);
+    CHECK(key() == "PLAYBACK" && cards(false)[0].kind == K::PadMono && cards(true)[1].kind == K::PadLink);
+    stage_go(ui, 2, 2);
+    CHECK(key() == "SENDS" && cards(false)[1].kind == K::SendBus);
+    stage_go(ui, 1, 2);
+    CHECK(key() == "FILTER" && cards(false)[2].kind == K::PadFilterType);
+    stage_go(ui, 1, 3);
+    CHECK(key() == "FILT ENV" && cards(false)[2].kind == K::PadFAmount);
+    stage_go(ui, 2, 3);
+    CHECK(key() == "FX" && !cards(false)[0].bound()); // the track's effects, as a keygroup's FX: none yet
+    kit.fx.slots[0].kind = uint8_t(EffectKind::Echo);
+    CHECK(cards(false)[0].kind == K::FxParam && cards(false)[0].id == 1 * 64 + 0 * 8 + 0);
+    kit.fx.slots[0] = EffectSlot {};
+    // B3 PLAYBACK -> MIX -> SENDS -> FX -> PLAYBACK; a Sample track's FOLLOW after PLAYBACK; no COLOR, CLOUD or KIT FILT.
+    stage_go(ui, 2, 0);
+    stage_press(ui, kit, 2, false); CHECK(key() == "MIX");
+    stage_press(ui, kit, 2, false); CHECK(key() == "SENDS");
+    stage_press(ui, kit, 2, false); CHECK(key() == "FX");
+    stage_press(ui, kit, 2, false); CHECK(key() == "PLAYBACK");
+    kit.kit_kind = KitType::Sample;
+    stage_press(ui, kit, 2, false); CHECK(key() == "FOLLOW" && cards(false)[0].id == sampler::Follow && cards(false)[1].id == sampler::FollowHow);
+    stage_press(ui, kit, 2, false); CHECK(key() == "MIX");
+    kit.kit_kind = KitType::Drum;
+    CHECK(!stage_find(kit, StageKind::Colour).found && !stage_find(kit, StageKind::Cloud).found && !stage_find(kit, StageKind::KitFilter).found
+          && !stage_find(kit, StageKind::Follow).found);
+    // A pad holding an instrument: its zones are its layers, so B1 is ZONES alone, no dots. A track left on LAYERS shows
+    // ZONES on an instrument pad and LAYERS again on a sample pad.
     std::snprintf(project->samples.edit(1).path, sizeof(SampleRef::path), "%s", "Strings.sfz");
     project->samples.edit(1).zones = 6; // read
     kit.pads[7].sample = 1; kit.last_pad = 7;
     CHECK(stage_instrument(*project, kit) && !stage_instrument(*project, project->tracks[0]));
     stage_go(ui, 0, 0);
     CHECK(cards(false)[0].kind == K::ZonePick);
-    stage_press(ui, kit, 0, true); CHECK(key() == "TUNE");
-    stage_press(ui, kit, 0, true); CHECK(key() == "AMP ENV");
-    stage_press(ui, kit, 0, true); CHECK(key() == "TRIM");
+    stage_press(ui, kit, 0, true); CHECK(key() == "TRIM"); // LAYERS passed over: ZONES again
     stage_go(ui, 0, 1);
     CHECK(stage_at(ui, kit, true).sub == 0 && key() == "TRIM" && cards(false)[0].kind == K::ZonePick);
-    stage_press(ui, kit, 0, true); CHECK(key() == "TUNE");
     stage_go(ui, 0, 1); kit.last_pad = 5;
     CHECK(key() == "LAYERS" && cards(false)[0].kind == K::LayerPick);
     const auto& kit_groups = stage_groups(EngineKind::Sampler);
-    CHECK(stage_shown(kit_groups, 0, true) == 3 && stage_shown(kit_groups, 0, false) == 4 && stage_shown_at(kit_groups, 0, 2, true) == 1);
+    CHECK(stage_shown(kit_groups, 0, true) == 1 && stage_shown(kit_groups, 0, false) == 2 && stage_shown_at(kit_groups, 0, 1, false) == 1);
     kit.pads[7] = PadSound {}; project->samples.edit(1) = SampleRef {};
-    stage_go(ui, 2, 4);
-    CHECK(key() == "KIT FILT" && cards(false)[0].id == sampler::Filter && cards(false)[2].id == sampler::FilterType);
-    kit.last_pad = 6; // a pad without a sample: nothing to turn, but the kit's own values still are
-    CHECK(cards(false)[0].bound() && cards(false)[0].id == sampler::Filter);
-    stage_go(ui, 2, 3);
+    kit.last_pad = 6; // a pad without a sample: nothing to turn
+    stage_go(ui, 1, 3);
     CHECK(!cards(false)[0].bound());
     // The old sampler pages keep the same groups (shell/sampler_map.h).
     CHECK(sampler_next(PageId::Trim, 0) == PageId::LayersPage && sampler_next(PageId::LayersPage, 0) == PageId::PadPage);
@@ -11333,8 +11333,8 @@ void deep_freeze_f2d() {
     std::puts("deep freeze ok");
 }
 
-// Kit pads' own colours: an MPC kit brings them, Stage's COLOUR (B2 after PLAY) picks them from the track
-// colours, PCOL and BCOL keep them, and the pads light in them.
+// Kit pads' own colors: an MPC kit brings them, PCOL and BCOL keep them, and the pads light in them (Found OS 0.9.1:
+// Stage's COLOR, which picked them from the track colors, is cut).
 void pad_colours() {
     using K = Binding::Kind;
     // A dark MPC colour at full brightness, its hue kept; none stays none.
@@ -11355,20 +11355,11 @@ void pad_colours() {
     kit.last_pad = 5;
     UiState ui;
     ui.track = 1; ui.page = PageId::Stage;
-    Pattern none;
-    stage_go(ui, EngineKind::Sampler, StageKind::Colour);
-    CHECK(ui.stage_group[1] == 1 && ui.stage_sub[1] == 1); // B2, after PLAY
-    auto cards = page_bindings(*project, ui, none, false);
-    CHECK(cards[0].kind == K::PadColour && cards[0].value == colour_track && cards[0].min == colour_track && cards[0].max == colour_own - 1);
-    CHECK(!cards[1].bound() && !cards[2].bound() && !shift_bindings(*project, ui, none)[0].bound());
-    kit.pads[5].colour = 0x123456; // an MPC kit's: the list reaches it at its end
-    cards = page_bindings(*project, ui, none, false);
-    CHECK(cards[0].value == colour_own && cards[0].max == colour_own);
-    kit.pads[5].colour = ui::track_shades[4][0];
-    CHECK(page_bindings(*project, ui, none, false)[0].value == 5);
-    kit.last_pad = 6; // an empty pad: nothing to colour
-    CHECK(!page_bindings(*project, ui, none, false)[0].bound());
-    kit.last_pad = 5;
+    // Found OS 0.9.1: COLOR is cut from the kit's Stage (Worn PK, 2026-11-28: "Is Color necessary for Drums? I'll say no
+    // since I'm only using kits that have been Assembled"); nothing turns a pad's color now, and the pads keep the
+    // colors they came with (below).
+    CHECK(!stage_go(ui, kit, StageKind::Colour) && !stage_go(ui, EngineKind::Sampler, StageKind::Colour));
+    (void)K::PadColour;
 
     // The pads light in their own colours; one without stays in the track's.
     kit.pads[5].colour = 0xFF0000; kit.pads[7].colour = ui::track_shades[4][0];

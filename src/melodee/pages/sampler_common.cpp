@@ -11,8 +11,9 @@ namespace {
 using namespace ui;
 // Stage's kit groups (shell/sampler_map.h): B1 the sample, B2 how it plays, B3 its mix and filters.
 constexpr const PageId* order = sampler_order;
-const char* keys[sampler_page_count] {"TRIM", "LAYERS", "TUNE", "AMP ENV", "PLAY", "FOLLOW", "CLOUD", "MIX", "FILTER", "FILT ENV", "KIT FILT"};
-const char* titles[sampler_page_count] {"Trim", "Layers", "Tune", "Amp env", "Play", "Follow", "Cloud", "Mix", "Filter", "Filter env", "Kit filter"};
+// Found OS 0.9.1: PLAY is PLAYBACK, as on the kit's Stage (engine/engine_info.cpp kit_stage_groups()).
+const char* keys[sampler_page_count] {"TRIM", "LAYERS", "TUNE", "AMP ENV", "PLAYBACK", "FOLLOW", "CLOUD", "MIX", "FILTER", "FILT ENV", "KIT FILT"};
+const char* titles[sampler_page_count] {"Trim", "Layers", "Tune", "Amp env", "Playback", "Follow", "Cloud", "Mix", "Filter", "Filter env", "Kit filter"};
 } // namespace
 
 // A group's key: the page in view, else the group's first page; a dot a page under it, as on Stage.

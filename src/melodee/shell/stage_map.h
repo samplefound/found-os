@@ -5,7 +5,7 @@
 #include "melodee/shell/ui_state.h"
 #include <algorithm>
 
-// Stage's pages for the selected track (engine/engine_info.h, stage_groups()):
+// Stage's pages for the selected track (engine/engine_info.h, stage_groups(); a kit's by its kind, Found OS 0.9.1):
 // which button (B1-B3) and page of its cycle the track is on, the page itself
 // (a 909's VOICE is the voice the last pad played), and what B1-B3 do there,
 // as the MPC's Sample Mode: the lit button again steps on through its cycle,
@@ -20,7 +20,7 @@ inline unsigned stage_count(const StageGroups& g, unsigned group) { return std::
 inline bool stage_has(const StageGroups& g, unsigned group) { return g.groups[group % 3].count > 0; }
 // Whether a button opens the Edit page instead of a Stage page (a MIDI track's B3 EDIT).
 inline bool stage_opens_edit(const Track& t, unsigned key) {
-    const auto& g = stage_groups(t.engine).groups[key % 3];
+    const auto& g = stage_groups(t).groups[key % 3];
     return g.count && g.pages[0].kind == StageKind::OpenEdit;
 }
 
@@ -57,7 +57,7 @@ inline unsigned stage_shown_at(const StageGroups& g, unsigned group, unsigned su
 
 // `instrument`: stage_skip() for the track (shell/features.h), or stage_instrument() alone.
 inline StageAt stage_at(const UiState& ui, const Track& t, StageSkip instrument) {
-    const auto& g = stage_groups(t.engine);
+    const auto& g = stage_groups(t);
     unsigned track = ui.track % track_count, group = ui.stage_group[track] % 3;
     if (!stage_has(g, group) || stage_opens_edit(t, group)) group = 0; // left on a button with no Stage pages under it
     unsigned sub = ui.stage_sub[track] % stage_count(g, group);
@@ -68,18 +68,20 @@ inline StageAt stage_at(const UiState& ui, const Track& t, StageSkip instrument)
     return {group, sub};
 }
 
-// Where a kind of page sits on an engine's Stage (the first one of that kind); found false when it has none.
+// Where a kind of page sits on an engine's Stage, or a track's (a kit's by its kind), the first one of that kind; found
+// false when it has none.
 struct StageFound { StageAt at; bool found = false; };
-inline StageFound stage_find(EngineKind engine, StageKind kind) {
-    const auto& g = stage_groups(engine);
+inline StageFound stage_find(const StageGroups& g, StageKind kind) {
     for (unsigned group = 0; group < 3; ++group)
         for (unsigned sub = 0; sub < g.groups[group].count; ++sub)
             if (g.groups[group].pages[sub].kind == kind) return {{group, sub}, true};
     return {};
 }
+inline StageFound stage_find(EngineKind engine, StageKind kind) { return stage_find(stage_groups(engine), kind); }
+inline StageFound stage_find(const Track& t, StageKind kind) { return stage_find(stage_groups(t), kind); }
 
 inline const StagePage& stage_page_at(const Track& t, unsigned group, unsigned sub) {
-    const auto& g = stage_groups(t.engine);
+    const auto& g = stage_groups(t);
     return g.groups[group % 3].pages[sub % stage_count(g, group)];
 }
 
@@ -90,7 +92,7 @@ inline const StagePage& stage_page_now(const UiState& ui, const Track& t, StageS
 
 // B1-B3 (`key` 0-2) on Stage.
 inline void stage_press(UiState& ui, const Track& t, unsigned key, StageSkip instrument) {
-    const auto& g = stage_groups(t.engine);
+    const auto& g = stage_groups(t);
     unsigned track = ui.track % track_count;
     auto at = stage_at(ui, t, instrument);
     key %= 3;
@@ -110,9 +112,14 @@ inline void stage_go(UiState& ui, unsigned group, unsigned sub) {
     ui.stage_group[ui.track % track_count] = uint8_t(group % 3);
     ui.stage_sub[ui.track % track_count] = uint8_t(sub);
 }
-// The same by the kind of page; false (nothing moves) when the engine's Stage has none.
+// The same by the kind of page; false (nothing moves) when the engine's Stage, or the track's, has none.
 inline bool stage_go(UiState& ui, EngineKind engine, StageKind kind) {
     auto f = stage_find(engine, kind);
+    if (f.found) stage_go(ui, f.at.group, f.at.sub);
+    return f.found;
+}
+inline bool stage_go(UiState& ui, const Track& t, StageKind kind) {
+    auto f = stage_find(t, kind);
     if (f.found) stage_go(ui, f.at.group, f.at.sub);
     return f.found;
 }

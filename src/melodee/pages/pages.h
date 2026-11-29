@@ -38,6 +38,8 @@ extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, 
     fader_page, midi_config_page, card_access_page, looper_page, plugins_page,
     plugin_presets_page, print_page, auto_sample_page,
     mixer_page, generate_page;
+// Found OS 0.9.1: PAD FX held on a Generate kit, its punch-ins filling the screen below the header (punch_page.cpp).
+void draw_generate_punch_sheet(ui::Paint& p, const Snapshot& s);
 // Shift + pad on Samples: the file under the cursor onto the next empty pad (false elsewhere).
 bool samples_shift_pad(Context& c);
 // The sampler's ten pages share their soft keys: B1 / B2 / B3 their groups, as the MPC (sampler_common.cpp, shell/sampler_map.h).

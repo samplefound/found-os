@@ -1028,7 +1028,7 @@ unsigned key_pages(const Snapshot& s, unsigned key, std::array<juce::String, 6>&
     bool kit = t.engine == EngineKind::Sampler;
     if (s.ui.page == PageId::Stage) { // the group's pages, as its key names them
         if (!t.used()) return 0;
-        const auto& g = stage_groups(t.engine);
+        const auto& g = stage_groups(t);
         StageSkip instrument = stage_skip(s.project, s.ui, t);
         if (!stage_has(g, key) || stage_opens_edit(t, key)) return 0;
         auto here = stage_at(s.ui, t, instrument);
@@ -1097,7 +1097,7 @@ void play_soft(Context& c, int key) {
     // Stage on that section: its first page, or its own kept when it was the one open (as Sample held's keys).
     const auto& t = c.track();
     c.open(PageId::Stage);
-    if (t.used() && stage_has(stage_groups(t.engine), unsigned(key) % 3) && stage_at(c.ui, t, stage_skip(c.project, c.ui, t)).group != unsigned(key) % 3)
+    if (t.used() && stage_has(stage_groups(t), unsigned(key) % 3) && stage_at(c.ui, t, stage_skip(c.project, c.ui, t)).group != unsigned(key) % 3)
         stage_go(c.ui, unsigned(key) % 3, 0);
 }
 

@@ -943,9 +943,34 @@ void coloured_kit(Snapshot& s) {
     for (unsigned n = 4; n < 8; ++n) pads[n].colour = ui::track_shades[7][0];
     pads[8].colour = ui::track_shades[2][0];
 }
+// Found OS 0.9.1: a folder holding every kind of file, as the browser lists it for `filter`: two kits, an instrument,
+// a folder, an .sf2, a bank file, samples and a MIDI file, on track 4.
+void browser_kinds(Snapshot& s, BrowseFilter filter) {
+    s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 0; s.sample_root = "/media/card/FoundOS/Samples";
+    s.files_folder = s.sample_root + "/Packs"; s.files_top = false;
+    struct Row { const char* name; const char* file; bool folder, kit, instrument, bank, presets, midi; };
+    const Row rows[] {{"BOOM BAP KIT", "Boom Bap Kit.xpm", false, true, false, false, false, false},
+                      {"DUSTY DRUMS", "Dusty Drums.xty", false, true, false, false, false, false},
+                      {"ELECTRIC PIANO", "Electric Piano.xpm", false, false, true, false, false, false},
+                      {"ONE SHOTS", "One Shots", true, false, false, false, false, false},
+                      {"GM", "GM.sf2", true, false, false, false, true, false},
+                      {"BREAKS A", "Breaks A.mldb", false, false, false, true, false, false},
+                      {"BREAK", "Break.wav", false, false, false, false, false, false},
+                      {"VOCAL", "Vocal.wav", false, false, false, false, false, false},
+                      {"GROOVE", "Groove.mid", false, false, false, false, false, true}};
+    for (const auto& r : rows) {
+        SampleFile f;
+        f.path = s.files_folder + "/" + r.file; f.name = r.name;
+        f.folder = r.folder; f.kit = r.kit; f.instrument = r.instrument; f.bank = r.bank; f.presets = r.presets; f.midi = r.midi;
+        if (browse_shows(f, filter)) s.files.push_back(f);
+    }
+    s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
+}
+// Found OS 0.9.1: track 4's kit as a Sample track (Track::kit_kind): FOLLOW on its Stage, its browser lists no kits.
+void sample_kind(Snapshot& s) { s.project.tracks[3].kit_kind = KitType::Sample; }
 void on_stage(Snapshot& s, unsigned track, StageKind kind) {
     const auto& t = s.project.tracks[track];
-    auto f = stage_find(t.engine, kind);
+    auto f = stage_find(t, kind); // a kit's by its kind (Found OS 0.9.1)
     on_stage(s, track, f.at.group, f.at.sub);
     if (t.engine == EngineKind::Plugin) plugin_panel(s, t.plugin, t.plugin == 0 ? "Melodee Poly" : "Plug-in", "VST3", true, PluginStatus::Ready);
 }
@@ -1097,6 +1122,11 @@ const Preview previews[] {
          on_stage(s, 3, StageKind::Trim); s.sample = break_sample(); s.playing = true; pad_waves(s);
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
      }},
+    {"sampleheldkitplaying", [](Shell&, Snapshot& s) { // Found OS 0.9.1: a pad pressed while SAMPLE is held sounds, and is the pad in hand
+         on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true; pad_waves(s);
+         s.ui.sample_held = true; s.ui.sample_down = s.now - 1200; s.ui.sample_used = true; s.ui.held_pads = 1u << 8;
+         playing_head(s, 9000, 0.8f);
+     }},
     {"sampleheldkeys", [](Shell&, Snapshot& s) { // over a plug-in's FX: its Keys
          on_stage(s, 0, StageKind::Fx); s.playing = true;
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
@@ -1160,25 +1190,28 @@ const Preview previews[] {
      }},
     {"stagekittune", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true; s.project.tracks[3].pads[8].pitch = -2; }},
     {"stagekitplay", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Play); s.sample = break_sample(); s.playing = true; s.project.tracks[3].pads[8].group = 2; }},
-    {"stagekitcolour", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Colour); s.sample = break_sample(); s.playing = true; coloured_kit(s); }},
-    {"stagekitfollow", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Follow); s.sample = break_sample(); s.playing = true; s.project.tracks[3].params[sampler::Follow] = 1; }},
-    {"stagekitcloud", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Cloud); s.sample = break_sample(); s.playing = true; auto& t = s.project.tracks[3]; t.pads[t.last_pad % sampler_pads].cloud = true; }},
-    {"stagekitcloudoff", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Cloud); s.sample = break_sample(); s.playing = true; }},
-    {"stagecloudplaying", [](Shell&, Snapshot& s) { // CLOUD while A09 is held: its grains, the bars they cover lit, where they are
-         on_stage(s, 3, StageKind::Cloud); s.sample = break_sample(); s.playing = true;
+    // Found OS 0.9.1: a kit's Stage by its kind (engine/engine_info.cpp kit_stage_groups()): a Drum track's B1 TRIM,
+    // LAYERS; B2 TUNE, AMP ENV, FILTER, FILT ENV; B3 PLAYBACK, MIX, SENDS, FX. A Sample track's B3 has FOLLOW after
+    // PLAYBACK. COLOR, CLOUD and KIT FILT are cut, so their Stage scenes are gone. One a group, and the new pages.
+    {"stagedrumb1", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Trim); s.sample = break_sample(); s.playing = true; }},
+    {"stagedrumb2", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true; s.project.tracks[3].pads[8].pitch = -2; }},
+    {"stagedrumb3", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::Play); s.sample = break_sample(); s.playing = true; s.project.tracks[3].pads[8].group = 2; }},
+    {"stagedrumfx", [](Shell&, Snapshot& s) { // the track's effects, as a keygroup's FX: the wheel's effect lit
          auto& t = s.project.tracks[3];
-         auto& pad = t.pads[8]; pad.start = 0; pad.end = 0; pad.cloud = true; pad.cloud_position = 38; // the whole break
-         uint32_t end = pad.end ? pad.end : s.sample.frames;
-         cloud_heard(s, pad.start + (end - pad.start) * 0.38);
+         for (auto [slot, kind] : {std::pair<unsigned, EffectKind> {0, EffectKind::Drive}, {1, EffectKind::Filter}}) {
+             t.fx.slots[slot].kind = uint8_t(kind);
+             const auto& info = effect_info(kind);
+             for (unsigned q = 0; q < effect_params; ++q) t.fx.slots[slot].params[q] = info.params[q].label ? info.params[q].initial : 0;
+         }
+         on_stage(s, 3, StageKind::Fx); s.sample = break_sample(); s.playing = true; s.ui.fx_cursor[UiState::cursor_of(3)] = 1;
      }},
-    {"stagecloudscan", [](Shell&, Snapshot& s) { // Scan moving: the cloud has travelled on from K1's line, the label with it
-         on_stage(s, 3, StageKind::Cloud); s.sample = break_sample(); s.playing = true;
-         auto& t = s.project.tracks[3];
-         auto& pad = t.pads[8]; pad.start = 0; pad.end = 0; pad.cloud = true; pad.cloud_position = 20; pad.cloud_scan = 75; // the whole break
-         uint32_t end = pad.end ? pad.end : s.sample.frames;
-         cloud_heard(s, pad.start + (end - pad.start) * 0.52);
+    {"stagesampleb1", [](Shell&, Snapshot& s) { sample_kind(s); on_stage(s, 3, StageKind::Trim); s.sample = break_sample(); s.playing = true; }},
+    {"stagesampleb2", [](Shell&, Snapshot& s) { sample_kind(s); on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true; }},
+    {"stagesampleb3", [](Shell&, Snapshot& s) { sample_kind(s); on_stage(s, 3, StageKind::Play); s.sample = break_sample(); s.playing = true; }},
+    {"stagesamplefollow", [](Shell&, Snapshot& s) {
+         sample_kind(s); on_stage(s, 3, StageKind::Follow); s.sample = break_sample(); s.playing = true; s.project.tracks[3].params[sampler::Follow] = 1;
      }},
-    {"stagekitfilt", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::KitFilter); s.sample = break_sample(); s.playing = true; s.project.tracks[3].params[sampler::Filter] = 55; }},
+    {"stagesamplefx", [](Shell&, Snapshot& s) { sample_kind(s); on_stage(s, 3, StageKind::Fx); s.sample = break_sample(); s.playing = true; }},
     {"stagekitfilter", [](Shell&, Snapshot& s) {
          on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;
@@ -1868,6 +1901,7 @@ const Preview previews[] {
          s.ui.history = true; s.ui.history_row = 5; // UNDO 3
      }},
     {"samples", [](Shell&, Snapshot& s) { // the browser on the card: STARRED and RECENT, folders, then files
+         sample_kind(s); // Found OS 0.9.1: a Sample track's browser (a Drum track's lists only kits)
          s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 5; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
          preview_lists(s, 12, 16);
@@ -1879,6 +1913,7 @@ const Preview previews[] {
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
     {"samplesstar", [](Shell&, Snapshot& s) { // Shift held on the browser: B3 STAR, its LED lit on a starred file
+         sample_kind(s); // Found OS 0.9.1: a Sample track's browser (a Drum track's lists only kits)
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 2; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root + "/Loops"; s.files_top = false;
          for (auto name : {"BASS LOOP", "BREAK", "DRUM LOOP", "KEYS", "PERC", "VOCAL"}) s.files.push_back({s.files_folder + "/" + name + ".wav", name, 0, false});
@@ -1887,6 +1922,7 @@ const Preview previews[] {
          s.ui.shift = true; s.ui.shift_used = true;
      }},
     {"samplesrecent", [](Shell&, Snapshot& s) { // RECENT: the last files loaded, newest first, each with its folder
+         sample_kind(s); // Found OS 0.9.1: a Sample track's browser (a Drum track's lists only kits)
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 0; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = recent_list; s.files_top = false;
          struct Row { const char* name; const char* where; bool starred; };
@@ -1936,20 +1972,13 @@ const Preview previews[] {
          }
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
-    {"samplesloadkit", [](Shell&, Snapshot& s) { // Push on an MPC kit: LOAD KIT, its bank A (16 pads) into bank C, B (1 pad) left out
-         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/FoundOS/Samples";
-         s.files_folder = s.sample_root + "/Drums"; s.files_top = false;
-         SampleFile f;
-         f.path = s.files_folder + "/Drum Kit.xpm"; f.name = "DRUM KIT"; f.kit = true;
-         s.files.push_back(f);
-         s.ui.files_count = 1; s.ui.files_cursor = 0;
-         s.ui.sheet_open = true; s.ui.sheet_row = 4; // BANK C
-         auto& k = s.ui.kit_sheet;
-         std::snprintf(k.name, sizeof(k.name), "Drum Kit");
-         k.pads[0] = 16; k.pads[1] = 1;
-         k.into[2] = 0;
-     }},
+    // Found OS 0.9.1: the browser as a Drum track lists it (only kits and folders; a push loads a kit whole) and as a
+    // Sample track lists it (no kits; bank files and samples), one folder of each kind of file through the filter
+    // (shell/sample_library.h browse_shows()).
+    {"samplesdrum", [](Shell&, Snapshot& s) { browser_kinds(s, BrowseFilter::Kits); }},
+    {"samplessample", [](Shell&, Snapshot& s) { sample_kind(s); browser_kinds(s, BrowseFilter::NoKits); }},
     {"samplespreview", [](Shell&, Snapshot& s) { // B3 on: the file under the cursor fills its row as it plays, 1.2 of 3.1 s
+         sample_kind(s); // Found OS 0.9.1: a Sample track's browser (a Drum track's lists only kits)
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.settings.preview = true; s.ui.files_cursor = 5; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
          for (auto name : {"EDITS", "LOOPER", "RECORDED"}) s.files.push_back({std::string("/media/card/FoundOS/Samples/") + name, name, 0, true});
@@ -3947,6 +3976,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-instrument-check")) return instrument_check(); // Found OS: one note a pad
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-project-check")) return project_check(); // Found OS: B1 SAVE, SHIFT + B1 SAVE AS
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-generate-check")) return generate_check(); // Found OS 0.9: the Generate layout
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-kit-check")) return kit_check(); // Found OS 0.9.1: Drum and Sample kits
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
     // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC

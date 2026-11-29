@@ -797,7 +797,13 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
     case PadContext::SeqLayer: seq_pad(context_, pad, true); return; // Seq held: the selected track's patterns (shell/seq_layer.cpp)
     case PadContext::RecordKeys: context_.record_key(pad, velocity, true); return; // a take of Melodee's own sound: the instrument
     case PadContext::Mute: mute_pad(context_, pad, kit_pads()); return; // mute; with Shift, solo
-    case PadContext::SamplePick: sample_pad(context_, pad); return; // Sample held: the pad becomes the last pad, unheard
+    case PadContext::SamplePick: // Sample held on a kit: the pad becomes the last pad. Found OS 0.9.1: on the Pads sheet it
+        // sounds too, so a pad is tuned by ear without letting go of SAMPLE (Worn PK, 2026-11-28); Step Edit and Roll still
+        // pick it unheard, as their editor's pad. Its release ends it (release_pad, above).
+        if (ui_.page == PageId::StepEdit || ui_.page == PageId::Roll) { sample_pad(context_, pad); return; }
+        ui_.sample_used = true;
+        context_.play_pad(pad, velocity, true);
+        return;
     case PadContext::GeneratePunch: ui_.pad_fx_used = true; context_.generate_punch(pad, true); return; // Found OS 0.9: Pad FX held on a Generate kit
     case PadContext::LoopNow: ui_.shift_used = true; loop_grid_pad(context_, pad, true); return; // the loop grid: at once
     case PadContext::Shift: // the printed Shift + pad jobs, on every page but the browser (its next empty pad)

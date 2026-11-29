@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // --melodee-generate-check: Found OS 0.9's Generate layout on a kit (shell/generate_source.h, shell/generate_jobs.cpp,
 // pages/generate_page.cpp) through the shell, as a hand plays it, listening to the engine (Pad MIDI Out: each hit's
-// note as it sounds). The held SAMPLE sheet's K3 LAYOUT turns the kit to Generate, SHIFT + K1 its pan and SHIFT + K2 /
-// K3 the project's key; a SAMPLE tap opens GENERATE (B2 KIT the kit's own Stage, a tap back); the wheel's groove starts
+// note as it sounds). The held SAMPLE sheet's K3 LAYOUT turns the kit to Generate, SHIFT + K1 its pan (Found OS 0.9.1:
+// no key on SHIFT + K2 and K3, nothing on a kit uses it there); a SAMPLE tap opens GENERATE (B2 KIT the kit's own Stage, a tap back); the wheel's groove starts
 // its drums clean; K1-K3 takes and SHIFT densities change what plays; + held Feel and - held the Ghosts take; each hit
 // lands on the pad the kit's pad note map names (a fitted map moves it), an empty role pad silent; PAD FX held makes
 // the pads the punch-ins (Cut silences, Roll snare adds 16ths), a tap opens Pad FX on its GENERATE bank; KEEP replays a
@@ -61,14 +61,17 @@ public:
         blocks(4);
 
         // The held SAMPLE sheet on a kit (Worn PK, 2026-11-28): K1 PITCH, K2 VOLUME, K3 LAYOUT (Kit or Generate);
-        // SHIFT + K1 the pad's pan, SHIFT + K2 the root, SHIFT + K3 the scale.
+        // SHIFT + K1 the pad's pan alone. Found OS 0.9.1 REVERSES the key on SHIFT + K2 and K3 ("I also don't think there's
+        // any need to show Root and Scale on the shift screen since there's no function for this on the drum kit").
         button(SurfaceButton::Sample, true, 1000);
         auto cards = page_bindings(project, ui, c.pattern(), false);
         auto shift = page_bindings(project, ui, c.pattern(), true);
         expect(cards[0].kind == Binding::Kind::PadPitch && cards[1].kind == Binding::Kind::PadLevel && cards[2].kind == Binding::Kind::Layout,
                "SAMPLE held on a kit: K1 PITCH, K2 VOLUME, K3 LAYOUT");
-        expect(shift[0].kind == Binding::Kind::PadPan && shift[1].kind == Binding::Kind::Root && shift[2].kind == Binding::Kind::Scale,
-               "SHIFT: K1 pan, K2 the root, K3 the scale");
+        const auto shift_row = shift_bindings(project, ui, c.pattern()); // the Shift row alone: K2 and K3 keep their own cards
+        expect(shift_row[0].kind == Binding::Kind::PadPan && !shift_row[1].bound() && !shift_row[2].bound()
+                   && shift[1].kind == Binding::Kind::PadLevel && shift[2].kind == Binding::Kind::Layout,
+               "SHIFT: K1 pan, no key on K2 and K3 (VOLUME and LAYOUT stay)");
         expect(cards[2].max == 1, "a kit's layouts: Kit and Generate");
         ui::KnobCard shown;
         Snapshot snap;

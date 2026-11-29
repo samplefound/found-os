@@ -12,7 +12,8 @@
 //   Seq's keys         B3 MOTION, unless the pattern in hand holds motion; MOD and MACRO after it
 //   the mixer          EQ, COMP, FX and the submixes: SENDS shows send A, Shift pan (decision 3)
 //   Stage              a kit's SENDS (the pads' own); LAYERS, COLOUR, FOLLOW, CLOUD and KIT FILT too, so a kit pad has
-//                      the stock app's seven pages (Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env)
+//                      the stock app's seven pages (Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env). Found OS 0.9.1:
+//                      a kit's Stage has no COLOR, CLOUD or KIT FILT, and FX on B3, which Basic keeps (as a keygroup's)
 //   Patterns           Shift + B2 FOLLOW and Shift + B3 VARY; on Sequences the follow cards and Shift + B3 ALL
 //   the Looper         Loop held's grid and Loop + 16 Levels (Loop tapped stays the last pad's loop)
 // Nothing is deleted or changed either way: what a project holds keeps playing, and Full shows it again. Melodee

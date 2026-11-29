@@ -398,6 +398,24 @@ void SampleLibrary::browse_up() {
     std::lock_guard<std::mutex> guard(lock);
     wanted.pending = true; wanted.up = true;
 }
+void SampleLibrary::set_filter(BrowseFilter filter) {
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        if (filter_wanted == filter) return;
+        filter_wanted = filter;
+    }
+    scan_wanted.store(true); // the folder in view, listed again for it
+}
+BrowseFilter SampleLibrary::filter() const { std::lock_guard<std::mutex> guard(lock); return filter_wanted; }
+void SampleLibrary::list_for_check() {
+    if (const char* forced = std::getenv("MELODEE_SAMPLES")) {
+        root_seen = card_top = forced;
+        std::lock_guard<std::mutex> guard(lock);
+        known.root = forced;
+    }
+    scan_wanted.store(false);
+    scan();
+}
 void SampleLibrary::preview(const std::string& path) {
     std::lock_guard<std::mutex> guard(lock);
     preview_wanted = path; preview_pending = true;
@@ -516,7 +534,28 @@ void list_paths(const std::vector<std::string>& paths, std::vector<SampleFile>& 
         out.push_back(std::move(f));
     }
 }
+// A folder's rows in the browser's order: MPC drum programs (kits) first, then instruments (keygroup programs, SFZ), as
+// an expansion's folder holds them among its samples; then folders, then files.
+void sort_listing(std::vector<SampleFile>& files) {
+    std::sort(files.begin(), files.end(), [](const SampleFile& a, const SampleFile& b) {
+        if (a.kit != b.kit) return a.kit;
+        if (a.instrument != b.instrument) return a.instrument;
+        return a.folder != b.folder ? a.folder : a.name != b.name ? a.name < b.name : a.path < b.path;
+    });
+}
+// Found OS 0.9.1: the rows a track's filter leaves (BrowseFilter).
+void filter_listing(std::vector<SampleFile>& files, BrowseFilter filter) {
+    files.erase(std::remove_if(files.begin(), files.end(), [&](const SampleFile& f) { return !browse_shows(f, filter); }), files.end());
+}
 } // namespace
+
+std::vector<SampleFile> folder_listing(const std::string& folder, BrowseFilter filter) {
+    std::vector<SampleFile> files;
+    list_into(folder, files);
+    sort_listing(files);
+    filter_listing(files, filter);
+    return files;
+}
 
 void SampleLibrary::service(Hardware& hardware) {
     const Platform& platform = hardware.platform;
@@ -576,10 +615,12 @@ void SampleLibrary::scan() {
     Wanted ask;
     Drive drive;
     std::string folder;
+    BrowseFilter filter;
     {
         std::lock_guard<std::mutex> guard(lock);
         ask = wanted; wanted.pending = false;
         drive = known.drive; folder = known.folder;
+        filter = filter_wanted;
     }
     auto tops = internal_tops();
     std::error_code error;
@@ -615,34 +656,37 @@ void SampleLibrary::scan() {
     else if (drive == Drive::Internal && folder.empty()) for (const auto& t : tops) list_into(t, files);
     else if (is_sf2(folder)) list_presets(folder, files); // inside an .sf2: its presets
     else list_into(folder, files, drive == Drive::Card && folder == card_top);
-    // MPC drum programs (kits) first, then instruments (keygroup programs, SFZ), as an expansion's folder holds
-    // them among its samples; then folders, then files. STARRED by name; RECENT newest first, as kept.
+    // Kits first, then instruments, folders and files (sort_listing()). STARRED by name; RECENT newest first, as kept.
     if (folder == starred_list)
         std::sort(files.begin(), files.end(), [](const SampleFile& a, const SampleFile& b) { return a.name != b.name ? a.name < b.name : a.path < b.path; });
-    else if (!in_list)
-        std::sort(files.begin(), files.end(), [](const SampleFile& a, const SampleFile& b) {
-            if (a.kit != b.kit) return a.kit;
-            if (a.instrument != b.instrument) return a.instrument;
-            return a.folder != b.folder ? a.folder : a.name != b.name ? a.name < b.name : a.path < b.path;
-        });
+    else if (!in_list) sort_listing(files);
+    filter_listing(files, filter); // Found OS 0.9.1: a Drum track's kits and folders alone, a Sample track's no kits
     for (auto& f : files) f.starred = !f.folder && std::find(starred_paths.begin(), starred_paths.end(), f.path) != starred_paths.end();
-    // STARRED and RECENT open from the card's Samples folder, where the browser starts, and from the card's top.
+    // STARRED and RECENT open from the card's Samples folder, where the browser starts, and from the card's top. Each
+    // says how many it holds, of what the track's filter lists.
     if (!in_list && drive == Drive::Card && !card_top.empty() && (folder == card_top || folder == root_seen)) {
+        auto held = [&](const std::vector<std::string>& paths) {
+            if (filter == BrowseFilter::All) return paths.size();
+            std::vector<SampleFile> rows;
+            list_paths(paths, rows);
+            filter_listing(rows, filter);
+            return rows.size();
+        };
         SampleFile star, recent;
-        star.path = starred_list; star.name = "STARRED"; star.folder = true; star.list = 1; star.where = std::to_string(starred_paths.size());
-        recent.path = recent_list; recent.name = "RECENT"; recent.folder = true; recent.list = 2; recent.where = std::to_string(recent_paths.size());
+        star.path = starred_list; star.name = "STARRED"; star.folder = true; star.list = 1; star.where = std::to_string(held(starred_paths));
+        recent.path = recent_list; recent.name = "RECENT"; recent.folder = true; recent.list = 2; recent.where = std::to_string(held(recent_paths));
         files.insert(files.begin(), {star, recent});
     }
     int came_from = -1;
     for (size_t n = 0; n < files.size() && !left.empty(); ++n) if (files[n].path == left) came_from = int(n);
     bool top = !in_list && (drive == Drive::Internal ? folder.empty() : (folder.empty() || folder == card_top));
     std::lock_guard<std::mutex> guard(lock);
-    bool same = known.drive == drive && known.folder == folder && known.files.size() == files.size()
+    bool same = known.drive == drive && known.folder == folder && known.filter == filter && known.files.size() == files.size()
         && std::equal(files.begin(), files.end(), known.files.begin(), [](const SampleFile& a, const SampleFile& b) {
                return a.path == b.path && a.starred == b.starred && a.where == b.where;
            });
     if (same && !ask.pending) return;
-    known.drive = drive; known.folder = folder; known.top = top;
+    known.drive = drive; known.folder = folder; known.top = top; known.filter = filter;
     known.files = std::move(files);
     known.came_from = came_from;
     changes.fetch_add(1, std::memory_order_release);

@@ -224,14 +224,6 @@ struct UiState {
     bool held_created = false, held_edited = false;
     bool sheet_open = false;  // a sheet behind Push: Roll's note, a chain's device, a project's file
     uint8_t sheet_row = 0;
-    // Samples' LOAD KIT sheet (Push on a KIT over a kit track, shell/project_jobs.cpp): the kit read, how many pads
-    // each of its banks fills, and which of its banks goes into each bank of the track (-1 none).
-    struct KitSheet {
-        char name[32] {};
-        std::array<uint8_t, sampler_banks> pads {};
-        std::array<int8_t, sampler_banks> into {-1, -1, -1, -1, -1, -1, -1, -1};
-    };
-    KitSheet kit_sheet;
     // Roll (shell/roll.h): the cursor is step_cursor (a step of Q) and roll_key (a pitch), and the note
     // starting there on that key is in focus. roll_view: the first step in view; roll_top: the top row's key;
     // roll_new: the length a pad's new note gets, in ticks (0: one step of Q).
@@ -317,7 +309,7 @@ struct UiState {
     uint16_t zone = 0;          // Stage's ZONES (round 3 "instrument C"): the instrument's zone in hand; the key played picks it
     int8_t layer_load = -1;     // Samples opened by Layers' LOAD: the layer Push loads onto (1-3); -1 the pad
     uint8_t trim_focus = 0;     // and where it closes in: 0 the start, 1 the end, 2 the loop point (Shift + K1-K3)
-    bool sample_held = false;   // Sample held: a pad picks a kit pad without playing it (as on the MPC)
+    bool sample_held = false;   // Sample held: a pad picks a kit pad (Found OS 0.9.1: and sounds, but on Step Edit and Roll)
     bool sample_used = false;   // a pad was picked meanwhile, so letting go opens no page
     uint32_t sample_down = 0;   // ms: when Sample went down (its sheet shows sample_sheet_ms after)
     bool pad_fx_down = false, knob_fx_down = false; // Pad FX, Knob FX down (their own jobs wait for the release)

@@ -73,6 +73,17 @@ inline const char* generate_punch_name(unsigned pad) {
                                             "Fill all", "Fill no hats", "Fill hats", "Strip", "Roll snare", "Speed roll", "Roll kick", "Flam"};
     return names[pad % 16];
 }
+// Found OS 0.9.1: the same punch-ins in two lines, the name and its option, as Generate for MPC 1.3's pads say them (the
+// held PAD FX sheet, Worn PK, 2026-11-28: "I'd like it if they took up more screen space"): Hold / Latch ... Flam; an
+// option "" where it has none (Half-time, Strip, Flam); nullptr names on A04 and A08, as generate_punch_name().
+struct GeneratePunchWords { const char* name; const char* option; };
+inline GeneratePunchWords generate_punch_words(unsigned pad) {
+    static constexpr GeneratePunchWords words[16] {
+        {"Hold", "Latch"}, {"Drop", "Kick out"}, {"Cut", "All out"}, {nullptr, nullptr}, {"Half-time", ""}, {"Repeat", "1/4"},
+        {"Repeat", "1/8"}, {nullptr, nullptr}, {"Fill", "Every drum"}, {"Fill", "All but hats"}, {"Fill", "Hats alone"}, {"Strip", ""},
+        {"Roll", "Snare 16ths"}, {"Roll", "Speeding up"}, {"Roll", "Kick 16ths"}, {"Flam", ""}};
+    return words[pad % 16];
+}
 // The kit's roles Generate plays (Worn PK, 2026-11-28; Generate for MPC's notes, A01 = 36): the chip on the held SAMPLE
 // sheet, the note, and the drum it belongs to (0 kick, 1 snare, 2 hats, 3 ghosts).
 struct GenerateRole { const char* chip; uint8_t note, drum; };

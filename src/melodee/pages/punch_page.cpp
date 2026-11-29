@@ -23,7 +23,8 @@
 // Found OS 0.9 (Worn PK, 2026-11-28; the mockup's screen 5): on a Generate kit the first bank is GENERATE, Generate's
 //   punch-ins where Generate for MPC 1.3 has them (A01 Hold, A02 Drop, A03 Cut, A05 Half-time, A06 and A07 the
 //   Repeats, A09 to A11 the Fills, A12 Strip, A13 to A16 the Rolls and Flam; A04 and A08 dark), held to play, as
-//   while PAD FX is held on such a kit (pages/overlays.cpp draws this page then). They have no settings: no cards.
+//   while PAD FX is held on such a kit (pages/overlays.cpp draws draw_generate_punch_sheet() then, Found OS 0.9.1, the
+//   pads alone and larger). They have no settings: no cards.
 //   KEEP records them into the pattern like any punch, and they play with it while Generate plays it live.
 #include "melodee/engine/pad_fx_info.h"
 #include "melodee/engine/punch.h"
@@ -183,6 +184,51 @@ void punch_draw(Paint& p, const Snapshot& s) {
     }
 }
 
+} // namespace
+
+// Found OS 0.9.1 (Worn PK, 2026-11-28, of the punch-ins under held PAD FX: "I'd like it if they took up more screen
+// space"): while PAD FX is held on a Generate kit, the sixteen pads alone fill the screen below the header, the picture
+// and the card strip both (the punch-ins have no settings), each in two lines, its name and its option as Generate for
+// MPC 1.3 names them (generate_punch_words()); A04 and A08 dark. A held one lit and ringed, Erase's kept ones red, as on
+// the tapped page, which keeps its bar and grid. B1-B3 are the page's beneath, not the sheet's: their row is blank.
+void draw_generate_punch_sheet(ui::Paint& p, const Snapshot& s) {
+    using namespace ui;
+    const juce::Colour c = colour_of(s);
+    Header h = header_of(s); // the PAD FX chip (shell/pad_job.h)
+    h.left.push_back(pill("GENERATE"));
+    if (!s.project.punch_quantize) h.right.push_back(pill(Icon::Magnet, "OFF", colour::dim));
+    h.right.push_back(tag_of(s, s.ui.track));
+    frame_keys(p, s, SoftKeys {{"", "", ""}, -1, c});
+    ui::header(p, h);
+    p.fill(0, zone::picture_y, zone::width, zone::height - zone::picture_y, colour::bg);
+    constexpr float gap = 3, sx = zone::pad, sw = zone::width - 2 * zone::pad, gy = zone::picture_y + 3, gh = zone::height - 3 - gy;
+    constexpr float cw = (sw - 3 * gap) / 4, ch = (gh - 3 * gap) / 4;
+    const auto& pattern = s.pattern;
+    for (unsigned n = 0; n < 16; ++n) {
+        const auto words = generate_punch_words(n);
+        const float x = sx + (n % 4) * (cw + gap), y = gy + (3 - n / 4) * (ch + gap);
+        if (!words.name) { p.fill(x, y, cw, ch, colour::quiet, 3); continue; }
+        const int kind = int(live_punch_base + n);
+        const bool on = s.ui.generate_held >> n & 1;
+        const bool kept = std::any_of(pattern.punches.begin(), pattern.punches.end(), [&](const PatternPunch& k) { return k.kind == uint8_t(kind); });
+        p.fill(x, y, cw, ch, on ? c : colour::surf, 3);
+        if (on) p.ring(x, y, cw, ch, colour::bg, 3, 1.5f);
+        const auto ink = s.ui.erase ? (kept ? colour::rec : colour::dim) : on ? colour::bg : colour::text;
+        const auto soft = s.ui.erase ? ink : on ? colour::bg : colour::sec;
+        const juce::String name(words.name), option(words.option);
+        const auto name_style = plain(ink, type::body, Weight::SemiBold), option_style = plain(soft, type::small);
+        const float tw = cw - 10;
+        if (option.isEmpty()) {
+            p.text(name, x + 5, y, tw, ch, p.fit(name, name_style, tw, type::floor));
+            continue;
+        }
+        const float top_y = y + (ch - 30) / 2;
+        p.text(name, x + 5, top_y, tw, 16, p.fit(name, name_style, tw, type::floor));
+        p.text(option, x + 5, top_y + 16, tw, 14, p.fit(option, option_style, tw, type::floor));
+    }
+}
+
+namespace {
 void punch_pad(Context& c, unsigned pad, uint8_t, bool down) {
     if (down && c.ui.erase) { c.erase_kept_punch(pad); return; } // Erase + pad: its kept punches go (a release still lets go)
     if (generate_bank(c.ui, c.track())) { c.generate_punch(pad, down); return; } // Found OS 0.9: a punch-in

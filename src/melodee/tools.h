@@ -43,6 +43,9 @@
 //   --melodee-generate-check         Found OS 0.9: the Generate layout on a kit through the shell, listening to the
 //                                    engine: LAYOUT, GENERATE's controls, punch-ins, KEEP, PRINT, a take, Freeze, the file
 //                                    (src/melodee/generate_check.cpp)
+//   --melodee-kit-check              Found OS 0.9.1: Drum and Sample kits through the shell: the kind in the file, each
+//                                    kind's browser and a kit loaded whole, the kit's Stage, held SAMPLE, the held punch-ins
+//                                    (src/melodee/kit_check.cpp)
 // Returns the exit code, or nothing when argv names neither.
 namespace melodee {
 std::optional<int> run_tool(int argc, char** argv);
@@ -53,4 +56,5 @@ int render_check(); // --melodee-render-check (Found OS)
 int instrument_check(); // --melodee-instrument-check (Found OS)
 int project_check(); // --melodee-project-check (Found OS)
 int generate_check(); // --melodee-generate-check (Found OS 0.9)
+int kit_check(); // --melodee-kit-check (Found OS 0.9.1)
 }

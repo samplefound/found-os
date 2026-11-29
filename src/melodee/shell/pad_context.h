@@ -23,7 +23,7 @@ enum class PadContext : uint8_t {
     SeqLayer,     // Seq held, or Patterns: the selected track's patterns
     RecordKeys,   // a take of Melodee's own sound: the instrument it records
     Mute,         // mute mode: tracks or kit pads (the Looper: its loops); Shift solos
-    SamplePick,   // Sample held on a kit: the pad becomes the last pad, unheard
+    SamplePick,   // Sample held on a kit: the pad becomes the last pad, and sounds (Found OS 0.9.1; unheard on Step Edit and Roll)
     GeneratePunch, // Found OS 0.9: Pad FX held on a Generate kit: Generate's punch-ins (shell/generate_jobs.cpp)
     LoopNow,      // Shift + pads 9-12 on the Looper: play or stop at once
     Shift,        // the printed Shift + pad jobs (on Samples, the next empty pad)

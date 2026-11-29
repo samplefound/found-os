@@ -894,12 +894,12 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     case PageId::Compressor: // Shift + K3: In Boost
         return {Binding {}, Binding {}, Binding {Kind::CompBoost, 0, 0, 24, project.compressor.boost}};
     case PageId::Stage: return stage_bindings(project, ui, pattern, true);
-    case PageId::Pads: { // Found OS 0.9 (Worn PK, 2026-11-28): Shift + K1 the pad's pan, beside its pitch; the project's key on
-        // Shift + K2 (root) and Shift + K3 (scale)
+    case PageId::Pads: { // Found OS 0.9 (Worn PK, 2026-11-28): Shift + K1 the pad's pan, beside its pitch. Found OS 0.9.1: no
+        // key on a kit's Shift row, since nothing on a kit uses it here ("no function for this on the drum kit", Worn PK,
+        // 2026-11-28); 16 Levels held still sets it for Scale
         if (track.engine != EngineKind::Sampler) return project_key(project);
         const auto& pad = track.pads[track.last_pad % sampler_pads];
-        const auto key = project_key(project);
-        return {pad.used() ? Binding {Kind::PadPan, 0, -50, 50, pad.pan} : Binding {}, key[0], key[1]};
+        return {pad.used() ? Binding {Kind::PadPan, 0, -50, 50, pad.pan} : Binding {}, Binding {}, Binding {}};
     }
     case PageId::Generate: // Found OS 0.9: the Kick, Snare and Hats density; none while Minus or Plus holds its one card
         if (generate_pads(track) && !ui.render_nudge) return generate_shift_cards(track);

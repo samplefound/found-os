@@ -527,14 +527,15 @@ public:
     // The browsers keep their place: each drive's folder and row (Samples by Drive; Project 0 the card, 1 internal),
     // so B2 there and back, or leaving and coming back, lands where it was.
     struct BrowserPlace { std::string folder; uint16_t row = 0; bool set = false; };
-    // The sample browser's places: where it was left for each kind of track it is opened for (a kit, a keygroup, an
-    // audio track, anything else) on each drive, and the drive; one never browsed for starts at the card's top.
-    static constexpr unsigned browse_kinds = 4;
+    // The sample browser's places: where it was left for each kind of track it is opened for (a Drum kit, a keygroup,
+    // an audio track, anything else, a Sample kit: Found OS 0.9.1, each lists its own files, BrowseFilter) on each
+    // drive, and the drive; one never browsed for starts at the card's top.
+    static constexpr unsigned browse_kinds = 5;
     std::array<std::array<BrowserPlace, 2>, browse_kinds> files_places {};
     std::array<uint8_t, browse_kinds> files_drives {};
     int files_kind = -1;             // whose place the browser shows; -1 none yet
     unsigned browse_kind() const;    // the selected track's
-    void browse_for_track();         // Samples opened: the selected track's kind's place
+    void browse_for_track();         // Samples opened: the selected track's kind's place, and what it lists
     std::array<BrowserPlace, 2> project_places {};
     int files_row_wanted = -1;        // Samples: the row to land on once the folder asked for lists
     std::string project_row_path;     // Project: the entry to land on once the folder lists (the open project, at first)
@@ -559,15 +560,13 @@ public:
     void ask_new_project();                   // the question, with what happens to unsaved changes
     void start_new_project(bool kit = false); // its B3: saved first if it has a file, then a new one with no tracks and the track types on track 1 (B2 KIT: the factory kit on track 1, Stage)
     std::string lesson_return;                // a lesson runs (shell/lesson_jobs.h): the file of the project open before it, "" none
-    void load_kit_file(const std::string& path, const std::string& name, bool ask = false); // a project's kit onto the selected track, once loaded (ask: the LOAD KIT sheet first)
+    // A project's kit, or an MPC drum program (Push on one in a Drum track's browser), onto the selected track once
+    // loaded, whole: every pad, its pad note map, its colors and sends, one undo. Found OS 0.9.1: Melodee's LOAD KIT
+    // sheet, which put banks of a kit into banks of the track, is cut (Worn PK, 2026-11-28: "If I select an XPM, I
+    // don't want there to be any additional selections").
+    void load_kit_file(const std::string& path, const std::string& name);
     void load_kit(const Project& from, const std::string& name);          // that kit onto the selected track, one undo
     std::string kit_from;                     // the file Load Kit waits for
-    // Samples' LOAD KIT sheet: Push on a KIT over a kit track reads it, then asks which of its filled banks go into
-    // which of the track's banks (ui.kit_sheet); LOAD puts those in as one undo, WHOLE KIT loads it as Load Kit.
-    bool kit_ask = false;                     // the kit Load Kit waits for opens the sheet
-    std::unique_ptr<Project> kit_held;        // the kit read, while the sheet is open
-    void load_kit_banks();                    // LOAD: the banks picked
-    void kit_sheet_step(unsigned bank);       // a bank's card: the kit's next filled bank into it, then none
     // Kit bank files (shell/project_jobs.cpp, model/project_file.h): Push on one in the Samples browser
     // loads it into the selected kit's bank in view, once the service thread has read it.
     void load_bank_file(const std::string& path, const std::string& name);

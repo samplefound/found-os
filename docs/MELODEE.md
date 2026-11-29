@@ -124,7 +124,7 @@ cards.
 | Control | Press | With Shift |
 | --- | --- | --- |
 | Main volume | Master level, at once | |
-| Sample | The SOUND hub (docs/HUBS_PLAN.md): Stage from any page; on Stage, B1's first page; it opens no other page. Held: after 0.3 s the track's pads (Pads on a kit, Keys otherwise) over the page, K1-K3 theirs, B1-B3 Stage's sections; on Step Edit and Roll the editor stays and the header names the held sound. Held + pad: that kit pad becomes the last pad, unheard. A hold released after 0.3 s with nothing used opens nothing | Input Config |
+| Sample | The SOUND hub (docs/HUBS_PLAN.md): Stage from any page; on Stage, B1's first page; it opens no other page. Held: after 0.3 s the track's pads (Pads on a kit, Keys otherwise) over the page, K1-K3 theirs, B1-B3 Stage's sections; on Step Edit and Roll the editor stays and the header names the held sound. Held + pad: that kit pad becomes the last pad and sounds (Found OS 0.9.1, so a pad is tuned by ear on the held sheet); on Step Edit and Roll it is picked unheard, as their editor's pad. A hold released after 0.3 s with nothing used opens nothing | Input Config |
 | Seq | The SEQUENCE hub (docs/HUBS_PLAN.md). Tap: the hub page last open on the track (Patterns, Roll or Motion; Patterns until another is opened) from anywhere; on a hub page home, Patterns; on Step Edit back to the page under it. B1-B3 PATTERNS, ROLL, MOTION on all three. Held, on any page: the Sequence layer (Sequencing, below); after 0.3 s the Sequence sheet | Step Edit, over the page in view; again back to it |
 | Pad FX | Pad FX (the punches). Acts on its release: with Knob FX, in either order, the mixer (shell/mix_hub.h), and neither's own job | Flex Beat (at once) |
 | Knob FX | Knob FX mode on (lit, its page) or off, on its release; with Pad FX, the mixer | FX Select: the effect chains, Track → Bus → Master (on the mixer, the channel in hand's; at once) |
@@ -322,9 +322,14 @@ beat; the meters show the mix.
     on two octaves of keys. FX: the slot of the track's chain the cards edit
     (Push the next one; with none yet, Push opens the effect picker; Shift +
     Knob FX adds effects), all six slots drawn with their family glyphs.
-  - **A kit**: Akai's pages on the last pad hit, B1 **TRIM →
-    LAYERS → TUNE → AMP ENV** (LAYERS the pad's four samples; on a pad holding an instrument **ZONES → TUNE → AMP ENV**), B2 **PLAY → COLOUR → FOLLOW → CLOUD**, B3 **MIX → SENDS → FILTER →
-    FILT ENV → KIT FILT** (SENDS the last pad's own four, K1 its send, no Shift row (the kit's own sends are the mixer's); the pads light by
+  - **A kit**: Akai's pages on the last pad hit. Found OS 0.9.1 (Worn PK handed the kit's Stage to Claude, 2026-11-28),
+    by the kit's kind (Track::kit_kind, Drum or Sample): B1 **TRIM → LAYERS** (LAYERS the pad's four samples; on a pad
+    holding an instrument **ZONES** alone), B2 the keygroup's **TUNE → AMP ENV → FILTER → FILT ENV**, B3 **PLAYBACK →
+    MIX → SENDS → FX** (Melodee's PLAY renamed; a Sample track's **FOLLOW** after PLAYBACK; FX the track's chain, as a
+    keygroup's FX). COLOR, CLOUD and KIT FILT are cut: a loaded project's pads have Cloud off, its kit filter is open,
+    and a Drum track's Follow is off (model/project_file.h found_kit_rules()); whatever opens their sampler pages on a
+    kit lands on its Stage. Melodee's groups were B1 **TRIM → LAYERS → TUNE → AMP ENV**, B2 **PLAY → COLOR → FOLLOW →
+    CLOUD**, B3 **MIX → SENDS → FILTER → FILT ENV → KIT FILT**, described below as they were (SENDS the last pad's own four, K1 its send, no Shift row (the kit's own sends are the mixer's); the pads light by
     their send into the bus shown; the sampler pages keep the same groups, without SENDS): the pad's
     waveform with its volume on the left and pan on the right, chips for
     how it plays; TRIM draws its handles (Shift + K1–K3 zoom at each; Shift
@@ -1570,13 +1575,10 @@ the file holds, to the bit.
   the amp envelope, sample start, end and loop, groups and tags on or off),
   so a start set past a file's silence plays from there; a layer at volume
   0 is left out.
-- **MPC drum programs** (`.xpm` or `.xty` of type Drum, tagged KIT): Push reads the
-  program, then opens the LOAD KIT sheet (cards: LOAD, WHOLE KIT, BANK A-H). Each bank card
-  steps through the program's filled banks, then none; the bank in view starts with the first.
-  LOAD puts only those banks' filled pads into the kit's banks picked, with their chains and
-  colours, unmuted, as one undo (shell/project_kits.h import_kit_bank); the other pads, banks
-  and the kit's own values stay. WHOLE KIT loads the
-  program as the selected kit track's kit, as Load Kit does (one undo), each
+- **MPC drum programs** (`.xpm` or `.xty` of type Drum, tagged KIT): Found OS 0.9.1 (Worn PK, 2026-11-28: "If I
+  select an XPM, I don't want there to be any additional selections"), listed only on a Drum track's browser (a Sample
+  track's lists no kits, shell/sample_library.h BrowseFilter), where Push loads the
+  program whole as the selected kit track's kit, as Load Kit does (one undo), each
   instrument onto its pad (1 is A01, 17 is B01). A pad of one layer plays its
   WAV; one of two to four layers takes them as its own pad layers (roadmap
   P3: Velocity, Cycle or Random as ZonePlay says, each layer's file, region,

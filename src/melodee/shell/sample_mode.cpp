@@ -59,7 +59,7 @@ bool sample_key(Context& c, unsigned key) {
     const auto& t = c.track();
     if (!t.used()) { c.open(PageId::Stage); return true; } // an empty track: what it becomes
     if (stage_opens_edit(t, key)) { c.open(PageId::Edit); return true; } // a MIDI track's B3 EDIT
-    if (!stage_has(stage_groups(t.engine), key)) return true;
+    if (!stage_has(stage_groups(t), key)) return true;
     if (ui.page != PageId::Stage) {
         c.open(PageId::Stage);
         if (stage_at(ui, t, stage_skip(c.project, ui, t)).group != key % 3) stage_go(ui, key % 3, 0); // the section's first page; its own, kept, when it was the one open
@@ -223,6 +223,9 @@ void Context::layer_load() {
     if (n && project.samples[pad().sample % sample_slots].instrument()) { notice("An instrument has its own layers"); return; }
     open(PageId::Samples);
     ui.layer_load = n ? int8_t(n) : int8_t(-1);
+    // Found OS 0.9.1: a Drum track's browser lists only kits, but LAYERS' LOAD is for a sample (kits keep every sampling
+    // option): here it lists what a Sample track's does (Claude's call). Opened again from SAMPLE SELECT, it lists kits.
+    if (library && track().drum_kit()) library->set_filter(BrowseFilter::NoKits);
 }
 
 // Shift + B2: the layer in hand off the pad (layer 1 is the pad's own sample).

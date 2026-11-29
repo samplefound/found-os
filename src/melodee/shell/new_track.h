@@ -8,9 +8,10 @@
 
 // An empty track's Stage: what it can become, as a carousel (pages/stage_page.cpp),
 // in two steps as on the MPC: the track type (Drum, Sample, Keygroup, Plugin, Audio), then
-// where it comes from (a Drum's samples). Found OS: Sample is a kit for one sample chopped
+// where it comes from (a Drum's kit, from the browser, which lists only kits there). Found OS: Sample is a kit for one sample chopped
 // across the pads (Worn PK, 2026-11-27: "Kits in my head are pre-built drum kits and not chopped
-// samples"): a kit named SAMPLE, Samples to pick it, then Chop on it, on Manual. MIDI's card is
+// samples"): a kit named SAMPLE, Samples to pick it, then Chop on it, on Manual. Found OS 0.9.1: Drum and Sample are a
+// kind saved with the kit (Track::kit_kind), which picks the kit's browser and its Stage. MIDI's card is
 // gone (MIDI tracks are being cut; their code stays for now). The wheel moves
 // along it, Push opens the type's sources (a type with one goes straight on) or
 // makes the source in the middle, B1 BACK goes back to the types. Picked with a pad

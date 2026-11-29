@@ -303,10 +303,12 @@ void Context::reload_tick() {
 #endif
 }
 
-// The sample browser's place for a kind of track: 0 a kit, 1 a keygroup, 2 an audio track, 3 anything else.
+// The sample browser's place for a kind of track: 0 a Drum kit, 1 a keygroup, 2 an audio track, 3 anything else, 4 a
+// Sample kit (Found OS 0.9.1).
 unsigned Context::browse_kind() const {
-    switch (project.tracks[ui.track % track_count].engine) {
-    case EngineKind::Sampler: return 0;
+    const auto& t = project.tracks[ui.track % track_count];
+    switch (t.engine) {
+    case EngineKind::Sampler: return t.sample_kit() ? 4 : 0;
     case EngineKind::Keygroup: return 1;
     case EngineKind::Audio: return 2;
     default: return 3;
@@ -318,6 +320,8 @@ unsigned Context::browse_kind() const {
 void Context::browse_for_track() {
     if (!library) return;
     const unsigned kind = browse_kind();
+    // Found OS 0.9.1: what it lists (Worn PK, 2026-11-28): a Drum track only kits and folders, a Sample track no kits.
+    library->set_filter(kind == 0 ? BrowseFilter::Kits : kind == 4 ? BrowseFilter::NoKits : BrowseFilter::All);
     if (files_kind == int(kind)) return;
     if (files_kind >= 0) {
         files_places[unsigned(files_kind)][ui.files_drive % 2] = {library->folder(), ui.files_cursor, true};
@@ -350,6 +354,16 @@ void Context::open(PageId page) {
             for (unsigned sub = 0; sub < g.groups[group].count; ++sub)
                 if (stage_kit_page(g.groups[group].pages[sub].kind) == page) stage_go(ui, group, sub);
         page = PageId::Stage;
+    }
+    if (track().engine == EngineKind::Sampler && is_sampler_page(page)) {
+        // Found OS 0.9.1: a kit's Stage has no CLOUD or KIT FILT, and a Drum track's no FOLLOW (engine/engine_info.cpp
+        // kit_stage_groups()). Whatever opens one of those sampler pages on a kit (a remote, the page stack, the sampler
+        // pages' map) lands on the kit's Stage, on its first page, so none of them is reached.
+        bool staged = false;
+        const auto& g = stage_groups(track());
+        for (unsigned group = 0; group < 3; ++group)
+            for (unsigned sub = 0; sub < g.groups[group].count; ++sub) staged |= stage_kit_page(g.groups[group].pages[sub].kind) == page;
+        if (!staged) { stage_go(ui, 0, 0); page = PageId::Stage; }
     }
     if (page == PageId::Generate && !generate_pads(track())) page = PageId::Stage; // Found OS 0.9: GENERATE is a Generate kit's alone
     if (page == PageId::Trim) { // Trim lives on Stage now: a kit's B1 TRIM (the sampler pages' B1 and Chop come here)
@@ -415,6 +429,7 @@ void Context::select_track(unsigned t) {
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
     if (ui.page == PageId::Keys && !render_pads(track())) open(PageId::Stage); // Found OS: the Chords page is Render's alone
     if (ui.page == PageId::Generate && !generate_pads(track())) open(PageId::Stage); // Found OS 0.9: GENERATE is a Generate kit's alone
+    if (ui.page == PageId::Samples) browse_for_track(); // Found OS 0.9.1: the browser lists what this track loads (a Drum kit's, a Sample kit's)
 }
 
 void Context::note(unsigned t, int key, int velocity) {
@@ -1259,10 +1274,12 @@ void Context::save_sample() {
 }
 
 // Shift + Sample Select on the Samples browser: the kit's bank in view as a
-// bank file, named on the Name sheet (finish_name()).
+// bank file, named on the Name sheet (finish_name()). Found OS 0.9.1: a Sample track's (Worn PK, 2026-11-28: "Sample
+// will be used for building out banks of samples"); a Drum track loads kits whole and saves no banks.
 void Context::save_bank() {
     auto& t = track();
     if (t.engine != EngineKind::Sampler || !library) return;
+    if (!t.sample_kit()) { notice("Save Bank: Sample tracks"); return; }
     char letter = char('A' + t.bank % sampler_banks);
     if (!bank_of(project, ui.track, t.bank, "").used()) { notice(std::string("Save Bank: bank ") + letter + " is empty"); return; }
     std::string name = t.name[0] ? std::string(t.name) + " " + letter : std::string("BANK ") + letter;

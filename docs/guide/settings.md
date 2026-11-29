@@ -63,7 +63,7 @@ switch: what a project holds keeps playing, and Full shows it again.
 | The MENU's **HERE** | **LOOPER**, **FREEZE** and **FOLLOW TO ALL** |
 | **SEQ** | **B3** (**MOTION**, **MOD**, **MACRO**), unless the pattern holds Motion. Follow actions and **VARY**. |
 | The mixer | **EQ**, **COMP**, **FX** and the submixes. **SENDS** keeps send A, **SHIFT** + **K1** pan, and the fader the level. |
-| A kit pad's **SAMPLE** pages | **LAYERS**, **COLOR**, **FOLLOW**, **CLOUD**, **SENDS** and **KIT FILT**. The stock app's seven pages stay: Trim, Tune, Amp Env, Play, Mix, Filter, Filt Env. |
+| A kit pad's **SAMPLE** pages | **LAYERS**, **SENDS** and a Sample track's **FOLLOW**. The stock app's seven pages stay, with the track's FX: Trim, Tune, Amp Env, Filter, Filt Env, Playback, Mix, FX. |
 | **LOOP** | The Looper: **LOOP** held and **LOOP** + **16 LEVELS**. A tap of **LOOP** still loops the last pad. |
 
 These still work in Basic by their own keys: every track type, Step Edit's

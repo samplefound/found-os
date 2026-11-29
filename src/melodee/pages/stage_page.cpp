@@ -862,7 +862,7 @@ void new_track_picture(Paint& p, const Snapshot& s) {
     } else {
         auto list = type_sources(NewType(s.ui.new_type % new_type_count));
         for (unsigned n = 0; n < list.count; ++n) switch (list.items[n]) {
-            case NewChoice::Samples: cards.push_back({Icon::Folder, "DRUM", "Card", "SAMPLES"}); break;
+            case NewChoice::Samples: cards.push_back({Icon::Folder, "DRUM", "Card", "KITS"}); break; // Found OS 0.9.1: its browser lists kits
             case NewChoice::Kit: cards.push_back({Icon::Pads, "DRUM", "Empty", "NO SAMPLES"}); break;
             case NewChoice::Record: cards.push_back({Icon::Mic, "DRUM", "Input", "RECORD"}); break;
             case NewChoice::MidiOut: cards.push_back({Icon::Din, "MIDI", "Out jack", channel}); break;
@@ -961,7 +961,7 @@ bool plugin_has_presets(const Snapshot& s);
 
 ui::SoftKeys stage_keys(const Snapshot& s) {
     const auto& t = s.track();
-    const auto& g = stage_groups(t.engine);
+    const auto& g = stage_groups(t);
     const bool instrument = instrument_pad(s);
     const StageSkip skip = skip_of(s);
     auto at = stage_at(s.ui, t, skip);

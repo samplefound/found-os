@@ -28,11 +28,17 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
 - A kit has 128 pads in 8 banks (A–H). Press **PAD BANK** for the next bank
   and **SHIFT** + **PAD BANK** for the previous one.
 - A kit's pad pages are the stock Sample mode pages: Trim, Tune, Amp Env,
-  Play, Mix, Filter and Filt Env. The knobs do the same jobs. On Stage they
-  are grouped by what they do: Trim, Tune and Amp Env on **B1**; Play on
-  **B2**; Mix, Filter and Filt Env on **B3**.
+  Play (here **PLAYBACK**), Mix, Filter and Filt Env. The knobs do the same
+  jobs. On Stage they are grouped as on a keygroup track: Trim on **B1**;
+  Tune, Amp Env, Filter and Filt Env on **B2**; Playback, Mix and the
+  track's **FX** on **B3**.
+- A track's type is kept: a **Drum** track loads MPC kits whole, a
+  **Sample** track builds banks of samples (see
+  [Drum and Sample tracks](kits-and-sampling.md#drum-and-sample-tracks)).
 - MPC kits keep their pad colors.
-- Hold **SAMPLE** and press a pad to select that pad without playing it.
+- Hold **SAMPLE** and press a pad to play and select that pad, so you can
+  tune it by ear while the Pads page is open. On Step Edit and Roll it is
+  selected without playing.
 - **SEQ RECORD** and **PLAY** record a pattern. **ERASE** + pad erases a pad
   or its notes, as on the stock app. **ERASE** + **SEQ RECORD** erases the
   selected pad's notes, and asks first in the stock app's words.

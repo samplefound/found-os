@@ -7,7 +7,7 @@
 // notes are named the Akai way (C3 is MIDI 60). The monkey test (src/melodee/monkey.cpp) holds the same rule across
 // random hands. Found OS 0.8.5, the instrument Stage (Worn PK, 2026-11-27): a keygroup track's B1 INFO, B2 TUNE,
 // AMP ENV, FILTER, FILT ENV, B3 ARP and FX, no ZONES or PLAY reached by any button or opener; a SAMPLE tap opens
-// INFO and Push there the browser; a plug-in track's ARP on B3 beside FX; a kit as it was; and INFO's facts for Book
+// INFO and Push there the browser; a plug-in track's ARP on B3 beside FX; a kit's first pages (Found OS 0.9.1); and INFO's facts for Book
 // of Memories, read from its own file when .local/bom holds it (Worn PK's card, never in the repository). Found OS
 // 0.8.6: a plug-in track's layouts are a keygroup's (no Drums), one saved on Drums opens on Scale, and Stage's FX
 // moves between its effects by the wheel (stage_fx()). Run by tests/test_found.py.
@@ -290,7 +290,7 @@ private:
         expect(ui.track == 2 && ui.page == PageId::Stage && !c.track().used(), "an empty track: the carousel");
         wheel(1);
         button(SurfaceButton::WheelPush, true); button(SurfaceButton::WheelPush, false);
-        expect(ui.page == PageId::Samples && c.track().engine == EngineKind::Sampler && std::string(c.track().name) == "SAMPLE",
+        expect(ui.page == PageId::Samples && c.track().engine == EngineKind::Sampler && std::string(c.track().name) == "SAMPLE" && c.track().sample_kit(),
                "the Sample card: a kit named SAMPLE, and the browser");
         // A file loaded from the browser (its Push loads it onto the kit's last pad, A01).
         const auto folder = std::filesystem::temp_directory_path() / "found-os-instrument-check";
@@ -311,7 +311,7 @@ private:
     void tap(SurfaceButton b) { button(b, true); button(b, false); }
 
     // The layout Worn PK settled on 2026-11-27, through the buttons: a keygroup's and a plug-in's pages, where a SAMPLE
-    // tap and Push on INFO go, what no opener reaches, and a kit as it was.
+    // tap and Push on INFO go, what no opener reaches, and a kit's first pages.
     void stage_layout() {
         start();
         auto& c = shell->context();
@@ -362,15 +362,18 @@ private:
         expect(stage_kind() == StageKind::Arp, "a plug-in track's B3: ARP");
         tap(SurfaceButton::TopRight);
         expect(stage_kind() == StageKind::Fx, "then FX");
-        // A kit, unchanged: B1 TRIM first, its PLAY page still opens, a tap lands where Melodee lands it.
+        // A kit: B1 TRIM first, B2 the keygroup's TUNE first, B3 PLAYBACK (Found OS 0.9.1, src/melodee/kit_check.cpp holds
+        // the rest), and its PLAYBACK page (Melodee's PLAY) still opens.
         c.select_track(2);
         c.open(PageId::Stage);
         stage_go(ui, 0, 0);
         expect(stage_kind() == StageKind::Trim, "a kit's B1: TRIM");
         tap(SurfaceButton::TopMiddle);
-        expect(stage_kind() == StageKind::Play, "a kit's B2: PLAY");
+        expect(stage_kind() == StageKind::Tune, "a kit's B2: TUNE");
+        tap(SurfaceButton::TopRight);
+        expect(stage_kind() == StageKind::Play, "a kit's B3: PLAYBACK");
         c.open(PageId::PlayPage);
-        expect(ui.page == PageId::PlayPage, "a kit's PLAY page still opens");
+        expect(ui.page == PageId::PlayPage, "a kit's PLAYBACK page still opens");
     }
 
     // Found OS 0.8.6, Stage's FX (Worn PK, 2026-11-27: "I reach for the big wheel to jog back and forth and that doesn't
@@ -378,9 +381,9 @@ private:
     // slot through the effects and the plus, both ways, and stops at the first and at the plus (at the last effect on a
     // full chain); Minus and Plus leave it; K1-K3 are the lit effect's; Push on an effect opens TRACK FX on it, whose B1
     // BACK lands on Stage's FX on the effect in hand there; Push on the plus opens the picker, and adding one or backing
-    // out comes back. On every track whose Stage has FX: a keygroup, a plug-in and an audio track. A kit's Stage has no
-    // FX page (its B3 is MIX, SENDS and the filters); its chain is the TRACK FX page (SHIFT + KNOB FX), where the wheel
-    // already moves so, and Push there still opens the effect's sheet.
+    // out comes back. On a keygroup, a plug-in and an audio track. A kit's Stage has FX on B3 too since 0.9.1 (the kit
+    // check walks it); its chain is also the TRACK FX page (SHIFT + KNOB FX), where the wheel already moves so, and Push
+    // there still opens the effect's sheet.
     void stage_fx() {
         start();
         auto& c = shell->context();
@@ -449,14 +452,12 @@ private:
             for (int n = 0; n < 8; ++n) wheel(1);
             expect(ui.fx_cursor[at] == c.track().fx.size - 1, name + ": a full chain, the wheel stops on the last effect");
         }
-        // A kit: no FX page on its Stage; SHIFT + KNOB FX opens TRACK FX, where the wheel moves and stops at the ends.
+        // A kit (Found OS 0.9.1: FX on its Stage's B3 too, as a keygroup's; src/melodee/kit_check.cpp); SHIFT + KNOB FX
+        // still opens TRACK FX, where the wheel moves and stops at the ends.
         c.select_track(3);
         c.open(PageId::Stage);
-        bool fx_page = false;
-        const auto& g = stage_groups(EngineKind::Sampler);
-        for (unsigned group = 0; group < 3; ++group)
-            for (unsigned sub = 0; sub < g.groups[group].count; ++sub) fx_page |= g.groups[group].pages[sub].kind == StageKind::Fx;
-        expect(!fx_page, "a kit's Stage has no FX page");
+        const auto fx_page = stage_find(c.track(), StageKind::Fx);
+        expect(fx_page.found && fx_page.at.group == 2, "a kit's Stage has FX on B3");
         button(SurfaceButton::Shift, true); button(SurfaceButton::KnobFx, true); button(SurfaceButton::KnobFx, false); button(SurfaceButton::Shift, false);
         expect(ui.page == PageId::Rack && !ui.fx_from_stage, "a kit: SHIFT + KNOB FX opens TRACK FX");
         const unsigned kit = UiState::cursor_of(3);

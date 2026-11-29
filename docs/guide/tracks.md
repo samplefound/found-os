@@ -50,7 +50,7 @@ step.
 | Type | Push |
 | --- | --- |
 | **Drum** | Opens the Drum sources (below). |
-| **Sample** | Makes a kit named SAMPLE for one sample chopped across the pads. The Samples browser opens; once the sample is on pad A01, Chop opens on it, on the Manual type. **B1** (**CANCEL**) at the top of Samples leaves the track empty. |
+| **Sample** | Makes a Sample track, a kit named SAMPLE for building banks of samples, such as one sample chopped across the pads. The Samples browser opens, with no kits in it; once the sample is on pad A01, Chop opens on it, on the Manual type. **B1** (**CANCEL**) at the top of Samples leaves the track empty. |
 | **Keygroup** | Makes a [keygroup track](instrument-and-midi-tracks.md#keygroup-tracks): one instrument or sample played across the keys. The Samples browser opens for it. **B1** (**CANCEL**) at the top of Samples leaves the track empty. |
 | **Plugin** | Makes a plug-in track. The plug-in picker opens. The track stays empty until you pick a plug-in. |
 | **Audio** | Makes an [audio track](audio-tracks.md), which records the input into its patterns. Stage opens on its **INPUT**. |
@@ -62,9 +62,12 @@ Drum shows its sources next. Push makes the card in the middle.
 
 | Source | Makes |
 | --- | --- |
-| **DRUM** Card | A kit. The Samples browser opens for its first sample. **B1** (**CANCEL**) at the top of Samples leaves the track empty. |
-| **DRUM** Empty | A kit with no samples. |
-| **DRUM** Input | A kit. Sample Record opens to record its first sample. |
+| **DRUM** Card **KITS** | A Drum track. The browser opens with the card's MPC kits; push on one to load it whole. **B1** (**CANCEL**) at the top of the browser leaves the track empty. |
+| **DRUM** Empty | A Drum track with no samples. |
+| **DRUM** Input | A Drum track. Sample Record opens to record its first sample. |
+
+A Drum track and a Sample track are both kits; the project keeps which one
+a track is (see [Drum and Sample tracks](kits-and-sampling.md#drum-and-sample-tracks)).
 
 Until the track is made, the other buttons wait. **PLAY**, **STOP** and
 **TAP TEMPO** still work, and **PAD BANK** + pad selects another track.

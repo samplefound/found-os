@@ -6,13 +6,13 @@
 
 // The MPC's Sample Mode buttons on a kit (parity phase 4): Loop, Shift +
 // Chop (Note On), 16 Levels and Shift + 16 Levels (its type), and Sample
-// held while a pad picks a kit pad without playing it. The shell hands
-// these buttons here; the Context jobs they call live in sample_mode.cpp.
+// held while a pad picks a kit pad (Found OS 0.9.1: and sounds, but on Step Edit and Roll, shell/shell.cpp). The shell
+// hands these buttons here; the Context jobs they call live in sample_mode.cpp.
 //
 // Sample is the SOUND hub (docs/HUBS_PLAN.md): a tap opens Stage, the
 // selected track's sound, from any page, and on Stage goes home (B1's first
-// page); it opens no other page. Held: a pad picks a kit pad (silent, as on
-// the MPC), B1-B3 open Stage's sections, and after sample_sheet_ms the screen
+// page); it opens no other page. Held: a pad picks a kit pad (Found OS 0.9.1: and sounds, so a kit piece is tuned by
+// ear; silent on Step Edit and Roll, as on the MPC), B1-B3 open Stage's sections, and after sample_sheet_ms the screen
 // shows the track's pads (Pads on a kit, Keys otherwise) but on Steps and
 // Roll, which stay in view with the held sound named in the header.
 // Found OS: on a track whose pads are Render's, a tap opens the Chords page (PageId::Keys) instead, its home. Found OS
@@ -39,12 +39,12 @@ inline PageId sample_held_page(const Project& project, const UiState& ui) {
 }
 
 // Sample: Shift opens Input Config at once; alone it waits for its release,
-// so a pad pressed meanwhile only picks a kit pad (and no page opens).
+// so a pad pressed meanwhile picks a kit pad (and no page opens).
 void sample_button(Context& c, bool pressed);
 // B1-B3 while Sample is held: Stage on that section. False when Sample is not held.
 bool sample_key(Context& c, unsigned key);
-// A pad while Sample is held: on a kit it becomes the last pad, silently.
-// False when Sample is not held there.
+// A pad while Sample is held: on a kit it becomes the last pad, silently (Found OS 0.9.1: on Step Edit and Roll; on the
+// held sheet the shell plays it as well, shell/shell.cpp). False when Sample is not held there.
 bool sample_pad(Context& c, unsigned pad);
 void loop_button(Context& c);   // Loop: the last pad loops or not; Shift reverse
 void chop_button(Context& c);   // Chop opens Chop; Shift: Note On

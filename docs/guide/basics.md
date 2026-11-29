@@ -56,7 +56,7 @@ back. A held key's cards also take over from Knob FX.
 
 | Hold | The pads pick | K1–K3 set |
 | --- | --- | --- |
-| **SAMPLE** | A kit pad, without playing it | Its pitch, volume and pan |
+| **SAMPLE** | A kit pad, played as it is picked (on Step Edit and Roll, without playing it) | Its pitch, volume and pan |
 | **SEQ** | A sequence, on every track. On Patterns: a pattern of the selected track | The length and Q of the selected track's pattern, and the project's swing |
 | **PAD BANK** | A track | Its level, pan and send to bus A |
 
@@ -250,7 +250,7 @@ With **SEQ RECORD** on, kit pad mutes are recorded in the pattern. See
 The pads show what a press does on the page:
 
 - A track's color: the track's notes or pads. A kit pad with a color of
-  its own lights in that color (see **COLOR**).
+  its own, from an MPC kit, lights in that color.
 - White: the selected pad, or a panel job (for example while **SHIFT** is
   held).
 - Red: muted, about to be erased, or recording.

@@ -110,9 +110,10 @@ void make_new_track(Context& c, NewChoice choice) {
     Edit edit = c.begin_edit("New track", t, -1, false);
     edit.motion_before.reset();
     edit.track_before = std::make_unique<TrackState>(track_state(c, t));
-    auto kit = [&](const char* name = "KIT") {
+    auto kit = [&](const char* name = "KIT", KitType kind = KitType::Drum) {
         c.load_sound(t, EngineKind::Sampler, 0);
         c.track().set_name(name);
+        c.track().kit_kind = kind; // Found OS 0.9.1: saved with the track (model/project.h)
         stage_go(ui, 0, 0); // TRIM
     };
     auto keygroup = [&] { // one sound across the keys: its instrument (or WAV) from Samples
@@ -138,7 +139,7 @@ void make_new_track(Context& c, NewChoice choice) {
     case NewChoice::Samples: kit(); break;
     case NewChoice::Keygroup: keygroup(); break;
     case NewChoice::Record: kit(); break;
-    case NewChoice::Sample: kit("SAMPLE"); break; // Found OS: one sample, chopped across the pads
+    case NewChoice::Sample: kit("SAMPLE", KitType::Sample); break; // Found OS: one sample, chopped across the pads
     case NewChoice::MidiOut: midi(0); break;
     case NewChoice::MidiUsb: midi(1); break;
     case NewChoice::MidiAllUsb: midi(2); break;

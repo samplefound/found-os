@@ -123,6 +123,17 @@ class FoundTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_GENERATE_CHECK checks=\d+ failed=0")
 
+    def test_kits_through_the_shell(self):
+        """Drum and Sample kits (Worn PK, 2026-11-28): the kind in the file and an older project's kits, each kind's
+        browser and one push loading a kit whole with its map, the kit's Stage by kind, held SAMPLE sounding a pad, and
+        the held punch-ins filling the screen (src/melodee/kit_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-kit-check"], capture_output=True, text=True, timeout=180)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_KIT_CHECK checks=\d+ failed=0")
+
     def test_project_b1_saves_in_place(self):
         """Project's B1 SAVE writes the open project's own file, Autosave On or Off; SHIFT + B1 SAVE AS makes a new one;
         no file yet, B1 is SAVE AS; status says melodee_unsaved (Worn PK, 2026-11-27; src/melodee/project_check.cpp)."""

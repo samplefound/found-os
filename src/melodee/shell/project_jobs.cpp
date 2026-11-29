@@ -3,8 +3,8 @@
 // The Project page's jobs from the MPC's project page (parity phase 10):
 // New project asks first (B3 DO IT, B1 CANCEL), and Load Kit takes another
 // project's kit (pads, samples, their effects; no patterns) onto the
-// selected track as one undo; a bank file loads into one bank of it. Push on an MPC kit in the browser
-// asks first (the LOAD KIT sheet): which of its filled banks go into which of the track's banks, or all of it.
+// selected track as one undo; a bank file loads into one bank of it. Push on an MPC kit in a Drum track's browser
+// loads it the same way, whole (Found OS 0.9.1: Melodee's LOAD KIT sheet and its bank merges are cut).
 #include "melodee/shell/ask.h"
 #include "melodee/shell/card_access.h"
 #include "melodee/shell/context.h"
@@ -36,11 +36,9 @@ void Context::start_new_project(bool kit) {
     offer_new_track(*this); // no tracks: the track types on track 1 at once
 }
 
-void Context::load_kit_file(const std::string& path, const std::string& name, bool ask) {
+void Context::load_kit_file(const std::string& path, const std::string& name) {
     if (!store) return;
     kit_from = path;
-    kit_ask = ask;
-    kit_held.reset();
     store->load(path); // lands in load_kit() instead of switching (shell/lights.cpp)
     notice("Loading kit from " + name);
 }
@@ -49,20 +47,6 @@ void Context::load_kit(const Project& from, const std::string& name) {
     int k = kit_track(from);
     if (k < 0) { notice("No kit in " + name); return; }
     if (ui.recording) { notice("Load Kit: not in a take"); return; }
-    if (kit_ask && track().engine == EngineKind::Sampler) { // the LOAD KIT sheet: its filled banks, the bank in view gets the first
-        kit_ask = false;
-        kit_held = std::make_unique<Project>(from);
-        auto& sheet = ui.kit_sheet;
-        sheet = UiState::KitSheet {};
-        std::snprintf(sheet.name, sizeof(sheet.name), "%s", name.c_str());
-        sheet.pads = kit_bank_pads(from.tracks[unsigned(k)]);
-        for (unsigned b = 0; b < sampler_banks; ++b)
-            if (sheet.pads[b]) { sheet.into[track().bank % sampler_banks] = int8_t(b); break; }
-        ui.sheet_open = true;
-        ui.sheet_row = 0; // LOAD
-        return;
-    }
-    kit_ask = false;
     std::string what = "Load kit " + name;
     Edit edit = begin_edit(what.c_str(), ui.track, -1, false);
     edit.motion_before.reset(); // the kit brings no motion
@@ -74,49 +58,8 @@ void Context::load_kit(const Project& from, const std::string& name) {
     edits.push(std::move(edit));
     notice(result.missing ? what + ": " + std::to_string(result.missing) + " pads without a slot" : what);
     if (ui.page == PageId::Project) open(PageId::Stage); // the kit's sound (Sample held shows its pads)
-}
-
-// LOAD on the LOAD KIT sheet: each bank of the track given one of the kit's gets that bank's filled pads, as one undo.
-void Context::load_kit_banks() {
-    ui.sheet_open = false;
-    std::unique_ptr<Project> from = std::move(kit_held);
-    const auto into = ui.kit_sheet.into;
-    const std::string name = ui.kit_sheet.name;
-    int k = from ? kit_track(*from) : -1;
-    if (k < 0) return;
-    if (track().engine != EngineKind::Sampler) { notice("Load Kit: kit tracks"); return; }
-    if (ui.recording) { notice("Load Kit: not in a take"); return; }
-    unsigned banks = 0, last = 0;
-    for (unsigned b = 0; b < sampler_banks; ++b) if (into[b] >= 0) { ++banks; last = b; }
-    if (!banks) return;
-    std::string what = banks == 1 ? std::string("Bank ") + char('A' + last) + ": " + name : std::to_string(banks) + " banks: " + name;
-    if (what.size() > 31) what.resize(31); // the notice holds 31 characters
-    Edit edit = begin_edit(what.c_str(), ui.track, -1, false);
-    edit.motion_before.reset(); // a kit brings no motion
-    edit.track_before = std::make_unique<TrackState>(track_state(*this, ui.track));
-    auto next = std::make_unique<TrackState>(*edit.track_before);
-    KitImport result;
-    for (unsigned b = 0; b < sampler_banks; ++b) {
-        if (into[b] < 0) continue;
-        auto r = import_kit_bank(*from, unsigned(k), unsigned(into[b]), b, next->track,
-                                 [&](const SampleRef& ref) { return sample_slot(ref.path, ref.name); });
-        result.pads += r.pads; result.missing += r.missing;
-    }
-    next->track.bank = uint8_t(last); // the pads play the bank loaded last
-    restore_track(*this, ui.track, *next);
-    edit.track_after = std::move(next);
-    edits.push(std::move(edit));
-    dirty = true;
-    notice(result.missing ? std::to_string(result.missing) + " pads had no slot" : what);
-}
-
-// A bank's card on the LOAD KIT sheet: the kit's next filled bank into it, after the last one none.
-void Context::kit_sheet_step(unsigned bank) {
-    auto& sheet = ui.kit_sheet;
-    bank %= sampler_banks;
-    for (int b = sheet.into[bank] + 1; b < int(sampler_banks); ++b)
-        if (sheet.pads[unsigned(b)]) { sheet.into[bank] = int8_t(b); return; }
-    sheet.into[bank] = -1;
+    if (ui.page == PageId::Samples) browse_for_track(); // a Drum track now (import_kit()): its browser lists kits
+    new_track_landed(*this); // a Drum track made for its kit: back to the page it was picked on
 }
 
 // A kit bank file (Push on one in the Samples browser): read on the service
@@ -124,6 +67,7 @@ void Context::kit_sheet_step(unsigned bank) {
 void Context::load_bank_file(const std::string& path, const std::string& name) {
     if (!library) return;
     if (track().engine != EngineKind::Sampler) { notice("Load Bank: kit tracks"); return; }
+    if (!track().sample_kit()) { notice("Load Bank: Sample tracks"); return; } // Found OS 0.9.1: a Drum track loads kits whole
     bank_from = path;
     library->read_bank(path);
     notice("Loading " + name);

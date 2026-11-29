@@ -115,29 +115,44 @@ Melodee reads WAV (16, 24 or 32-bit), MP3, FLAC, Ogg Vorbis and AIFF files (any 
 a WAV up to 6 hours) from `FoundOS/Samples` on the card, or anywhere else on it. It can
 also read the MPC's internal factory samples.
 
+A kit is a **Drum** track or a **Sample** track. A Drum track loads an MPC
+drum kit whole; a Sample track loads samples onto its pads, to build banks
+of samples.
+
+To load an MPC kit:
+
 1. Select track 1 (hold **PAD BANK**, press pad 1). In a new project it
    shows the track types.
 2. Turn the encoder to **Drum** and push it, then push it on **Card**.
-   Track 1 is now a kit, and the sample browser opens. On a track that is already a
-   kit, press **SAMPLE SELECT** to open the browser.
+   Track 1 is now a Drum track, and the browser opens with the card's MPC
+   kits (`.xpm` and `.xty`) and folders. On a Drum track already made, press
+   **SAMPLE SELECT** to open the browser.
 3. Turn the encoder to move through the list. Push the encoder to open a
    folder. Press **B1** to go back out of a folder.
 4. Press **B2** to switch between the card (**CARD**) and the MPC's
    factory samples (**INTERNAL**).
-5. Press **B3** to turn on **PREVIEW**. Each file plays when you move to it.
+5. Push the encoder on a kit. It loads whole, at once: every pad, with its
+   pad note map, colors and sends. **SHIFT** + **−** undoes it.
+
+To load samples onto pads:
+
+1. Select an empty track, turn the encoder to **Sample** and push it. The
+   browser opens with the card's samples, and no kits.
+2. Press **B3** to turn on **PREVIEW**. Each file plays when you move to it.
    **PREVIEW** stays on until you turn it off.
-6. Hit the pad you want to load onto, then push the encoder on a file. The
-   file loads onto the last pad you hit.
+3. Push the encoder on a file. The first one loads onto pad A01 and Chop
+   opens on it (see [Chop](guide/kits-and-sampling.md#chop)).
+4. After that, hit the pad you want to load onto, press **SAMPLE SELECT**
+   and push the encoder on a file. The file loads onto the last pad you hit.
 
 To load a file onto the next empty pad, hold **SHIFT** and press any pad.
 
 ![The sample browser](images/screens/samples.png)
 
-The browser also loads SFZ, MPC programs and expansions, EXS24, SoundFont
-and DecentSampler instruments onto a pad. See
-[Sampled instruments](guide/kits-and-sampling.md#sampled-instruments).
-Push on an MPC kit to open **LOAD KIT**: it loads the whole kit, or only the
-banks you pick. See [Loading samples](guide/kits-and-sampling.md#loading-samples).
+On a Sample track the browser also loads SFZ, MPC keygroup programs and
+expansions, EXS24, SoundFont and DecentSampler instruments onto a pad. See
+[Sampled instruments](guide/kits-and-sampling.md#sampled-instruments) and
+[Loading a kit](guide/kits-and-sampling.md#loading-a-kit).
 
 ## 5. Edit a pad
 
@@ -147,17 +162,19 @@ pad you hit.
 
 ![Stage on a kit: TRIM](images/screens/trim.png)
 
-- **B1** cycles **TRIM**, **LAYERS**, **TUNE** and **AMP ENV** (on a sampled
-  instrument: **ZONES**, **TUNE** and **AMP ENV**).
-- **B2** cycles **PLAY**, **COLOR**, **FOLLOW** and **CLOUD**.
-- **B3** cycles **MIX**, **SENDS**, **FILTER**, **FILT ENV** and **KIT FILT**.
+- **B1** cycles **TRIM** and **LAYERS** (on a sampled instrument: **ZONES**
+  alone).
+- **B2** cycles **TUNE**, **AMP ENV**, **FILTER** and **FILT ENV**, as on a
+  keygroup track.
+- **B3** cycles **PLAYBACK**, **MIX**, **SENDS** and **FX** (a Sample track
+  has **FOLLOW** after **PLAYBACK**).
 
 Press the lit key again to go to its next page. The dots under a key show
 which page of its cycle is open.
 
-In Basic, a kit pad has the stock app's seven pages: **TRIM**, **TUNE** and
-**AMP ENV** on **B1**, **PLAY** on **B2**, and **MIX**, **FILTER** and
-**FILT ENV** on **B3**. Full adds the other pages.
+In Basic, a kit pad has the stock app's seven pages and **FX**: **TRIM** on
+**B1**, **TUNE**, **AMP ENV**, **FILTER** and **FILT ENV** on **B2**, and
+**PLAYBACK**, **MIX** and **FX** on **B3**. Full adds the other pages.
 
 On **TRIM**, use **K1** to set the start point, **K2** the end point and
 **K3** the loop point. Hold **SHIFT** and turn a knob to zoom in at that

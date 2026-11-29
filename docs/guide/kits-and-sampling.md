@@ -11,27 +11,46 @@ the screen.
 To empty a pad, or to close the gap an empty pad leaves, see
 [Erase and copy](basics.md#erase-and-copy).
 
+## Drum and Sample tracks
+
+A kit is a **Drum** track or a **Sample** track. You choose which when you
+make the track (see [Make a new track](tracks.md#make-a-new-track)), and the
+project keeps it.
+
+- A **Drum** track plays an MPC drum kit. Its browser lists only kits
+  (`.xpm` and `.xty` with a pads icon) and folders, and one push on a kit
+  loads the whole kit at once (see [Loading a kit](#loading-a-kit)).
+- A **Sample** track is for building banks of samples. Its browser lists
+  samples, instruments and bank files, but no kits (see
+  [Loading samples](#loading-samples)).
+
+A project saved with an older version opens each kit as a Drum track. A kit
+on a track named SAMPLE opens as a Sample track.
+
 ## Stage on a kit
 
 Press **SAMPLE** to open Stage. On a kit, Stage shows the pages of the last
-pad you hit. Hit a pad to edit it, or hold **SAMPLE** and press a pad to
-select it without playing it.
+pad you hit. Hit a pad to edit it, or hold **SAMPLE** and press a pad (see
+[The Pads page](#the-pads-page)).
 
-| Key | Pages |
-| --- | --- |
-| **B1** | **TRIM**, **LAYERS**, **TUNE**, **AMP ENV** |
-| **B2** | **PLAY**, **COLOR**, **FOLLOW**, **CLOUD** |
-| **B3** | **MIX**, **SENDS**, **FILTER**, **FILT ENV**, **KIT FILT** |
+| Key | Drum track | Sample track |
+| --- | --- | --- |
+| **B1** | **TRIM**, **LAYERS** | **TRIM**, **LAYERS** |
+| **B2** | **TUNE**, **AMP ENV**, **FILTER**, **FILT ENV** | **TUNE**, **AMP ENV**, **FILTER**, **FILT ENV** |
+| **B3** | **PLAYBACK**, **MIX**, **SENDS**, **FX** | **PLAYBACK**, **FOLLOW**, **MIX**, **SENDS**, **FX** |
 
 Every track uses the keys the same way: **B1** for the sound's source, **B2**
-for how it plays, **B3** for where it goes. Press the lit key again to go to
-its next page. Each track remembers its last page. Press **SAMPLE** on
-Stage to go back to **TRIM**. Press **−** / **+** to change the bank.
+for how it sounds, **B3** for how it plays and where it goes. **B2** has
+the same pages as a [keygroup track](instrument-and-midi-tracks.md#keygroup-tracks)'s,
+and **FX** is the same page as a keygroup's **FX**. Press the lit key again
+to go to its next page. Each track remembers its last page. Press
+**SAMPLE** on Stage to go back to **TRIM**. Press **−** / **+** to change
+the bank.
 
-In Basic, a kit pad has the stock app's seven pages: **TRIM**, **TUNE** and
-**AMP ENV** on **B1**, **PLAY** on **B2**, and **MIX**, **FILTER** and
-**FILT ENV** on **B3**. The other pages are in Full (see
-[Basic and Full](settings.md#basic-and-full)).
+In Basic, a kit pad has the stock app's seven pages and **FX**: **TRIM** on
+**B1**, **TUNE**, **AMP ENV**, **FILTER** and **FILT ENV** on **B2**, and
+**PLAYBACK**, **MIX** and **FX** on **B3**. **LAYERS**, **SENDS** and
+**FOLLOW** are in Full (see [Basic and Full](settings.md#basic-and-full)).
 
 **TRIM**
 
@@ -59,15 +78,35 @@ has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
   or **Random hold**. The hold choices pick like Cycle and Random, but while **NOTE REPEAT** repeats the pad, every repeat plays the
   layer the first one picked until you let go.
 - **SHIFT** + **K2** / **K3**: the layer's tune and level.
-- **SHIFT** + **B1** (**LOAD**): load a sample onto the layer. **SHIFT** +
-  **B2** (**CLEAR**): remove the layer.
+- **SHIFT** + **B1** (**LOAD**): load a sample onto the layer. On a Drum
+  track the browser then lists samples, not kits. **SHIFT** + **B2**
+  (**CLEAR**): remove the layer.
 
-**MIX**: **K1** volume, **K2** kit volume, **K3** pan.
+**TUNE**: **K1** semitones, **K2** fine tune in cents, **K3** Warp (Off,
+50–200 %, or Seq to fit the sample to the tempo). **SHIFT** + **K3** sets
+the number of beats in the sample.
 
 **AMP ENV**: **K1** attack, **K2** decay (release in Note On mode), **K3**
 velocity sensitivity. At 100 %, a hit at velocity 64 plays 6 dB below a
 full hit, and softer hits quieter still. **SHIFT** + **K2** sets whether
 decay starts from the start or the end.
+
+**FILTER**: **K1** cutoff, **K2** resonance, **K3** type (Off, Classic,
+LPF2, LPF4, HPF2, HPF4, BPF2, BPF4).
+
+**FILT ENV**: **K1** attack, **K2** decay, **K3** depth.
+
+**PLAYBACK**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
+**SHIFT** + **K2**: Pad Link. **SHIFT** + **K3**: loop crossfade. New pads
+are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
+to play chords. An instrument loaded on an empty pad is Poly.
+
+**FOLLOW** (Sample tracks): the kit follows the project tempo. **K1** on or
+off, **K2** the mode (Beats, Tones or Tape), **K3** how pitch follows.
+
+![FOLLOW](../images/screens/stagekitfollow.png)
+
+**MIX**: **K1** volume, **K2** kit volume, **K3** pan.
 
 **SENDS**: the last pad's own sends. **K1** sets the pad's send to the bus
 shown, **K2** selects bus A–D, **K3** the bus return. The kit track's own
@@ -80,52 +119,33 @@ See [Pad sends](mixer-and-effects.md#pad-sends) for an example.
 
 ![SENDS on a kit](../images/screens/stagekitsends.png)
 
-**TUNE**: **K1** semitones, **K2** fine tune in cents, **K3** Warp (Off,
-50–200 %, or Seq to fit the sample to the tempo). **SHIFT** + **K3** sets
-the number of beats in the sample.
+**FX**: the kit track's effect chain, as on a keygroup or plug-in track (see
+[FX](instrument-and-midi-tracks.md#stage-on-a-plug-in-track)). Turn the
+encoder to move between the effects and the **+**; push it on an effect to
+edit it, on the **+** to add one. **B1** (**BACK**) comes back to **FX**.
+To filter the whole kit, add a **Filter** here. **SHIFT** + **KNOB FX**
+opens the same chain as **TRACK FX**.
 
-**PLAY**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
-**SHIFT** + **K2**: Pad Link. **SHIFT** + **K3**: loop crossfade. New pads
-are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
-to play chords. An instrument loaded on an empty pad is Poly.
+The pads light in the colors they came with from an MPC kit, and the other
+pads in the track's color.
 
-**COLOR**: the bank's pads, each in its color; the last pad you hit has
-a ring. **K1** or the encoder changes that pad's color: **Track** (the
-track's color), one of 16 colors, or **Kit** (the color the pad came with
-from an MPC kit). Hit another pad to color it. The pads light in their
-colors on every kit page.
-
-![COLOR](../images/screens/stagekitcolour.png)
-
-**FOLLOW**: the kit follows the project tempo. **K1** on or off, **K2** the
-mode (Beats, Tones or Tape), **K3** how pitch follows.
-
-![FOLLOW](../images/screens/stagekitfollow.png)
-
-**CLOUD**: the selected pad plays as a grain cloud. Each pad has its own
-Cloud settings. **K1** position,
-**K2** grain size, **K3** density. **SHIFT** + **K1** scan, **SHIFT** +
-**K2** spread, **SHIFT** + **K3** Cloud on or off.
-
-![CLOUD](../images/screens/stagekitcloud.png)
-
-**FILTER**: **K1** cutoff, **K2** resonance, **K3** type (Off, Classic,
-LPF2, LPF4, HPF2, HPF4, BPF2, BPF4).
-
-**FILT ENV**: **K1** attack, **K2** decay, **K3** depth.
-
-**KIT FILT**: one filter after every pad of the kit: cutoff, resonance and
-type.
+A kit's Stage has no **COLOR**, **CLOUD** or **KIT FILT** page. A project
+saved with an older version opens with every pad's Cloud off and the kit
+filter open, and on a Drum track with Follow off.
 
 ## The Pads page
 
 Hold **SAMPLE** on a kit to see **Pads**: the bank in view, each pad with
-its own waveform. While you hold it, press a pad to select it without
-playing it, and turn **K1** pitch and **K2** volume of the last pad, and **K3**
-(**LAYOUT**) to choose **Kit** or **Generate** (below). **SHIFT** + **K1** is the
-pad's pan, **SHIFT** + **K2** and **K3** the project's key and scale.
-**B1**–**B3** open Stage's pages. On **Step Edit** and **Roll** the editor stays
-in view and the header names the held pad.
+its own waveform. While you hold it, press a pad to play it and select it,
+so you can tune a kit piece by ear without letting go. Turn **K1** pitch and
+**K2** volume of the last pad, and **K3** (**LAYOUT**) to choose **Kit** or
+**Generate** (below). **SHIFT** + **K1** is the pad's pan. **B1**–**B3** open
+Stage's pages. The project's key and scale are under a held **16 LEVELS**
+of the type Scale (see [16 Levels](#16-levels)).
+
+On **Step Edit** and **Roll** the editor stays in view and the header names
+the held pad. There, a pad pressed while you hold **SAMPLE** is selected
+without playing, as the editor's pad.
 
 ![Pads](../images/screens/pads.png)
 
@@ -174,28 +194,31 @@ shows the **Feel**.
 ### Punch-ins
 
 Hold **PAD FX** on a Generate kit and, while you hold it, the pads are
-Generate's punch-ins:
+Generate's punch-ins. The screen shows only them, as large as the pads, each
+with its name and what it does, as Generate for MPC names them:
 
 | Pad | Punch-in | Pad | Punch-in |
 | --- | --- | --- | --- |
-| A01 | Hold | A09 | Fill all |
-| A02 | Drop | A10 | Fill no hats |
-| A03 | Cut | A11 | Fill hats |
+| A01 | Hold / Latch | A09 | Fill / Every drum |
+| A02 | Drop / Kick out | A10 | Fill / All but hats |
+| A03 | Cut / All out | A11 | Fill / Hats alone |
 | A05 | Half-time | A12 | Strip |
-| A06 | Repeat 1/4 | A13 | Roll snare |
-| A07 | Repeat 1/8 | A14 | Speed roll |
-| | | A15 | Roll kick |
+| A06 | Repeat / 1/4 | A13 | Roll / Snare 16ths |
+| A07 | Repeat / 1/8 | A14 | Roll / Speeding up |
+| | | A15 | Roll / Kick 16ths |
 | | | A16 | Flam |
 
 A punch-in starts on the 16th note after you press its pad and stops on the
-16th note after you let go. Press one while **Hold** (A01) is down and it
-stays on until you press it again; tap **Hold** alone to let them all go. A04
-and A08 have none.
+16th note after you let go. A punch-in you hold is lit. Press one while
+**Hold** (A01) is down and it stays on until you press it again; tap
+**Hold** alone to let them all go. A04 and A08 have none and stay dark.
 
-Tap **PAD FX** to open Pad FX on its **GENERATE** bank, the same punch-ins;
-**PAD BANK** steps on to the other banks. Play punch-ins there, then press
-**B3** (**KEEP**) to keep them in the pattern: they play with it while
-Generate plays it live. **ERASE** + **KEEP** takes them out.
+Tap **PAD FX** to open Pad FX on its **GENERATE** bank, the same punch-ins
+under the bar of the pattern; **PAD BANK** steps on to the other banks.
+Play punch-ins there, then press **B3** (**KEEP**) to keep them in the
+pattern: they play with it while Generate plays it live. **ERASE** + a
+punch-in's pad takes its kept punches out, and **ERASE** + **KEEP** takes
+them all out after asking.
 
 ### PRINT and Record
 
@@ -217,15 +240,32 @@ again, or **STOP**, calls a take off and keeps nothing. On a printed pattern
 A track can't be frozen while Generate plays its pattern live: **PRINT** it
 first.
 
+## Loading a kit
+
+On a Drum track, press **SAMPLE SELECT** to open the browser. It lists only
+MPC drum kits (`.xpm`, or `.xty` from MPC 3, each with a pads icon) and
+folders, and **STARRED** and **RECENT** show only kits too. Push the encoder
+on a kit to load it whole, at once: every pad, the kit's pad note map (so a
+kit fitted for Generate keeps its roles), and its pad colors and sends. The
+kit replaces every pad of the track as one undo; the track's patterns and
+mixer strip stay. Nothing else is asked.
+
+From **SAMPLE SELECT** a Drum track loads no bank files and no single
+samples. **LAYERS**' **LOAD** still loads a sample onto a pad's layer, and
+**SAMPLE RECORD** still records onto its pads (see
+[Record a sample](#record-a-sample)). A kit loaded onto a Sample track (from
+**Load kit** on the Project page) makes it a Drum track.
+
 ## Loading samples
 
-Press **SAMPLE SELECT** on a kit to open the sample browser. Press it again
-to close it. The header shows the pad a file loads onto (→ A09), the last pad
-you hit.
+On a Sample track, press **SAMPLE SELECT** to open the sample browser. Press
+it again to close it. It lists samples, instruments, bank files, MIDI files,
+MPC expansions and folders, but no kits. The header shows the pad a file
+loads onto (→ A09), the last pad you hit.
 
 The browser opens at the top of the card the first time. After that it opens
-where you left it. Kits, keygroups, audio tracks and the rest each keep their
-own folder.
+where you left it. Drum tracks, Sample tracks, keygroups, audio tracks and
+the rest each keep their own folder.
 
 ![The sample browser](../images/screens/samples.png)
 
@@ -241,8 +281,8 @@ own folder.
 | **SHIFT** + pad | Load the file onto the next empty pad. |
 | **ERASE** | Delete the file or folder under the cursor from the card. Melodee asks first: **B3 DELETE**, **B1 CANCEL**. In **STARRED** or **RECENT**: take the file off that list. The file stays on the card. |
 
-In a folder, MPC kits come first, then instruments, then folders, then
-samples.
+In a folder, kits (on a Drum track) or instruments come first, then
+folders, then samples.
 
 The first two rows of `FoundOS/Samples`, and of the card's top folder, are
 **STARRED** and **RECENT**. Each shows how many files it holds. Push opens
@@ -295,15 +335,15 @@ to delete it. **Folder** makes a new folder.
 
 To play an instrument across the keys, make a
 [keygroup track](instrument-and-midi-tracks.md#keygroup-tracks) for it. On a
-kit, the browser loads an instrument onto one pad. Each row has a keyboard
-icon and its type at the right.
+Sample track, the browser loads an instrument onto one pad. Each row has a
+keyboard icon and its type at the right.
 
 | Type | Files |
 | --- | --- |
 | SFZ | `.sfz`, shown as **SFZ** |
 | MPC keygroup program | `.xpm` (**XPM**), or `.xty` from MPC 3 (**XTY**) |
-| MPC drum program | `.xpm` or `.xty` with a pads icon: Push opens **LOAD KIT** (see [Loading banks of an MPC kit](#loading-banks-of-an-mpc-kit)) |
-| MPC expansion | `.xpn` with a down arrow: installs into `FoundOS/Samples/Expansions` |
+| MPC drum program | `.xpm` or `.xty` with a pads icon: listed on a Drum track, where Push loads it as the track's kit (see [Loading a kit](#loading-a-kit)) |
+| MPC expansion | `.xpn` with a down arrow: installs into `FoundOS/Samples/Expansions` (from a Sample or keygroup track's browser); its kits then show on a Drum track's |
 | Logic EXS24 / Sampler | `.exs` (**EXS**), with its samples in the same folder |
 | SoundFont | `.sf2` (**SF2**): opens as a folder of presets |
 | DecentSampler | `.dspreset` (**DS**): opens with its controls as its own screen sets them |
@@ -322,8 +362,8 @@ level, for this pad only. If the instrument asks for something Melodee does
 not play, it is named on this page.
 
 An instrument has its velocity layers in its zones, so an instrument pad has
-no **LAYERS** page: **B1** steps through **ZONES**, **TUNE** and **AMP ENV**.
-Loading an instrument onto a pad removes the pad's layers.
+no **LAYERS** page: **B1** is **ZONES** alone. Loading an instrument onto a
+pad removes the pad's layers.
 
 ![ZONES on an instrument](../images/screens/triminstrument.png)
 
@@ -338,41 +378,16 @@ on its kit.
 ## Banks
 
 A bank file saves one bank of 16 pads, with their settings and effects.
+Bank files are for Sample tracks: a Drum track loads its kit whole.
 
-- To save the bank in view: open the sample browser and press **SHIFT** +
-  **SAMPLE SELECT**. Name the bank. It is saved in `FoundOS/Samples/Banks`.
-- To load a bank: select the bank with **PAD BANK**, then push the encoder
-  on a bank file (the stacked-layers icon) in the browser.
+- To save the bank in view: on a Sample track, open the sample browser and
+  press **SHIFT** + **SAMPLE SELECT**. Name the bank. It is saved in
+  `FoundOS/Samples/Banks`.
+- To load a bank: on a Sample track, select the bank with **PAD BANK**,
+  then push the encoder on a bank file (the stacked-layers icon) in the
+  browser.
 
 ![Bank files in the browser](../images/screens/banks.png)
-
-### Loading banks of an MPC kit
-
-**LOAD KIT** puts banks of an MPC drum program (`.xpm` or `.xty`, a pads
-icon in the browser) into banks of your kit. Only the program's filled pads
-are loaded: the other pads and banks of your kit stay as they are.
-
-![LOAD KIT](../images/screens/samplesloadkit.png)
-
-1. Select bank C with **PAD BANK**.
-2. Press **SAMPLE SELECT**, move to the MPC kit and push the encoder.
-   **LOAD KIT** opens. **BANK C** reads `from A · 16 pads`: the kit's first
-   filled bank goes into the bank in view.
-3. To add the kit's bank B as your bank D, turn to **BANK D** and push
-   until it reads `from B`.
-4. Turn to **LOAD** and push.
-
-The header shows the kit's filled banks and how many pads each has. Turn
-the encoder to move between the cards; push it to press one.
-
-| Card | What it does |
-| --- | --- |
-| **LOAD** | Puts the banks picked below into your kit, as one undo. |
-| **WHOLE KIT** | Loads the whole program as the track's kit, with its pad colors and sends, in place of every pad you have. |
-| **BANK A** to **BANK H** | Your kit's banks. Push steps through the program's filled banks, then none. |
-
-A card in red replaces pads you already have. **B1** (**BACK**) closes the
-sheet without loading.
 
 ## Chop
 
