@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/engine/pad_fx_info.h"
 #include "melodee/model/project.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/features.h"
@@ -46,6 +47,14 @@ struct PadFacts {
 // Found OS 0.9: Pad FX held this long on a Generate kit is a hold (its punch-ins, nothing opens), as Note Repeat's tap or
 // hold (shell/note_repeat.h repeat_hold_ms); a punch-in pressed meanwhile makes it one sooner.
 constexpr uint32_t pad_fx_hold_ms = 400;
+// Found OS 0.9.2, Pad FX: the punch-in whose K1-K3 the cards show, the one pressed last (or the wheel's pick) when it
+// is on the bank in view, else that bank's pad 1 (engine/pad_fx_info.h).
+inline int punch_in_hand(const Project& project, const UiState& ui) {
+    if (ui.punch_selected >= 0)
+        for (unsigned pad = 0; pad < pad_fx_bank_pads; ++pad)
+            if (punch_on_pad(project.pad_fx_bank, pad) == ui.punch_selected) return ui.punch_selected;
+    return punch_on_pad(project.pad_fx_bank, 0);
+}
 inline bool generate_punch_held(const UiState& ui, const Track& track) { return ui.pad_fx_down && !ui.knob_fx_down && !ui.shift && generate_pads(track); }
 
 inline PadContext pad_context(const UiState& ui, const Track& track, const PadFacts& facts, unsigned pad) {

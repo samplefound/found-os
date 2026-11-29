@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // Found OS: the Render layout on the MIDI thread (shell/render_pads.h). A press on a keygroup or synth track in
 // Render goes to the track's player; the notes it makes now go out at once, and the rest of a strum from
 // render_pump() on MIDI out's pass, each with hit_ns set to its own time, so the engine plays it on its frame

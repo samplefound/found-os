@@ -35,7 +35,6 @@ struct Binding {
         ArpMode, ArpRate, ArpOctaves,      // Arp
         ChordType, ChordVoicing, ChordInvert, // Chord (Found OS: Melodee's CHORD page is gone; never bound)
         PadFine, PadPlayMode, PadGroup, PadReverse, PadAttack, PadDecay, PadRelease, PadSustain, // sampler pages
-        PunchDepth, PunchSnap, PunchTail,          // Punch
         NameSuggest, NameChar,                     // the Name sheet
         Transpose,                                 // Keys, Shift + K3: the pads by semitones (Found OS: a MIDI track's alone)
         EventVelocity, EventLength,                // Step Edit: the selected event (length in steps of Q)
@@ -49,7 +48,7 @@ struct Binding {
         RecTap,                                    // Shift + K1 there, the Track source: 0 Pre FX, 1 Post FX
         KnobParam,                                 // Knob FX (parity phase 7), id: the effect's parameter 0..5
         CompAttack, CompRelease, CompAmount, CompBoost, // the master compressor (parity phase 7)
-        PadFxParam,                                // Pad FX (parity phase 7b): id = the MPC's Pad FX * 4 + its K
+        PadFxParam,                                // Pad FX: id = the punch-in (0..23, model/pad_fx.h) * 4 + its K (Found OS 0.9.2)
         FlexMode, FlexMix,                         // Flex Beat
         ModWheel,                                  // the fader's mod wheel (parity phase 8), 0..127
         // Stage (shell/stage_map.h): PRESET's sound (its place in sound_list()) and list, the arp's gate, hold and on,

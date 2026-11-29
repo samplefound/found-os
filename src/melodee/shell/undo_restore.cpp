@@ -181,15 +181,11 @@ void Context::restore_master(const MasterState& m) {
     set_compressor(0, c.on); set_compressor(1, c.color); set_compressor(2, c.attack); set_compressor(3, c.release);
     set_compressor(4, c.amount); set_compressor(5, c.boost); set_compressor(6, c.sidechain); set_compressor(7, c.key);
     set_compressor(8, c.key_pad == MasterComp::whole_kit ? -1 : c.key_pad);
-    for (unsigned n = 0; n < 16; ++n)
-        for (unsigned q = 0; q < 3; ++q)
-            if (project.pad_fx_params[n][q] != m.pad_fx[n][q]) set_pad_fx_param(n, q, m.pad_fx[n][q]);
+    for (unsigned n = 0; n < pad_fx_count; ++n) // Found OS 0.9.2: the punch-ins' own K1-K3
+        for (unsigned q = 0; q < pad_fx_knobs; ++q)
+            if (project.pad_fx_settings[n][q] != m.pad_fx[n][q]) set_pad_fx_param(n, q, m.pad_fx[n][q]);
     set_flex(1, m.flex.mode); set_flex(2, m.flex.mix); set_flex(3, m.flex.quantize);
-    if (project.punch_depth != m.punch_depth) {
-        project.punch_depth = m.punch_depth;
-        if (ui.engaged_count) send({Type::PunchDepth, 254, 0, 0, int16_t(m.punch_depth)});
-    }
-    project.punch_snap = m.punch_snap; project.punch_tail = m.punch_tail; project.punch_quantize = m.punch_quantize;
+    project.punch_quantize = m.punch_quantize;
 }
 
 void Context::restore_chain(unsigned n, const Chain& value) {

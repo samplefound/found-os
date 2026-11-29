@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // Found OS: the Render layout's chords and player (shell/render_pads.h).
 #include "melodee/shell/render_pads.h"
 #include <algorithm>

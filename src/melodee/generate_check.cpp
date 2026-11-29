@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // --melodee-generate-check: Found OS 0.9's Generate layout on a kit (shell/generate_source.h, shell/generate_jobs.cpp,
 // pages/generate_page.cpp) through the shell, as a hand plays it, listening to the engine (Pad MIDI Out: each hit's
 // note as it sounds). The held SAMPLE sheet's K3 LAYOUT turns the kit to Generate, SHIFT + K1 its pan (Found OS 0.9.1:
@@ -189,11 +190,11 @@ public:
         button(SurfaceButton::PadFx, false, 7600);
         expect(std::count(roll.begin(), roll.end(), 41) >= 13, "Roll snare: the snare on every 16th (" + std::to_string(std::count(roll.begin(), roll.end(), 41)) + ")");
         expect(ui.page == page && !ui.generate_held, "a hold opens nothing, every punch-in let go");
-        // A tap: Pad FX on its GENERATE bank first; PAD BANK steps on to Melodee's, and back.
+        // A tap: Pad FX on its GENERATE bank first; PAD BANK steps on to TIME (Found OS 0.9.2), and back.
         tap(SurfaceButton::PadFx, 8000);
         expect(ui.page == PageId::Punch && ui.punch_generate, "a PAD FX tap: Pad FX on the GENERATE bank");
         tap(SurfaceButton::Plus, 8100);
-        expect(!ui.punch_generate && project.punch_bank == 0, "PAD BANK on: Melodee 1");
+        expect(!ui.punch_generate && project.pad_fx_bank == 0, "PAD BANK on: TIME");
         tap(SurfaceButton::Minus, 8200);
         expect(ui.punch_generate, "and back: GENERATE");
 

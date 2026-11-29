@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // --melodee-instrument-check: Found OS's instrument rule through the shell, as a hand plays it (Worn PK, 2026-11-27:
 // "One pad plays one note, nothing else"). On a keygroup or plug-in track a pad starts one note on Scale and on
 // Chromatic, Render still plays its chord, 16 Levels says it is for kits, PAD BANK steps the octave A to H from the

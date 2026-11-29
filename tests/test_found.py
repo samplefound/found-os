@@ -134,6 +134,84 @@ class FoundTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_KIT_CHECK checks=\d+ failed=0")
 
+    def test_pad_fx_through_the_shell(self):
+        """Pad FX's TIME and TONE (Worn PK, 2026-11-29): pad pressure never touching a punch-in (pressed hard, then soft,
+        K3's amount exactly, nothing sent), the banks and the wheel, settings and kept punches through the file, an older
+        project written by Found OS 0.9.1 opening on TIME, one written by 0.9.2 opening with Cassette's WOBBLE at its start and
+        its kept Vinyl unplayed, every string fitting (src/melodee/padfx_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-padfx-check"], capture_output=True, text=True, timeout=300, cwd=str(ROOT))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_PADFX_CHECK checks=\d+ failed=0")
+
+    def test_pad_fx_fixture_is_the_mockups_knobs(self):
+        """tests/fixtures/pad_fx_knobs.json is the Pad FX mockup's knobs.json, byte for byte (one source: copy it again
+        when the mockup changes). Where the mockup's folder is not beside the repo (the build's container), skipped."""
+        mockup = ROOT.parent / "mockups/pad-fx/make/knobs.json"
+        if not mockup.exists():
+            self.skipTest("the mockup's folder is not here")
+        self.assertEqual((ROOT / "tests/fixtures/pad_fx_knobs.json").read_bytes(), mockup.read_bytes())
+
+    def test_pad_fx_knobs_match_the_mockup(self):
+        """Each of the 24 punch-ins as the app's cards show it (--melodee-padfx-table) against the mockup's knobs.json:
+        bank, pad, name; each knob's label, start value and unit, its gauge there, and its range (a range's two ends, or
+        a choice knob's every choice in order). Settings fill K1 first, the amount is K3."""
+        import json, re
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-padfx-table"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        table = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
+        spec = json.loads((ROOT / "tests/fixtures/pad_fx_knobs.json").read_text())
+        wanted = [(bank["name"], punch) for bank in spec["banks"] for punch in bank["punches"]]
+        self.assertEqual(len(table), 24)
+        self.assertEqual(len(wanted), 24)
+        ends = re.compile(r"([-+]?\d[\d./]*D?T?|None)\s*(?:%|Hz|kHz|dB)?\s+(?:down\s+)?to\s+([-+]?\d[\d./]*D?T?)")
+        knobs = ranged = 0
+        unranged = []
+        for got, (bank, want) in zip(table, wanted):
+            where = f"{bank} pad {want['pad']} {want['name']}"
+            self.assertEqual((got["bank"], got["pad"], got["name"], got["on_pad"]), (bank, want["pad"], want["name"], 1), where)
+            labels = [k["label"] if k else None for k in got["knobs"]]
+            self.assertTrue(labels[1] is None or labels[0] is not None, where + ": settings fill K1 first")
+            self.assertIn(labels[2], ("MIX", "SEND", "WEAR", None), where + ": K3 the amount")
+            for n, (g, w) in enumerate(zip(got["knobs"], want["knobs"])):
+                if w is None:
+                    self.assertIsNone(g, f"{where} K{n + 1}: none in the mockup")
+                    continue
+                knobs += 1
+                what = f"{where} K{n + 1} {w['label']}"
+                self.assertIsNotNone(g, what)
+                self.assertEqual((g["label"], g["value"], g["unit"]), (w["label"], w["value"], w["unit"]), what)
+                self.assertLessEqual(abs(g["fill"] - w["fill"]), 0.01, what + ": the gauge at its start")
+                # The range, in the mockup's words: what it starts at is the value's check above; "A beat" is the card's 1 beat.
+                words = w["range"].split(", from ")[0].replace("A beat", "1 beat")
+                plain = re.sub(r"\([^)]*\)", "", words)
+                choices = [c["value"] for c in g["choices"]]
+                found = ends.search(plain)
+                if found:
+                    least, most = (choices[0], choices[-1]) if choices else (g["least"]["value"], g["most"]["value"])
+                    self.assertEqual((least, most), (found.group(1), found.group(2)), what + ": its ends")
+                    ranged += 1
+                elif "more to write" in words: # Trance Gate's PATTERN, Shuffle's ORDER: today's (A) and three more (pick 15, accepted)
+                    self.assertEqual(choices, ["A", "B", "C", "D"], what)
+                    ranged += 1
+                elif choices:
+                    at = 0
+                    for c in choices:
+                        i = words.find(c, at)
+                        self.assertGreaterEqual(i, 0, f"{what}: {c} where the mockup lists them ({w['range']})")
+                        at = i + len(c)
+                    ranged += 1
+                else:
+                    unranged.append(what)
+        self.assertEqual(knobs, 58)  # Found OS 0.9.3: Vinyl's three out, Cassette's WOBBLE and Reverb's three in
+        self.assertEqual(ranged, 57)
+        self.assertEqual(unranged, ["TONE pad 8 Cassette K3 WEAR"]) # "How worn ... 0% the dry": no range in words, its start checked
+
     def test_project_b1_saves_in_place(self):
         """Project's B1 SAVE writes the open project's own file, Autosave On or Off; SHIFT + B1 SAVE AS makes a new one;
         no file yet, B1 is SAVE AS; status says melodee_unsaved (Worn PK, 2026-11-27; src/melodee/project_check.cpp)."""

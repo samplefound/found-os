@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // Found OS: the Render layout. On a keygroup or synth track (model/scales.h render_pads()) each of the sixteen pads
 // plays a whole chord from Render's engine (src/melodee/render/render_chords.h, Render for MPC's plugin without its
 // host): the four rows and their takes, a pad's voicing, Genre moving Size and Bass, and Render's player for Strum,

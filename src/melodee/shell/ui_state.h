@@ -408,8 +408,8 @@ struct UiState {
     uint16_t project_rows = 1;    // rows on the Project page, copied in by the shell
     // Pad FX (parity phase 7b): the punches engaged, oldest first (held, or latched with B1); the newest four sound,
     // the older ones wait bypassed until those let go. Which punch each live slot plays, and the one last pressed
-    // (K1-K3 and B1 act on it).
-    struct Engaged { int8_t kind = -1, pad = -1; bool latched = false; uint8_t depth = 100; };
+    // (B1 acts on it; Found OS 0.9.2: its K1-K3 are the cards, and the wheel picks another without playing it).
+    struct Engaged { int8_t kind = -1, pad = -1; bool latched = false; };
     static constexpr unsigned engaged_capacity = 16;
     std::array<Engaged, engaged_capacity> engaged {};
     uint8_t engaged_count = 0;

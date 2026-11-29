@@ -1090,6 +1090,30 @@ void surge_presets(Snapshot& s) {
     s.presets.list = PluginProgramList(std::move(list));
 }
 
+// Found OS 0.9.2, Pad FX (the mockup's screens, mockups/pad-fx): track 4's kit playing (unless `playing` is false),
+// aimed at the track, on `bank`; `held` the punch-in held from the bar's second 16th (-1 none), the one in hand
+// otherwise `last`; `turning` the knob being turned (-1 none).
+void padfx_scene(Shell& shell, Snapshot& s, unsigned bank, int held, int last, int turning, bool playing = true) {
+    s.ui.page = PageId::Punch; s.ui.track = 3; s.playing = playing; s.project.punch_target = 1; s.project.pad_fx_bank = uint8_t(bank);
+    auto& pattern = shell.patterns().at[3][s.project.tracks[3].pattern]; // the preview shows it after (preview())
+    pattern.punches.clear(); // none kept by another of these scenes
+    const uint32_t bar = s.project.bar_ticks(), pass = std::max<uint32_t>(pattern.length, bar);
+    if (playing) { s.positions[3] = int(bar * 11 / 16); s.ticks = 4 * pass + uint32_t(s.positions[3]); }
+    s.ui.punch_selected = int8_t(held >= 0 ? held : last);
+    if (held >= 0) {
+        int pad = 0;
+        for (unsigned n = 0; n < 12; ++n) if (punch_on_pad(bank, n) == held) pad = int(n);
+        s.ui.engaged[0] = {int8_t(held), int8_t(pad), false}; s.ui.engaged_count = 1;
+        s.ui.punch_slot = {{int8_t(held), -1, -1, -1}};
+        const int slot = pad_fx_slot(unsigned(held));
+        if (playing) {
+            s.ui.spans[0] = {4ull * pass + bar / 16, 0, uint8_t(held), 3, 100, 2, 0, pad_fx_starts[size_t(std::max(slot, 0))], true};
+            s.ui.span_count = 1;
+        }
+    }
+    if (turning >= 0) { s.ui.turning = int8_t(turning); s.ui.turned_at = s.now; }
+}
+
 struct Preview {
     const char* name;
     void (*set)(Shell&, Snapshot&);
@@ -1337,14 +1361,14 @@ const Preview previews[] {
          generate_scene(shell, s); s.ui.page = PageId::Punch; s.ui.punch_generate = true; s.ui.generate_held = 1u << 12;
          const uint32_t bar = s.project.bar_ticks();
          s.positions[3] = int(bar + bar * 25 / 32); s.ticks = 4 * 2 * bar + uint32_t(s.positions[3]);
-         s.ui.spans[0] = {4ull * 2 * bar + bar + bar / 2, 0, uint8_t(live_punch_base + 12), 3, 100, 2, 1, false};
+         s.ui.spans[0] = {4ull * 2 * bar + bar + bar / 2, 0, uint8_t(live_punch_base + 12), 3, 100, 2, 1};
          s.ui.span_count = 1;
      }},
     {"padfxgenerateheld", [](Shell& shell, Snapshot& s) {
          generate_scene(shell, s); s.ui.pad_fx_down = true; s.ui.pad_fx_used = true; s.ui.pad_fx_at = s.now - 1000; s.ui.generate_held = 1u << 12;
          const uint32_t bar = s.project.bar_ticks();
          s.positions[3] = int(bar + bar * 25 / 32); s.ticks = 4 * 2 * bar + uint32_t(s.positions[3]);
-         s.ui.spans[0] = {4ull * 2 * bar + bar + bar / 2, 0, uint8_t(live_punch_base + 12), 3, 100, 2, 1, false};
+         s.ui.spans[0] = {4ull * 2 * bar + bar + bar / 2, 0, uint8_t(live_punch_base + 12), 3, 100, 2, 1};
          s.ui.span_count = 1;
      }},
     {"keysdrums", [](Shell&, Snapshot& s) { // Keys on Drums pads, a MIDI track's (Found OS 0.8.6: no plug-in track has Drums), Snare held
@@ -2538,52 +2562,81 @@ const Preview previews[] {
          m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 640'000'000ull; m.stream_late = 2;
      }},
     {"aboutcredits", [](Shell&, Snapshot& s) { s.ui.page = PageId::About; s.ui.about_view = 1; }},
-    // Round 2, pad-fx C: Low latched from the bar's start and Stutter held from its third beat, heard; an Echo kept
-    // with the pattern on the fourth (quieter); the playhead between.
+    // Round 2, pad-fx C, on Found OS 0.9.2's TIME bank: Echo latched from the bar's start and Stutter held from its third
+    // beat, heard; a Loop 1/4 kept with the pattern on the fourth (quieter); the playhead between.
     {"punch", [](Shell& shell, Snapshot& s) {
          s.ui.page = PageId::Punch; s.ui.track = 2; s.playing = true; s.project.punch_target = 1;
-         s.project.punch_bank = 0; // Melodee's first bank: Low latched, Stutter held
-         s.ui.engaged[0] = {8, -1, true, 100}; s.ui.engaged[1] = {4, 4, false, 100}; s.ui.engaged_count = 2;
-         s.ui.punch_slot = {{8, 4, -1, -1}}; s.ui.punch_selected = 4;
+         s.project.pad_fx_bank = 0;
+         const int8_t echo = int8_t(PunchKind::PadEcho), stutter = int8_t(PunchKind::Stutter);
+         s.ui.engaged[0] = {echo, -1, true}; s.ui.engaged[1] = {stutter, 3, false}; s.ui.engaged_count = 2;
+         s.ui.punch_slot = {{echo, stutter, -1, -1}}; s.ui.punch_selected = stutter;
          s.ui.turning = 1; s.ui.turned_at = s.now;
          auto& pattern = shell.patterns().at[2][s.project.tracks[2].pattern];
          uint32_t bar = s.project.bar_ticks(), pass = std::max<uint32_t>(pattern.length, bar);
-         pattern.punches = {{bar * 13 / 16, bar / 8, 14, 2, 100, 2, 1}};
+         pattern.punches = {{bar * 13 / 16, bar / 8, uint8_t(PunchKind::Loop4), 2, 100, 2, 0}};
          s.positions[2] = int(bar * 11 / 16); s.ticks = 4 * pass + uint32_t(s.positions[2]);
-         s.ui.spans[0] = {4ull * pass, 0, 8, 2, 100, 2, 1, false};
-         s.ui.spans[1] = {4ull * pass + bar * 10 / 16, 0, 4, 2, 100, 2, 1, false};
+         s.ui.spans[0] = {4ull * pass, 0, uint8_t(echo), 2, 100, 2, 0, pad_fx_starts[11], true};
+         s.ui.spans[1] = {4ull * pass + bar * 10 / 16, 0, uint8_t(stutter), 2, 100, 2, 0, pad_fx_starts[3], true};
          s.ui.span_count = 2;
      }},
     {"punchkept", [](Shell& shell, Snapshot& s) { // stopped: what the pattern keeps, no playhead
-         s.ui.page = PageId::Punch; s.ui.track = 2; s.project.punch_target = 1; s.project.punch_bank = 0;
+         s.ui.page = PageId::Punch; s.ui.track = 2; s.project.punch_target = 1; s.project.pad_fx_bank = 0;
          auto& pattern = shell.patterns().at[2][s.project.tracks[2].pattern];
          uint32_t bar = s.project.bar_ticks();
-         pattern.punches = {{0, bar / 4, 1, 2, 100, 2, 1}, {bar / 2, bar / 8, 5, 2, 100, 2, 1}, {bar * 13 / 16, bar / 8, 14, 2, 100, 2, 1}};
+         pattern.punches = {{0, bar / 4, uint8_t(PunchKind::Loop8), 2, 100, 2, 0}, {bar / 2, bar / 8, uint8_t(PunchKind::Reverse), 2, 100, 2, 0},
+                            {bar * 13 / 16, bar / 8, uint8_t(PunchKind::PadEcho), 2, 100, 2, 0}};
      }},
-    {"punchquantize", [](Shell&, Snapshot& s) { // Shift held: B3 QUANTIZE, its LED dark (punches start at once)
-         s.ui.page = PageId::Punch; s.ui.track = 0; s.playing = true; s.project.punch_bank = 2; s.ui.shift = true;
+    {"punchquantize", [](Shell&, Snapshot& s) { // Shift held: B3 QUANTIZE, its LED dark (punch-ins start at once)
+         s.ui.page = PageId::Punch; s.ui.track = 0; s.playing = true; s.project.pad_fx_bank = 1; s.ui.shift = true;
          s.project.punch_quantize = false;
      }},
     {"punchfree", [](Shell&, Snapshot& s) { // quantize off on a track: the header's magnet says OFF beside its tag
-         s.ui.page = PageId::Punch; s.ui.track = 2; s.playing = true; s.project.punch_target = 1; s.project.punch_bank = 0;
+         s.ui.page = PageId::Punch; s.ui.track = 2; s.playing = true; s.project.punch_target = 1; s.project.pad_fx_bank = 0;
          s.project.punch_quantize = false;
      }},
     {"puncherase", [](Shell& shell, Snapshot& s) { // Erase held: the kept punches red, as Erase + pad takes them out
-         s.ui.page = PageId::Punch; s.ui.track = 2; s.project.punch_target = 1; s.project.punch_bank = 0; s.ui.erase = true;
+         s.ui.page = PageId::Punch; s.ui.track = 2; s.project.punch_target = 1; s.project.pad_fx_bank = 0; s.ui.erase = true;
          auto& pattern = shell.patterns().at[2][s.project.tracks[2].pattern];
          uint32_t bar = s.project.bar_ticks();
-         pattern.punches = {{0, bar / 4, 1, 2, 100, 2, 1}, {bar / 2, bar / 8, 5, 2, 100, 2, 1}, {bar * 13 / 16, bar / 8, 14, 2, 100, 2, 1}};
+         pattern.punches = {{0, bar / 4, uint8_t(PunchKind::Loop8), 2, 100, 2, 0}, {bar / 2, bar / 8, uint8_t(PunchKind::Reverse), 2, 100, 2, 0},
+                            {bar * 13 / 16, bar / 8, uint8_t(PunchKind::PadEcho), 2, 100, 2, 0}};
      }},
-    // Parity phase 7b: the MPC's Pad FX, five engaged (the first bypassed), and Flex Beat.
-    {"padfxmpc", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Punch; s.ui.track = 0; s.playing = true; s.project.punch_bank = 2; s.project.punch_target = 0;
-         const int8_t kinds[] {int8_t(punch_mpc_first + 5), int8_t(punch_mpc_first + 1), int8_t(punch_mpc_first + 12),
-                               int8_t(punch_mpc_first + 14), int8_t(punch_mpc_first + 9)};
-         for (unsigned n = 0; n < 5; ++n) s.ui.engaged[n] = {kinds[n], int8_t(n == 4 ? 9 : -1), n == 1, 100};
+    // Five engaged on TONE (the first bypassed), on the master.
+    {"padfxfive", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::Punch; s.ui.track = 0; s.playing = true; s.project.pad_fx_bank = 1; s.project.punch_target = 0;
+         const int8_t kinds[] {int8_t(PunchKind::Low), int8_t(PunchKind::PadChorus), int8_t(PunchKind::Bitcrush),
+                               int8_t(PunchKind::PadDelay), int8_t(PunchKind::PadLoFi)};
+         for (unsigned n = 0; n < 5; ++n) s.ui.engaged[n] = {kinds[n], int8_t(n == 4 ? 5 : -1), n == 1};
          s.ui.engaged_count = 5;
          s.ui.punch_slot = {{kinds[1], kinds[2], kinds[3], kinds[4]}}; s.ui.punch_selected = kinds[4];
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
+    // Found OS 0.9.2, Pad FX as the mockup drew it (mockups/pad-fx, the screens 1 to 6; tools: padfx_scene()).
+    {"padfxtime", [](Shell& shell, Snapshot& s) { // TIME: Echo pressed at the bar's second 16th, let go a beat later; a Stutter kept
+         padfx_scene(shell, s, 0, -1, int(PunchKind::PadEcho), -1);
+         const uint32_t bar = s.project.bar_ticks(), pass = std::max<uint32_t>(shell.patterns().at[3][s.project.tracks[3].pattern].length, bar);
+         s.ui.spans[0] = {4ull * pass + bar / 16, 4ull * pass + bar / 16 + bar / 4, uint8_t(PunchKind::PadEcho), 3, 100, 2, 0, pad_fx_starts[11], true};
+         s.ui.span_count = 1;
+         shell.patterns().at[3][s.project.tracks[3].pattern].punches = {{bar * 12 / 16, bar / 8, uint8_t(PunchKind::Stutter), 3, 100, 2, 0, pad_fx_starts[3], true}};
+     }},
+    {"padfxtone", [](Shell& shell, Snapshot& s) { // TONE on the master, stopped: Sweep down pressed last; a Phaser kept
+         padfx_scene(shell, s, 1, -1, int(PunchKind::SweepDown), -1, false);
+         s.project.punch_target = 0;
+         const uint32_t bar = s.project.bar_ticks();
+         shell.patterns().at[3][s.project.tracks[3].pattern].punches = {{bar / 2, bar / 2, uint8_t(PunchKind::PadPhaser), 255, 100, 2, 0, pad_fx_starts[21], true}};
+     }},
+    {"padfxbitcrush", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 1, int(PunchKind::Bitcrush), -1, 2); s.project.pad_fx_settings[18][2] = 60; }},
+    {"padfxdelay", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 1, int(PunchKind::PadDelay), -1, 1); s.project.pad_fx_settings[23][1] = 1; }},
+    {"padfxtapestop", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 0, int(PunchKind::TapeStop), -1, -1); }},
+    {"padfxpitchdown", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 0, int(PunchKind::PitchDown), -1, 0); s.project.pad_fx_settings[9][0] = 7; }},
+    {"padfxsweepdown", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 1, int(PunchKind::SweepDown), -1, 1); s.project.pad_fx_settings[12][1] = 1; }},
+    {"padfxstutter", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 0, int(PunchKind::Stutter), -1, 1); s.project.pad_fx_settings[3][1] = 50; }},
+    {"padfxtapped", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 0, -1, -1, -1, false); }}, // as a PAD FX tap opens it
+    // Found OS 0.9.3: Cassette held, WOBBLE being turned (Seasick, to 100%); Reverb held.
+    {"padfxcassette", [](Shell& shell, Snapshot& s) {
+         padfx_scene(shell, s, 1, int(PunchKind::Cassette), -1, 1); s.project.pad_fx_settings[19][0] = 1; s.project.pad_fx_settings[19][1] = 100;
+     }},
+    {"padfxreverb", [](Shell& shell, Snapshot& s) { padfx_scene(shell, s, 1, int(PunchKind::PadReverb), -1, -1); }},
     {"flexbeat", [](Shell&, Snapshot& s) { // Loop mode, Backspin playing, quantize on
          s.ui.page = PageId::FlexBeat; s.playing = true; s.project.flex.mode = 1; s.project.flex.mix = 80;
          s.flex_playing = 2; s.ui.flex_chosen = 2; s.ui.turning = 2; s.ui.turned_at = s.now;
@@ -3977,6 +4030,8 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-project-check")) return project_check(); // Found OS: B1 SAVE, SHIFT + B1 SAVE AS
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-generate-check")) return generate_check(); // Found OS 0.9: the Generate layout
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-kit-check")) return kit_check(); // Found OS 0.9.1: Drum and Sample kits
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-padfx-check")) return padfx_check(); // Found OS 0.9.2: Pad FX's TIME and TONE
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-padfx-table")) return padfx_table(); // their knobs, for tests/test_found.py
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
     // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC

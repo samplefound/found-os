@@ -447,10 +447,10 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                             | uint32_t(c.amount) << 24, std::memory_order_relaxed);
             comp_side.store(uint32_t(c.sidechain) | uint32_t(c.key) << 1 | uint32_t(c.key_pad) << 8, std::memory_order_relaxed);
         }
-        { // phase 7b: Pad FX (bank, engaged, latched, selected; the slots' kinds + 1) and Flex Beat's settings
+        { // phase 7b: Pad FX (bank: 0.9.2's TIME 0, TONE 1; engaged, latched, selected; the slots' kinds + 1) and Flex Beat's settings
             unsigned latched = 0;
             for (unsigned n = 0; n < ui_.engaged_count; ++n) latched += ui_.engaged[n].latched;
-            padfx_bits.store(uint32_t(project_->punch_bank % 4) | uint32_t(ui_.engaged_count & 0x1f) << 2 | uint32_t(latched & 0x1f) << 7
+            padfx_bits.store(uint32_t(project_->pad_fx_bank % 4) | uint32_t(ui_.engaged_count & 0x1f) << 2 | uint32_t(latched & 0x1f) << 7
                              | uint32_t(uint8_t(ui_.punch_selected + 1)) << 12 | uint32_t(project_->flex.mode) << 20
                              | uint32_t(project_->flex.quantize) << 21 | uint32_t(project_->flex.mix) << 22
                              | uint32_t(project_->punch_quantize) << 29, std::memory_order_relaxed);

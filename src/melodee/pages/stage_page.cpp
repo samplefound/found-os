@@ -1315,6 +1315,11 @@ void push(Context& c) {
         } else c.ui.fx_row[at] = 0; // as the mixer's FX block opens it: every row of the lit effect, from its first
         return;
     }
+    if (page.kind == StageKind::Layers) { // Found OS 0.9.2: Push loads onto the layer in hand, as Shift + B1 LOAD does
+        c.stage_tick(UINT32_MAX);         // (Worn PK, 2026-11-28: "Yes, add it", after reaching for the big knob there)
+        c.layer_load();
+        return;
+    }
     if (page.kind == StageKind::PluginSound) { // the whole list (PRESETS; B1 there comes back)
         c.stage_tick(UINT32_MAX);
         if (t.plugin < max_plugins && c.ui.plugin_panel.entry == t.plugin && c.ui.plugin_panel.programs) c.open_plugin_presets(t.plugin);

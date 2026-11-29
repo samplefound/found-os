@@ -78,8 +78,9 @@ has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
   or **Random hold**. The hold choices pick like Cycle and Random, but while **NOTE REPEAT** repeats the pad, every repeat plays the
   layer the first one picked until you let go.
 - **SHIFT** + **K2** / **K3**: the layer's tune and level.
-- **SHIFT** + **B1** (**LOAD**): load a sample onto the layer. On a Drum
-  track the browser then lists samples, not kits. **SHIFT** + **B2**
+- **SHIFT** + **B1** (**LOAD**), or push the encoder: load a sample onto
+  the layer. On a Drum track the browser then lists samples, not kits.
+  **SHIFT** + **B2**
   (**CLEAR**): remove the layer.
 
 **TUNE**: **K1** semitones, **K2** fine tune in cents, **K3** Warp (Off,

@@ -6,6 +6,7 @@ a Live 3 or a One+ answers SSH as root too, and this must never reach one. Same 
 install-sd, uninstall-sd, status, ctl, screenshot (and stock)."""
 from pathlib import Path
 import importlib.util
+import shlex
 import sys
 
 ROOT = Path(__file__).resolve().parent
@@ -30,6 +31,24 @@ def base_device():
         print("Unit: " + model + ", firmware " + self.firmware())
 
     module.Device.check_identity = check_identity
+
+    # A card the MPC Sample formats is named "MPC Sample", with a space: the base's card() splits its folder in two
+    # and refuses, and scp -O hands the remote path to the unit's shell, which splits it too (Found OS 0.9.2,
+    # 2026-11-29, before the first install-sd on Patrick's card).
+    def card(self):
+        listed = self.run('for d in /media/*/; do [ -d "$d" ] && echo "$d"; done', check=False).stdout.splitlines()
+        found = [line.rstrip("/") for line in listed if line.strip()]
+        if len(found) != 1:
+            raise RuntimeError("Expected one SD card in the MPC")
+        return found[0]
+
+    stock_copy = module.Device.copy
+
+    def copy(self, source, target):
+        stock_copy(self, source, shlex.quote(target))
+
+    module.Device.card = card
+    module.Device.copy = copy
     return module
 
 

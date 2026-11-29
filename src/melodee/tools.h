@@ -46,6 +46,9 @@
 //   --melodee-kit-check              Found OS 0.9.1: Drum and Sample kits through the shell: the kind in the file, each
 //                                    kind's browser and a kit loaded whole, the kit's Stage, held SAMPLE, the held punch-ins
 //                                    (src/melodee/kit_check.cpp)
+//   --melodee-padfx-check            Found OS 0.9.2: Pad FX's TIME and TONE through the shell: pad pressure never touching
+//                                    a punch-in, the banks, settings and kept punches through the file, an older project,
+//                                    every string fitting (src/melodee/padfx_check.cpp); --melodee-padfx-table their knobs
 // Returns the exit code, or nothing when argv names neither.
 namespace melodee {
 std::optional<int> run_tool(int argc, char** argv);
@@ -57,4 +60,6 @@ int instrument_check(); // --melodee-instrument-check (Found OS)
 int project_check(); // --melodee-project-check (Found OS)
 int generate_check(); // --melodee-generate-check (Found OS 0.9)
 int kit_check(); // --melodee-kit-check (Found OS 0.9.1)
+int padfx_check(); // --melodee-padfx-check (Found OS 0.9.2)
+int padfx_table(); // --melodee-padfx-table (Found OS 0.9.2)
 }

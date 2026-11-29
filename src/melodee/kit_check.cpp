@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // --melodee-kit-check: Found OS 0.9.1's kits through the shell, as a hand plays them (Worn PK, 2026-11-28: "We created
 // Drum and Sample tracks so Drum should default to only loading XPM kits ... Sample will be used for building out
 // banks of samples"; "your understandings are correct for all 4"; of the kit's Stage, "I trust you to clean this up").

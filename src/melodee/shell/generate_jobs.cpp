@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // Found OS 0.9: the Generate layout on the MIDI thread (shell/generate_source.h), on a kit track (Worn PK, 2026-11-28).
 // The kit's pads play the kit as ever; the engine's live source plays the groove on the bar. GENERATE's controls set
 // the track's own settings (Track::generate) and generate_tick() builds the groove again and tells the engine what

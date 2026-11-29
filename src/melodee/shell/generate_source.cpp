@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // Found OS 0.9: the Generate layout's live source (shell/generate_source.h). Generate's engine itself is
 // src/melodee/generate/generate_groove.h (PolyForm Shield, Sample Found's); this is the glue between it and the engine.
 #include "melodee/shell/generate_source.h"

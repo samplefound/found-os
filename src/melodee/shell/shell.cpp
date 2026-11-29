@@ -907,15 +907,16 @@ void copy_track_light(Track& to, const Track& from) {
 }
 void copy_light(Project& to, const Project& from) {
     auto& [name, tempo, seq_tempo, pattern_tempo, signature, swing, root, scale, punch_target, punch_bank, punch_depth, punch_snap, punch_tail,
-           punch_quantize, pad_fx_params, flex, tracks, knob_fx, compressor, song, buses, samples, chops, plugins, master, looper, loop_mix, loop_fx,
-           modulators, macros, scenes, scene, subs, master_strip, input_strip, input_wet] = to;
+           punch_quantize, pad_fx_params, pad_fx_bank, pad_fx_settings, flex, tracks, knob_fx, compressor, song, buses, samples, chops, plugins,
+           master, looper, loop_mix, loop_fx, modulators, macros, scenes, scene, subs, master_strip, input_strip, input_wet] = to;
     const auto& [name_, tempo_, seq_tempo_, pattern_tempo_, signature_, swing_, root_, scale_, punch_target_, punch_bank_, punch_depth_, punch_snap_,
-                 punch_tail_, punch_quantize_, pad_fx_params_, flex_, tracks_, knob_fx_, compressor_, song_, buses_, samples_, chops_, plugins_, master_,
-                 looper_, loop_mix_, loop_fx_, modulators_, macros_, scenes_, scene_, subs_, master_strip_, input_strip_, input_wet_] = from;
+                 punch_tail_, punch_quantize_, pad_fx_params_, pad_fx_bank_, pad_fx_settings_, flex_, tracks_, knob_fx_, compressor_, song_, buses_,
+                 samples_, chops_, plugins_, master_, looper_, loop_mix_, loop_fx_, modulators_, macros_, scenes_, scene_, subs_, master_strip_,
+                 input_strip_, input_wet_] = from;
     put(name, name_); put(tempo, tempo_); put(seq_tempo, seq_tempo_); put(pattern_tempo, pattern_tempo_); put(signature, signature_);
     put(swing, swing_); put(root, root_); put(scale, scale_); put(punch_target, punch_target_); put(punch_bank, punch_bank_);
     put(punch_depth, punch_depth_); put(punch_snap, punch_snap_); put(punch_tail, punch_tail_); put(punch_quantize, punch_quantize_);
-    put(pad_fx_params, pad_fx_params_); put(flex, flex_);
+    put(pad_fx_params, pad_fx_params_); put(pad_fx_bank, pad_fx_bank_); put(pad_fx_settings, pad_fx_settings_); put(flex, flex_);
     for (unsigned t = 0; t < track_count; ++t) copy_track_light(tracks[t], tracks_[t]);
     put(knob_fx, knob_fx_); put(compressor, compressor_); put(song, song_); put(buses, buses_); put(samples, samples_);
     (void)chops; (void)chops_; // not copied: as the whole copy leaves them

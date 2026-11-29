@@ -689,7 +689,7 @@ Look generate_punch_look(const PadScene& s, unsigned pad) {
 Look punch_look(const PadScene& s, unsigned pad) {
     const auto& ui = s.ui;
     if (ui.punch_generate && generate_pads(selected(s))) return generate_punch_look(s, pad);
-    int kind = punch_on_pad(s.project.punch_bank, pad);
+    int kind = punch_on_pad(s.project.pad_fx_bank, pad);
     if (kind < 0) return {};
     unsigned at = selected_index(s);
     if (ui.erase) { // Erase held (pad-fx C): the pads whose punch the pattern keeps red, as Erase + pad takes them out
@@ -699,8 +699,7 @@ Look punch_look(const PadScene& s, unsigned pad) {
     }
     auto colour = [&](float level) { return s.project.punch_target ? track(at, level) : white(level); }; // white: on the master
     int engaged = ui.engaged_at(kind);
-    if (engaged >= 0 && ui.engaged[unsigned(engaged)].pad >= 0) // held: as bright as it is pressed
-        return white(between(mid, full, ui.engaged[unsigned(engaged)].depth / 100.0f));
+    if (engaged >= 0 && ui.engaged[unsigned(engaged)].pad >= 0) return white(full); // held (Found OS 0.9.2: pressure sets nothing)
     if (ui.punch_sounding(kind)) return colour(full);                                    // latched, sounding
     if (engaged >= 0) return blink(s.now, flash_ms) ? colour(mid) : colour(faint);        // engaged, waiting for a slot
     return colour(dim);

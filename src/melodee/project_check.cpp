@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // --melodee-project-check: Found OS's Project page B1 through the shell, as a hand presses it, onto a real project
 // store in a folder of its own ($MELODEE_PROJECTS). Worn PK, 2026-11-27, on the unit: "When I go to Project, how come
 // there is no option to just SAVE? That's why I keep getting multiple projects." Settled the same day ("Yes, B1

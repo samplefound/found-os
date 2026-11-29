@@ -66,7 +66,7 @@ struct Settings {
         if (full_level()) pad_response = response_before == 3 ? 1 : response_before;
         else { response_before = pad_response; pad_response = 3; }
     }
-    bool pressure = true;     // off: the pads send no pressure (synths, Pad FX depth)
+    bool pressure = true;     // off: the pads send no pressure (the synths'; never a Pad FX punch-in's: Worn PK, 2026-11-29)
     // Note Repeat's velocity: Strike, every repeat as hard as the pad was struck; Pressure, each as hard as the pad is
     // held then. Full Level plays them all at 127 either way.
     bool repeat_pressure = false;

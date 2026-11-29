@@ -886,11 +886,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         if (slot >= c.count() || ui.picker_open) return {};
         return effect_row(chain * 64 + slot * 8, c.slots[slot], 1 - ui.fx_row[UiState::cursor_of(chain)] % 2);
     }
-    case PageId::Punch: // an MPC Pad FX in hand: Shift + K1-K3 are Melodee's depth, snap and tail
-        if (ui.punch_generate && generate_pads(track)) return {}; // Found OS 0.9: Generate's punch-ins have no settings
-        if (ui.punch_selected < 0 || !punch_is_mpc(PunchKind(ui.punch_selected))) return {};
-        return {Binding {Kind::PunchDepth, 0, 0, 100, project.punch_depth}, Binding {Kind::PunchSnap, 0, 0, 3, project.punch_snap},
-                Binding {Kind::PunchTail, 0, 0, 2, project.punch_tail}};
+    case PageId::Punch: return {}; // Found OS 0.9.2: no Shift row (depth, snap and tail are gone)
     case PageId::Compressor: // Shift + K3: In Boost
         return {Binding {}, Binding {}, Binding {Kind::CompBoost, 0, 0, 24, project.compressor.boost}};
     case PageId::Stage: return stage_bindings(project, ui, pattern, true);
@@ -1205,19 +1201,17 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     case PageId::FollowPage:
     case PageId::CloudPage:
         return pad_page_bindings(project, track, ui, ui.page, ui.sampler_row != 0);
-    case PageId::Punch: { // the MPC's Pad FX pressed last: its K1-K3 (as on the MPC); else depth, snap, tail
+    case PageId::Punch: { // Found OS 0.9.2: the punch-in in hand (pressed last, or the wheel's): its own K1-K3; none, no card
         if (ui.punch_generate && generate_pads(track)) return {}; // Found OS 0.9: Generate's punch-ins have no settings
-        if (ui.punch_selected >= 0 && punch_is_mpc(PunchKind(ui.punch_selected))) {
-            unsigned mpc = unsigned(ui.punch_selected) - punch_mpc_first;
-            std::array<Binding, 3> out;
-            for (unsigned n = 0; n < punch_params; ++n) {
-                const auto& pi = mpc_pad_fx(mpc).params[n];
-                if (pi.label) out[n] = {Kind::PadFxParam, int32_t(mpc * 4 + n), pi.min, pi.max, project.pad_fx_params[mpc][n]};
-            }
-            return out;
+        const int slot = pad_fx_slot(unsigned(punch_in_hand(project, ui)));
+        if (slot < 0) return {};
+        const auto& info = pad_fx_at(unsigned(slot));
+        std::array<Binding, 3> out;
+        for (unsigned n = 0; n < punch_params; ++n) {
+            const auto& pi = info.params[n];
+            if (pi.label) out[n] = {Kind::PadFxParam, int32_t(unsigned(slot) * 4 + n), pi.min, pi.max, project.pad_fx_settings[size_t(slot)][n]};
         }
-        return {Binding {Kind::PunchDepth, 0, 0, 100, project.punch_depth}, Binding {Kind::PunchSnap, 0, 0, 3, project.punch_snap},
-                Binding {Kind::PunchTail, 0, 0, 2, project.punch_tail}};
+        return out;
     }
     case PageId::FlexBeat: // K1 One Shot / Loop, K3 mix (as on the MPC)
         return {Binding {Kind::FlexMode, 0, 0, 1, project.flex.mode}, Binding {}, Binding {Kind::FlexMix, 0, 0, 100, project.flex.mix}};

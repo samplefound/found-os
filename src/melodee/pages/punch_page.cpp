@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
-// PAD FX (Pad FX; parity phase 7b, as on the MPC): the bank's sixteen
-//   punches on the pads: the MPC's own (Half Speed ... Reverb, bank MPC)
-//   or Melodee's 31 on two more banks (Pad Bank or Minus / Plus). Hold pads
-//   to punch, up to four at once; a fifth bypasses the one engaged first
-//   until a newer one lets go. Pressure is each punch's depth. B1 LATCH keeps
-//   the punch pressed last at its depth (B1 again on it lets go; Push does the
-//   same). B2 aims them at the master or the selected track. Shift + B3
-//   QUANTIZE (on at first): while playing, a punch starts on its snap grid's
-//   next line; off, at once (letting go is at once either way), the header's
-//   magnet saying OFF. An MPC punch in
-//   hand: K1-K3 its own (Shift: depth, snap, tail); Melodee's: K1 depth, K2
-//   snap grid, K3 tail. Round 2, pad-fx C "punches you can keep": over the
+// PAD FX (Pad FX; parity phase 7b, as on the MPC). Found OS 0.9.2 (Worn PK, 2026-11-29; the Pad FX mockup's picks,
+//   all accepted): two banks of twelve punch-ins, TIME and TONE (Pad Bank or Minus / Plus; a new project opens on
+//   TIME), on pads 1-12 by job, the top row (13-16) dark; the header names the bank after the PAD FX chip. Hold pads
+//   to punch, up to four at once; a fifth bypasses the one engaged first until a newer one lets go. Pad pressure
+//   never touches a punch-in (settled 2026-11-29): K3 alone is its amount. B1 LATCH keeps the punch pressed last
+//   on (B1 again on it lets go; Push does the same). B2 aims them at the master or the selected track. Shift + B3
+//   QUANTIZE (on at first): while playing, a punch-in starts on the next 16th; off, at once, the header's magnet
+//   saying OFF. Each lets go its own way: Echo, Delay and Reverb ring on, the rest are back at once. K1-K3 are the
+//   punch-in in hand's own (pressed last, held or not; the wheel picks another without playing it), the amount on
+//   K3 (MIX; SEND on Echo, Delay and Reverb, WEAR on Cassette; Tape stop has none), kept in the project for each one, and a
+//   kept punch keeps what it played with. Round 2, pad-fx C "punches you can keep": over the
 //   named pads, the bar the selected track's pattern is in, a row per punch
 //   (named at its left, and its pad in its colour), each drawn where it
 //   sounds in the pass it is played. The punches of one pass are a take; a
@@ -44,7 +43,6 @@ namespace {
 using namespace ui;
 
 // ---------- Pad FX ----------
-const char* bank_name(unsigned bank) { static const char* const names[] {"MELODEE 1", "MELODEE 2", "MPC"}; return names[bank % punch_banks]; }
 // Found OS 0.9: Pad FX on its GENERATE bank (a Generate kit's first; its pads Generate's punch-ins), or Pad FX held there.
 bool generate_bank(const UiState& ui, const Track& track) { return generate_pads(track) && (ui.punch_generate || generate_punch_held(ui, track)); }
 // The punch a pad plays on the bank in view (a punch-in: live_punch_base + its pad), -1 none; and a punch's name.
@@ -56,28 +54,38 @@ juce::String kind_title(int kind) {
     if (is_live_punch(uint8_t(kind))) return generate_punch_name(unsigned(kind - live_punch_base));
     return punch_title(PunchKind(unsigned(kind) % punch_count));
 }
+// What the bar draws of a pattern's kept punches: Generate's punch-ins and Pad FX's 24. Found OS 0.9.2: one of a kind
+// no longer on the banks (an older project's) stays in the pattern but is not played, so it is not drawn either.
+bool drawn_kept(uint8_t kind) { return is_live_punch(kind) || pad_fx_slot(kind) >= 0; }
 
 // A punch in the bar drawn (pad-fx C): where it sounds, in the pattern's ticks, and whether the pattern keeps it.
 struct BarPunch { uint32_t tick = 0, length = 0; uint8_t kind = 0; bool kept = false; };
 
-void punch_draw(Paint& p, const Snapshot& s) {
-    bool master = s.project.punch_target == 0;
-    juce::Colour c = master ? colour::text : colour_of(s);
-    unsigned bank = s.project.punch_bank % punch_banks;
-    const bool gen = generate_bank(s.ui, s.track());
-    if (gen) c = colour_of(s); // Generate's punch-ins are the track's
-    int selected = gen ? -1 : s.ui.punch_selected, at = selected >= 0 ? s.ui.engaged_at(selected) : -1;
-    bool latched = at >= 0 && s.ui.engaged[size_t(at)].latched;
+} // namespace
+
+// The page's header: the PAD FX chip (header_of(), shell/pad_job.h), then the bank's name (Found OS 0.9.2: the page
+// no longer adds a PAD FX pill of its own, which left no room for the name: two chips at most on the left).
+Header pad_fx_header(const Snapshot& s) {
+    const bool master = s.project.punch_target == 0, gen = generate_bank(s.ui, s.track());
     Header h = header_of(s);
-    if (gen) h.left.push_back(pill("GENERATE")); // the PAD FX chip is header_of()'s (shell/pad_job.h)
-    else {
-        h.left.push_back(pill("PAD FX"));
-        h.left.push_back(pill(bank_name(bank), bank == 2 ? c : colour::mid));
-    }
+    h.left.push_back(pill(gen ? "GENERATE" : punch_bank_name(s.project.pad_fx_bank)));
     // Shift + B3 quantize off: the magnet says OFF (as Patterns' Rec Quantize), on the right (two chips at most on the left).
     if (!s.project.punch_quantize) h.right.push_back(pill(Icon::Magnet, "OFF", colour::dim));
     if (master && !gen) h.right.push_back(pill("MASTER", colour::text));
     else h.right.push_back(tag_of(s, s.ui.track));
+    return h;
+}
+
+namespace {
+void punch_draw(Paint& p, const Snapshot& s) {
+    bool master = s.project.punch_target == 0;
+    juce::Colour c = master ? colour::text : colour_of(s);
+    unsigned bank = s.project.pad_fx_bank % punch_banks;
+    const bool gen = generate_bank(s.ui, s.track());
+    if (gen) c = colour_of(s); // Generate's punch-ins are the track's
+    int selected = gen ? -1 : punch_in_hand(s.project, s.ui), at = selected >= 0 ? s.ui.engaged_at(selected) : -1;
+    bool latched = at >= 0 && s.ui.engaged[size_t(at)].latched;
+    Header h = pad_fx_header(s);
     // The pattern the selected track plays, where it is, and the take waiting for KEEP (pad-fx C): its punches as the
     // pattern's ticks at the track's speed. Until KEEP only the live punches sound, and the bar draws the take only in
     // the pass it is played; the key's LED says one waits.
@@ -108,7 +116,7 @@ void punch_draw(Paint& p, const Snapshot& s) {
     // Across the top, the bar the selected track's pattern is in: what was punched in this pass of it, as it is
     // played, and what the pattern keeps; a row per punch named at the left.
     std::vector<BarPunch> all;
-    for (const auto& e : pattern.punches) all.push_back({e.tick, e.length, e.kind, true});
+    for (const auto& e : pattern.punches) if (drawn_kept(e.kind)) all.push_back({e.tick, e.length, e.kind, true});
     if (pos >= 0 && s.ui.span_count) {
         uint64_t pass = written(s.ticks) >= uint32_t(pos) ? written(s.ticks) - uint32_t(pos) : 0; // where this pass began
         unsigned live = 0;
@@ -135,7 +143,8 @@ void punch_draw(Paint& p, const Snapshot& s) {
         if (std::find(rows.begin(), rows.end(), piece.kind) == rows.end() && rows.size() < 4) rows.push_back(piece.kind);
     auto row_of = [&](int kind) { auto it = std::find(rows.begin(), rows.end(), uint8_t(kind)); return it == rows.end() ? -1 : int(it - rows.begin()); };
 
-    constexpr float sx = zone::pad, sy = zone::picture_y + 3, sw = zone::width - 2 * zone::pad, sh = 50, lw = 68;
+    // The name column (pages.h pad_fx_name_column, Found OS 0.9.2: 72 px, so "Sweep down" is drawn as written).
+    constexpr float sx = zone::pad, sy = zone::picture_y + 3, sw = zone::width - 2 * zone::pad, sh = 50, lw = pad_fx_name_column;
     constexpr float bx = sx + lw, bw = sw - lw;
     p.fill(bx, sy, bw, sh, colour::quiet, 3);
     unsigned beats = std::max(1u, bar / std::max(1u, s.project.beat_ticks()));
@@ -251,9 +260,11 @@ void punch_soft(Context& c, int key) {
     c.keep_punches(); // KEEP (pad-fx C)
 }
 void punch_bank(Context& c, int way) { c.step_punch_bank(way); }
+// Found OS 0.9.2: the wheel picks the punch-in whose cards show, without playing it (none on GENERATE's).
+void punch_wheel(Context& c, int delta) { if (!generate_bank(c.ui, c.track())) c.punch_wheel(delta); }
 
 } // namespace
 
-const PageSpec punch_page {punch_draw, punch_pad, no_wheel, [](Context& c) { if (!generate_bank(c.ui, c.track())) c.latch_punch(); }, punch_soft, punch_bank};
+const PageSpec punch_page {punch_draw, punch_pad, punch_wheel, [](Context& c) { if (!generate_bank(c.ui, c.track())) c.latch_punch(); }, punch_soft, punch_bank};
 
 } // namespace melodee

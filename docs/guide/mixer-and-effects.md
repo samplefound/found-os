@@ -348,32 +348,86 @@ performance effect on any page until you press **KNOB FX** again.
 
 ## Pad FX
 
-Press **PAD FX**. Hold pads to play effect punches: up to four at once. Pad
-pressure sets the depth. Over the pads, the screen draws the bar the
-pattern is in: a row for each punch, where it sounds.
+Press **PAD FX**. Hold pads to play punch-ins: up to four at once. Over the
+pads, the screen draws the bar the pattern is in: a row for each punch-in,
+where it sounds.
 
 ![Pad FX](../images/screens/punch.png)
 
-- 47 punches in three banks: the MPC's 16 in the stock order, then Melodee 1
-  and Melodee 2. Press **PAD BANK** or **−** / **+** to change the bank.
-  The header names the bank.
-- On Melodee's punches, **K1** sets the depth, **K2** the **SNAP** grid and
-  **K3** the tail. An MPC punch has its own **K1**–**K3**; with **SHIFT**,
-  depth, snap and tail.
-- **B1** (**LATCH**) keeps the last punch on.
+- Two banks of 12 punch-ins, **TIME** and **TONE**, on pads 1 to 12, a row
+  of pads for each kind of job. Pads 13 to 16 stay dark. Press **PAD BANK**
+  or **−** / **+** to change the bank; the header names it. A new project
+  opens on **TIME**. On a Generate kit, the **GENERATE** bank comes first
+  (see [Generate](kits-and-sampling.md#punch-ins)).
+- Each punch-in has its own **K1**–**K3**, shown in the tables below. The
+  cards are the punch-in you pressed last: turn them while you hold it to
+  hear the change, or after you let go to set up its next press. Turn the
+  encoder to show another punch-in's cards without playing it. A length
+  (Stutter's **SIZE**, Reverse's and Tape stop's **LENGTH**, Echo's and
+  Delay's **TIME**, Delay's **CHARACTER**) is taken when you press the pad.
+- **K3** is always the amount: **MIX** on most, **SEND** on Echo, Delay and
+  Reverb (how much of the sound goes in; the dry stays whole), **WEAR** on
+  Cassette. Tape stop has none. How hard you strike or press a pad changes nothing: the
+  amount is only what **K3** says. (**Pad pressure** in Settings is for the
+  synths.)
+- The project keeps every punch-in's settings.
+- **B1** (**LATCH**) keeps the last punch-in on.
 - **B2** switches between the master and the selected track.
-- **B3** (**KEEP**) records the punches of the last pass into the pattern.
-  They play back with it and end where the pattern ends. **ERASE** + pad
-  removes a pad's kept punches.
-  **ERASE** + **B3** removes them all (asks first). Punches kept on a track
+- **B3** (**KEEP**) records the punch-ins of the last pass into the
+  pattern, each with the settings it played with. They play back with it
+  and end where the pattern ends. **ERASE** + pad removes a pad's kept
+  punch-ins.
+  **ERASE** + **B3** removes them all (asks first). Punch-ins kept on a track
   go with it when you move the track (see
   [Select a track](tracks.md#select-a-track)).
 - **SHIFT** + **B3** (**QUANTIZE**) turns quantize on or off. On (the
-  default), a punch pressed while the sequence plays starts on the next
-  line of the **SNAP** grid. Off, it starts at once, and the header shows
-  a magnet with **OFF**. Punches always stop at once.
+  default), a punch-in pressed while the sequence plays starts on the next
+  16th note. Off, it starts at once, and the header shows a magnet with
+  **OFF**. When you let go, Echo, Delay and Reverb ring on and die away by
+  themselves, at least 10 dB a second; the others stop at once.
+- A project from before these banks opens on **TIME**, every punch-in at
+  its starting settings. Punches it kept of effects no longer on the banks
+  stay in the project but don't play.
 
 ![Pad FX with quantize off](../images/screens/punchfree.png)
+
+**TIME**: repeats, rhythm, bends and the clean throw.
+
+| Pad | Punch-in | K1 | K2 | K3 |
+|---|---|---|---|---|
+| 1 | Loop 1/4 | | | MIX |
+| 2 | Loop 1/8 | | | MIX |
+| 3 | Loop 1/16 | | | MIX |
+| 4 | Stutter | SIZE: 1/16, 1/32, 1/64 | GAP: silence after each repeat | MIX |
+| 5 | Trance Gate | PATTERN: A to D | | MIX |
+| 6 | Shuffle | ORDER: A to D | | MIX |
+| 7 | Reverse | LENGTH: 1/8, 1/4 or 1/2 bar | | MIX |
+| 8 | Spin | TURN: 1/4 to 1/64 | | MIX |
+| 9 | Tape stop | LENGTH: a beat, 1 bar or 2 bars | | |
+| 10 | Pitch down | HOW FAR: 1 to 12 semitones | OVER: at once, 1, 2 or 4 bars | MIX |
+| 11 | Pitch up | HOW FAR: 1 to 12 semitones | OVER: at once, 1, 2 or 4 bars | MIX |
+| 12 | Echo | TIME: 1/8, 1/8D, 1/4 | REPEATS: 0 to 90% | SEND |
+
+**TONE**: filters, dirt, movement and space.
+
+| Pad | Punch-in | K1 | K2 | K3 |
+|---|---|---|---|---|
+| 1 | Sweep down | SWEEP: a beat, 1 bar or 2 bars | RESO: Soft, Peaky, Screaming | MIX |
+| 2 | Sweep up | SWEEP: a beat, 1 bar or 2 bars | RESO: Soft, Peaky, Screaming | MIX |
+| 3 | Low | CUTOFF: 100 Hz to 2 kHz | RESO: Soft, Peaky, Screaming | MIX |
+| 4 | Phone | BAND: 500 Hz to 3 kHz | | MIX |
+| 5 | Drive | DRIVE: 0 to +24 dB | TYPE: Soft, Tube | MIX |
+| 6 | LoFi | BITS: 2 to 24 | RATE: 44.1 kHz down to 1.1 kHz | MIX |
+| 7 | Bitcrush | GRIT: Light, Medium, Heavy | | MIX |
+| 8 | Cassette | WARBLE: Tape, Seasick, Flutter | WOBBLE: how far it swings, 0 to 100% | WEAR |
+| 9 | Chorus | SPEED: 0.4 to 3.2 Hz | WIDTH | MIX |
+| 10 | Phaser | SPEED: 2 bars to 1/64 | WIDTH | MIX |
+| 11 | Reverb | DECAY: 0.5 to 6 s | TONE: Dark, Warm, Bright | SEND |
+| 12 | Delay | TIME: 1/1 to 1/64T | CHARACTER: Tape, Dub, Ping-pong, Lo-fi | SEND |
+
+Cassette's **WOBBLE** at 33% swings as far as the FM-1's Cassette, at 100%
+three times as far; at 0% it doesn't warble, but **WEAR**'s saturation and
+dull top stay.
 
 **SHIFT** + **PAD FX** opens **Flex Beat**: pad 1 is Empty, pads
 2–16 are 15 time effects on the master. **K1** One Shot or Loop, **K3** mix,

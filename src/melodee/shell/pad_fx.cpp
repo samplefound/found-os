@@ -2,14 +2,26 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // Pad FX (parity phase 7b), as on the MPC: hold pads to punch, up to four at
 // once; a fifth bypasses the one engaged first until a newer one lets go.
-// B1 (or Push) latches the punch last pressed at its depth; pressed again on
-// it, B1 lets go. Pressure is each punch's depth. The MPC's sixteen carry
-// their own K1-K3. Flex Beat (Shift + Pad FX): one time effect over the
-// master for a bar, from pad 2-16; pad 1 Empty.
+// B1 (or Push) latches the punch last pressed; pressed again on it, B1 lets
+// go. Flex Beat (Shift + Pad FX): one time effect over the master for a bar,
+// from pad 2-16; pad 1 Empty.
+//
+// Found OS 0.9.2 (Worn PK, 2026-11-29; the Pad FX mockup's picks, all accepted): two banks of twelve punch-ins, TIME
+// and TONE, on pads 1-12 by job (engine/pad_fx_info.cpp), the top row dark; GENERATE first on a Generate kit. Each
+// punch-in has its own K1-K3, the amount always on K3 (MIX, SEND on Echo, Delay and Reverb, WEAR on Cassette; Tape stop has
+// none), kept in the project for each one; the cards are the punch-in pressed last, turned while it is held (heard at
+// once) or after (for its next press), and the wheel picks another without playing it. Every punch-in starts on the
+// next 16th while playing (QUANTIZE on), at once when stopped or with QUANTIZE off, and lets go its own way (Echo,
+// Delay and, from 0.9.3, Reverb ring on; the rest are back at once, faded over 2 ms). A kept punch keeps the settings
+// it was played with. Found OS 0.9.3 (Worn PK, 2026-11-29): Reverb in Vinyl's place on TONE, Cassette with WOBBLE.
+// Settled 2026-11-29 by Worn PK: pad pressure never touches a punch-in. Nothing here takes a pad's pressure or its
+// strike: punch_pressure() only says the pad is a held punch-in's, so its pressure goes nowhere, not to the track's
+// notes either (Context::pressure()).
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/pad_fx_info.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/generate_source.h"
+#include "melodee/shell/pad_context.h"
 #include "melodee/model/scales.h"
 #include <algorithm>
 
@@ -35,28 +47,30 @@ void Context::sync_live() {
         if (ui.punch_sounding(e.kind)) continue;
         for (unsigned s = 0; s < 4; ++s) {
             if (ui.punch_slot[s] >= 0) continue;
-            uint8_t timing = uint8_t(project.punch_snap | project.punch_tail << 4 | (project.punch_quantize ? 0 : 64));
-            Command on {Type::PunchOn, punch_target_now(), timing, uint16_t(e.kind), int16_t(e.depth)};
+            // On the next 16th (snap 2), let go at once (tail 0: over 2 ms; Echo, Delay and Reverb ring on in the engine), or
+            // at once with QUANTIZE off. Always all of it (100): K3 is the amount (engine/punch.cpp).
+            uint8_t timing = uint8_t(2 | (project.punch_quantize ? 0 : 64));
+            Command on {Type::PunchOn, punch_target_now(), timing, uint16_t(e.kind), 100};
             on.position = s + 1;
             send(on);
             ui.punch_slot[s] = e.kind;
-            open_span(e.kind, e.depth);
+            open_span(e.kind, 100);
             break;
         }
     }
 }
 
 void Context::punch_pad(unsigned pad, bool down) {
-    int kind = punch_on_pad(project.punch_bank, pad);
+    int kind = punch_on_pad(project.pad_fx_bank, pad);
     if (kind < 0) return;
     int at = ui.engaged_at(kind);
     if (down) {
         ui.punch_selected = int8_t(kind);
         if (at >= 0) { ui.engaged[size_t(at)].pad = int8_t(pad); return; } // latched already: pressed again, it is selected
         if (ui.engaged_count == UiState::engaged_capacity) return;
-        ui.engaged[ui.engaged_count++] = {int8_t(kind), int8_t(pad), false, project.punch_depth};
+        ui.engaged[ui.engaged_count++] = {int8_t(kind), int8_t(pad), false};
         sync_live();
-        begin_punch(unsigned(kind), punch_target_now(), project.punch_depth); // Seq Record into the song: the newest punch
+        begin_punch(unsigned(kind), punch_target_now(), 100); // Seq Record into the song: the newest punch
         return;
     }
     if (at < 0) return;
@@ -105,70 +119,70 @@ void Context::set_punch_target(unsigned target) {
 
 void Context::step_punch_bank(int way) {
     punch_release();
-    static const char* const names[] {"Found OS 1", "Found OS 2", "MPC"};
-    // Found OS 0.9: on a Generate kit the GENERATE bank comes first, then Melodee's three (Worn PK, 2026-11-28), PAD BANK
-    // (or Minus / Plus) stepping through all four; it is the page's, not the project's.
+    // Found OS 0.9: on a Generate kit the GENERATE bank comes first (Worn PK, 2026-11-28), PAD BANK (or Minus / Plus)
+    // stepping through all; GENERATE is the page's, not the project's. Found OS 0.9.2: then TIME and TONE.
     if (generate_pads(track())) {
-        int at = ui.punch_generate ? 0 : 1 + int(project.punch_bank % punch_banks);
+        int at = ui.punch_generate ? 0 : 1 + int(project.pad_fx_bank % punch_banks);
         at = (at + int(punch_banks) + 1 + way) % int(punch_banks + 1);
         ui.punch_generate = at == 0;
-        if (at) { project.punch_bank = uint8_t(at - 1); dirty = true; }
-        notice(std::string("Pad FX bank: ") + (at ? names[project.punch_bank % punch_banks] : "Generate"));
+        if (at) { project.pad_fx_bank = uint8_t(at - 1); dirty = true; }
+        notice(std::string("Pad FX bank: ") + (at ? punch_bank_name(project.pad_fx_bank) : "GENERATE"));
         return;
     }
-    project.punch_bank = uint8_t((int(project.punch_bank) + int(punch_banks) + way) % int(punch_banks));
+    project.pad_fx_bank = uint8_t((int(project.pad_fx_bank) + int(punch_banks) + way) % int(punch_banks));
     dirty = true; // as set_punch_target()
-    notice(std::string("Pad FX bank: ") + names[project.punch_bank % punch_banks]);
+    notice(std::string("Pad FX bank: ") + punch_bank_name(project.pad_fx_bank));
 }
 
-// Shift + B3: quantize on (while playing, a punch waits for its snap grid's next line, K2 SNAP's) or off (at once).
-// Only when punches start: the grid still sets a repeat's slice and a gate's steps, and letting go is at once either way.
+// Found OS 0.9.2: the wheel moves the punch-in in hand (shell/pad_context.h punch_in_hand()) through the bank's twelve,
+// stopping at both ends; it never plays one.
+void Context::punch_wheel(int way) {
+    int at = 0;
+    const int kind = punch_in_hand(project, ui);
+    for (unsigned pad = 0; pad < pad_fx_bank_pads; ++pad) if (punch_on_pad(project.pad_fx_bank, pad) == kind) at = int(pad);
+    at = std::clamp(at + way, 0, int(pad_fx_bank_pads) - 1);
+    ui.punch_selected = int8_t(punch_on_pad(project.pad_fx_bank, unsigned(at)));
+}
+
+// Shift + B3: quantize on (while playing, a punch-in starts on the next 16th) or off (at once). Only when they start:
+// letting go is each one's own either way.
 void Context::toggle_punch_quantize() {
     project.punch_quantize = !project.punch_quantize;
     dirty = true;
     notice(project.punch_quantize ? "Pad FX quantize on" : "Pad FX quantize off");
 }
 
-bool Context::punch_pressure(unsigned pad, uint8_t value) {
+// Settled 2026-11-29 by Worn PK: pad pressure never touches a punch-in. A pad held as a punch-in (on Pad FX, or one of
+// Generate's punch-ins) says so, and its pressure goes nowhere; nothing here changes an amount.
+bool Context::punch_pressure(unsigned pad, uint8_t) const {
+    if (ui.generate_held >> (pad % 16) & 1) return true;
     if (ui.page != PageId::Punch) return false;
-    for (unsigned n = 0; n < ui.engaged_count; ++n) {
-        auto& e = ui.engaged[n];
-        if (e.pad != int(pad)) continue;
-        e.depth = uint8_t(value * project.punch_depth / 127); // pressure up to K1's depth; latched, it keeps the last
-        for (unsigned n = ui.span_count; n-- > 0;) { // the span heard keeps the deepest (pad-fx C)
-            auto& span = ui.spans[n];
-            if (span.kind != uint8_t(e.kind) || span.until) continue;
-            span.depth = span.felt ? std::max(span.depth, e.depth) : e.depth;
-            span.felt = true;
-            break;
-        }
-        for (unsigned s = 0; s < 4; ++s)
-            if (ui.punch_slot[s] == e.kind) {
-                Command depth {Type::PunchDepth, punch_target_now(), 0, 0, int16_t(e.depth)};
-                depth.position = s + 1;
-                send(depth);
-            }
-        return true;
-    }
+    for (unsigned n = 0; n < ui.engaged_count; ++n) if (ui.engaged[n].pad == int(pad)) return true;
     return false;
 }
 
-void Context::set_pad_fx_param(unsigned mpc, unsigned n, int value) {
-    if (mpc >= 16 || n >= punch_params) return;
-    const auto& pi = mpc_pad_fx(mpc).params[n];
+// Found OS 0.9.2: punch-in `slot` (0..23, model/pad_fx.h's order)'s K1-K3: the project's, the engine's from now (at
+// once on a live one), and a span sounding of it takes the new setting (a kept punch keeps what it played with last).
+void Context::set_pad_fx_param(unsigned slot, unsigned n, int value) {
+    if (slot >= pad_fx_count || n >= punch_params) return;
+    const auto& info = pad_fx_at(slot);
+    const auto& pi = info.params[n];
     if (!pi.label) return;
-    project.pad_fx_params[mpc][n] = int16_t(std::clamp<int>(value, pi.min, pi.max));
-    send({Type::PunchParam, 0, uint8_t(n), uint16_t(mpc), project.pad_fx_params[mpc][n]});
+    auto& v = project.pad_fx_settings[slot][n];
+    v = int16_t(std::clamp<int>(value, pi.min, pi.max));
+    send({Type::PunchSetting, 0, uint8_t(n), uint16_t(info.kind), v});
+    for (unsigned k = 0; k < ui.span_count; ++k)
+        if (ui.spans[k].kind == uint8_t(info.kind) && !ui.spans[k].until) ui.spans[k].settings = project.pad_fx_settings[slot];
     dirty = true;
 }
 
-// pad-fx C (round 2): a punch heard from the next line of its snap grid (where the engine starts it), while playing;
-// quantize off, from now. The first in a later pass of the selected track's pattern begins a new take: the last
-// one's punches go, and one still sounding carries on into it from the loop's start.
+// pad-fx C (round 2): a punch heard from the next 16th (where the engine starts it), while playing; quantize off, from
+// now. The first in a later pass of the selected track's pattern begins a new take: the last one's punches go, and
+// one still sounding carries on into it from the loop's start. Found OS 0.9.2: a punch-in's span carries its K1-K3.
 void Context::open_span(int kind, uint8_t depth, uint32_t on_grid) {
     if (!host.playing() || kind < 0) return;
-    unsigned snap = project.punch_snap & 3;
-    uint32_t grid = on_grid ? on_grid : project.punch_quantize ? 16 * sixteenth_ticks / (4u << snap) : 1, now = host.ticks();
+    const unsigned snap = 2; // a 16th
+    uint32_t grid = on_grid ? on_grid : project.punch_quantize ? sixteenth_ticks : 1, now = host.ticks();
     uint64_t from = uint64_t((now + grid - 1) / grid) * grid;
     int position = host.position_of(ui.track % track_count);
     if (position >= 0) {
@@ -188,7 +202,9 @@ void Context::open_span(int kind, uint8_t depth, uint32_t on_grid) {
         std::move(ui.spans.begin() + 1, ui.spans.end(), ui.spans.begin());
         --ui.span_count;
     }
-    ui.spans[ui.span_count++] = {from, 0, uint8_t(kind), punch_target_now(), depth, uint8_t(snap), uint8_t(project.punch_tail % 3), false};
+    PunchSpan span {from, 0, uint8_t(kind), punch_target_now(), depth, uint8_t(snap), 0};
+    if (const int slot = pad_fx_slot(unsigned(kind)); slot >= 0) { span.settings = project.pad_fx_settings[size_t(slot)]; span.own = true; }
+    ui.spans[ui.span_count++] = span;
 }
 
 void Context::close_span(int kind) {
@@ -244,7 +260,7 @@ void Context::keep_punches() {
 
 // Erase + pad on Pad FX (pad-fx C): the pad's punch taken out of the selected track's pattern wherever it is kept.
 void Context::erase_kept_punch(unsigned pad) {
-    int kind = punch_on_pad(project.punch_bank, pad);
+    int kind = punch_on_pad(project.pad_fx_bank, pad);
     if (ui.punch_generate && generate_pads(track())) kind = generate_punch_name(pad) ? int(live_punch_base + pad % 16) : -1; // Found OS 0.9
     if (kind < 0) return;
     unsigned t = ui.track % track_count, n = track().pattern % pattern_count;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // GENERATE (Found OS 0.9, Worn PK 2026-11-28; the mockup's screen 2, mockups/generate): a Generate kit's groove, the
 // page a SAMPLE tap opens on a kit whose layout is Generate (from any page; a second tap stays). Over its two bars,
 // four lanes, KICK, SNARE, HATS and GHOSTS, each hit as Generate plays it now (its takes, densities and Feel's timing)

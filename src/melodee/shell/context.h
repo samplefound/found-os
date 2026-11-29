@@ -120,20 +120,22 @@ public:
     void pressure(unsigned pad, uint8_t value);             // poly aftertouch from a held pad
     // Punch: a pad of the Punch page (hold to punch), Push with it held to
     // lock it on (Push again unlocks).
-    // Pad FX (parity phase 7b, shell/pad_fx.cpp): four at once, B1 latch, pressure as depth.
+    // Pad FX (parity phase 7b, shell/pad_fx.cpp): four at once, B1 latch. Found OS 0.9.2: TIME and TONE, each punch-in
+    // its own K1-K3; pad pressure never touches one (Worn PK, 2026-11-29).
     void punch_pad(unsigned pad, bool down);
     void latch_punch();                                     // B1 (or Push): the punch last pressed latched, or let go
     void punch_release(bool latched_too = false);           // let go of every punch a pad holds (and the latched ones)
-    bool punch_pressure(unsigned pad, uint8_t value);       // a held punch's depth from its pad's pressure
+    bool punch_pressure(unsigned pad, uint8_t value) const; // the pad is a held punch-in's: its pressure goes nowhere
     void set_punch_target(unsigned target);                 // 0 the master, 1 the selected track (everything lets go)
-    void step_punch_bank(int way);                          // Melodee 1, Melodee 2, MPC
-    void toggle_punch_quantize();                           // Shift + B3: punches on the snap grid while playing, or at once
-    void set_pad_fx_param(unsigned mpc, unsigned param, int value); // an MPC Pad FX's K1-K3
+    void step_punch_bank(int way);                          // GENERATE (a Generate kit), TIME, TONE
+    void toggle_punch_quantize();                           // Shift + B3: punch-ins on the next 16th while playing, or at once
+    void set_pad_fx_param(unsigned slot, unsigned param, int value); // punch-in `slot` (0..23)'s K1-K3
+    void punch_wheel(int way);                              // the wheel: another punch-in's cards, none played
     void sync_live();                                       // the newest four engaged punches into the live slots
-    // pad-fx C (round 2): the punches heard as spans (ui.spans), each from where it starts (its grid line, quantized) to where it
-    // let go, its depth the deepest its pad's pressure gave; B3 KEEP lays the last pass's into the selected
+    // pad-fx C (round 2): the punches heard as spans (ui.spans), each from where it starts (the next 16th, quantized) to
+    // where it let go, with the settings it played with last; B3 KEEP lays the last pass's into the selected
     // track's pattern, where they fell (one undo), and Erase + KEEP, once B3 says so, takes the kept ones out.
-    void open_span(int kind, uint8_t depth, uint32_t grid = 0); // grid: ticks it starts on (0: the snap grid's, as set)
+    void open_span(int kind, uint8_t depth, uint32_t grid = 0); // grid: ticks it starts on (0: the next 16th, as set)
     void close_span(int kind);
     void keep_punches();
     void erase_punches();

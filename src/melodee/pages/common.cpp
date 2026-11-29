@@ -732,9 +732,6 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "CHARACTER"; c.value = ch == ' ' ? juce::String("Space") : juce::String::charToString(juce::juce_wchar(ch));
         break;
     }
-    case Kind::PunchDepth: c.label = "DEPTH"; c.value = juce::String(b.value); c.unit = "%"; break;
-    case Kind::PunchSnap: c.label = "SNAP"; c.value = punch_snaps[b.value % punch_snap_count]; break;
-    case Kind::PunchTail: c.label = "TAIL"; c.value = punch_tails[b.value % 3]; break;
     case Kind::ClickLevel: c.label = "CLICK"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::Features: c.label = "FEATURES"; c.value = b.value ? "Full" : "Basic"; break;
     case Kind::UsageLog: c.label = "USAGE LOG"; c.value = b.value ? "On" : "Off"; break;
@@ -812,9 +809,11 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.fill = std::clamp(b.value / float(plugin_param_max), 0.0f, 1.0f);
         break;
     }
-    case Kind::PadFxParam: {
-        const auto& pi = mpc_pad_fx(unsigned(b.id) / 4).params[unsigned(b.id) % 4 % punch_params];
-        auto shown = show(pi, b.value);
+    case Kind::PadFxParam: { // Found OS 0.9.2: a Pad FX punch-in's own K1-K3 (engine/pad_fx_info.cpp shows them)
+        const auto& info = pad_fx_at(unsigned(b.id) / 4);
+        const unsigned k = unsigned(b.id) % 4 % punch_params;
+        const auto& pi = info.params[k];
+        auto shown = pad_fx_show(info.kind, k, b.value);
         c.label = pi.label; c.value = shown.value; c.unit = shown.unit; c.fill = gauge_of(pi, b.value);
         break;
     }

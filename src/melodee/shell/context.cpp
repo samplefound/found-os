@@ -69,8 +69,8 @@ void Context::send(const Command& command) {
     // Nor what only tells the engine how things stand or passes a gesture on: the input's route and level (Input
     // Config is a setting), a MIDI track's audio input (sent again every second), a keygroup's found root, MIDI
     // clock and MTC in, a Note Repeat or arp key, a Pad FX pressed or let go. A project left alone is not saved
-    // again for them. PunchDepth still counts: K1's depth is the project's. The Pad FX bank and target mark the
-    // project themselves (shell/pad_fx.cpp).
+    // again for them. A Pad FX punch-in's setting (PunchSetting) still counts: it is the project's. The Pad FX bank and
+    // target mark the project themselves (shell/pad_fx.cpp).
     case Type::MidiAudio: case Type::Monitor: case Type::LoopMonitor: case Type::InputTaken: case Type::RecordGain:
     case Type::RecordSource: case Type::KeyedRoot: case Type::ExtSync: case Type::MtcIn: case Type::RepeatKey: case Type::ArpKey:
     case Type::PunchOn: case Type::PunchOff: break;
@@ -172,6 +172,8 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     if (plugins) plugins->set_states(plugin_states ? *plugin_states : PluginStates {});
     project = next;
     patterns = bank;
+    for (unsigned n = 0; n < pad_fx_count; ++n) // Found OS 0.9.2: each punch-in's K1-K3 held to its ranges (a file could hold anything)
+        project.pad_fx_settings[n] = pad_fx_clamped(PunchKind(pad_fx_kinds[n]), project.pad_fx_settings[n]);
     ++heavy_serial;
     auto keep = ui.pots;
     auto settings = ui.settings; // Melodee's own: they belong to no project
@@ -1025,13 +1027,6 @@ void Context::apply(const Binding& b, int value) {
         break;
     }
     case Kind::NameChar: ui.name.set_char(unsigned(value)); break;
-    case Kind::PunchDepth:
-        project.punch_depth = uint8_t(value);
-        for (unsigned n = 0; n < ui.engaged_count; ++n) ui.engaged[n].depth = uint8_t(value);
-        if (ui.engaged_count) send({Type::PunchDepth, 254, 0, 0, int16_t(value)}); // every live slot
-        break;
-    case Kind::PunchSnap: project.punch_snap = uint8_t(value); break;
-    case Kind::PunchTail: project.punch_tail = uint8_t(value); break;
     case Kind::Features: // Settings' K1: Basic or Full; nothing in the project changes
         if (ui.settings.full_features == (value != 0)) break;
         ui.settings.full_features = value != 0;
@@ -1066,7 +1061,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::AudioSource: t.audio.source = audio_sources[unsigned(value) % audio_source_count]; dirty = true; break; // freeze plan F3
     case Kind::AudioMonitorMode: t.audio.monitor = TrackMonitor(unsigned(value) % unsigned(TrackMonitor::Count)); dirty = true; break;
     case Kind::KnobParam: knob_fx_param(unsigned(b.id), value); break;
-    case Kind::PadFxParam: set_pad_fx_param(unsigned(b.id) / 4, unsigned(b.id) % 4, value); break;
+    case Kind::PadFxParam: set_pad_fx_param(unsigned(b.id) / 4, unsigned(b.id) % 4, value); break; // Found OS 0.9.2: punch-in * 4 + K
     case Kind::FlexMode: set_flex(1, value); break;
     case Kind::FlexMix: set_flex(2, value); break;
     case Kind::CompAttack: set_compressor(2, value); break;
@@ -1367,8 +1362,9 @@ void Context::toggle_favourite() {
 }
 
 void Context::pressure(unsigned pad, uint8_t value) {
-    if (pad >= 16 || !ui.settings.pressure) return; // Settings: Pad pressure off
-    if (punch_pressure(pad, value)) return;         // Pad FX: a held punch's depth
+    if (pad >= 16) return;
+    if (punch_pressure(pad, value)) return;         // a held punch-in's pad: nowhere (Worn PK, 2026-11-29: never a punch-in's)
+    if (!ui.settings.pressure) return;              // Settings: Pad pressure off (it is the synths')
     // Every note of a chord, on the track the pad played (a Record take's source track presses that track's notes).
     unsigned to = pad_track[pad] % track_count;
     for (auto k : pad_keys[pad]) if (k >= 0) send({Type::Pressure, uint8_t(to), 0, uint16_t(k & 0xff), int16_t(value)});

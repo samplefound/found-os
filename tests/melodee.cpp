@@ -8168,12 +8168,12 @@ void pad_lights() {
     ui.page = PageId::FlexBeat; light({});
     CHECK(is(0, Hue::White, 4) && is(1, Hue::White, 2));
     // Pad FX with Erase held (round 2, pad-fx C): the pads whose punch the pattern keeps red, the rest dark.
-    ui.page = PageId::Punch; project->punch_bank = 0; ui.erase = true;
+    ui.page = PageId::Punch; project->pad_fx_bank = 1; ui.erase = true; // Found OS 0.9.2: TONE, Low on pad 3
     bank->at[1][kit.pattern].punches = {{0, 96, uint8_t(PunchKind::Low), 255, 100, 2, 1}};
     light({});
-    CHECK(is(8, Hue::Red, 2) && is(4, Hue::None, 0));
+    CHECK(is(2, Hue::Red, 2) && is(4, Hue::None, 0));
     ui.erase = false; light({});
-    CHECK(looks[8].hue != Hue::Red);
+    CHECK(looks[2].hue != Hue::Red);
     bank->at[1][kit.pattern].punches.clear();
     ui.page = PageId::Stage;
 

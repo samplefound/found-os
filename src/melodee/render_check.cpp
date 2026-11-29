@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
 // --melodee-render-check: Found OS's Render layout (shell/render_pads.h) through the shell, as a hand plays it: K3 on
 // Keys picks it on a keygroup track, a pad press sends its chord through the ordinary path (Capture's ring and Seq
 // Record see every note), a strum's later notes go out from MIDI out's pass and ask it to wake for the next, a
