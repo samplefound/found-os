@@ -36,7 +36,8 @@ bottom left, pad 13 top left. **PAD BANK** steps the bank, A–H.
   in amber. A dash: nothing is waiting.
 - The dots under them are the tracks, 1–8 on top, 9–16 under them: solid
   where the track has notes in the sequence, faint where it has none, red
-  where it is muted in that sequence, a line for a free track.
+  where it is muted in that sequence, a line for a free track. A ring with a
+  dot in it: a Generate kit plays live in that sequence.
 
 **Pick a sequence**: press its pad.
 

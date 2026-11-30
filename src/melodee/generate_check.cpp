@@ -9,7 +9,9 @@
 // the pads the punch-ins (Cut silences, Roll snare adds 16ths), a tap opens Pad FX on its GENERATE bank; KEEP replays a
 // punch-in with the pattern; PRINT writes the groove as notes and leaves Generate quiet there, undo brings it live and
 // B1 GROOVE does too; SEQ RECORD arms a take (REC 1-4), one whole pass is written and printed, a stop mid-take writes
-// nothing; Freeze is refused while a pattern plays live; a project's file keeps all of it.
+// nothing; Freeze is refused while a pattern plays live; a project's file keeps all of it. Found OS 0.10.3: K3 turns it
+// on in the sequence in hand only; B1 GROOVE turns it on or off there; a new sequence starts with it off, and PRINT
+// there names B1.
 // Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
@@ -81,6 +83,10 @@ public:
         expect(shown.value == "Kit", "LAYOUT says Kit on a kit, not Scale (" + shown.value.toStdString() + ")");
         c.apply(cards[2], 1);
         expect(generate_pads(project.tracks[0]), "K3 turns the kit to Generate");
+        // Found OS 0.10.3 (Worn PK, 2026-11-30): live in the sequence in hand only, off in every other.
+        expect(!project.tracks[0].generate.printed.test(project.tracks[0].pattern % pattern_count) && project.tracks[0].generate.printed.test(1) &&
+                   project.tracks[0].generate.printed.test(pattern_count - 1) && project.tracks[0].generate.printed.count() == pattern_count - 1,
+               "Generate turned on: live in the sequence in hand only, off in every other");
         expect(c.generate_state->made(0), "its groove built at once");
         const auto first = project.tracks[0].generate;
         expect(first.take == GenerateSettings {}.take && first.dens == GenerateSettings {}.dens, "it arrives with its drums clean");
@@ -258,6 +264,13 @@ public:
         tap(SurfaceButton::TopLeft, 11000); // B1 GROOVE
         expect(!g.printed.test(0) && patterns.at[0][0].events.size() == wanted.size() && c.edits.last() && c.edits.last()->generate_before,
                "B1 GROOVE: live again, its notes stay, one undo step");
+        // Found OS 0.10.3: B1 again turns it off there, its notes staying, one undo step; the undo brings it live.
+        const size_t b1_depth = c.edits.size();
+        tap(SurfaceButton::TopLeft, 11050);
+        expect(g.printed.test(0) && patterns.at[0][0].events.size() == wanted.size() && c.edits.size() == b1_depth + 1 &&
+                   std::string(ui.notice) == "SEQ 1: Generate off", "B1 GROOVE on a live sequence: off, its notes stay, one undo step (" + std::string(ui.notice) + ")");
+        c.undo();
+        expect(!g.printed.test(0) && patterns.at[0][0].events.size() == wanted.size(), "undo: live again");
         snap = {};
         shell->snapshot(snap, 11100);
         expect(snap.generate.shown && snap.generate.count > 0, "the page's groove in the snapshot");
@@ -269,7 +282,11 @@ public:
         expect(std::string(ui.notice) == "Freeze: Generate plays live" && !c.frozen(0), "Freeze refused while live");
 
         // SEQ RECORD on a live pattern (four bars): armed first, REC 1-4; Play counts in; one pass written, printed.
+        // Found OS 0.10.3: Generate is off in the second sequence until B1 GROOVE turns it on there.
         c.launch(0, 1);
+        expect(g.printed.test(1) && !c.generate_live_here(), "the second sequence: Generate off, never turned on there");
+        c.generate_live();
+        expect(!g.printed.test(1) && c.generate_live_here(), "B1 GROOVE turns it on there");
         ui.settings.count_in = true;
         const size_t takes_before = c.edits.size();
         tap(SurfaceButton::SeqRecord, 12000);
@@ -297,6 +314,7 @@ public:
         blocks(8);
         // A stop mid-take: nothing stays, not the two bars a Free pattern was given for it.
         c.launch(0, 2);
+        c.generate_live(); // Found OS 0.10.3: on there first
         const size_t depth = c.edits.size();
         tap(SurfaceButton::SeqRecord, 14000);
         expect(patterns.at[0][2].length == 8 * ticks_per_quarter && !patterns.at[0][2].free, "a Free pattern takes Generate's two bars");
@@ -307,6 +325,16 @@ public:
         blocks(8);
         expect(patterns.at[0][2].events.empty() && patterns.at[0][2].free && !g.printed.test(2) && c.edits.size() == depth && c.generate_take.track < 0,
                "a stop mid-take writes nothing");
+
+        // Found OS 0.10.3: a sequence made new is off on a Generate kit (here one turned on before 0.10.3, every bit clear
+        // but those it printed), and PRINT there says how to turn it on.
+        g.printed.reset(9);
+        c.pick_sequence(9);
+        blocks(4);
+        expect(c.project.scene == 9 && g.printed.test(9) && !c.generate_live_here(), "a new sequence: Generate off on the Generate kit");
+        c.generate_print();
+        expect(std::string(ui.notice) == "Generate off: B1 turns it on" && patterns.at[0][9].events.empty(),
+               "PRINT where Generate is off: nothing written, B1 named (" + std::string(ui.notice) + ")");
 
         // The project's file keeps it all: the layout, the settings and printed bits, the map, the kept punch-in.
         project.tracks[0].pad_notes[10] = 40;

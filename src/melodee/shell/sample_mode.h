@@ -41,6 +41,9 @@ inline PageId sample_held_page(const Project& project, const UiState& ui) {
 // Sample: Shift opens Input Config at once; alone it waits for its release,
 // so a pad pressed meanwhile picks a kit pad (and no page opens).
 void sample_button(Context& c, bool pressed);
+// A SAMPLE tap's page: the selected track's sound (Stage; Render's Chords, GENERATE, an instrument's INFO), as above.
+// Found OS 0.10.2: the Mixer's OVERVIEW opens it on an encoder push too (pages/overview_page.cpp).
+void open_sample_page(Context& c);
 // B1-B3 while Sample is held: Stage on that section. False when Sample is not held.
 bool sample_key(Context& c, unsigned key);
 // A pad while Sample is held: on a kit it becomes the last pad, silently (Found OS 0.9.1: on Step Edit and Roll; on the

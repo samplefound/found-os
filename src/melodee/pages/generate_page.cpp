@@ -5,13 +5,13 @@
 // four lanes, KICK, SNARE, HATS and GHOSTS, each hit as Generate plays it now (its takes, densities and Feel's timing)
 // as tall as it is loud, a beat's cells on one ground and the next's on another, the bar line a gap, and the playhead on
 // the track's clock. The title row: the groove's number in the track's color, its name as Generate writes it, and
-// LIVE · 2 BARS, or PRINTED where Generate is quiet on this pattern. The header: GENERATE in the track's color, Feel's
-// word in a pill.
+// LIVE · 2 BARS, or PRINTED where Generate is quiet on this pattern (Found OS 0.10.3: OFF where it holds no notes).
+// The header: GENERATE in the track's color, Feel's word in a pill.
 //
-// Keys B (Worn PK's test line): B1 GROOVE (this page; on a printed pattern it plays live again, one undo step, its notes
-// staying), B2 KIT (the kit's own Stage, TRIM; a SAMPLE tap comes back), B3 PRINT (the groove as notes, the pattern
-// printed, one undo step). Option A (the kit's TRIM, PLAY, MIX here, PRINT on SHIFT + B3) is not built: it is named in
-// the test steps to weigh.
+// Keys B (Worn PK's test line): B1 GROOVE (this page; Generate on or off in the sequence in hand, one undo step, its
+// notes staying: Found OS 0.10.3), B2 KIT (the kit's own Stage, TRIM; a SAMPLE tap comes back), B3 PRINT (the groove
+// as notes, the pattern printed, one undo step). Option A (the kit's TRIM, PLAY, MIX here, PRINT on SHIFT + B3) is not
+// built: it is named in the test steps to weigh.
 //
 // K1-K3 the Kick, Snare and Hats take; SHIFT their densities. The wheel the Groove (1-100), a new one starting clean;
 // + held, the wheel Feel, its card alone; - held, the Ghosts take, its card alone (as Render's Deviation and Humanize on
@@ -38,20 +38,23 @@ void draw(Paint& p, const Snapshot& s) {
     const auto& track = s.track();
     const auto& g = s.generate;
     const auto c = colour_of(s);
-    const bool printed = track.generate.printed.test(track.pattern % pattern_count);
+    const unsigned here = track.pattern % pattern_count;
+    const bool printed = track.generate.printed.test(here);
     Header h = header_of(s);
     h.left.push_back(chip("GENERATE", c));
     h.left.push_back(pill(generate_feel_word(track.generate.stop)));
     h.right.push_back(tag_of(s, s.ui.track));
     frame(p, s, SoftKeys {{"GROOVE", "KIT", "PRINT"}, 0, c}, h);
 
-    // The title row: the number, the name, and LIVE or PRINTED at the right.
+    // The title row: the number, the name, and LIVE, PRINTED or OFF at the right.
     const float top = zone::picture_y, px = zone::pad, pw = zone::width - 2 * zone::pad;
     const auto number_style = plain(c, type::value, Weight::Medium);
     const juce::String number(int(track.generate.groove) + 1);
     const float nw = p.width(number, number_style);
     p.text(number, px + 4, top + 3, nw + 1, 28, number_style);
-    const juce::String right = printed ? juce::String("PRINTED") : juce::String::fromUTF8("LIVE \xc2\xb7 2 BARS");
+    // Found OS 0.10.3: off with notes in this sequence PRINTED, off with none OFF.
+    const juce::String right = printed ? juce::String(s.sketches[s.ui.track % track_count][here].notes ? "PRINTED" : "OFF")
+                                       : juce::String::fromUTF8("LIVE \xc2\xb7 2 BARS");
     const auto right_style = caps_text(colour::mid);
     const float rw = p.width(right, right_style);
     p.text(right, zone::width - zone::pad - rw - 1, top + 3, rw + 1, 28, right_style);
@@ -91,7 +94,7 @@ void wheel(Context& c, int delta) { c.generate_wheel(delta); }
 void soft(Context& c, int key) {
     if (!generate_pads(c.track())) return;
     switch (key) {
-    case 0: c.generate_live(); break; // GROOVE: here already; a printed pattern plays live again
+    case 0: c.generate_live(); break; // GROOVE: here already; Generate on or off in the sequence in hand (Found OS 0.10.3)
     case 1: stage_go(c.ui, 0, 0); c.open(PageId::Stage); break; // KIT: the kit's own Stage, TRIM (a SAMPLE tap comes back)
     case 2: c.generate_print(); break;
     default: break;

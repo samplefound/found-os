@@ -11,21 +11,25 @@
 // given on the Name sheet shows) fitted down to 12 px and then shortened as the app shortens names; an empty track its
 // number dim and "Empty". A column a sequence: its number on top (the sequence in hand bold, a used one mid, a blank
 // one dim), the one in hand on a band; a square a cell, filled in the track's color where the track's pattern n holds
-// anything (model/sequence_columns.h pattern_holds), a ring where not; a blank sequence's column has none. The
-// selected track's row raised and ringed.
+// anything (model/sequence_columns.h pattern_holds), a ring where not; a blank sequence's column has none. Found OS
+// 0.10.3: where a Generate kit plays live, a ring in the track's color with a dot in it. The selected track's row
+// raised and ringed.
 //
 // The header: OVERVIEW, the tracks in view and the project's name, nothing more. B1-B3 are the mixer's SENDS, EQ and
 // COMP, none lit: each opens the strips on that block (Claude's call, open to Worn PK's review). The pads pick the
 // track, as the mixer's do (an empty one: its new-track cards; Erase + pad clears one, asked first), and a track in
-// the other half flips the view to it; PAD BANK flips it (shell/pad_bank.cpp). The knobs do nothing here
+// the other half flips the view to it; PAD BANK flips it (shell/pad_bank.cpp). The encoder turned picks the next track,
+// pushed opens it (Found OS 0.10.2: the page a SAMPLE tap opens; an empty one, its cards). The knobs do nothing here
 // (shell/bindings.cpp); the fader is the selected track's level, as on the mixer. Plus held: the strips; on them,
 // Minus held comes back here (shell/mixer_channels.h MixerLadder).
+#include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/erase_copy.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/new_track.h"
+#include "melodee/shell/sample_mode.h"
 #include <algorithm>
 
 namespace melodee {
@@ -98,7 +102,10 @@ void draw(Paint& p, const Snapshot& s) {
         for (unsigned n = 0; n < shown_sequences; ++n) {
             if (!used[n]) continue; // a blank sequence: no cells
             const float cx = grid_x + float(n) * column_w + column_w / 2;
-            if (s.sketches[t][n].holds) p.fill(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f);
+            if (generate_pads(tr) && !tr.generate.printed.test(n)) { // Found OS 0.10.3: Generate plays live here
+                p.ring(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f, 1.5f);
+                p.fill(cx - 2, mid - 2, 4, 4, c, 1);
+            } else if (s.sketches[t][n].holds) p.fill(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f);
             else p.ring(cx - cell / 2, mid - cell / 2, cell, cell, colour::line, 2.5f, 1);
         }
     }
@@ -127,10 +134,13 @@ void pad(Context& c, unsigned pad, uint8_t, bool down) {
 // The wheel: the next track, as on the mixer's tracks (Claude's call).
 void wheel(Context& c, int delta) { c.select_track(unsigned(std::clamp(int(c.ui.track % track_count) + delta, 0, int(track_count) - 1))); }
 
-// Push on an empty track: its new-track cards; Shift + Push names the selected track (shell/shell.cpp), as on the mixer.
+// Push: into the selected track, the page a SAMPLE tap opens (Found OS 0.10.2, Worn PK on the unit, 2026-11-30: "Expectation
+// is you'd press the big knob to go that track ... I'd prefer the knob"); on an empty track its new-track cards; Shift +
+// Push names the selected track (shell/shell.cpp), as on the mixer.
 void push(Context& c) {
     if (!c.track().used()) { offer_new_track(c); return; }
-    if (c.ui.shift) { c.ui.shift_used = true; c.name_track(c.ui.track); }
+    if (c.ui.shift) { c.ui.shift_used = true; c.name_track(c.ui.track); return; }
+    open_sample_page(c);
 }
 
 // B1 SENDS, B2 EQ, B3 COMP: the strips on that block (Basic: SENDS alone).

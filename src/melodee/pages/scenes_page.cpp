@@ -140,14 +140,18 @@ void draw_sequences(Paint& p, const Snapshot& s, const SoftKeys& keys) {
     } else {
         p.fill(x, y + 89.5f, 9, 1.5f, colour::dim, 0.75f); // nothing waiting
     }
-    // A dot a track: notes in the sequence shown (its color), none (faint), muted there (red); a free track a line.
+    // A dot a track: notes in the sequence shown (its color), none (faint), muted there (red); a free track a line;
+    // Found OS 0.10.3: Generate live there, a ring with a dot in it.
     const float dy = gy + grid_h - 9, dot = 6, step = w / 8;
     for (unsigned t = 0; t < track_count; ++t) {
         const auto& tr = s.project.tracks[t];
         const float tx = x + (t % 8) * step, ty = dy - (t < 8 ? 10 : 0);
         if (!tr.used()) { p.fill(tx + 1, ty + 2, dot - 2, 1.5f, colour::line); continue; }
         const juce::Colour ink = scene_muted(tr, now) ? colour::rec : track_colour(t);
-        p.fill(tx, ty, dot, dot, s.sketches[t][now].notes ? ink : ink.withAlpha(0.22f), 3);
+        if (generate_pads(tr) && !tr.generate.printed.test(now)) { // Found OS 0.10.3: Generate plays live here
+            p.ring(tx, ty, dot, dot, ink, 3, 1.2f);
+            p.fill(tx + 2, ty + 2, dot - 4, dot - 4, ink, 1);
+        } else p.fill(tx, ty, dot, dot, s.sketches[t][now].notes ? ink : ink.withAlpha(0.22f), 3);
     }
 }
 

@@ -772,6 +772,11 @@ void overview_scene(Snapshot& s, unsigned selected, unsigned half, unsigned hand
         s.project.scenes[n].set_name(examples[n].name); s.project.scenes[n].tempo = 900;
         for (unsigned t : examples[n].tracks) s.sketches[t - 1][n].holds = true;
     }
+    // Found OS 0.10.3: track 3 a Generate kit, live in the Chorus only (a ring with a dot), printed or off elsewhere.
+    auto& generate = s.project.tracks[2];
+    generate.layout = PadLayout::Generate;
+    generate.generate.printed.set();
+    generate.generate.printed.reset(2);
     s.project.scene = uint8_t((hand - 1) % pattern_count); s.ui.seq_now = int16_t(s.project.scene); s.ui.seq_next = -1;
 }
 
@@ -4063,6 +4068,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-sequence-check")) return sequence_check(); // Found OS 0.10: a sequence owns its notes
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-overview-check")) return overview_check(); // Found OS 0.10: the Mixer's OVERVIEW
     if (argc == 4 && !std::strcmp(argv[1], "--sequence-convert")) return sequence_convert(argv[2], argv[3]); // Found OS 0.10: an older project, on the Mac
+    if (argc == 3 && !std::strcmp(argv[1], "--sequence-play")) return sequence_play(argv[2]); // Found OS 0.10: what each track plays, SEQ 2 then 1
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-kit-check")) return kit_check(); // Found OS 0.9.1: Drum and Sample kits
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-padfx-check")) return padfx_check(); // Found OS 0.9.2: Pad FX's TIME and TONE
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-padfx-table")) return padfx_table(); // their knobs, for tests/test_found.py

@@ -51,6 +51,8 @@
 //   --sequence-convert IN OUT        Found OS 0.10: an older project converted as opening it does, checked (nothing
 //                                    lost, each sequence playing what it did, the song the same) and written to
 //                                    OUT, a new file; IN is never written (src/melodee/sequence_convert.cpp)
+//   --sequence-play FILE             Found OS 0.10: a saved project played through the shell's buttons, SEQ 2 then
+//                                    SEQ 1, bar by bar what each track plays (src/melodee/sequence_play.cpp)
 //   --melodee-overview-check         Found OS 0.10: the Mixer's OVERVIEW through the shell: the page at power-on, after a
 //                                    project opens and after START; the hold + / hold - ladder; the pads, PAD BANK, the
 //                                    knobs, B1-B3; its cells against pattern_holds (src/melodee/overview_check.cpp)
@@ -72,6 +74,7 @@ int project_check(); // --melodee-project-check (Found OS)
 int generate_check(); // --melodee-generate-check (Found OS 0.9)
 int sequence_check(); // --melodee-sequence-check (Found OS 0.10)
 int sequence_convert(const char* in, const char* out); // --sequence-convert IN OUT (Found OS 0.10)
+int sequence_play(const char* path); // --sequence-play FILE (Found OS 0.10)
 int overview_check(); // --melodee-overview-check (Found OS 0.10)
 int kit_check(); // --melodee-kit-check (Found OS 0.9.1)
 int padfx_check(); // --melodee-padfx-check (Found OS 0.9.2)

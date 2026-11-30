@@ -19,6 +19,8 @@ PadSound* kit_pad(Context& c, const char* job) {
     return &c.pad();
 }
 
+} // namespace
+
 // Sample alone: Stage, the selected track's sound, from any page; on Stage, home (B1's first page; hubs plan R-a).
 void open_sample_page(Context& c) {
     auto& ui = c.ui;
@@ -34,7 +36,6 @@ void open_sample_page(Context& c) {
     if (ui.page == PageId::Stage) { if (c.track().used()) stage_go(ui, 0, 0); return; }
     c.open(PageId::Stage);
 }
-} // namespace
 
 void sample_button(Context& c, bool pressed) {
     auto& ui = c.ui;

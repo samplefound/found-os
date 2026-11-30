@@ -864,7 +864,7 @@ public:
     void generate_wheel(int delta);                 // GENERATE's wheel: the Groove (Plus held: Feel; Minus: the Ghosts take)
     bool generate_live_here() const;                // the selected track's pattern plays Generate live (not printed)
     void generate_print();                          // GENERATE's B3 PRINT: the groove as notes, the pattern printed (one undo)
-    void generate_live();                           // B1 GROOVE on a printed pattern: live again (one undo), its notes stay
+    void generate_live();                           // B1 GROOVE: Generate on or off in the sequence in hand (one undo), its notes stay
     void generate_punch(unsigned pad, bool down);   // a punch-in pad on the selected track (Pad FX held, or its GENERATE bank)
     bool generate_punch_release(unsigned pad);      // a pad let go whose press went to a punch-in: it lets go there; else false
     // Record on a Generate track (Worn PK, 2026-11-28: deliberate): SEQ RECORD on a live pattern arms a take of one

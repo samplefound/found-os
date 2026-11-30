@@ -160,7 +160,16 @@ runs, with every kit option (16 Levels, mute groups and the rest).
 ### Turn it on
 
 Hold **SAMPLE** on a kit and turn **K3** (**LAYOUT**) to **Generate**; **Kit**
-turns it off. The first time, the kit gets a groove at random. While
+turns it off. The first time, the kit gets a groove at random.
+
+Generate plays live only in the sequences you turn it on in. Turning a kit
+to Generate turns it on in the sequence in hand; in every other sequence it
+is off until you press **B1** (**GROOVE**) there, and a new sequence starts
+with it off. So a sequence plays only what you put in it. The
+[overview](mixer-and-effects.md#overview) and Sequences mark where it plays
+live: a ring in the track's color with a dot in it.
+
+While
 **SAMPLE** is held, each pad Generate plays shows its role: **KICK**,
 **SNARE**, **HAT**, **OPEN**, **PEDAL**, **GHOST K** and **GHOST S**.
 
@@ -184,7 +193,7 @@ shows the **Feel**.
 | **SHIFT** + **K1**, **K2**, **K3** | Their **Density**, Sparsest to Busiest. |
 | **+** held + encoder | **Feel**: Mechanical, Rigid, Loose, Sloppy or Drunk. |
 | **−** held + encoder | The Ghosts **Take**. |
-| **B1** (**GROOVE**) | This page. On a printed pattern, Generate plays it live again. |
+| **B1** (**GROOVE**) | This page. Turns Generate on or off in the sequence in hand; its notes stay. **SHIFT** + **−** undoes it. |
 | **B2** (**KIT**) | The kit's own Stage. Press **SAMPLE** to come back. |
 | **B3** (**PRINT**) | The groove as notes (below). |
 
@@ -227,7 +236,8 @@ them all out after asking.
 over the whole pattern, each on its kit pad. Generate then goes quiet on that
 pattern, and the page says **PRINTED**. A pattern with no length yet gets
 Generate's two bars. **B1** (**GROOVE**) makes it live again; its notes stay.
-A new pattern starts live.
+Where Generate is off and the sequence holds none of its notes, the page says
+**OFF**, and **PRINT** writes nothing until **B1** turns it on.
 
 To keep the punch-ins you play as notes, record instead. On a pattern
 Generate plays live, **SEQ RECORD** arms a take, even while playing, and the

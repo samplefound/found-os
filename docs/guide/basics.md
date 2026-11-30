@@ -30,7 +30,7 @@ When the pads do not play the selected track, the first chip in the header
 says what they do: **TRACKS**, **SEQUENCES**, **PATTERNS** (freezing them with **SEQ** held), **STEPS**,
 **PAD FX**, **LOOPS**, **LEVELS** or **ARP** (the arpeggiator is on). The button of that job is bright; on
 the mixer and its overview, where the pads select tracks and channels, that is **PAD BANK**. Press **SAMPLE** to
-open the sound's page, where the pads play again.
+open the sound's page, where the pads play again (on the overview, pushing the encoder does the same).
 
 Lists work the same way on every page: the symbol before a name shows what
 the row is (folder, sample, instrument, plug-in), and facts about it are at

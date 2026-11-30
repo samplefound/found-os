@@ -237,6 +237,15 @@ public:
         expect(c.project.tracks[0].drum_kit() && ui.page == PageId::Overview && ui.track == 0,
                "an empty Drum kit made: back on the OVERVIEW (page " + page() + ")");
 
+        // The encoder pushed (Worn PK on the unit, 2026-11-30: "I'd prefer the knob"): into the selected track, the page a
+        // SAMPLE tap opens; on an empty track, its track types.
+        tap(B::WheelPush);
+        expect(ui.page == PageId::Stage && ui.track == 0 && ui.new_for < 0, "the encoder pushed on track 1, a kit: its Stage, as a SAMPLE tap (page " + page() + ")");
+        c.open(PageId::Overview);
+        c.select_track(1);
+        tap(B::WheelPush);
+        expect(ui.page == PageId::Stage && ui.new_for == 1, "the encoder pushed on an empty track: its track types (page " + page() + ")");
+
         // Names as loaded (Worn PK, 2026-11-30: "As loaded"): a kit called DKV 124 shows "DKV 124" on the header's tag,
         // the OVERVIEW, the mixer and the sample lists alike; the app's own names in capitals still read as words.
         expect(shown_name("DKV 124") == "DKV 124" && shown_name("Mars 909 Dirt") == "Mars 909 Dirt" && shown_name("BASS II") == "BASS II",

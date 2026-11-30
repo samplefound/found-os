@@ -103,7 +103,8 @@ stay empty until you choose what they are (see
 The overview shows eight tracks at a time, each with its type and name, and
 which of sequences 1 to 8 it has something in. **PAD BANK** shows the other
 eight. Melodee opens on it when it starts, when you open a project and after
-a new project's **START**.
+a new project's **START**. A pad or the encoder picks a track; push the
+encoder to open it (the page **SAMPLE** opens), where the pads play it.
 
 ![The mixer's overview](images/screens/overview.png)
 

@@ -58,14 +58,16 @@ view (**TRACKS 1-8** or **TRACKS 9-16**) and the project's name.
 Each column is a sequence. Its number is dim until the sequence is made.
 A filled square in the track's color: the track has something in that
 sequence (notes, an audio take, Motion or kept punches). A ring: it has
-nothing there. A sequence never made has no squares. The sequence in hand
+nothing there. A ring in the track's color with a dot in it: a Generate kit
+plays live in that sequence (see
+[Generate](kits-and-sampling.md#turn-it-on)). A sequence never made has no squares. The sequence in hand
 is on a band, its number bold. The selected track's row is outlined.
 
 | Control | Does |
 | --- | --- |
 | Pads | Select a track. No sound. A track of the other eight shows those eight. An empty track opens its [new track cards](tracks.md#make-a-new-track); once it is made, you come back here. |
 | **PAD BANK** | Tracks 1-8 or 9-16. |
-| Encoder | Turn: select the next track. |
+| Encoder | Turn: select the next track. Push: open the selected track, the page **SAMPLE** opens, where the pads play it. On an empty track: its [new track cards](tracks.md#make-a-new-track). |
 | **SHIFT** + encoder push | Name the selected track. |
 | **B1**, **B2**, **B3** | Open the strips on **SENDS**, **EQ** or **COMP**. |
 | Hold **+** | The strips. |

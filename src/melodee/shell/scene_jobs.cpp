@@ -43,6 +43,7 @@ void Context::launch_scene(unsigned scene, bool quiet) {
     if (sequence_blank(project, patterns, scene)) { // never made: 4 bars at the project's tempo, key and scale
         make_blank(project, patterns, scene);
         for (unsigned t = 0; t < track_count; ++t) sync_pattern(t, scene);
+        generate_tick(); // Found OS 0.10.3: Generate off there, the engine told
         dirty = true;
     }
     const bool waits = host.playing() && !host.song_playing();
@@ -90,6 +91,7 @@ void Context::pick_sequence(unsigned n) {
     if (sequence_blank(project, patterns, n)) { // made as it is picked, so its 4 bars show while it waits
         make_blank(project, patterns, n);
         for (unsigned t = 0; t < track_count; ++t) sync_pattern(t, n);
+        generate_tick(); // Found OS 0.10.3: Generate off there, the engine told
         dirty = true;
     }
     if (!host.playing()) { launch_scene(n); return; } // stopped: in hand at once

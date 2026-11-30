@@ -758,7 +758,7 @@ void Context::apply(const Binding& b, int value) {
         std::array<PadLayout, layout_choice_most> layouts {};
         const unsigned count = layout_choices(t, layouts);
         const PadLayout to = layouts[unsigned(std::clamp(value, 0, int(count) - 1))];
-        const bool was_render = render_pads(t);
+        const bool was_render = render_pads(t), was_generate = generate_pads(t);
         if (to == PadLayout::Drums) use_drum_pads(t);
         else t.layout = to;
         if (was_render && !render_pads(t)) render_off(ui.track); // Found OS: leaving Render, its notes stop
@@ -768,6 +768,12 @@ void Context::apply(const Binding& b, int value) {
         if (generate_pads(t) && t.generate == GenerateSettings {}) {
             const auto seed = uint32_t(std::chrono::steady_clock::now().time_since_epoch().count()) ^ (uint32_t(ui.track) << 24);
             t.generate.groove = uint8_t(std::minstd_rand(seed ? seed : 1)() % GenerateSettings::grooves);
+        }
+        // Found OS 0.10.3 (Worn PK, 2026-11-30: "Yes, build it"): coming to Generate, it plays live in the sequence in
+        // hand only and is off in every other, so a sequence plays only what was put in it (B1 GROOVE turns it on there).
+        if (generate_pads(t) && !was_generate) {
+            t.generate.printed.set();
+            t.generate.printed.reset(t.pattern % pattern_count);
         }
         if (ui.page == PageId::Generate && !generate_pads(t)) open(PageId::Stage);
         generate_tick();

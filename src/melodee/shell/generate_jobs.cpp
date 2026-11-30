@@ -4,7 +4,7 @@
 // The kit's pads play the kit as ever; the engine's live source plays the groove on the bar. GENERATE's controls set
 // the track's own settings (Track::generate) and generate_tick() builds the groove again and tells the engine what
 // changed. PRINT writes the groove as it plays as notes and leaves the pattern printed (Generate quiet there);
-// B1 GROOVE makes it live again. A take (Record) writes one pass of what Generate played, punch-ins and all, and
+// B1 GROOVE turns it on or off in the sequence in hand (Found OS 0.10.3: on only where turned on, off in a new sequence). A take (Record) writes one pass of what Generate played, punch-ins and all, and
 // prints the pattern the same way. Punch-ins are the source's own pads (Command::LivePad), sent as a pad's note is.
 #include "melodee/shell/context.h"
 #include "melodee/shell/generate_source.h"
@@ -118,7 +118,7 @@ void Context::generate_print() {
     auto& tr = track();
     if (!generate_pads(tr) || !generate_state) return;
     const unsigned p = tr.pattern % pattern_count;
-    if (tr.generate.printed.test(p)) { notice("Printed: B1 GROOVE plays it live"); return; }
+    if (tr.generate.printed.test(p)) { notice("Generate off: B1 turns it on"); return; }
     if (generate_take.track == int(t)) { notice("A take is armed"); return; }
     generate_tick(); // built for the settings as they are now
     std::array<GenerateSource::Hit, 512> hits;
@@ -148,23 +148,28 @@ void Context::generate_print() {
     sync_pattern(t, p);
     commit_edit(std::move(edit));
     generate_tick();
-    notice(full ? std::string("Pattern full") : "Printed P" + std::to_string(p + 1));
+    notice(full ? std::string("Pattern full") : "Printed SEQ " + std::to_string(p + 1));
 }
 
+// B1 GROOVE (Found OS 0.10.3, Worn PK, 2026-11-30: "Yes, build it"): Generate on or off in the sequence in hand, one undo
+// step, its notes staying either way; off is the printed mark, so a sequence plays only what was put in it. Not while a
+// take is armed on the track (it records what Generate plays).
 void Context::generate_live() {
     const unsigned t = ui.track % track_count;
     auto& tr = track();
     const unsigned p = tr.pattern % pattern_count;
-    if (!generate_pads(tr) || !tr.generate.printed.test(p)) return;
-    const std::string name = track_name(t) + " Live";
+    if (!generate_pads(tr)) return;
+    const bool on = tr.generate.printed.test(p); // off now: B1 turns it on
+    if (!on && generate_take.track == int(t)) { notice("A take is armed"); return; }
+    const std::string name = track_name(t) + (on ? " Live" : " Off");
     Edit edit = begin_edit(name.c_str(), t, -1, false);
     edit.generate_before = std::make_unique<GenerateSettings>(tr.generate);
-    tr.generate.printed.reset(p);
+    tr.generate.printed.set(p, !on);
     commit_edit(std::move(edit));
     dirty = true;
     ++heavy_serial;
     generate_tick();
-    notice("P" + std::to_string(p + 1) + " live again");
+    notice("SEQ " + std::to_string(p + 1) + ": Generate " + (on ? "live" : "off"));
 }
 
 // A punch-in (Worn PK, 2026-11-28: Generate for MPC 1.3's pads): the source's pad, timed as a pad's note is (send() sends
