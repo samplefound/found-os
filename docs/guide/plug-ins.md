@@ -77,7 +77,8 @@ The same page updates Melodee: drop the release zip on **Update**, press
 ## Plug-in instruments
 
 1. Select an empty track with **PAD BANK** + pad. Stage shows the
-   track types. A new project opens on track 1 with the track types.
+   track types. In a new project, press an empty track's pad on the mixer's
+   overview, where it opens.
 2. Turn the encoder to **Plugin** and push it. The plug-in picker opens.
 3. Turn the encoder to a plug-in and push to load it.
 

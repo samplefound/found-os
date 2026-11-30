@@ -231,7 +231,7 @@ void sends_picture(Paint& p, const Snapshot& s) {
     const bool pad_view = t.engine == EngineKind::Sampler;
     const auto& pad = t.pads[t.last_pad % sampler_pads];
     auto send_of = [&](unsigned b) { return pad_view ? (pad.used() ? pad.sends[b] : 0) : m.sends[b]; };
-    juce::String title = pad_view ? pad_name(s, t.last_pad % sampler_pads, false) : name_case(juce::String(t.name));
+    juce::String title = pad_view ? pad_name(s, t.last_pad % sampler_pads, false) : shown_name(juce::String(t.name));
     if (pad_view && title.isEmpty()) { char label[4]; pad_label(t.last_pad % sampler_pads, label); title = label; } // an empty pad: its place
     p.text(title, px, top + 4, 140, 20, p.fit(title, plain(colour::text, type::list, Weight::SemiBold), 140, type::floor));
     if (pad_view && pad.used() && pad.out) { // sent to a submix (Shift + K2): its name in its colour
@@ -393,7 +393,7 @@ void layers_picture(Paint& p, const Snapshot& s) {
                juce::Justification::centred);
         const float nx = px + 30, nw = lane_x - nx - 6;
         if (!l.used()) { p.text(juce::String::fromUTF8("\xe2\x80\x94"), nx, y, nw, rh, plain(colour::dim, type::body)); continue; }
-        juce::String name = name_case(juce::String(s.project.samples[l.sample % sample_slots].name));
+        juce::String name = shown_name(juce::String(s.project.samples[l.sample % sample_slots].name));
         const bool offsets = n && (l.pitch || l.fine || l.gain);
         p.text(name, nx, offsets ? y + 2 : y, nw, offsets ? 16 : rh, p.fit(name, plain(sounding || in_hand ? colour::text : colour::sec, type::body, Weight::Medium), nw, type::floor));
         if (offsets) {
@@ -1098,8 +1098,8 @@ HeaderItem kit_pill(const Snapshot& s) {
     char label[4];
     pad_label(t.last_pad, label);
     auto name = pad_name(s, t.last_pad % sampler_pads, false);
-    if (t.engine == EngineKind::Keygroup) return pill(name.isNotEmpty() ? name_case(name) : juce::String("EMPTY"), colour_of(s)); // one sound: no pad to name
-    return pill(juce::String(label) + (name.isNotEmpty() ? dot + name_case(name) : dot + "EMPTY"), colour_of(s));
+    if (t.engine == EngineKind::Keygroup) return pill(name.isNotEmpty() ? shown_name(name) : juce::String("EMPTY"), colour_of(s)); // one sound: no pad to name
+    return pill(juce::String(label) + (name.isNotEmpty() ? dot + shown_name(name) : dot + "EMPTY"), colour_of(s));
 }
 
 void draw(Paint& p, const Snapshot& s) {
@@ -1121,7 +1121,7 @@ void draw(Paint& p, const Snapshot& s) {
         h.left.push_back(pill(Icon::Chip, juce::String(panel.load / 10) + " %", panel.load > 700 ? colour::amber : colour::mid));
     } else if (t.is_audio() && t.used()) { // freeze plan F3: the pattern in hand and its bars; red armed, filled recording
         const unsigned bar = std::max(1u, s.project.bar_ticks()), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
-        juce::String name = "P" + juce::String(t.pattern + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(bars)
+        juce::String name = "SEQ " + juce::String(t.pattern + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(bars) // Found OS 0.10: the sequence
                           + (bars == 1 ? " BAR" : " BARS");
         const bool mine = s.ui.audio_rec_track == int(s.ui.track % track_count);
         if (mine && s.ui.audio_rec_running) h.left.push_back(chip(Icon::Pattern, name, colour::rec));
@@ -1144,7 +1144,7 @@ void draw(Paint& p, const Snapshot& s) {
         unsigned live = (s.playing ? s.playing_patterns[s.ui.track % track_count] : t.pattern) % pattern_count;
         const unsigned t = s.ui.track % track_count;
         const bool deep = s.freeze[t].state == FreezeState::Deep;
-        h.left.push_back(chip(deep ? Icon::DeepSnow : Icon::Snow, "P" + juce::String(live + 1), colour::ice));
+        h.left.push_back(chip(deep ? Icon::DeepSnow : Icon::Snow, "SEQ " + juce::String(live + 1), colour::ice)); // Found OS 0.10: the sequence
     }
     h.right.push_back(tag_of(s, s.ui.track));
     auto keys = stage_keys(s);

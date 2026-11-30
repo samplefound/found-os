@@ -8,7 +8,9 @@
 //   --melodee-preview DIR [PAGE...]  draws pages to DIR/<page>.png at 320 x 240
 //                                    and DIR/<page>@2x.png at the boards' 640 x 480.
 //                                    Pages: stage keys sounds edit soundmap mod touch mix steps roll
-//                                    notesheet motion patterns song songzoom
+//                                    notesheet motion scenes seqsheet seqblank seqcopy seqownkey
+//                                    newprojectsheet overview overviewhalf overviewempty
+//                                    overviewlong song songzoom
 //                                    songclip songshift length rack sends bus fxpick
 //                                    pads samples trim chop levels record
 //                                    project filesheet tempo arp chord capture
@@ -43,6 +45,15 @@
 //   --melodee-generate-check         Found OS 0.9: the Generate layout on a kit through the shell, listening to the
 //                                    engine: LAYOUT, GENERATE's controls, punch-ins, KEEP, PRINT, a take, Freeze, the file
 //                                    (src/melodee/generate_check.cpp)
+//   --melodee-sequence-check         Found OS 0.10: a sequence owns its notes, through the shell: a new project's home
+//                                    values, a blank sequence, Double and Half Seq and K1 BARS on every track, a pick
+//                                    waiting for the end, a sequence's key and tempo, COPY, Recall (src/melodee/sequence_check.cpp)
+//   --sequence-convert IN OUT        Found OS 0.10: an older project converted as opening it does, checked (nothing
+//                                    lost, each sequence playing what it did, the song the same) and written to
+//                                    OUT, a new file; IN is never written (src/melodee/sequence_convert.cpp)
+//   --melodee-overview-check         Found OS 0.10: the Mixer's OVERVIEW through the shell: the page at power-on, after a
+//                                    project opens and after START; the hold + / hold - ladder; the pads, PAD BANK, the
+//                                    knobs, B1-B3; its cells against pattern_holds (src/melodee/overview_check.cpp)
 //   --melodee-kit-check              Found OS 0.9.1: Drum and Sample kits through the shell: the kind in the file, each
 //                                    kind's browser and a kit loaded whole, the kit's Stage, held SAMPLE, the held punch-ins
 //                                    (src/melodee/kit_check.cpp)
@@ -59,6 +70,9 @@ int render_check(); // --melodee-render-check (Found OS)
 int instrument_check(); // --melodee-instrument-check (Found OS)
 int project_check(); // --melodee-project-check (Found OS)
 int generate_check(); // --melodee-generate-check (Found OS 0.9)
+int sequence_check(); // --melodee-sequence-check (Found OS 0.10)
+int sequence_convert(const char* in, const char* out); // --sequence-convert IN OUT (Found OS 0.10)
+int overview_check(); // --melodee-overview-check (Found OS 0.10)
 int kit_check(); // --melodee-kit-check (Found OS 0.9.1)
 int padfx_check(); // --melodee-padfx-check (Found OS 0.9.2)
 int padfx_table(); // --melodee-padfx-table (Found OS 0.9.2)

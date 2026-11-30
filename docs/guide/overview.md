@@ -7,8 +7,9 @@ in place of the stock app. It changes nothing on the MPC itself.
 
 A Melodee **project** has:
 
-- **16 tracks**, one for each pad. A new project has none: it opens on
-  track 1 with the track types (see [Make a new track](tracks.md#make-a-new-track)).
+- **16 tracks**, one for each pad. A new project has none: it opens on the
+  mixer's [overview](mixer-and-effects.md#overview), where a pad gives a track
+  its type (see [Make a new track](tracks.md#make-a-new-track)).
   A track is one of these types:
   - **Kit** (SAMPLER): 128 pads in 8 banks (A–H), each pad playing a sample
     or a sampled instrument.
@@ -16,12 +17,12 @@ A Melodee **project** has:
     across the pads and keys.
   - **Plug-in** (PLUGIN): a VST3, LV2, CLAP or VST2 instrument from the card.
   - **MIDI**: notes, CCs and program changes sent to an external instrument.
-  - **Audio**: a recording of the input in each pattern.
-- **128 patterns per track**, in 8 banks (A–H) of 16. A pattern holds notes
-  and knob movements (Motion), up to 128 bars long. Each track plays one
-  pattern at a time and can change pattern on its own.
-- **128 sequences**. Sequence 3 is pattern 3 of every track. Launch a sequence to
-  change all tracks at once.
+  - **Audio**: a recording of the input in each sequence.
+- **128 sequences**, in 8 banks (A–H) of 16. A sequence holds the notes and
+  knob movements (Motion) of all 16 tracks, up to 128 bars long, with one
+  length and one tempo for all of them and a key and scale of its own. Each
+  track's part of sequence 3 is its pattern 3. Pick a sequence and every
+  track changes when the one playing ends.
 - **A song**: an arrangement of pattern clips on a timeline, one lane per
   track.
 - **A mixer**: a level, pan and four sends per track, four buses (A–D) and

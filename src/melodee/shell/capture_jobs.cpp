@@ -6,9 +6,8 @@
 // the transport runs it is placed as Seq Record would place it (its stamp
 // less the output latency, on the nearest tick). Shift + Seq Record lays the
 // last of it into patterns after the fact: the phrase (or as many bars as
-// Settings keeps) the same bars for every track that played in it, each
-// track's into the pattern it plays when that is empty, else its next empty
-// pattern, which then plays; one undo for all.
+// Settings keeps) the same bars for every track that played in it, onto each
+// track's pattern in the sequence in hand (Found OS 0.10); one undo for all.
 #include "melodee/shell/context.h"
 #include "melodee/engine/engine_host.h"
 #include <algorithm>
@@ -36,6 +35,9 @@ void Context::keep_played(unsigned t, int k, int velocity, bool down) {
     else capture_ring->release(t, k, now, ticks);
 }
 
+// Found OS 0.10 (Claude's reading, settled with "Cut VARY, keep Recall", 2026-11-29): Recall writes onto the tracks
+// that were played, in the sequence in hand, added to what is there as if it had been recorded: each note where it fell
+// in the sequence's passes (played stopped: from its top), on its length; one undo for all.
 void Context::capture() {
     const auto& set = ui.settings;
     CaptureAsk ask;
@@ -48,38 +50,48 @@ void Context::capture() {
     ask.tracks = 0;
     for (unsigned t = 0; t < track_count; ++t) if (project.tracks[t].used()) ask.tracks |= uint16_t(1u << t);
     CaptureWindow window = capture_window(*capture_ring, ask);
-    if (!window.any) { notice("Nothing played to capture"); return; }
+    if (!window.any) { notice("Nothing played to recall"); return; }
+    const unsigned n = project.scene % pattern_count;
+    const uint32_t length = std::max<uint32_t>(seq_ticks(n), 1);
+    // Where the window's top falls in the sequence's passes: on the transport, from where its patterns began.
+    int64_t top = 0;
+    if (window.run) {
+        top = (int64_t(window.start) - int64_t(host.launched_at())) % int64_t(length);
+        if (top < 0) top += int64_t(length);
+    }
+    close_gesture();
     Edit edit;
-    edit.what = "Capture";
+    edit.what = "Recall";
     edit.track = ui.track;
-    unsigned full = 0;
-    int selected = -1;
+    edit.column = int16_t(n);
+    unsigned count = 0, notes = 0;
     for (unsigned k = 0; k < track_count; ++k) {
         unsigned t = (ui.track + k) % track_count; // the selected track first
         if (!(ask.tracks >> t & 1)) continue;
         Pattern laid;
         if (!lay_capture(*capture_ring, t, window, ask, laid)) continue;
-        int into = capture_into(patterns.at[t], project.tracks[t].pattern); // the one playing when empty, else the next empty
-        if (into < 0) { ++full; continue; }
-        laid.feel = patterns.at[t][size_t(into)].feel; // an empty pattern's own settings stay
-        laid.follow = patterns.at[t][size_t(into)].follow;
-        laid.free = false; // its length is the phrase's (shell/free_length.h)
-        if (t == ui.track) selected = into;
-        edit.patterns_before.push_back({uint8_t(t), uint8_t(into), patterns.at[t][size_t(into)]});
-        edit.patterns_after.push_back({uint8_t(t), uint8_t(into), std::move(laid)});
+        Pattern into = patterns.at[t][n];
+        const Pattern before = into;
+        for (auto e : laid.events) {
+            e.tick = uint32_t((top + int64_t(e.tick)) % int64_t(length));
+            e.length = uint16_t(std::min<uint32_t>(e.length, length));
+            if (into.add(e)) ++notes;
+        }
+        into.free = false;
+        if (into == before) continue;
+        edit.column_before.push_back({uint8_t(t), before});
+        edit.column_after.push_back({uint8_t(t), std::move(into)});
+        ++count;
     }
-    if (edit.patterns_after.empty()) { notice(full ? "No empty pattern to capture into" : "Nothing played to capture"); return; }
-    for (const auto& p : edit.patterns_after) {
-        restore_pattern(p.track, p.pattern, p.value);
-        pick(p.track, p.pattern); // and it plays from here (the next bar while playing), kept in the sequence in hand
-    }
-    unsigned count = unsigned(edit.patterns_after.size());
-    ui.captured_pattern = uint8_t(selected >= 0 ? selected : edit.patterns_after.front().pattern);
+    if (edit.column_after.empty()) { notice("Nothing played to recall"); return; }
+    for (const auto& [t, value] : edit.column_after) restore_pattern(t, n, value);
+    even_sequence(n, ui.track); // a Free sequence: its length, every track's
+    ui.captured_pattern = uint8_t(n);
     ui.captured_tracks = uint8_t(count);
     ui.captured_at = now ? now : 1;
     edits.push(std::move(edit));
     dirty = true;
-    if (full) notice(std::to_string(full) + (full == 1 ? " track had" : " tracks had") + " no empty pattern");
+    notice("Recall: " + std::to_string(notes) + (notes == 1 ? " note" : " notes") + " into SEQ " + std::to_string(n + 1));
 }
 
 } // namespace melodee

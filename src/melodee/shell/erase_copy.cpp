@@ -22,7 +22,6 @@
 namespace melodee {
 
 namespace {
-std::string pattern_name(unsigned n) { return "P" + std::to_string(n % pattern_count + 1); }
 std::string step_name(unsigned s) { return "Step " + std::to_string(s + 1); }
 bool key_has_events(const Pattern& p, int key) {
     return std::any_of(p.events.begin(), p.events.end(), [&](const Event& e) { return e.key == key; });
@@ -66,7 +65,6 @@ bool erase_tap(Context& c) {
     auto& ui = c.ui;
     if (ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || ui.seq_held || ui.pad_bank || ui.mute_mode()) return false;
     if (c.plugin_screen_key(ScreenKey::Erase)) return true; // a plug-in's own page that takes Erase (melodee_screen.h)
-    unsigned t = ui.track % track_count;
     switch (ui.page) {
     case PageId::Roll: return !ui.sheet_open && roll_erase(c);
     case PageId::StepEdit:
@@ -74,16 +72,6 @@ bool erase_tap(Context& c) {
         if (selected_event(c.pattern(), ui) < 0) return false;
         erase_event(c);
         return true;
-    case PageId::Patterns: {
-        if (ui.patterns_cards == 1) { // SEQUENCE: the sequence in hand (one undo)
-            c.clear_scene(c.project.scene % pattern_count);
-            return true;
-        }
-        unsigned n = c.track().pattern % pattern_count;
-        if (c.patterns.at[t][n].empty()) c.notice(pattern_name(n) + " is empty");
-        else ask(c, UiState::Ask::ClearPattern, int(n));
-        return true;
-    }
     case PageId::Scenes: c.clear_scene(c.project.scene % pattern_count); return true; // the sequence in hand (one undo)
     case PageId::Mixer: return mixer_fx_lit(ui) && chain_erase(c); // its FX block: the lit effect out
     case PageId::Looper: {
@@ -114,7 +102,6 @@ void copy_press(Context& c, bool kit_pads, bool key_pads) {
     }
     switch (copy_here(c.project, ui, kit_pads, key_pads)) {
     case CopyHere::Tracks: start_track_pick(ui, false); return;
-    case CopyHere::Patterns: arm(UiState::Copying::Patterns); return;
     case CopyHere::Pads: arm(UiState::Copying::Pads); return;
     case CopyHere::Keys: arm(UiState::Copying::Keys); ui.sheet_open = false; return;
     case CopyHere::Steps: arm(UiState::Copying::Steps); ui.sheet_open = false; return;
@@ -182,17 +169,15 @@ void step_copy_pad(Context& c, unsigned pad) {
     ui.stop_copying();
 }
 
+// Found OS 0.10 (settled 2026-11-29: "SEQ held, COPY, then the pad to copy to; an empty pad at once, a pad in use asks
+// first"): the pad is where the sequence in hand goes.
 void scene_copy_pad(Context& c, unsigned pad) {
     auto& ui = c.ui;
     const unsigned n = ui.pad_pattern(pad); // in the bank in view: Pad Bank between the two takes it to another
-    if (ui.copy_from < 0) { // first the sequence to copy
-        if (c.project.scenes[n].plain() && !scene_kept(c.project, n)) { c.notice("SEQ " + std::to_string(n + 1) + " is empty"); return; }
-        ui.copy_from = int16_t(n);
-        return;
-    }
-    if (unsigned(ui.copy_from) == n) return; // then where
-    c.copy_scene(unsigned(ui.copy_from), n);
+    const unsigned from = c.project.scene % pattern_count;
     ui.stop_copying();
+    if (n == from) { c.notice("Pick another sequence to copy into"); return; }
+    c.copy_scene(from, n);
 }
 
 bool erase_selected_pad(Context& c) {

@@ -4,156 +4,160 @@ Previous: [Audio tracks](audio-tracks.md) · [Contents](../GUIDE.md) · Next: [S
 
 ## Sequences
 
-A sequence keeps one pattern for each track, or keeps the track off.
-Launching a sequence puts every track on its pattern at the next bar, as on
-the stock app.
+A sequence owns its notes, as on the old MPCs. It has one length and one
+tempo for all 16 tracks, its own key and scale, its own name and color, and
+its own track mutes. No sequence shares notes with another: an edit in one
+sequence never changes another. To build on a sequence, copy it and edit the
+copy, or start a blank one.
 
-- The sequence you launched last is the sequence in hand. When you launch a
-  pattern on a track (on Patterns, or with **SEQ** held), the sequence in
-  hand keeps it.
-- A new sequence keeps nothing: launching it changes no patterns, and every
-  track plays on. The first pattern you launch in it keeps the patterns of
-  all the tracks as they play now.
-- **SEQ** + **STOP** turns the selected track off in the sequence in hand.
-  It stops at the next bar. Press **SEQ** + **STOP** again, or launch one of
-  its patterns, to turn it back on.
-- A sequence keeps track mutes. Mute a track (**MUTE** + pad) and the
-  sequence in hand keeps it muted. Launching a sequence mutes and unmutes
-  its tracks as it keeps them, at the next bar. A track the sequence keeps
-  nothing for keeps its mute.
-- Patterns are shared. When two sequences keep the same pattern, an edit
-  changes both. To change one of them, copy the pattern (hold a pad and
-  press another) and launch the copy. A sequence copy (**SHIFT** + **ERASE**
-  on Sequences) gets copies of the patterns.
-- Follow actions, chains and the song do not change what a sequence keeps.
+Each track's part of a sequence is its pattern of the same number: sequence
+3 is pattern 3 of every track.
 
 Press **SEQ** to open the sequence pages. **B1**–**B3** are **SEQUENCES**,
 **ROLL** and **MOTION**. **SEQ** opens the page last open on the selected
 track (Sequences until you open another). On one of these pages, **SEQ**
 goes to Sequences. **SHIFT** + **SEQ** opens Step Edit (see
-[The pattern editors](#the-pattern-editors)).
+[The editors](#the-editors)).
 
 **Sequences** shows the bank's 16 sequences, laid out as the pads: pad 1
-bottom left, pad 13 top left. Press a pad to launch its sequence at the next
-bar (at once when stopped). See [Sequences page](#sequences-page) for the
-rest of the page.
+bottom left, pad 13 top left. **PAD BANK** steps the bank, A–H.
 
 ![Sequences](../images/screens/scenes.png)
 
-## Patterns
+- The sequence playing is filled and ringed in the track's color. Stopped,
+  that is the sequence in hand.
+- A sequence with notes or a name is tinted, darker the more tracks have
+  notes in it. A sequence never made is plain. A sequence with a color of
+  its own shows it.
+- Beside the pads, **NOW** names the sequence playing, its name, its bars
+  and its key: **8 bars · A Minor**. The key is bold when the sequence has
+  a key of its own, plain when it is the project's.
+- **NEXT** names the sequence picked to play next, with **when SEQ 2 ends**
+  in amber. A dash: nothing is waiting.
+- The dots under them are the tracks, 1–8 on top, 9–16 under them: solid
+  where the track has notes in the sequence, faint where it has none, red
+  where it is muted in that sequence, a line for a free track.
 
-Press **B1** again on Sequences to open **Patterns**. The dots under **B1**
-show which of the two pages is open. Patterns is the page for one track: use
-it to pick the pattern the track plays in the sequence in hand.
+**Pick a sequence**: press its pad.
 
-**Patterns** shows the selected track's 16 patterns of the bank in view, laid
-out as the pads. Press a pad to launch the pattern in that cell on the
-selected track only. The sequence in hand keeps it. The header shows the
-sequence in hand (**SEQ 2**), with its name when it has one. When there is
-room, the header also shows the bank
-(**BANK A**) and Rec Quantize: a magnet with **ON** or **OFF**. A track at
-another speed shows its speed (**×2**) on the right.
+- Stopped, it is in hand at once.
+- Playing, it waits for the sequence playing to end, then takes over on
+  that bar line. Its pad blinks until then. A newer pick takes the place of
+  the one waiting. Pick the sequence playing again to take the wait back.
+- The sequence's tempo, key and scale and its track mutes come in with it,
+  on the bar it takes over.
+- While the song plays, the song plays the tracks: a pick says **Not while
+  the song plays**.
 
-![Patterns](../images/screens/patterns.png)
+**A blank sequence**: press the pad of a sequence never made. It is made as
+you pick it: 4 bars, at the project's tempo, key and scale. **NOW** says
+**Empty**, and every dot is faint. Press **SEQ RECORD** to record into it.
 
-Each cell shows:
-
-- The pattern number. ▶ when it plays. **NEXT** and a blinking ring when it
-  is queued for the next bar.
-- A tint when the pattern has notes.
-- An arrow when the pattern has a follow action.
-- The sequences that keep the pattern: **S1 S2**, or **S1 +2** for more. An
-  edit to the pattern changes all of them.
-
-The right side lists the eight tracks in view: ▶, the pattern each one plays
-and a progress bar (– when nothing plays). **OFF** marks a track that is off
-in its sequence. A ≠ mark shows a track that is not on the pattern the
-sequence in hand keeps for it (a follow action, a chain or Song moved it).
-Push the encoder to put every track back. The pads light as the cells.
+![A blank sequence](../images/screens/seqblank.png)
 
 | Control | Action |
 | --- | --- |
-| Pad | Launch the selected track's pattern at the next bar (at once when stopped). |
-| Hold a pad + pad | Copy the pattern. |
-| **ERASE** + pad | Clear the pattern: its notes and Motion (asks first). |
-| **ERASE** alone | Clear the selected track's pattern the same way (asks first). |
-| **SHIFT** + **ERASE** | Copy a pattern: press the pattern, then where it goes (on this or another track). |
-| **SHIFT** + pad | The printed **SHIFT** jobs. |
-| Encoder | Select the previous / next track. |
-| **SHIFT** + encoder | Move the playhead by one grid step. Stopped, this sets where **SHIFT** + **PLAY** continues from. |
-| Encoder push | Launch the sequence in hand again: every track goes back to the pattern it keeps. |
-| **PAD BANK** | Pattern bank A–H. The bank LEDs show it. |
+| Pad | Pick that sequence: it plays when the one playing ends (stopped, at once). |
+| **ERASE** + pad | Clear that sequence: every track's notes in it, its name, tempo, key and color (asks first when it holds notes). One undo. Picked again, it is made anew. |
+| **ERASE** alone | Clear the sequence in hand the same way. |
+| **SHIFT** + **ERASE** | **COPY** the sequence in hand: see [Copy a sequence](#copy-a-sequence). |
+| **SHIFT** + pad | The printed **SHIFT** jobs (**SHIFT** + **Pad 2** / **Pad 3**: Half and Double Seq). |
+| **K1** (**BARS**) | The sequence's length in bars, on every track. Longer adds empty bars at the end. Shorter cuts the bars past the new end on every track, and the notice names them (**Bars 5-8 cut**). One turn is one undo step. On an empty sequence, below 1 bar is **Free** (see [Free length](#free-length)). |
+| **K2** (**TEMPO**) | The sequence's own tempo. |
+| **SHIFT** + **K3** (**SPEED**) | The selected track's playback speed (see [Track speed](tracks.md#track-speed)). **K1** and **K2** have no **SHIFT** job. |
+| Encoder | The tempo of the sequence in hand, by a whole BPM. |
+| **SHIFT** + encoder | Its color: none or one of the 16 track colors. Its cell and its pad light in it. While **SHIFT** is held, its color shows in place of its bars. |
+| Encoder push | Name the sequence in hand. |
+| **PAD BANK** | Bank A–H. The bank LEDs show it. |
 | **−** / **+** | Select the previous / next track. |
-| **K1** | Pattern length: Free, 1, 2, 4 … 128 bars. **Free** is there for an empty pattern: the first take sets the length (see [Free length](#free-length)). **SHIFT**: the length in 16th notes, 1 to 64 (up to four bars of 4/4). The card shows a length that is not whole bars as 16ths: **7/16**. Notes past a shorter length are kept and play again when the pattern is longer. |
-| **K2** | Grid (Q): 1/4 to 1/64, with triplets. **SHIFT**: time signature. |
-| **K3** | Swing (50–75 %). **SHIFT**: the track's speed, ×½, ×¾, ×1, ×1½ or ×2 (see [Track speed](tracks.md#track-speed)). The metronome level is on [Tempo](#tempo). |
-| **SHIFT** + **B1** | **SEQUENCE**: the tempo and name of the sequence in hand. |
-| **SHIFT** + **B2** | **FOLLOW**: the selected pattern's follow action. |
-| **SHIFT** + **B3** | **VARY**: the variation sheet. |
 
-**SHIFT** + **B1** or **B2** again goes back to the pattern cards. **B1**
-goes to Sequences.
+**K3** has no job here but **SHIFT** + **K3**. While **SHIFT** is held,
+**B1**–**B3** are blank: they have no **SHIFT** jobs on Sequences. The time
+signature is on Step Edit (**SHIFT** + **K3**).
 
-**SHIFT** + **PLAY** continues from where playback stopped: the selected
-track's place in its pattern, also on a track at another speed.
+A track mute is kept in the sequence in hand: mute a track (**MUTE** + pad)
+and that sequence keeps it muted. From one sequence to the next you can
+change which tracks play.
 
-**VARY**
+### Copy a sequence
 
-![VARY](../images/screens/patternsvary.png)
+Press **SHIFT** + **ERASE** on Sequences, or with **SEQ** held, then the pad
+it goes to. The sequence in hand is copied there: every track's notes, its
+name, tempo, key, scale, color and mutes. The copy's notes are its own.
 
-- Turn the encoder to pick Thinner, Busier, Humanized, Reversed, Octave up
-  or Octave down. Octave up and Octave down are not available on a kit.
-- **K1** sets the amount of Thinner, Busier and Humanized.
-- Push the encoder or press **B3** (**DO IT**) to write the result into the
-  next empty pattern. It plays from the next bar. **B1** (**BACK**) closes
-  the sheet.
+![COPY](../images/screens/seqcopy.png)
+
+- An empty pad gets the copy at once.
+- A pad in use asks first: **Copy SEQ 2 to SEQ 3?** What it holds is
+  replaced. **B3** (**COPY**) does it.
+- **B1** (**CANCEL**) or **ERASE** stops the copy before a pad.
+- One undo step.
+
+![Copying over a sequence in use](../images/screens/askcopyseq.png)
+
+### A sequence's tempo and key
+
+Every sequence has its own tempo. A new one starts at the project's tempo.
+Set it with **K2** on Sequences or with **SEQ** held, with **TAP TEMPO**
+(tapped, or held and the encoder turned), or on the [Tempo](#tempo) page. A
+sequence's tempo plays when it takes over.
+
+A sequence can have its own key and scale. Hold **SAMPLE** on a keygroup or
+plug-in track and turn **K1** (**ROOT**) and **K2** (**SCALE**): the sequence
+in hand takes them. When it plays, the pads and Render play its key and
+scale; when another sequence plays, the pads follow that one's. Recorded
+notes and samples never move with a key change. Set it back to the
+project's key and scale and it follows the project's again.
+
+![A sequence in a key of its own](../images/screens/seqownkey.png)
+
+The project's own tempo, key and scale are asked when you start a project
+(see [The Project page](projects-and-files.md#the-project-page)) and set on
+the Tempo page with **SHIFT** + **K1**–**K3**. Every sequence made after
+that starts on them.
+
+**Older projects** convert as they open: each sequence takes its own copies
+of the patterns it used, written out to the length of its longest, so
+nothing you made is lost. The notice says **Converted to sequences**. Before
+the first save over it, the file as it was is kept beside it as
+"*name* before 0.10".
+
+**Gone in Found OS 0.10**: the Patterns page (**B1** again on Sequences),
+the pattern sheet under **SEQ** held, pattern chains, follow actions,
+**CAPTURE** (**SHIFT** + **B2** on Sequences), **VARY** and BPM per
+pattern. Where you would have launched another pattern on one track, copy
+the sequence and edit the copy.
 
 ## Hold SEQ
 
-Hold **SEQ** on any page. The pads become the selected track's patterns, as
-on Patterns:
+Hold **SEQ** on any page. After a moment the screen shows the Sequences
+picture over the page, and the pads are the sequences, as on Sequences:
 
-- The playing pattern is bright, a queued pattern blinks, patterns with
-  notes are dim.
-- Press a pad to launch that pattern on the selected track at the next bar
-  (at once when stopped). The other tracks play on. An empty pattern starts
-  as long as the one playing. The sequence in hand keeps it.
-- Press more pads in the same hold to make a **chain** of patterns (up to
-  eight). Each plays once, then the next.
-- **SHIFT** + pad launches that **sequence** on every track, as on
-  Sequences. While **SHIFT** is held, the pads and the sheet show the
-  sequences. **SHIFT** + more pads in the same hold make a chain of
-  sequences. Each sequence plays as long as the selected track's pattern in
-  it, then the next one starts.
-- Hold a pad and press another to copy the pattern. Hold a pad, step the
-  bank and press a pad to copy across banks.
-- **ERASE** + pad clears the pattern's notes and Motion (asks first).
-  **SHIFT** + **ERASE** copies a pattern: press the pattern, then where it
-  goes.
-- **−** / **+** launch the previous / next pattern.
-- **STOP** turns the selected track off in the sequence in hand, from the
-  next bar. Press it again to turn the track back on.
-- **K1**–**K3** set the length, grid and swing of the selected track's
-  pattern. The encoder sets the tempo. Push it to switch between whole BPM
-  and tenths.
+![SEQ held over Roll: Chorus waits for Verse to end](../images/screens/seqsheet.png)
+
+- Press a pad to pick that sequence. It plays when the one playing ends
+  (stopped, at once). A sequence never made is made 4 bars at the
+  project's tempo, key and scale.
+- **ERASE** + pad clears that sequence (asks first when it holds notes).
+- **SHIFT** + **ERASE**, then a pad: copy the sequence in hand there. Let go
+  of **SEQ** away from Sequences and the copy is off.
+- **−** / **+** pick the sequence before / after the one in hand.
+- **K1** (**BARS**) and **K2** (**TEMPO**) set the sequence in hand, as on
+  Sequences. **SHIFT** + **K3** (**SPEED**) sets the selected track's
+  playback speed.
+- The encoder sets the tempo. Push it to switch between whole BPM and
+  tenths.
 - **B1**–**B3** open Sequences, Roll and Motion.
 - **PAD BANK** steps the bank A–H (**SHIFT**: back).
-- **SEQ RECORD** starts a new take in the track's next empty pattern.
-- **SAMPLE RECORD** freezes or thaws patterns. See
+- **SAMPLE RECORD** freezes or thaws the selected track's patterns, a pad
+  each, until you let go of **SEQ**. See
   [Freeze a track](tracks.md#freeze-a-track).
 
-After 0.3 seconds the sheet shows the selected track's patterns: what plays
-now (**NOW**), what plays next (**NEXT**) and the tempo. With a chain,
-**AFTER** shows what follows, and a small number on a pad shows its place in
-the chain. With **SHIFT** held the sheet shows the sequences, and **OWN**
-shows a track that is not on the pattern the sequence in hand keeps for it.
-**NOW** shows **OFF** for a track that is off.
-
-![SEQ held: the sheet](../images/screens/seqchain.png)
+Let go of **SEQ** and the page you were on is back.
 
 ## Record
 
-1. Select a track and a pattern.
+1. Select a track and a sequence.
 2. Press **SEQ RECORD**. When stopped, this arms recording.
 3. Press **PLAY**. Recording starts. When playing, **SEQ RECORD** records at
    once.
@@ -161,9 +165,10 @@ shows a track that is not on the pattern the sequence in hand keeps for it.
 
 ![Recording armed](../images/screens/recarmed.png)
 
-Recording adds to the notes already in the pattern. Each take is one undo
-step. Turn a knob while recording to record it as Motion. On Chop, the slice
-pads record too (see [Recording slices](kits-and-sampling.md#recording-slices)).
+Recording adds to the notes the track already has in the sequence. Each
+take is one undo step. Turn a knob while recording to record it as Motion.
+On Chop, the slice pads record too (see
+[Recording slices](kits-and-sampling.md#recording-slices)).
 
 - **SHIFT** + **Pad 4**: count-in on or off. A pad hit in the last
   sixteenth of the count-in records at the start of the take, as long as
@@ -171,58 +176,53 @@ pads record too (see [Recording slices](kits-and-sampling.md#recording-slices)).
 - **SHIFT** + **TAP TEMPO**: metronome Off, On, or Rec (only while
   recording).
 - **SHIFT** + **Pad 10**: **Rec Quantize** on or off, as on the stock MPC.
-  Notes land on the pattern's Q (**K2** on Patterns). The Patterns header
-  shows a magnet with **ON** or **OFF**.
+  Notes land on the track's Q (**SHIFT** + **K2** on Step Edit, **K1** on
+  [Time Correct](#time-correct)).
 - Hold **PLAY** while playing: Fill. Notes with a FILL condition play.
 - **ERASE** + **SEQ RECORD** on a kit: erase all notes of the selected pad
   (asks first).
 
 ### Free length
 
-A new pattern is **Free**: you do not set its length before you record. The
-**K1** card shows **Free**.
+A blank sequence is 4 bars. To let the first take set the length instead,
+turn **K1** below 1 bar: the card shows **Free**. Free is offered while no
+track has notes in the sequence.
 
-1. Select an empty pattern. **K1** shows **Free**.
-2. Press **SEQ RECORD** and play. The pattern grows a bar at a time. The
-   card shows **P1 FREE** and the bars so far.
-3. Press **SEQ RECORD** again, or **STOP**. The pattern ends at the end of
-   the bar that is playing, and loops from there.
+1. On the empty sequence, turn **K1** to **Free**.
+2. Press **SEQ RECORD** and play. The sequence grows a bar at a time. The
+   card shows **FREE** and the bars so far.
+3. Press **SEQ RECORD** again, or **STOP**. The take ends at the end of the
+   bar that is playing, and every track takes that length.
 
-- Pressed in the first eighth note of a bar, the pattern ends at the bar
-  line just passed. What you played after the line moves to the start.
-- When other tracks play patterns with notes, a Free pattern takes the
-  length of the longest of them, and **K1** shows that length. Free is
-  then not offered: the first take sets the length and the other tracks
-  follow it.
-- A pattern you launch on Patterns or with **SEQ** held takes the length of
-  the pattern playing, as before.
+- Pressed in the first eighth note of a bar, the take ends at the bar line
+  just passed. What you played after the line moves to the start.
 - Turn **K1** to a number of bars, or use Half or Double Seq, to set the
-  length yourself. On an empty pattern, turn **K1** below 1 bar for Free
-  again.
-- A take with nothing recorded leaves the pattern Free. One undo removes
-  the take and makes the pattern Free again.
-- A pattern grows to 128 bars at most. While the song plays, takes do not
+  length yourself.
+- A take with nothing recorded leaves the sequence Free. One undo removes
+  the take and makes it Free again.
+- A sequence grows to 128 bars at most. While the song plays, takes do not
   grow.
 
 **Recall** (**SHIFT** + **SEQ RECORD**): Melodee always keeps the notes you
-play, recording or not. Recall puts the last phrase into patterns: every
-track that played goes into the pattern it plays when that one is empty,
-else into its next empty pattern, and those patterns start playing. In a
-new project, a jam lands in P1. This is one undo step. In [Settings](settings.md) (**SEQ**),
-**Capture bars** sets how many bars Recall takes and **Capture quantize**
-how it places the notes.
+play, recording or not. Recall puts the last phrase into the sequence in
+hand: on each track that played, added to its notes as if it had been
+recorded. This is one undo step. A chip in the header shows the sequence it
+went into, with how many tracks when more than one: **SEQ 2**, or **SEQ 2 ·
+3 TRACKS**. In
+[Settings](settings.md) (**SEQ**), **Capture bars** sets how many bars Recall
+takes and **Capture quantize** how it places the notes.
 
-While the song plays, **SEQ RECORD** also writes the patterns you launch
-into the song. See [Record into the song](song.md#record-into-the-song).
+![Recall](../images/screens/captured.png)
 
-## The pattern editors
+## The editors
 
-**B2** (**ROLL**) and **B3** (**MOTION**) open the pattern editors. Press
-**SHIFT** + **SEQ** for **Step Edit**, on any page.
+**B2** (**ROLL**) and **B3** (**MOTION**) open the editors. Press **SHIFT** +
+**SEQ** for **Step Edit**, on any page. They edit the selected track's notes
+in the sequence in hand.
 
-The header of Roll, Motion and Step Edit names the pattern they edit
-(**P20**). It is amber while the track plays another pattern. The cards
-that belong to one pattern name it too: **P20 LENGTH**, **P20 Q**.
+The header of Roll, Motion and Step Edit names the sequence they edit
+(**SEQ 20**). It is amber while another sequence plays. The length card is
+**BARS**, the sequence's, and the grid card is **Q**, the track's.
 
 A MIDI keyboard playing the track writes notes on Roll and Step Edit as the
 pads do.
@@ -290,10 +290,10 @@ cursor. They work on Step Edit too:
 - **LOOP** plays only the bars in view over and over (on Roll with notes
   marked, their bars), also on a track at another speed. It stops when you
   press **LOOP** again, leave the editor, or select another track or
-  pattern.
+  sequence.
 
 **Follow**: with **Follow** set in [Settings](settings.md) (**SEQ**),
-Step Edit and Roll move with the playhead while the pattern plays:
+Step Edit and Roll move with the playhead while the sequence plays:
 
 - **Off**: the view stays where you left it.
 - **Page**: when the playhead leaves the bar in view, the next bar comes into
@@ -321,7 +321,7 @@ Press **SHIFT** + **SEQ** to open **Step Edit**, the step editor. It shows the
 caret's bar: each step's notes stack by pitch and grow taller with velocity.
 Ratchet hits sit side by side. A step can show an accent dot, a tie arc, a
 slide sign, a lock square, a condition ring and the playhead tick. The caret's
-step is amber. The pattern's bars are blocks at the foot. The panel below
+step is amber. The sequence's bars are blocks at the foot. The panel below
 shows the pads held, or the step's notes and the next step. The header shows
 **STEP** and **BAR**.
 
@@ -379,30 +379,30 @@ In both modes:
   Press it again to untie.
 - **SHIFT** + **B3** (**INSERT**) puts an empty step at the caret and moves
   the rest later. The last step's notes fall off the end.
-- Otherwise **SHIFT** + **K1**–**K3** set the pattern length, Q and time
-  signature.
+- Otherwise **SHIFT** + **K1**–**K3** set the sequence's length (on every
+  track), the track's Q and the time signature.
 - **−** / **+** change the octave (on a kit, the bank; on a keygroup or
   plug-in track, nothing: **PAD BANK** changes the octave).
-- Encoder push, **SEQ** or **SHIFT** + **SEQ** go back to Sequences,
-  Patterns, Roll or Motion, whichever was open last on the track.
+- Encoder push, **SEQ** or **SHIFT** + **SEQ** go back to Sequences, Roll
+  or Motion, whichever was open last on the track.
 
 ![SHIFT held on Step Edit](../images/screens/stepeditshift.png)
 
-**Make the pattern longer**: when the caret is on the last bar, a **+** and
-an arrow show at the right edge. The pattern can grow.
+**Make the sequence longer**: when the caret is on the last bar, a **+** and
+an arrow show at the right edge. The sequence can grow.
 
 1. Turn the encoder past the last step, or press **REST**, or keep writing.
    The caret goes on into a new bar. Its steps are outlines and the header
    shows **NEW BAR**.
 2. Write a step there: a pad in PLAY mode, a pad in STEPS mode, or a key
-   on a MIDI keyboard. The pattern grows to the end of that bar. The step
-   and the new length are one undo.
+   on a MIDI keyboard. The sequence grows to the end of that bar, on every
+   track. The step and the new length are one undo.
 
-- Leave the new bar empty and the pattern stays as it was. Turn on past it
+- Leave the new bar empty and the sequence stays as it was. Turn on past it
   and the caret goes back to step 1.
-- In STEPS mode, the pads past the pattern's end light faint, as empty
-  steps do. Press one to grow the pattern.
-- A pattern grows to 128 bars at most.
+- In STEPS mode, the pads past the sequence's end light faint, as empty
+  steps do. Press one to grow the sequence.
+- A sequence grows to 128 bars at most.
 
 ![A new bar on Step Edit](../images/screens/stepeditspare.png)
 
@@ -412,13 +412,13 @@ an arrow show at the right edge. The pattern can grow.
 
 **Motion**
 
-Motion shows the pattern's recorded knob movements as lanes. To record
+Motion shows the track's recorded knob movements in the sequence as lanes. To record
 Motion, turn a knob while **SEQ RECORD** is on. To clear a lane, hold
 **ERASE** and turn its knob (asks first).
 
 On a kit, pad mutes are recorded too. With **SEQ RECORD** on, hold **MUTE**
-and press a pad: the mute goes into the pattern on the pad's **MUTE** lane,
-on or off, with no steps between. Each pass of the pattern starts with the
+and press a pad: the mute goes into the sequence on the pad's **MUTE** lane,
+on or off, with no steps between. Each pass of the sequence starts with the
 mutes as you set them, and **STOP** puts them back. The lane shows on
 Motion when its pad was hit last (**A05 MUTE**); turn its knob to mute or
 unmute the pad there.
@@ -451,7 +451,7 @@ and **B2** stay **SEQUENCES** and **ROLL** on all three.
 ## Lanes of their own length
 
 On a kit, each pad's lane can loop at a length of its own, shorter than the
-pattern. A hi-hat lane of 6 steps in a 16-step pattern goes round on its
+sequence. A hi-hat lane of 6 steps in a 16-step sequence goes round on its
 own against the other pads.
 
 ![A lane of 6 steps](../images/screens/stepslane.png)
@@ -460,7 +460,7 @@ own against the other pads.
 2. Press **SHIFT** + **B1** (**PADS**) for STEPS mode.
 3. Hold **SAMPLE** and press the pad whose lane you want to set.
 4. Hold **SHIFT** and turn **K1** (**LANE**) to set the lane's length in
-   steps. **All** is the pattern's length.
+   steps. **All** is the sequence's length.
 
 The header shows the lane's length (**LANE 6**). The steps past its end are
 dark, and the playhead goes round with the lane.
@@ -470,133 +470,67 @@ dark, and the playhead goes round with the lane.
 | **SHIFT** + **K1** in STEPS mode | Set the lane's length: 1 step to **All**. |
 | **SHIFT** + **K1** on the **EUCLID** cards | The same. |
 
-- The lane starts with the pattern, then loops on its own. Trig conditions
+- The lane starts with the sequence, then loops on its own. Trig conditions
   count the lane's own passes.
 - **SEQ RECORD** and Note Repeat write the lane's notes where the lane plays
   them.
-- Time Correct and the pattern's feel keep the lane's notes inside the
+- Time Correct and the track's feel keep the lane's notes inside the
   lane.
 - Notes past the lane's end are kept but not played.
 
-## Patterns of odd lengths
-
-Each track's pattern loops at its own length. A pattern of 7 16ths on one
-track against 16 on another goes round against it: a polymeter across
-tracks.
-
-1. On Patterns, select the track.
-2. Hold **SHIFT** and turn **K1** to set the length in 16ths, 1 to 64. The
-   card shows **7/16**.
-
-- The pattern starts on the bar it is launched on, then loops on its own.
-- For whole bars, turn **K1** without **SHIFT**.
-
 ## Time Correct
 
-Press **SHIFT** + **Pad 14**. Time Correct changes how the pattern plays
-without moving the notes.
+Press **SHIFT** + **Pad 14**. Time Correct changes how the selected track's
+notes in the sequence play, without moving them.
 
 ![Time Correct](../images/screens/timecorrect.png)
 
 - **K1** grid, **K2** strength, **K3** swing.
 - **SHIFT** + **K1** humanize, **SHIFT** + **K2** velocity humanize,
   **SHIFT** + **K3** groove amount.
-- Press a pad to take the groove from another pattern of the track. Press
-  it again to take the groove off.
+- Press a pad to take the groove from the track's notes in another sequence
+  (the pads are the sequences of the bank in view). Press it again to take
+  the groove off.
 - **B3** (**QUANTIZE**) turns it off and on, to compare.
-- **B2** (**ALL**) applies the same settings to the track's other patterns.
+- **B2** (**ALL**) applies the same settings to the track in its other
+  sequences.
 - Press **SHIFT** + **Pad 14** again to close it.
 
 ## Half and double
 
 | Control | Action |
 | --- | --- |
-| **SHIFT** + **Pad 2** (Half Seq) | Halve the pattern's length. What lies in the second half is removed. |
-| **SHIFT** + **Pad 3** (Double Seq) | Double the pattern's length. The new half is a copy of the first, or empty: **Double Seq** in [Settings](settings.md) (**SEQ**). |
-| **SHIFT** + **Pad 6** (Half Speed) | Each note twice as far from the start and twice as long. The length stays: notes moved past the end are removed. |
-| **SHIFT** + **Pad 7** (Double Speed) | Each note half as far from the start and half as long. The length stays. |
+| **SHIFT** + **Pad 2** (Half Seq) | Halve the sequence's length, on every track. What lies in the second half is removed. |
+| **SHIFT** + **Pad 3** (Double Seq) | Double the sequence's length, on every track. The new half is a copy of the first, or empty: **Double Seq** in [Settings](settings.md) (**SEQ**). |
+| **SHIFT** + **Pad 6** (Half Speed) | The selected track only: each note twice as far from the start and twice as long. The length stays: notes moved past the end are removed. |
+| **SHIFT** + **Pad 7** (Double Speed) | The selected track only: each note half as far from the start and half as long. The length stays. |
 
-Motion and kept Pad FX punches go with the notes. Each is one undo step.
-
-## Sequences and follow actions
-
-A sequence keeps a pattern, or off, for each track (see
-[Sequences](#sequences)). Patterns shows the sequence in hand in its header.
-
-- On Patterns, push the encoder to launch the sequence in hand again at the
-  next bar: every track goes back to the pattern it keeps, at the sequence's
-  tempo.
-- **SHIFT** + **B1** (**SEQUENCE**): **K1** sets the tempo of the sequence
-  in hand (below 30 is None), **K2** its color. Push the encoder to name
-  the sequence. Press **ERASE** to clear the sequence (one undo). The header
-  shows **SEQ** and the sequence's number, and its name.
-
-![SEQUENCE](../images/screens/patternsscene.png)
-
-**SHIFT** + **B2** (**FOLLOW**) sets the **follow action** of the selected
-pattern: what the pattern does after it has played for a while.
-
-![FOLLOW](../images/screens/patternsfollow.png)
-
-- **K1** (**FOLLOW**): Next, Previous, Any, Again or Stop.
-- **K2** (**AFTER**): after 1–64 bars, or 1–64 plays.
-- **K3** (**CHANCE**): the chance of the first action. **SHIFT** + **K1**
-  (**OR**) sets the second action.
-- Push the encoder to put the follow action on the pattern each other track
-  is on.
-
-### Sequences page
-
-**SEQ** opens **Sequences**. On Patterns, press **B1**.
-
-- The pads are the bank's 16 sequences, laid out as the pads. Press a pad
-  to launch its sequence at the next bar. **PAD BANK** steps the bank.
-- A cell is tinted when the sequence keeps patterns, and plain when it keeps
-  nothing (it is new). A dash marks a sequence that keeps only silence: every
-  track off or on an empty pattern.
-- **ERASE** + pad clears the sequence: it keeps nothing again and loses its
-  name, tempo and color. Undo brings it back.
-- **SHIFT** + **ERASE**, then two pads: copy the first sequence onto the
-  second. The copy gets the name, tempo, color and mutes. Each pattern the
-  sequence keeps is copied into the track's next free pattern (empty, kept
-  by no other sequence and not in the song), so the two sequences can be
-  edited apart. A track with no free pattern keeps the same pattern in both:
-  the notice says how many (**2 shared**). One undo. Press **ERASE** to
-  stop.
-- The sequence launched last is the sequence in hand. The encoder sets its tempo
-  (below 30 is None). **SHIFT** + encoder sets its color: its cell and its pad
-  light in it. Push the encoder to name it. **ERASE** clears it.
-- **K1**–**K3** set the selected pattern's follow action, as on **FOLLOW**.
-  **SHIFT** + **K1** sets the second action. **SHIFT** + **B3** (**ALL**)
-  puts the follow action on the pattern each other track is on. In Basic
-  there are no follow actions: **K1**–**K3** set the length, grid and swing
-  of the selected track's pattern, as on Patterns.
-- **−** / **+** select the track. The marks on the right are the tracks:
-  bright on the pattern the sequence in hand keeps, dim on another pattern,
-  red when muted, a square when off, a red ring when stopped by a follow
-  action.
-- **SHIFT** + **B2** (**CAPTURE**), then a pad: that sequence keeps the
-  patterns playing now (a stopped track is kept off), as one undo. No notes
-  are copied. **B1** (**CANCEL**) stops before a pad.
+Motion and kept Pad FX punches go with the notes. Each is one undo step,
+Half and Double Seq too, though they change every track.
 
 ## Tempo
 
-Tap **TAP TEMPO** to set the tempo by tapping. Hold **TAP TEMPO** and turn
-the encoder to set it by a whole BPM, as on the stock app: the **Tempo** page
-shows while you hold, and goes back when you let go.
+Tap **TAP TEMPO** to set the tempo of the sequence in hand by tapping. Hold
+**TAP TEMPO** and turn the encoder to set it by a whole BPM, as on the stock
+app: the **Tempo** page shows while you hold, and goes back when you let go.
 
 Hold **TAP TEMPO** for half a second without turning to open the Tempo page
 and keep it open. Hold **TAP TEMPO** again there to close it.
 
 ![Tempo](../images/screens/tempo.png)
 
-- **K1** tempo, **K2** swing, **K3** click level. **SHIFT** + **K1** and
-  **SHIFT** + **K2** set the project's root and scale.
+- The header names the sequence whose tempo the page sets (**SEQ 2**): the
+  sequence in hand.
+- **K1** its tempo, **K2** swing (the project's), **K3** click level.
+- **SHIFT** + **K1** (**PROJ KEY**), **SHIFT** + **K2** (**PROJ SCALE**) and
+  **SHIFT** + **K3** (**PROJ TEMPO**) set the project's own key, scale and
+  tempo: every sequence made after that starts on them, and a sequence on
+  the project's key follows a change of it.
 - **B1** halves, **B3** doubles the tempo. **B2** (**CLICK**) sets the
   metronome Off, On or Rec.
 - The encoder changes the tempo by 0.1 BPM, **−** / **+** by 1 BPM.
-- Push the encoder to switch between one tempo for the project and a tempo
-  for each pattern.
+- Push does nothing here: BPM per pattern is gone, as every sequence has a
+  tempo of its own.
 
 Each tempo change is one undo step: a turn of **K1** or the encoder, or a
 press of **B1**, **B3**, **−** / **+** or **TAP TEMPO**.

@@ -547,11 +547,12 @@ plays at the same speed.
 The **PATTERN** card turns the pattern on or off (push the encoder on it).
 When it is on, TO PADS also writes a pattern with a note for each slice where
 it falls, so **PLAY** gives you the loop back, now on pads you can change.
-With KIT, each slice's note plays the pad of its sound. The pattern goes into
-the track's pattern if that is empty, else into the first empty one, which
-then plays. The notes follow how the pads play: with Warp or Follow at the
-loop's own tempo, else as it was recorded. Undo takes back the pads, the
-pattern and which pattern plays in one step. If Seq Record is on, TO PADS
+With KIT, each slice's note plays the pad of its sound. The notes go into the
+track in the sequence in hand when it has none there; a longer loop makes
+the sequence longer on every track. When the track already has notes in the
+sequence, no notes are written and the notice says so. The notes follow how
+the pads play: with Warp or Follow at the loop's own tempo, else as it was
+recorded. Undo takes back the pads and the notes in one step. If Seq Record is on, TO PADS
 turns it off first, so the recording is a step of its own before it.
 
 ### Recording slices

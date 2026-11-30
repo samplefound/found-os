@@ -189,8 +189,8 @@ public:
     void publish_jams();          // the screen's copy and the counts, after any change to `jams`
     void send_song(const Song& song); // a song to the audio thread (sync_song sends the project's)
     // Shift's second jobs.
-    void double_length();     // Shift + Pad 3 (Double Seq): the pattern twice as long, played twice
-    void half_length();       // Shift + Pad 2 (Half Seq): the first half only
+    void double_length();     // Shift + Pad 3 (Double Seq): the sequence in hand twice as long on every track, its notes twice (Settings' Empty: the new bars empty); one undo
+    void half_length();       // Shift + Pad 2 (Half Seq): the first half only, on every track; one undo
     void half_speed();        // Shift + Pad 6: every note twice as far apart (what falls past the end goes)
     void double_speed();      // Shift + Pad 7: every note half as far apart
     void time_correct();      // Time Correct's B3: the chosen notes onto Q, swung and shifted; one undo
@@ -248,12 +248,11 @@ public:
     // A feel value (roadmap P1, Binding::Kind FeelStrength .. GrooveAmount) of the selected track's pattern playing,
     // heard at once: the audio thread gets its notes as they now play (shell/feel_jobs.cpp).
     void set_feel(Binding::Kind kind, int value);
-    // Generators (roadmap P1, shell/generator_jobs.cpp): Steps' EUCLID row on the last pad's lane, and its VARY sheet's
-    // variations of the pattern into the next empty one.
+    // Generators (roadmap P1, shell/generator_jobs.cpp): Steps' EUCLID row on the last pad's lane. (VARY is cut, Found
+    // OS 0.10: Worn PK, 2026-11-29, "Cut VARY, keep Recall".)
     void set_euclid(Binding::Kind kind, int value);
     // A track's playback speed (roadmap P1, model/pattern.h speeds): its patterns sent again, scaled (shell/feel_jobs.cpp).
     void set_speed(unsigned track, int speed);
-    void vary(Variation v);
     static constexpr uint32_t motion_sync_ms = 40;
     int motion_waiting = -1;  // track << 8 | pattern whose recorded motion the audio thread has not had yet
     uint32_t motion_synced = 0;
@@ -315,60 +314,67 @@ public:
         change();
         commit_edit(std::move(edit));
     }
-    // Patterns (their cards: length, Q, swing; Shift: any bars, time signature, click)
-    void launch(unsigned track, unsigned pattern);           // starts on the next bar while playing (a chain ends: one tapped)
-    // Sequence links (model/scene_links.h, shell/scene_jobs.cpp): a pattern picked by hand, launched and kept in the
-    // sequence in hand (not while the song plays); true when that sequence kept nothing before. pick_off(): the track
-    // off (on the next bar while playing), kept so; track_off(): off without keeping (a sequence launch).
-    bool pick(unsigned track, unsigned pattern);
-    bool pick_off(unsigned track);
-    void track_off(unsigned track);
-    bool keep(unsigned track, int target); // target: a pattern or scene_stops
-    uint32_t stopped_now() const;          // tracks a follow action's STOP stopped, while patterns play
-    // seq-sheet2 B (round 2, shell/chain_jobs.cpp): the pattern chain. chain_start() makes the selected track's chain
-    // that one pattern, chain_add() puts another after the last (Seq held, a pad tapped after the first); chain_tick(),
-    // each frame, queues a chained track's next pattern in the last bar of the one playing, so it begins as that ends.
-    void chain_start(unsigned pattern);
-    void chain_add(unsigned pattern);
-    void chain_sequence(unsigned pattern, bool first); // a chain of sequences: the selected track's chain, every track following it
-    int8_t chain_lead = -1;                            // the track whose chain launches sequences (-1: chains are one track's)
-    void chain_tick();
-    void sequence_chain_tick(unsigned t, uint32_t bar);
-    std::array<bool, track_count> chain_queued {}; // the next of the chain is queued for the bar line
-    // A chain of sequences: the tick the lead's sequence in the chain began (or begins, queued; UINT32_MAX: at Play).
-    std::array<uint32_t, track_count> chain_from {};
-    bool chaining = false;                         // chain_tick() launching: the chain stays
-    // Roadmap P5 (shell/scene_jobs.cpp): scenes, a pattern or off kept for each track with a name and tempo of its own
-    // (Seq held + Shift + pad, or a pad on SEQUENCES), and patterns' follow actions (model/follow.h; the audio thread
-    // brings them).
-    void launch_scene(unsigned scene, bool quiet = false); // each track on its kept pattern: a sequence (shell/sequences.h); quiet: no notice (the chain)
-    void set_scene_tempo(unsigned scene, int tenths); // below 30 BPM: none of its own
+    // Found OS 0.10, a sequence owns its notes (model/sequence_columns.h; shell/scene_jobs.cpp, shell/chain_jobs.cpp):
+    // sequence n is pattern n on every track. launch() puts one track on a pattern (next bar while playing), for
+    // launch_scene() alone, which puts every track on pattern n, its tempo, mutes, key and scale taking over on the bar
+    // it does (stopped: at once); quiet: no notice.
+    void launch(unsigned track, unsigned pattern);
+    void launch_scene(unsigned scene, bool quiet = false);
+    // A pad on Sequences or with SEQ held (a program change, the menu's, Remote's): stopped, sequence n is in hand at
+    // once; playing, it waits for the sequence playing to end (ui.seq_next), a newer pick in its place, and picking the
+    // one playing again takes the wait back (Found OS's call). A blank one is made first (4 bars at the home tempo,
+    // key and scale). Not while the song plays.
+    void pick_sequence(unsigned n);
+    void sequence_tick(); // MIDI thread, often: a pick waiting, launched in the last bar of the one playing; the live values on the bar it takes over
+    int16_t scene_waiting = -1; // the pick waiting for the sequence playing to end
+    // A launch sent while playing: its tempo, key and scale go live on the bar it takes over (`at`), `was` playing till then.
+    struct SceneTakeover { int16_t scene = -1, was = 0; uint32_t at = 0; } takeover {};
+    void take_live(unsigned scene); // the live tempo, key and scale: sequence `scene`'s
+    // Every track's pattern n as one: `seq_ticks(n)` its length (the longest, should one differ); sequence_to() sets
+    // it on every track (longer: empty bars at the end, what lay hidden past the old end cut first; shorter: what lies
+    // past the new end cut), no undo of its own; even_sequence() gives every empty pattern n the length of those that
+    // hold something (none do: track `from`'s), after an edit restored some of them.
+    uint32_t seq_ticks(unsigned n) const;
+    void sequence_to(unsigned n, uint32_t ticks, bool free = false);
+    void even_sequence(unsigned n, unsigned from);
+    // A pattern made for track t's place in sequence n (a copy, a MIDI file, Chop's pattern): written out to the
+    // sequence's length, a longer one lengthening the sequence on every track (no note is cut); with `cut`, cut at its
+    // end instead. Its edit is the caller's.
+    void place_pattern(unsigned t, unsigned n, Pattern made, bool cut = false);
+    void set_scene_tempo(unsigned scene, int tenths); // its own tempo (the one in hand's: the live one too)
     void set_scene_colour(unsigned scene, int colour); // 0 none, 1-16 a track colour (issue 19)
     void name_scene(unsigned scene);                  // the Name sheet
     void name_track(unsigned t);                      // the Name sheet: a name of its own, kept when its sound changes
-    void clear_scene(unsigned scene);                 // its kept patterns, name, tempo and colour; one undo
-    void set_follow(Binding::Kind kind, int value);   // the selected track's pattern's
-    void follow_to_column();                          // and onto the pattern every other track is on, one undo
-    void capture_scene(unsigned scene);               // CAPTURE: what every track is on kept in the sequence, one undo
-    void copy_scene(unsigned from, unsigned to);      // Shift + Erase on Sequences: `to` a copy, its patterns copied; one undo
-    void keep_mute(unsigned track, bool on);          // a mute by hand, kept in the sequence in hand (not while the song plays)
-    void follow_tick();                               // MIDI thread, often: chains told, what came followed
-    std::array<uint32_t, track_count> follows_seen {};
-    std::array<bool, track_count> chained_sent {};
+    void clear_scene(unsigned scene);                 // Erase + pad: every track's notes in it, its name, tempo, key and color; one undo (asked first when it holds notes)
+    void clear_scene_now(unsigned scene);
+    // Shift + Erase, then a pad (on Sequences or with SEQ held): the sequence in hand copied into sequence `to`, every
+    // track's pattern, its name, tempo, key, scale, color and mutes; an empty one at once, one in use asked first; one undo.
+    void copy_scene(unsigned from, unsigned to);
+    void copy_scene_now(unsigned from, unsigned to);
+    void keep_mute(unsigned track, bool on); // a mute by hand, kept in the sequence in hand (not while the song plays)
+    void follow_tick(); // MIDI thread, often: the bank in view follows the sequence playing
     uint8_t name_scene_at = 0;
     uint8_t name_track_at = 0;
+    // The key and scale (SAMPLE held, K1 KEY and K2 SCALE): the live ones and the sequence in hand's own (the same as the
+    // project's: the project's again). The project's own (home) tempo, key and scale (the Tempo page's SHIFT + K1 to
+    // K3; HomeWhat), for sequences made later; a sequence on the project's key follows its key and scale.
+    void set_key(int root, int scale);
+    enum class HomeWhat : uint8_t { Root, Scale, Tempo };
+    void set_home(HomeWhat what, int value);
     // Roadmap P5 (shell/scene_jobs.cpp): the song's tempo lane, a point at `bar` (0 tenths: none there), its shape.
     void set_song_tempo(unsigned bar, int tenths);
     void set_song_tempo_shape(unsigned bar, bool ramp);
     void clear_pattern(unsigned track, unsigned pattern);
-    // A pattern onto another of `track`; from_track, when given, is where it comes from.
+    // A pattern onto another of `track`; from_track, when given, is where it comes from (place_pattern(): at the
+    // target sequence's length).
     void copy_pattern(unsigned track, unsigned from, unsigned to, int from_track = -1);
-    void set_length(uint32_t ticks);                         // the selected track's pattern
+    // K1 BARS: the sequence in hand on every track (whole bars). Longer adds empty bars; shorter cuts the bars past
+    // the new end on every track as one undo (a turn's cuts one), with a notice naming them ("Bars 5-8 cut").
+    void set_length(uint32_t ticks);
     void set_division(Division division);
     void set_signature(unsigned index);                      // the project's; patterns of whole bars keep their bar count
-    void set_seq_tempo(bool on);                             // Push on Tempo: BPM per pattern (SEQ) or global (GBL)
     void locate(int way);                                    // the wheel on Patterns: by a beat (Shift: by Q)
-    unsigned tempo_now() const; // the project's (BPM per pattern: the lead's); roadmap P5: the song's lane where it plays
+    unsigned tempo_now() const; // the live tempo; roadmap P5: the song's lane where it plays
     // Plug-ins (shell/plugin_jobs.cpp, docs/MELODEE.md): the rack (set by the app); the picker opened for the selected
     // PLUGIN track's instrument or for a chain's slot; Push on a plug-in there; a card's value; the rack kept in step
     // with the project and the panel of the plug-in in view refreshed (often, from the shell's tick).
@@ -525,6 +531,9 @@ public:
     CardLink* card = nullptr;          // SD card access (shell/card_access.h): set by the shell
     void card_access();                // Project's SD card access row: lend the card, open its page
     std::string project_path;         // the file this project came from or went to; empty when new
+    // Found OS 0.10: an older file opened (converted, model/sequence_columns.h): copied byte for byte beside it
+    // before the first save over it (ProjectStore::keep_original); empty when there is none to keep.
+    std::string keep_original;
     std::string project_folder;       // the Project page's folder, relative to the root
     // The browsers keep their place: each drive's folder and row (Samples by Drive; Project 0 the card, 1 internal),
     // so B2 there and back, or leaving and coming back, lands where it was.
@@ -557,10 +566,15 @@ public:
     void save_project_to(const std::string& path);
     bool autosave(); // background save (shell/autosave.h): false with no card
     void save_project();              // to its file, or a new one
-    void new_project(bool kit = false); // every track empty (kit: track 1 an empty kit)
+    void new_project(bool kit = false); // every track empty (kit: track 1 an empty kit); the home tempo, key and scale the last new project's (Settings)
     // Parity phase 10 (shell/project_jobs.cpp): New project asks first (B3 / B1); Load Kit.
     void ask_new_project();                   // the question, with what happens to unsaved changes
-    void start_new_project(bool kit = false); // its B3: saved first if it has a file, then a new one with no tracks and the track types on track 1 (B2 KIT: the factory kit on track 1, Stage)
+    void start_new_project(bool kit = false); // its B3: saved first if it has a file, then a new one with no tracks, on the Mixer's OVERVIEW (B2 KIT: the factory kit on track 1)
+    // Found OS 0.10: the new project sheet (pages/new_project_page.cpp), after the question's B3 (kit: its B2 KIT), on the
+    // last answers (Settings); its B3 START: a new project at this home tempo (tenths), key and scale, every sequence
+    // starting on them; the answers kept in Settings, where the next sheet starts.
+    void open_new_project_sheet(bool kit);
+    void start_new_project_at(bool kit, unsigned tempo, unsigned root, unsigned scale);
     std::string lesson_return;                // a lesson runs (shell/lesson_jobs.h): the file of the project open before it, "" none
     // A project's kit, or an MPC drum program (Push on one in a Drum track's browser), onto the selected track once
     // loaded, whole: every pad, its pad note map, its colors and sends, one undo. Found OS 0.9.1: Melodee's LOAD KIT
@@ -783,9 +797,9 @@ public:
     void send_click();
     void send_repeat_velocity();
     void send_mute_kind(); // Settings > SEQ > Mute (issue 27): Audio or Notes, to the audio thread
-    // Capture (Shift + Seq Record; round 2, capture C; roadmap P5): the last bars every track played (the phrase, or as
-    // many bars as Settings keeps), each track's into its next empty pattern, which then plays; one undo. Nothing
-    // played, or no pattern empty: a notice, and nothing changes.
+    // Recall (Shift + Seq Record; round 2, capture C; roadmap P5): the last bars every track played (the phrase, or as
+    // many bars as Settings keeps), onto each track that played in the sequence in hand, added to what is there as if
+    // recorded (Found OS 0.10); one undo. Nothing played: a notice, and nothing changes.
     void capture();
     // Transport
     void play(bool external = false);          // external: MIDI clock in's Start (no count-in; the clock leads)

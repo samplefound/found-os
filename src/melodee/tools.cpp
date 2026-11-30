@@ -433,17 +433,31 @@ void preview_projects(Snapshot& s) {
     s.ui.project_rows = uint16_t(project_rows(v.entries.size())); // as the shell copies it in
 }
 
-// Sequence links for the sequence pages (model/scene_links.h): SEQ 1 keeps P1 on every used track, SEQ 2 the same
-// with track 3 on P2, SEQ 3 P3; SEQ 6 keeps every track off (a break); the rest keep nothing.
-void preview_links(Snapshot& s) {
-    for (unsigned t = 0; t < track_count; ++t) {
-        auto& track = s.project.tracks[t];
-        if (!track.used()) continue;
-        track.in_scene[0] = 1;
-        track.in_scene[1] = t == 2 ? 2 : 1;
-        track.in_scene[2] = 3;
-        track.in_scene[5] = scene_off;
+// Found OS 0.10, the Sequences and Song mockup's example (mockups/sequences-song): five sequences, Intro 4 bars, Verse
+// 8, Chorus 8, Verse 2 8 and Outro 4, at the project's 90 BPM in A Minor; which tracks hold notes in each (as the
+// mockup has them), Verse 2 with track 4 muted; Verse in hand, stopped, track 1 selected. Drawn from the snapshot alone.
+void sequence_scene(Snapshot& s) {
+    const unsigned bar = s.project.bar_ticks();
+    struct Example { const char* name; unsigned bars; std::initializer_list<unsigned> notes; };
+    const Example examples[] {{"Intro", 4, {3, 5, 7}}, {"Verse", 8, {0, 3, 5, 9, 13}}, {"Chorus", 8, {0, 1, 3, 5, 7, 9, 13}},
+                              {"Verse 2", 8, {0, 3, 5, 9, 13}}, {"Outro", 4, {5, 7}}};
+    s.project.home_tempo = s.project.tempo = 900; s.tempo = 900;
+    s.project.home_root = s.project.root = 9; s.project.home_scale = s.project.scale = 1; // A Minor
+    for (unsigned n = 0; n < pattern_count; ++n) {
+        s.project.scenes[n] = Scene {};
+        for (unsigned t = 0; t < track_count; ++t) { s.sketches[t][n].notes = false; s.sketches[t][n].length = 4 * bar; }
     }
+    for (unsigned n = 0; n < 5; ++n) {
+        const auto& e = examples[n];
+        s.project.scenes[n].set_name(e.name);
+        s.project.scenes[n].tempo = 900;
+        for (unsigned t = 0; t < track_count; ++t) s.sketches[t][n].length = e.bars * bar;
+        for (unsigned t : e.notes) s.sketches[t][n].notes = s.project.tracks[t].used();
+    }
+    for (auto& track : s.project.tracks) { track.scene_mutes = {}; track.in_scene = {}; track.mix.mute = false; track.pattern = 1; }
+    set_scene_muted(s.project.tracks[3], 3, true);
+    s.project.scene = 1; s.ui.seq_now = 1; s.ui.seq_next = -1; s.ui.track = 0;
+    s.pattern.length = 8 * bar; // the selected track's part of Verse, as long as Verse
 }
 
 // Step Edit on the kit (track 4), step entry: the caret on step 5 of pattern 1, which holds a kick, a hat and
@@ -726,6 +740,39 @@ void mixer_scene(Snapshot& s, unsigned block) {
         const float oct = std::log2(spectrum_band_hz(float(b) + 0.5f) / 90.0f);
         s.spectrum[b] = -14 - (oct > 0 ? 7 * oct : -9 * oct) + 3 * std::sin(float(b) * 0.9f) + 2 * std::sin(float(b) * 0.37f + 1);
     }
+}
+
+// Found OS 0.10, the Mixer's OVERVIEW (mockups/mixer-overview, screen 2, settled by Worn PK 2026-11-30): the mockup's
+// example, Project 3 at 90 BPM, ten tracks loaded (the names it took from his card: three Drum kits, a Sample track,
+// keygroups, a plug-in, an audio track) and six empty, the Sequences mockup's five sequences, three blank; `selected`
+// (1-16) the track picked, `half` the eight in view, `hand` (1-8) the sequence in hand, stopped.
+void overview_scene(Snapshot& s, unsigned selected, unsigned half, unsigned hand) {
+    struct Loaded { EngineKind engine; KitType kit; const char* name; };
+    const Loaded loaded[] {{EngineKind::Sampler, KitType::Drum, "DKV 124"}, {EngineKind::Sampler, KitType::Drum, "Mars 909 Dirt"},
+                           {EngineKind::Sampler, KitType::Drum, "Backyard Jam Cosmic"}, {EngineKind::Sampler, KitType::Sample, "Ma vie pour rien"},
+                           {EngineKind::Keygroup, KitType::Drum, "Elec Piano 33"}, {EngineKind::Keygroup, KitType::Drum, "Analog Wurli"},
+                           {EngineKind::Keygroup, KitType::Drum, "Vibrah Keys"}, {EngineKind::Plugin, KitType::Drum, "Bass 1"},
+                           {EngineKind::Keygroup, KitType::Drum, "Book of Memories"}, {EngineKind::Audio, KitType::Drum, "Input 1+2"}};
+    struct Example { const char* name; std::initializer_list<unsigned> tracks; }; // tracks 1-16 holding something in it
+    const Example examples[] {{"Intro", {1, 5}}, {"Verse", {1, 2, 4, 5, 8}}, {"Chorus", {1, 2, 3, 5, 6, 8, 9}},
+                              {"Verse 2", {1, 2, 4, 5, 7, 8, 10}}, {"Outro", {5, 6}}};
+    s.ui.page = PageId::Overview; s.ui.track = uint8_t((selected - 1) % track_count); s.ui.overview_half = uint8_t(half % 2);
+    s.playing = false; s.tempo = 900; s.project.tempo = s.project.home_tempo = 900;
+    std::snprintf(s.project.name, sizeof(s.project.name), "%s", "Project 3");
+    for (unsigned t = 0; t < track_count; ++t) {
+        s.project.tracks[t] = Track {};
+        if (t < std::size(loaded)) {
+            auto& tr = s.project.tracks[t];
+            tr.engine = loaded[t].engine; tr.kit_kind = loaded[t].kit; tr.set_name(loaded[t].name);
+        }
+        for (unsigned n = 0; n < pattern_count; ++n) s.sketches[t][n].holds = false;
+    }
+    for (unsigned n = 0; n < pattern_count; ++n) s.project.scenes[n] = Scene {};
+    for (unsigned n = 0; n < std::size(examples); ++n) {
+        s.project.scenes[n].set_name(examples[n].name); s.project.scenes[n].tempo = 900;
+        for (unsigned t : examples[n].tracks) s.sketches[t - 1][n].holds = true;
+    }
+    s.project.scene = uint8_t((hand - 1) % pattern_count); s.ui.seq_now = int16_t(s.project.scene); s.ui.seq_next = -1;
 }
 
 // The mixer's second row (Pad Bank): submixes, buses, the input and the master, with the bass routed to submix 2.
@@ -1173,7 +1220,7 @@ const Preview previews[] {
          s.ui.key_list_key = 2; s.ui.key_list_at = s.now;
      }},
     {"menuhere", [](Shell&, Snapshot& s) { // the encoder held on Sequences: HERE, the page's jobs as cards
-         s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true;
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.track = 2;
          s.ui.menu = menu_here_view; s.ui.menu_row = 0;
      }},
     {"menugo", [](Shell&, Snapshot& s) { // B3 GO: the sixteen places as the pads sit, the wheel on MIXER
@@ -1293,6 +1340,29 @@ const Preview previews[] {
     {"mixerfxbus", [](Shell&, Snapshot& s) { mixer_other_scene(s, bus_chain(0), 0); }}, // a bus: B1 is FX alone
     {"mixerrow", [](Shell&, Snapshot& s) { mixer_scene(s, 0); s.ui.mixer_row = 1; }},   // + on SENDS: its second row
     {"mixerstrips2", [](Shell&, Snapshot& s) { mixer_other_scene(s, strip_sub(1), 0); s.ui.mixer_card = false; }}, // the second row's strips
+    // Found OS 0.10, the Mixer's OVERVIEW (the mockup's screen 2): tracks 1-8, track 6 picked, sequence 3 (Chorus) in hand;
+    // PAD BANK's 9-16, track 10 picked, six empty tracks; a new project after START (every track empty, sequence 1 made
+    // blank); the longest it draws (names past their room, a 31-letter project name beside a tempo with a tenth).
+    {"overview", [](Shell&, Snapshot& s) { overview_scene(s, 6, 0, 3); }},
+    {"overviewhalf", [](Shell&, Snapshot& s) { overview_scene(s, 10, 1, 3); }},
+    {"overviewempty", [](Shell&, Snapshot& s) {
+         overview_scene(s, 1, 0, 1);
+         std::snprintf(s.project.name, sizeof(s.project.name), "%s", "Untitled");
+         s.tempo = s.project.tempo = 1200;
+         for (unsigned t = 0; t < track_count; ++t) {
+             s.project.tracks[t] = Track {};
+             for (unsigned n = 0; n < pattern_count; ++n) s.sketches[t][n].holds = false;
+         }
+         for (unsigned n = 0; n < pattern_count; ++n) s.project.scenes[n] = Scene {};
+         s.project.scenes[0].tempo = 1200; // START: sequence 1 a blank one at the home tempo (model/sequence_columns.h make_blank)
+     }},
+    {"overviewlong", [](Shell&, Snapshot& s) {
+         overview_scene(s, 3, 0, 8);
+         std::snprintf(s.project.name, sizeof(s.project.name), "%s", "Backyard Jam Cosmic Session Two");
+         s.tempo = s.project.tempo = 1205;
+         s.project.tracks[2].set_name("WWWWWWWWWWWWWWWWWWWWWWW"); s.project.tracks[3].set_name("Backyard Jam Cosmic Tape");
+         s.project.scenes[7].set_name("Bridge");
+     }},
     {"fxsub", [](Shell&, Snapshot& s) { // Shift + Knob FX on submix 2: its chain
         mixer_other_scene(s, strip_sub(1), 0);
         s.ui.page = PageId::Rack; s.ui.fx_sub = 1;
@@ -1392,14 +1462,6 @@ const Preview previews[] {
          s.ui.page = PageId::Motion; s.ui.track = 3; s.project.tracks[3].pattern = 1; s.playing = true;
          s.position = 40 * sixteenth_ticks; s.ui.recording = true; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"patterns", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Patterns; s.ui.track = 2; s.playing = true; // the pads play track 3; B1-B3 the editors
-         const uint8_t live[] {1, 0, 0, 2, 1, 0, 0, 0};
-         for (unsigned t = 0; t < 8; ++t) { s.playing_patterns[t] = live[t]; s.project.tracks[t].pattern = live[t]; s.positions[t] = int((4 + t) * sixteenth_ticks); }
-         s.project.tracks[2].pattern = 1;
-         preview_links(s); s.project.scene = 1;
-         s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
-     }},
     {"plugins", [](Shell&, Snapshot& s) { // the picker for track 3's instrument: folders, plug-ins, one for Windows only
          s.ui.page = PageId::Plugins; s.ui.track = 2; s.ui.plugin_target = UiState::PluginTarget::Instrument;
          plugin_listing(s); s.ui.plugins_cursor = 3;
@@ -1497,15 +1559,12 @@ const Preview previews[] {
     {"pickerplugins", [](Shell&, Snapshot& s) { // the effect picker on the Plug-ins family
          s.ui.page = PageId::Rack; s.ui.track = 0; s.ui.picker_open = true; s.ui.picker_family = uint8_t(Family::Plugins); s.ui.picker_items = true;
      }},
-    {"seqsheet", [](Shell&, Snapshot& s) { // Seq held over Stage: track 3 plays P2, P4 waits for the bar
-         s.ui.page = PageId::Stage; s.ui.track = 2; s.playing = true;
-         const uint8_t live[] {1, 0, 0, 2, 1, 0, 0, 0};
-         for (unsigned t = 0; t < 8; ++t) { s.playing_patterns[t] = live[t]; s.project.tracks[t].pattern = live[t]; s.positions[t] = int((4 + t) * sixteenth_ticks); }
-         s.project.tracks[2].pattern = 3;
-         s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms; // held a moment: the sheet is up
+    {"seqsheet", [](Shell&, Snapshot& s) { // the mockup's screen 2: SEQ held over Roll, playing, Verse in its last bar and Chorus waiting
+         sequence_scene(s); s.ui.page = PageId::Roll; s.playing = true;
+         s.ui.seq_now = 1; s.ui.seq_next = 2; s.position = s.pattern.length - 3 * ticks_per_quarter / 2; s.ticks = s.position;
+         for (unsigned t = 0; t < track_count; ++t) { s.playing_patterns[t] = 1; s.positions[t] = int(s.position); }
+         s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms; // held a moment: the picture is up
      }},
-    // Freeze plan F2c: the PRINT sheet on track 3 (a plug-in), its prints being made, a MIDI track's sheet, Seq held +
-    // Sample Record, Tracks and Stage with track 3 frozen, and the question an edit of it asks.
     {"print", [](Shell&, Snapshot& s) { print_scene(s); }},
     {"printing", [](Shell&, Snapshot& s) {
          print_scene(s);
@@ -1688,11 +1747,6 @@ const Preview previews[] {
          s.ui.seq_frozen = {};
          for (unsigned n : {0u, 2u}) s.ui.seq_frozen[0] |= uint64_t(1) << n;
      }},
-    {"seqfrozen", [](Shell&, Snapshot& s) { // Seq held on a frozen track: its frozen patterns marked
-         frozen_scene(s);
-         s.ui.page = PageId::Stage;
-         s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
-     }},
     {"stagefrozen", [](Shell&, Snapshot& s) { frozen_scene(s); on_stage(s, 2, 2, 0); }}, // the print of P2 playing; the sound's cards dim
     {"stagefrozenshift", [](Shell&, Snapshot& s) { frozen_scene(s); on_stage(s, 2, 2, 0); s.ui.shift = true; }}, // Shift + B3: DEEP FREEZE
     {"askunfreeze", [](Shell&, Snapshot& s) { // a sound card turned on a frozen track
@@ -1704,7 +1758,6 @@ const Preview previews[] {
     {"printdeep", [](Shell&, Snapshot& s) { print_scene(s); s.ui.shift = true; }},
     {"deepfreeze", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 2, 0); }},
     {"thawing", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 2, 0); s.thawing = 1u << 2; }},
-    {"seqdeep", [](Shell&, Snapshot& s) { deep_scene(s); s.ui.page = PageId::Stage; s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms; }},
     {"askreplace", [](Shell&, Snapshot& s) { // another plug-in picked over Surge XT on track 4
          s.ui.page = PageId::Plugins; s.ui.track = 3; s.ui.plugin_target = UiState::PluginTarget::Instrument;
          std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Surge XT");
@@ -1714,51 +1767,33 @@ const Preview previews[] {
          deep_scene(s); on_stage(s, 2, 2, 0);
          s.ui.ask = UiState::Ask::Unfreeze; s.ui.ask_target = 2;
      }},
-    {"seqbank", [](Shell&, Snapshot& s) { // Seq held + Pad Bank: bank B, track 3 plays P18, P20 waits for the bar
-         s.ui.page = PageId::Stage; s.ui.track = 2; s.playing = true; s.ui.pattern_bank = 1;
-         for (unsigned n : {16u, 17u, 19u, 22u}) { s.sketches[2][n].notes = true; s.sketches[2][n].length = 32 * sixteenth_ticks; }
-         s.playing_patterns[2] = 17; s.project.tracks[2].pattern = 19; s.positions[2] = int(9 * sixteenth_ticks);
+    {"seqbank", [](Shell&, Snapshot& s) { // SEQ held + Pad Bank: bank B, SEQ 18 in hand
+         sequence_scene(s); s.ui.page = PageId::Stage; s.ui.pattern_bank = 1;
+         s.project.scenes[17].set_name("Bridge"); s.project.scenes[19].set_name("Breakdown");
+         for (unsigned t : {0u, 2u, 4u}) { s.sketches[t][17].notes = true; s.sketches[t][19].notes = t != 4; }
+         s.project.scene = 17; s.ui.seq_now = 17;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
      }},
-    {"patternsbank", [](Shell&, Snapshot& s) { // Patterns on bank B: P17-P32 across
-         s.ui.page = PageId::Patterns; s.ui.track = 2; s.playing = true; s.ui.pattern_bank = 1;
-         const uint8_t live[] {16, 17, 16, 0, 18, 16, 0, 0};
-         for (unsigned t = 0; t < 8; ++t) {
-             s.playing_patterns[t] = live[t]; s.project.tracks[t].pattern = live[t]; s.positions[t] = int((4 + t) * sixteenth_ticks);
-             for (unsigned n = 16; n < 16 + t % 4 + 1; ++n) s.sketches[t][n].notes = s.project.tracks[t].used();
-         }
+    {"seqclear", [](Shell&, Snapshot& s) { // SEQ held + Erase + pad 2, Verse holding notes: B1 Cancel, B3 Do it
+         sequence_scene(s); s.ui.page = PageId::Mixer; s.ui.erase = true;
+         s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
+         s.ui.ask = UiState::Ask::ClearSequence; s.ui.ask_target = 1;
      }},
-    {"patternsbankh", [](Shell&, Snapshot& s) { // Patterns on bank H: three-digit columns, P113-P128
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.ui.pattern_bank = 7;
-         s.project.tracks[0].pattern = 127;
-         for (unsigned n = 112; n < 128; n += 3) s.sketches[0][n].notes = true;
-     }},
-    {"seqchain", [](Shell&, Snapshot& s) { // seq-sheet2 B: track 3 chained P1 > P4 > P2 > P5 > P3, P4 playing
-         s.ui.page = PageId::Stage; s.ui.track = 2; s.playing = true;
-         auto& t = s.project.tracks[2];
-         const uint8_t chain[] {0, 3, 1, 4, 2};
-         for (unsigned n = 0; n < 5; ++n) t.chain[n] = chain[n];
-         t.chain_count = 5; t.chain_at = 1; t.pattern = 3;
-         s.playing_patterns[2] = 3; s.positions[2] = int(6 * sixteenth_ticks);
+    {"seqcopyheld", [](Shell&, Snapshot& s) { // SEQ held + Shift + Erase over Roll: COPY, the pad it goes to next; B1 CANCEL
+         sequence_scene(s); s.ui.page = PageId::Roll; s.ui.copying = UiState::Copying::Scenes;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
      }},
-    {"seqbpm", [](Shell&, Snapshot& s) { // Seq held, the wheel by tenths, BPM per pattern: pattern 2's own tempo
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.project.seq_tempo = true;
-         s.project.pattern_tempo[1] = 985; s.ui.lead_pattern = 1; s.tempo = 985; s.ui.bpm_tenths = true;
-         s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
-     }},
-    {"seqclear", [](Shell&, Snapshot& s) { // Seq held + Erase + pad 2: B1 Cancel, B3 Do it
-         s.ui.page = PageId::Mixer; s.ui.track = 2; s.ui.erase = true;
-         s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
-         s.ui.ask = UiState::Ask::ClearPattern; s.ui.ask_target = 1;
+    {"askcopyseq", [](Shell&, Snapshot& s) { // COPY, then pad 3 (Chorus, in use): asked first
+         sequence_scene(s); s.ui.page = PageId::Scenes;
+         s.ui.ask = UiState::Ask::CopySequence; s.ui.ask_target = 2;
      }},
     {"countin", [](Shell&, Snapshot& s) { // Seq Record with Count-In: the third beat of the bar before the take
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true; s.ui.recording = true; s.count_in = 3;
+         s.ui.page = PageId::Scenes; s.ui.track = 0; s.playing = true; s.ui.recording = true; s.count_in = 3;
          s.project.signature = 2; // 3/4
          s.ui.settings.rec_quantize = false;
      }},
     {"recarmed", [](Shell&, Snapshot& s) { // Seq Record pressed while stopped: Play starts the take
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.ui.rec_armed = true; s.ui.locate = 5 * ticks_per_quarter + 12;
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.track = 0; s.ui.rec_armed = true; s.ui.locate = 5 * ticks_per_quarter + 12;
      }},
     {"timecorrect", [](Shell& shell, Snapshot& s) { // Shift + Pad 14 (time-correct C): 70 % toward Q, swung 62 %, as it plays
          s.ui.page = PageId::TimeCorrect; s.ui.track = 0;
@@ -1770,9 +1805,6 @@ const Preview previews[] {
     {"timecorrectoff", [](Shell& shell, Snapshot& s) { // QUANTIZE off: the notes as written, nothing slid
          s.ui.page = PageId::TimeCorrect; s.ui.track = 0;
          loose_hand(shell.patterns().at[0][s.project.tracks[0].pattern % pattern_count]);
-     }},
-    {"patterncopy", [](Shell&, Snapshot& s) { // Shift + Erase on Patterns, then a pattern: where does it go
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.ui.copying = UiState::Copying::Patterns; s.ui.copy_from = 0;
      }},
     {"song", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 24; s.ui.song_view = 16; s.ui.song_zoom = 2;
@@ -2278,8 +2310,8 @@ const Preview previews[] {
     {"resample", [](Shell&, Snapshot& s) { // Shift + Pad 11: the pad to render onto
          s.ui.page = PageId::Pads; s.ui.track = 3; s.ui.resample_pick = true;
      }},
-    {"resampling", [](Shell&, Snapshot& s) { // the render playing, on Patterns
-         s.ui.page = PageId::Patterns; s.ui.track = 3; s.playing = true; s.ui.rendering = 1; s.render_frames = 44100 * 3 + 2000;
+    {"resampling", [](Shell&, Snapshot& s) { // the render playing, on Sequences
+         s.ui.page = PageId::Scenes; s.ui.track = 3; s.playing = true; s.ui.rendering = 1; s.render_frames = 44100 * 3 + 2000;
          s.render_state = uint8_t(Bounce::State::Running);
      }},
     {"songexport", [](Shell&, Snapshot& s) { // Song, B1: Export
@@ -2391,13 +2423,13 @@ const Preview previews[] {
          preview_projects(s);
      }},
     {"tempo", [](Shell&, Snapshot& s) { s.ui.page = PageId::Tempo; s.playing = true; s.ticks = ticks_per_quarter; s.ui.settings.click = 1; s.project.swing = 54; s.ui.turning = 0; s.ui.turned_at = s.now; }},
-    {"captured", [](Shell&, Snapshot& s) { // Shift + Seq Record on Patterns (capture C): P3 took the last bars, the undo keys a moment
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true;
-         s.ui.captured_pattern = 2; s.ui.captured_at = s.now;
+    {"captured", [](Shell&, Snapshot& s) { // Recall (Shift + Seq Record, capture C): into SEQ 3, the undo keys a moment
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.track = 0; s.playing = true;
+         s.ui.captured_pattern = 1; s.ui.captured_at = s.now;
      }},
-    {"capturedmany", [](Shell&, Snapshot& s) { // roadmap P5: three tracks played in the phrase, each into its next empty pattern
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true;
-         s.ui.captured_pattern = 2; s.ui.captured_tracks = 3; s.ui.captured_at = s.now;
+    {"capturedmany", [](Shell&, Snapshot& s) { // Recall: three tracks played in the phrase, each into SEQ 3 as if recorded
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.track = 0; s.playing = true;
+         s.ui.captured_pattern = 1; s.ui.captured_tracks = 3; s.ui.captured_at = s.now;
      }},
     {"padfx", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::PadFx; s.ui.track = 3; s.playing = true; s.sample = break_sample();
@@ -2785,8 +2817,8 @@ const Preview previews[] {
     {"midipanic", [](Shell&, Snapshot& s) { // MIDI Config's MIDI Panic under the cursor
          s.ui.page = PageId::MidiConfig; s.ui.midi_cursor = PanicRow; s.ui.midi_out_at = s.now;
      }},
-    {"extclock", [](Shell&, Snapshot& s) { // Patterns while MIDI clock in leads: EXT CLOCK, its tempo
-         s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true; s.following = true; s.tempo = 1284;
+    {"extclock", [](Shell&, Snapshot& s) { // Sequences while MIDI clock in leads: EXT CLOCK, its tempo
+         s.ui.page = PageId::Scenes; s.ui.track = 0; s.playing = true; s.following = true; s.tempo = 1284;
          s.ui.settings.midi.sync_in = MidiSync::Clock;
      }},
     {"extmtc", [](Shell&, Snapshot& s) { // the song while MTC in leads (parity phase 9b): EXT MTC, the song's own tempo
@@ -3049,10 +3081,6 @@ const Preview previews[] {
          lay_euclid(shell.patterns().at[3][0], uint8_t(sampler_first_note + 2), 5, 8, 0, 90);
          s.ui.step_cards = 3; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"patternsvary", [](Shell& shell, Snapshot& s) { // Shift + B3 on Patterns: VARY, Busier picked, amount 30 %
-         step_edit_kit(shell, s);
-         s.ui.page = PageId::Patterns; s.ui.sheet_open = true; s.ui.sheet_row = 1;
-     }},
     {"repeatrates", [](Shell&, Snapshot& s) { // Note Repeat on the kit's Pads at 1/64: B3 pressed again (dots under B1 and B3)
          s.ui.page = PageId::Pads; s.ui.track = 3; s.playing = true;
          s.project.tracks[3].repeat = true; s.project.tracks[3].repeat_rate = 8;
@@ -3065,44 +3093,47 @@ const Preview previews[] {
          s.position = 9 * sixteenth_ticks; s.pass = 0; // the hat's lane at its step 4 while the pattern is at 10
          s.ui.shift = true; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    // Roadmap P5: scenes on Patterns. Shift + B1 SCENE: the cursor's scene, its tempo on K1 (Push names it).
-    {"patternsscene", [](Shell& shell, Snapshot& s) {
-         s.ui.page = PageId::Patterns; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true; s.ui.patterns_cards = 1;
-         s.project.scenes[0].set_name("INTRO"); s.project.scenes[1].set_name("VERSE"); s.project.scenes[1].tempo = 1240;
-         s.project.scenes[2].set_name("DROP"); s.project.scenes[2].tempo = 1280; s.project.scenes[5].set_name("BREAKDOWN");
-         s.project.tracks[2].pattern = 1;
-         for (unsigned t = 0; t < track_count; ++t) { s.playing_patterns[t] = t == 2 ? 1 : 0; s.positions[t] = t == 5 ? -1 : int(t * sixteenth_ticks); }
-         auto& f = shell.patterns().at[2][1].follow;
-         f.action = uint8_t(FollowAction::Next); f.other = uint8_t(FollowAction::Any); f.chance = 75; f.count = 4;
-         s.ui.turning = 0; s.ui.turned_at = s.now;
+    // Found OS 0.10, the Sequences and Song mockup (mockups/sequences-song): screen 1 Sequences stopped, Verse in hand;
+    // screen 3 a blank sequence; screen 4 COPY; screen 8 the Chorus in a key of its own; Shift held (its color, the Shift
+    // row); playing with a pick waiting.
+    {"scenes", [](Shell&, Snapshot& s) { sequence_scene(s); s.ui.page = PageId::Scenes; }},
+    {"seqblank", [](Shell&, Snapshot& s) { // pad 6, never made, pressed while stopped: SEQ 6, 4 bars at the project's 90 BPM
+         sequence_scene(s); s.ui.page = PageId::Scenes;
+         s.project.scene = 5; s.ui.seq_now = 5; s.project.scenes[5].tempo = 900;
+         s.pattern.length = 4 * s.project.bar_ticks();
      }},
-    {"patternsfollow", [](Shell& shell, Snapshot& s) { // Shift + B2 FOLLOW: the pattern in hand's follow action on K1-K3
-         s.ui.page = PageId::Patterns; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true; s.ui.patterns_cards = 2;
-         s.project.tracks[2].pattern = 1;
-         auto& f = shell.patterns().at[2][1].follow;
-         f.action = uint8_t(FollowAction::Next); f.other = uint8_t(FollowAction::Any); f.chance = 75; f.count = 4;
-         s.ui.turning = 1; s.ui.turned_at = s.now;
+    {"seqcopy", [](Shell&, Snapshot& s) { // Shift + Erase with Verse in hand: COPY, then the pad it goes to
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.copying = UiState::Copying::Scenes;
      }},
-    {"patternsshift", [](Shell& shell, Snapshot& s) { // Shift held on Patterns: SCENE, FOLLOW, VARY; FOLLOW's Shift + K1 the second action
-         s.ui.page = PageId::Patterns; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.ui.shift = true; s.ui.patterns_cards = 2; s.project.tracks[2].pattern = 1;
-         auto& f = shell.patterns().at[2][1].follow;
-         f.action = uint8_t(FollowAction::Again); f.other = uint8_t(FollowAction::Stop); f.chance = 50; f.count = 2; f.plays = true;
+    {"seqownkey", [](Shell&, Snapshot& s) { // the Chorus in hand, set to C Major with SAMPLE held: its key bold beside its bars
+         sequence_scene(s); s.ui.page = PageId::Scenes;
+         s.project.scene = 2; s.ui.seq_now = 2; s.project.scenes[2].root = 0; s.project.scenes[2].scale = 0;
      }},
-    // Roadmap P5: SCENES (B1 again on Patterns), the bank's scenes and the selected track's pattern's follow action.
-    {"scenes", [](Shell& shell, Snapshot& s) {
-         s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true;
-         s.project.scenes[0].set_name("INTRO"); s.project.scenes[1].set_name("VERSE"); s.project.scenes[1].tempo = 1240;
-         s.project.scenes[2].set_name("DROP"); s.project.scenes[2].tempo = 1280; s.project.scenes[5].set_name("BREAK");
-         s.project.tracks[2].pattern = 1;
-         for (unsigned t = 0; t < track_count; ++t) { s.playing_patterns[t] = t == 2 ? 1 : 0; s.positions[t] = t == 5 ? -1 : int(t * sixteenth_ticks); }
-         auto& f = shell.patterns().at[2][1].follow;
-         f.action = uint8_t(FollowAction::Next); f.other = uint8_t(FollowAction::Any); f.chance = 75; f.count = 4;
+    {"scenesplaying", [](Shell&, Snapshot& s) { // Sequences playing: Verse 2 playing, Outro waiting for it to end, track 4 muted there
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.playing = true;
+         s.project.scene = 3; s.ui.seq_now = 3; s.ui.seq_next = 4; s.project.tracks[3].mix.mute = true;
+         s.position = 5 * s.project.bar_ticks(); s.ticks = s.position;
+         for (unsigned t = 0; t < track_count; ++t) { s.playing_patterns[t] = 3; s.positions[t] = int(s.position); }
      }},
-    {"scenescapture", [](Shell&, Snapshot& s) { // Scenes, Shift + B2 CAPTURE: a pad picks the scene what plays goes to
-         s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true;
-         s.project.scenes[0].set_name("INTRO"); s.project.scenes[1].set_name("VERSE"); s.project.scenes[2].set_name("DROP");
-         for (unsigned t = 0; t < track_count; ++t) s.playing_patterns[t] = uint8_t(t % 3);
-         s.ui.scene_capture = true;
+    {"scenesshift", [](Shell&, Snapshot& s) { // Shift held on Sequences: Verse's color (Shift + wheel) and the Shift row
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.shift = true; s.ui.shift_used = true; s.project.scenes[1].colour = 4;
+     }},
+    {"seqlong", [](Shell&, Snapshot& s) { // the longest it draws: SEQ 128 in hand in C# 8-tone Span, SEQ 127 waiting
+         sequence_scene(s); s.ui.page = PageId::Scenes; s.playing = true; s.ui.pattern_bank = 7;
+         s.project.scenes[127].set_name("WWWWWWWWWWW"); s.project.scenes[126].set_name("WWWWWWWWWWW");
+         s.project.scenes[127].root = 1; s.project.scenes[127].scale = 22; s.project.scenes[127].tempo = 1205;
+         for (unsigned t = 0; t < track_count; ++t) { s.sketches[t][127].notes = true; s.sketches[t][127].length = 128 * s.project.bar_ticks(); }
+         s.project.scene = 127; s.ui.seq_now = 127; s.ui.seq_next = 126; s.pattern.length = s.project.max_length();
+     }},
+    {"newprojectsheet", [](Shell&, Snapshot& s) { // the mockup's screen 7: after New project's question, on the last answers
+         s.ui.page = PageId::NewProject; s.ui.track = 0;
+         s.ui.new_sheet.tempo = 900; s.ui.new_sheet.root = 9; s.ui.new_sheet.scale = 1;
+     }},
+    {"newprojectchromatic", [](Shell&, Snapshot& s) { // the sheet as a first one opens: 120 BPM, C Chromatic, the wheel turning the tempo
+         s.ui.page = PageId::NewProject; s.ui.track = 0; s.ui.new_sheet.scale = chromatic_scale; s.ui.turning = 0; s.ui.turned_at = s.now;
+     }},
+    {"newprojectsharp", [](Shell&, Snapshot& s) { // a black key as the root: F# Mixolydian
+         s.ui.page = PageId::NewProject; s.ui.track = 0; s.ui.new_sheet.tempo = 1365; s.ui.new_sheet.root = 6; s.ui.new_sheet.scale = 5;
      }},
     {"stepeditshift", [](Shell& shell, Snapshot& s) { // Shift held on Step Edit: PADS, TIE, INSERT; the pattern's length, Q, time signature
          step_edit_kit(shell, s);
@@ -3191,7 +3222,7 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
         }
         ++written;
     }
-    require(written > 0, "Unknown Found OS page; use stage stagemix stagemidi stageemptysynth tracks keys sounds edit mix steps roll notesheet motion patterns seqsheet seqbpm seqclear rollkit song songzoom songclip songshift length rack sends bus fxpick pads samples trim chop chopfine levels record project filesheet tempo arp chord capture pad play envelope filter follow cloud padmix padfilter filterenv trimloop trimshift trimzoom ampenv tune levelsfilter levelssynth shift exit exitcard exitoff exitsaved");
+    require(written > 0, "Unknown Found OS page; use stage stagemix stagemidi stageemptysynth tracks keys sounds edit mix steps roll notesheet motion scenes seqsheet seqclear seqcopy newprojectsheet rollkit song songzoom songclip songshift length rack sends bus fxpick pads samples trim chop chopfine levels record project filesheet tempo arp chord capture pad play envelope filter follow cloud padmix padfilter filterenv trimloop trimshift trimzoom ampenv tune levelsfilter levelssynth shift exit exitcard exitoff exitsaved");
     if (names.empty()) { // every page: the table of their controls
         std::ofstream out(folder + "/controls.tsv", std::ios::trunc);
         out << table;
@@ -4029,6 +4060,9 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-instrument-check")) return instrument_check(); // Found OS: one note a pad
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-project-check")) return project_check(); // Found OS: B1 SAVE, SHIFT + B1 SAVE AS
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-generate-check")) return generate_check(); // Found OS 0.9: the Generate layout
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-sequence-check")) return sequence_check(); // Found OS 0.10: a sequence owns its notes
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-overview-check")) return overview_check(); // Found OS 0.10: the Mixer's OVERVIEW
+    if (argc == 4 && !std::strcmp(argv[1], "--sequence-convert")) return sequence_convert(argv[2], argv[3]); // Found OS 0.10: an older project, on the Mac
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-kit-check")) return kit_check(); // Found OS 0.9.1: Drum and Sample kits
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-padfx-check")) return padfx_check(); // Found OS 0.9.2: Pad FX's TIME and TONE
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-padfx-table")) return padfx_table(); // their knobs, for tests/test_found.py

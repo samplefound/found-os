@@ -6,6 +6,7 @@
 // for a loss or a recording; Faint, Dim, Mid and Full for how much; a blink
 // for a wait, a flare for a sound, a pulse for the count.
 #include "melodee/shell/pad_lights.h"
+#include "melodee/model/sequence_columns.h"
 #include "melodee/shell/features.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/pad_fx_info.h"
@@ -376,30 +377,24 @@ Look mixer_look(const PadScene& s, unsigned pad, bool muting) {
 // waits for the bar; the rest as many tracks as play notes there, a sequence keeping only silence faint, one keeping
 // nothing dark (unless it has a name, tempo or colour); Erase held: the sequences there are to clear. A sequence with a
 // colour (issue 19) lights in it, else white.
+// Found OS 0.10: a sequence is pattern n on every track (model/sequence_columns.h). The one playing Full, the one
+// waiting to take over blinking, the rest by how many tracks hold notes in them (none, but made: Faint); Erase red where
+// there is something to clear; a copy waiting for its pad: the one in hand white, the pads it would replace red.
 Look scenes_look(const PadScene& s, unsigned pad) {
-    unsigned n = s.ui.pad_pattern(pad), with = 0, waiting = 0; // the bank in view's
+    unsigned n = s.ui.pad_pattern(pad), with = 0; // the bank in view's
     const unsigned hue = s.project.scenes[n].colour;
     auto lit = [hue](float level) { return hue ? track(hue - 1, level) : white(level); };
-    const bool rolling = s.host.playing(), hand = n == s.project.scene % pattern_count;
-    bool kept = false;
-    for (unsigned t = 0; t < track_count; ++t) {
-        const auto& tr = s.project.tracks[t];
-        const int target = tr.used() ? scene_target(tr, n) : scene_plays_on;
-        kept |= target != scene_plays_on;
-        if (target < 0) continue;
-        with += !s.patterns.at[t][unsigned(target)].empty();
-        waiting += hand && rolling && !tr.off && tr.pattern == unsigned(target) && int(s.host.pattern_of(t)) != target;
+    for (unsigned t = 0; t < track_count; ++t) with += pattern_holds(s.patterns.at[t][n]);
+    const bool kept = with || !s.project.scenes[n].plain();
+    const unsigned playing = s.ui.seq_next >= 0 ? unsigned(s.ui.seq_now) % pattern_count : s.project.scene % pattern_count;
+    if (s.ui.erase) return kept ? red(dim) : Look {};
+    if (s.ui.copying == UiState::Copying::Scenes) { // Shift + Erase: where the sequence in hand goes
+        if (n == s.project.scene % pattern_count) return white(full);
+        return kept ? red(faint) : lit(faint); // replaced, or landing clean
     }
-    if (s.ui.erase) return s.project.scenes[n].plain() && !kept ? Look {} : red(dim);
-    if (s.ui.copying == UiState::Copying::Scenes) { // Shift + Erase on Sequences: the one to copy, then where
-        const bool has = kept || !s.project.scenes[n].plain();
-        if (s.ui.copy_from < 0) return has ? lit(dim) : Look {};
-        if (s.ui.copy_from == int(n)) return white(full);
-        return has ? red(faint) : lit(faint); // where: replaced, or landing clean
-    }
-    if (hand && waiting) return (s.now / 150) % 2 ? lit(mid) : lit(faint);
-    if (hand && kept) return lit(full);
-    if (!kept) return s.project.scenes[n].plain() ? Look {} : lit(faint);
+    if (s.ui.seq_next == int(n)) return (s.now / 150) % 2 ? lit(mid) : lit(faint); // NEXT: it waits for the one playing to end
+    if (n == playing && kept) return lit(full);
+    if (!kept) return Look {};
     if (!with) return lit(faint);
     return with == 1 ? lit(faint) : with < 4 ? lit(dim) : lit(mid);
 }
@@ -468,7 +463,7 @@ Look seq_look(const PadScene& s, unsigned pad) {
         return notes ? red(faint) : track(at, faint);                // where: replaced, or landing clean
     }
     if (ui.erase) return !notes ? Look {} : on ? red(mid) : red(dim);   // clears, asked first
-    if (ui.shift) return scenes_look(s, pad);                           // Shift: the pads are sequences
+    if (ui.shift || (ui.seq_held && !ui.seq_print)) return scenes_look(s, pad); // Found OS 0.10: Seq held, the pads are sequences
     if (ui.seq_print) // freeze plan F2c, Seq held + Sample Record: frozen ones white, the rest as they are
         return !notes ? Look {} : ui.seq_frozen_at(n) ? white(on ? full : mid) : track(at, on ? full : dim);
     if (ui.pattern_held == int(n)) return white(full); // tap another to copy it there
@@ -843,7 +838,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
         case PadContext::LoopHeld:
         case PadContext::LoopNow: look = loop_look(s, pad, false); break;
         case PadContext::PatternCopy: look = seq_look(s, pad); break;
-        case PadContext::SeqLayer: look = sequences_lit(ui) && ui.pattern_held < 0 ? scenes_look(s, pad) : seq_look(s, pad); break; // Seq held: the track's patterns; + Shift the sequences
+        case PadContext::SeqLayer: look = sequences_lit(ui) ? scenes_look(s, pad) : seq_look(s, pad); break; // Found OS 0.10: Seq held, the sequences (freezing: the track's patterns)
         case PadContext::RecordKeys: look = record_keys_look(s, pad); break;
         case PadContext::Mute:
             if (ui.page == PageId::Looper) { look = loop_look(s, pad, true); break; }
@@ -873,6 +868,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
             switch (ui.page) {
             case PageId::Looper: look = loop_look(s, pad, false); break;
             case PageId::Mixer: look = mixer_look(s, pad, false); break;
+            case PageId::Overview: look = tracks_look(s, pad); break; // Found OS 0.10: the sixteen tracks, as the mixer's first row
             case PageId::Song: look = song_look(s, pad); break;
             case PageId::Scenes: look = scenes_look(s, pad); break; // roadmap P5
             case PageId::StepEdit: look = s.ui.step_pads ? steps_look(s, pad) : step_edit_look(s, snd, pad); break; // the bar's steps, or the keys

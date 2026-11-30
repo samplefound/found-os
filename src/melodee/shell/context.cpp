@@ -7,6 +7,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/free_length.h"
+#include "melodee/model/sequence_columns.h"
 #include "melodee/shell/follow_tempo.h"
 #include "melodee/shell/mute_mode.h"
 #include "melodee/model/pad_params.h"
@@ -91,6 +92,11 @@ void Context::send(const Command& command) {
 
 void Context::save_project_to(const std::string& path) {
     if (!store || path.empty()) return;
+    if (!keep_original.empty() && path == keep_original) { // Found OS 0.10: the older file kept before it is written over
+        store->keep_original(path);
+        notice("Original kept as " + std::filesystem::path(path).stem().string() + " before 0.10");
+    }
+    keep_original.clear(); // once: a first save elsewhere (Save As) leaves the original as it was for good
     auto name = std::filesystem::path(path).stem().string();
     std::snprintf(project.name, sizeof(project.name), "%s", name.c_str());
     save_loop_files(*this, path); // the loops' lengths into the project, their audio beside it (docs/LOOPER.md)
@@ -147,6 +153,11 @@ void Context::new_project(bool kit) {
     auto fresh = std::make_unique<Project>();
     auto bank = std::make_unique<PatternBank>();
     starting_project(*fresh, *bank);
+    // Found OS 0.10: at the last new project's tempo, key and scale (Settings), sequence 1 a blank one at them.
+    fresh->tempo = fresh->home_tempo = uint16_t(std::clamp<unsigned>(ui.settings.new_tempo, 300, 3000));
+    fresh->root = fresh->home_root = uint8_t(ui.settings.new_root % 12);
+    fresh->scale = fresh->home_scale = uint8_t(ui.settings.new_scale < scales().size() ? ui.settings.new_scale : chromatic_scale);
+    make_blank(*fresh, *bank, 0);
     if (kit) melodee::load_sound(fresh->tracks[0], EngineKind::Sampler, 0); // an empty kit on track 1, for a kit on its way
     switch_to(*fresh, *bank, {});
 }
@@ -172,6 +183,7 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     if (plugins) plugins->set_states(plugin_states ? *plugin_states : PluginStates {});
     project = next;
     patterns = bank;
+    if (project.owned) for (auto& tr : project.tracks) tr.pattern = project.scene; // Found OS 0.10: every track on the sequence in hand
     for (unsigned n = 0; n < pad_fx_count; ++n) // Found OS 0.9.2: each punch-in's K1-K3 held to its ranges (a file could hold anything)
         project.pad_fx_settings[n] = pad_fx_clamped(PunchKind(pad_fx_kinds[n]), project.pad_fx_settings[n]);
     ++heavy_serial;
@@ -188,8 +200,12 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     ui.settings = settings;
     ui.files_cursor = files_cursor; ui.files_count = files_count; ui.files_drive = files_drive;
     for (auto& pot : ui.pots) pot.bound = 0; // pick the new values up again
+    // Found OS 0.10 (settled by Worn PK, 2026-11-30): a project opens on the Mixer's OVERVIEW, its tracks and sequences
+    // (power-on's resumed project, one opened, a new project's START), never on track 1's first pad. UiState keeps Stage
+    // as its own start, which the checks build on; a lesson's project goes to Stage itself (shell/lesson_jobs.cpp).
+    ui.page = PageId::Overview;
     edits.clear();                            // its edits were made to another project
-    chain_lead = -1;                          // and its chain of sequences
+    scene_waiting = -1; takeover = {};        // Found OS 0.10: and a sequence waiting to take over
     take_edit.reset(); take_track = -1;
     free_take = {}; // a Free pattern growing in the project before
     for (auto& h : held_notes) h.key = -1;
@@ -210,6 +226,7 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     send_repeat_velocity();
     send_mute_kind();
     project_path = path;
+    keep_original.clear(); // the opener says when this one is an older file (shell/lights.cpp)
     if (store) store->opened(path); // a file of its own: the one the next start resumes
     dirty = false;
     samples_to_load = 0; // every sample slot again, a few each tick
@@ -338,7 +355,7 @@ void Context::browse_for_track() {
 }
 
 void Context::open(PageId page) {
-    if (page != PageId::Scenes) ui.scene_capture = false; // CAPTURE waits for a pad on Scenes only
+    if (page == PageId::Patterns) page = PageId::Scenes; // Found OS 0.10: Patterns is gone (a sequence owns its notes); Sequences in its place
     if (page == PageId::Samples) browse_for_track();
     // A PLUGIN track's sounds are the plug-ins on the card (Sample Select, or Sounds from anywhere).
     if (page == PageId::Sounds && track().engine == EngineKind::Plugin && plugins) { open_plugin_picker(UiState::PluginTarget::Instrument); return; }
@@ -375,6 +392,10 @@ void Context::open(PageId page) {
     if (page != ui.page) punch_release(); // a pad held over a page change would never let go
     if (page != ui.page && ui.page == PageId::Chop) for (unsigned n = 0; n < 16; ++n) slice_release(n); // and a slice hit held (issue 24)
     if (page == PageId::Tracks || page == PageId::Sends) page = PageId::Mixer; // gone with the mixer (docs/MIXER_PLAN.md step 6)
+    if (page == PageId::Overview && ui.page != PageId::Overview) { // Found OS 0.10: the half holding the selected track; tracks alone
+        ui.overview_half = uint8_t(ui.track % track_count / 8);
+        ui.mixer_bank = 0;
+    }
     if (page != PageId::Stage && page != PageId::Plugins && page != PageId::Samples && page != PageId::Record)
         ui.new_for = -1; // an empty track's Stage left: no going back to where it was picked
     if (page != PageId::Samples) { ui.new_kit = -1; ui.new_chop = -1; } // Found OS: a Sample track's Chop waits in Samples alone
@@ -427,6 +448,7 @@ void Context::select_track(unsigned t) {
     stage_tick(UINT32_MAX); // a sound still waiting to load lands on the track it was turned on
     ui.track = uint8_t(t % track_count);
     ui.held_step = -1;
+    if (ui.page == PageId::Overview) ui.overview_half = uint8_t(ui.track / 8); // Found OS 0.10: a track in the other half flips the view to it
     if (ui.page == PageId::Sounds) ui.sounds_cursor = track().preset;
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
     if (ui.page == PageId::Keys && !render_pads(track())) open(PageId::Stage); // Found OS: the Chords page is Render's alone
@@ -727,8 +749,11 @@ void Context::apply(const Binding& b, int value) {
     }
     case Kind::InputMonitor: ui.settings.input.monitor = Monitor(std::clamp(value, 0, int(Monitor::Count) - 1)); input_changed(); break;
     case Kind::InputWet: project.input_wet = value != 0; send({Type::InputWet, 0, 0, 0, int16_t(project.input_wet)}); break;
-    case Kind::Root: project.root = uint8_t(value); break; // (Found OS: Render's chords follow on MIDI out's next pass, render_pump())
-    case Kind::Scale: project.scale = uint8_t(value); break;
+    case Kind::Root: set_key(value, project.scale); break; // (Found OS: Render's chords follow on MIDI out's next pass, render_pump())
+    case Kind::Scale: set_key(project.root, value); break; // Found OS 0.10: the sequence in hand's own too
+    case Kind::HomeRoot: set_home(HomeWhat::Root, value); break;    // Found OS 0.10: the Tempo page's SHIFT + K1 to K3
+    case Kind::HomeScale: set_home(HomeWhat::Scale, value); break;
+    case Kind::HomeTempo: set_home(HomeWhat::Tempo, value * 10); break;
     case Kind::Layout: { // Found OS: `value` a place in the track's layout_choices() (model/scales.h)
         std::array<PadLayout, layout_choice_most> layouts {};
         const unsigned count = layout_choices(t, layouts);
@@ -1088,9 +1113,13 @@ void Context::apply(const Binding& b, int value) {
     case Kind::MarksRamp: roll_marks_ramp(*this, value); break;                              // Roll's Shift + K2, marked notes                             // Roll's Shift + K1
     case Kind::EuclidHits: case Kind::EuclidSteps: case Kind::EuclidRotate: set_euclid(b.kind, value); break;
     case Kind::TrackSpeed: set_speed(unsigned(b.id), value); break;
-    case Kind::VaryAmount: ui.vary_amount = uint8_t(std::clamp(value, 0, 100)); break;
-    case Kind::FollowAction: case Kind::FollowOther: case Kind::FollowAfter: case Kind::FollowChance: set_follow(b.kind, value); break; // roadmap P5
-    case Kind::SceneTempo: set_scene_tempo(unsigned(b.id), value * 10); break; // Patterns' SCENE: below 30, none of its own
+    case Kind::VaryAmount: case Kind::FollowAction: case Kind::FollowOther: case Kind::FollowAfter: case Kind::FollowChance:
+        break; // Found OS 0.10: VARY and follow actions are cut; never bound now
+    case Kind::SceneTempo: set_scene_tempo(unsigned(b.id), value * 10); break; // Sequences' K2 TEMPO, SEQ held's too
+    // Found OS 0.10, the new project sheet: its answers, kept on the sheet until B3 START (pages/new_project_page.cpp)
+    case Kind::NewTempo: ui.new_sheet.tempo = uint16_t(std::clamp(value, 30, 300) * 10); break;
+    case Kind::NewRoot: ui.new_sheet.root = uint8_t(std::clamp(value, 0, 11)); break;
+    case Kind::NewScale: ui.new_sheet.scale = uint8_t(std::clamp(value, 0, int(scales().size()) - 1)); break;
     case Kind::SceneColour: set_scene_colour(unsigned(b.id), value); break;
     case Kind::PadMute: set_pad_mute(*this, ui.track, unsigned(b.id), value != 0); break; // issue 32: Motion's card, kept while Seq Record runs
     case Kind::AutoLow: case Kind::AutoHigh: case Kind::AutoStep: case Kind::AutoLayers: case Kind::AutoHold: case Kind::AutoTail:
@@ -1149,7 +1178,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::NewPort: ui.new_port = uint8_t(value); break;
     case Kind::NewChannel: ui.new_channel = uint8_t(value); break;
     case Kind::TrackPick: select_track(unsigned(value)); break;
-    case Kind::TrackPattern: pick(ui.track, unsigned(value)); break;
+    case Kind::TrackPattern: pick_sequence(unsigned(value)); break; // Found OS 0.10: the pattern is the sequence
     // The Looper (docs/LOOPER.md, shell/looper_jobs.cpp).
     case Kind::LoopPick: ui.loop = uint8_t(value % loop_tracks); break;
     case Kind::LoopLength: looper_do(*this, looper::Do::Length, ui.loop, looper::lengths[size_t(value) % looper::lengths.size()]); break;
@@ -1562,10 +1591,6 @@ void Context::clear_lane(int lane) {
 
 void Context::launch(unsigned t, unsigned p) {
     auto& tr = project.tracks[t % track_count];
-    if (!chaining) { // a pattern launched by hand: the chain ends
-        tr.chain_count = 0; chain_queued[t % track_count] = false;
-        if (chain_lead == int(t % track_count)) chain_lead = -1;
-    }
     tr.pattern = uint8_t(p % pattern_count);
     tr.off = false; // a launch ends off (sequence links)
     ui.lead_pattern = tr.pattern; // BPM per pattern: the one launched last leads
@@ -1675,8 +1700,7 @@ void Context::clear_pattern(unsigned t, unsigned p) {
 void Context::copy_pattern(unsigned t, unsigned from, unsigned to, int from_track) {
     unsigned source_track = from_track < 0 ? t % track_count : unsigned(from_track) % track_count;
     if (from == to && source_track == t % track_count) return;
-    patterns.at[t % track_count][to % pattern_count] = patterns.at[source_track][from % pattern_count];
-    sync_pattern(t, to);
+    place_pattern(t, to, patterns.at[source_track][from % pattern_count]); // Found OS 0.10: at sequence `to`'s length
 }
 
 // Undo and redo. ----------------------------------------------------------
@@ -1872,8 +1896,8 @@ void Context::apply_edit(const Edit& e, bool after) {
     if (const auto& m = after ? e.name_after : e.name_before) { auto& tr = project.tracks[e.track % track_count]; tr.set_name(m->text); tr.named = m->named; }
     if (const auto& m = after ? e.master_after : e.master_before) restore_master(*m);
     if (const auto& m = after ? e.chop_after : e.chop_before) restore_chop(*m);
-    if (e.pattern_was >= 0 && e.pattern >= 0) // the pattern it played before, or the one the edit made it play, kept
-        pick(e.track % track_count, unsigned(after ? e.pattern : e.pattern_was) % pattern_count);
+    // (Found OS 0.10: pattern_was, a pattern Chop's TO PADS made another of the track's play, is no longer made: a
+    // track plays its sequence's pattern.)
     if (const auto& m = after ? e.jams_after : e.jams_before) { jams = *m; publish_jams(); } // a jam deleted (JAMS' ERASE)
     if (const auto& m = after ? e.scene_after : e.scene_before) { // a sequence kept or cleared
         project.scenes[m->index % pattern_count] = m->scene;
@@ -1882,12 +1906,18 @@ void Context::apply_edit(const Edit& e, bool after) {
             set_scene_muted(project.tracks[t], m->index, m->muted >> t & 1);
         }
     }
-    if (const auto& m = after ? e.tempo_after : e.tempo_before) {
-        for (unsigned n = 0; n < pattern_count; ++n)
-            if (project.pattern_tempo[n] != m->patterns[n]) { project.pattern_tempo[n] = m->patterns[n]; send({Type::PatternTempo, 0, 0, uint16_t(n), int16_t(m->patterns[n])}); }
+    if (const auto& m = after ? e.tempo_after : e.tempo_before) { // Found OS 0.10: the live tempo and each sequence's own
+        for (unsigned n = 0; n < pattern_count; ++n) project.scenes[n].tempo = m->scenes[n];
+        project.home_tempo = m->home ? m->home : project.home_tempo;
         if (project.tempo != m->tempo) { project.tempo = m->tempo; send({Type::Tempo, 0, 0, 0, int16_t(project.tempo)}); }
-        if (project.seq_tempo != m->per_pattern) { project.seq_tempo = m->per_pattern; send({Type::SeqTempo, 0, 0, ui.lead_pattern, int16_t(m->per_pattern)}); }
     }
+    for (const auto& [t, value] : after ? e.generates_after : e.generates_before) project.tracks[t % track_count].generate = value; // Found OS 0.10
+    if (!(after ? e.generates_after : e.generates_before).empty()) generate_tick();
+    // Found OS 0.10: one length a sequence. The patterns put back leave every empty one of theirs at the length of those
+    // holding notes (a take, a Free pattern's first, undone).
+    if (e.pattern >= 0) even_sequence(unsigned(e.pattern), e.track);
+    if (e.column >= 0) even_sequence(unsigned(e.column), e.track);
+    for (const auto& p : after ? e.patterns_after : e.patterns_before) even_sequence(p.pattern, p.track);
     dirty = true;
     take_track = -1;
 }
@@ -1930,26 +1960,56 @@ void Context::redo() {
 }
 
 void Context::set_length(uint32_t ticks) {
-    auto& p = pattern();
-    ticks = std::clamp<uint32_t>(ticks, 1, project.max_length());
-    stop_growing(ui.track, track().pattern);
-    if (p.length == ticks && !p.free) return;
-    p.length = ticks;
-    p.free = false;
-    sync_pattern(ui.track, track().pattern);
+    const unsigned n = project.scene % pattern_count;
+    const uint32_t bar = std::max(project.bar_ticks(), 1u);
+    ticks = whole_bars(ticks, bar, project.max_length()); // one length a sequence, in whole bars
+    const uint32_t before = seq_ticks(n);
+    bool same = true;
+    for (unsigned t = 0; t < track_count; ++t) same &= patterns.at[t][n].length == ticks && !patterns.at[t][n].free;
+    if (same) return;
+    bool cuts = false; // anything past the new end on any track (hidden notes included): one undo for the turn
+    for (unsigned t = 0; t < track_count && ticks < before; ++t) {
+        const auto& p = patterns.at[t][n];
+        cuts |= p.lower(ticks) < p.events.size() || p.motion_lower(ticks) < p.motion.size() || p.audio.used();
+        for (const auto& k : p.punches) cuts |= k.tick + k.length > ticks;
+    }
+    if (!cuts) { sequence_to(n, ticks); return; }
+    close_gesture();
+    const std::string bars = ticks / bar + 1 == (before + bar - 1) / bar ? "Bar " + std::to_string(ticks / bar + 1)
+                                                                        : "Bars " + std::to_string(ticks / bar + 1) + "-" + std::to_string((before + bar - 1) / bar);
+    Edit* last = edits.latest(); // the same turn of K1 (one undo for the turn): its cut grows
+    const bool turn = last && last->column == int16_t(n) && last->what.rfind("Bar", 0) == 0 && last->what.size() > 4 &&
+                      last->what.compare(last->what.size() - 4, 4, " cut") == 0 && now - last->at < gesture_quiet_ms;
+    Edit edit;
+    if (!turn) {
+        edit.what = bars + " cut";
+        edit.track = ui.track;
+        edit.column = int16_t(n);
+        for (unsigned t = 0; t < track_count; ++t) edit.column_before.push_back({uint8_t(t), patterns.at[t][n]});
+    }
+    sequence_to(n, ticks);
+    Edit& kept = turn ? *last : edit;
+    kept.column_after.clear();
+    for (unsigned t = 0; t < track_count; ++t) kept.column_after.push_back({uint8_t(t), patterns.at[t][n]});
+    if (turn) {
+        const uint32_t first = kept.column_before.empty() ? before : kept.column_before.front().second.length;
+        const unsigned from = ticks / bar + 1, to = (first + bar - 1) / bar;
+        kept.what = (from == to ? "Bar " + std::to_string(from) : "Bars " + std::to_string(from) + "-" + std::to_string(to)) + " cut";
+        kept.at = now;
+        notice(kept.what);
+        return;
+    }
+    edits.push(std::move(edit));
+    notice(bars + " cut");
 }
 
 // K1 turned below 1 bar: an empty pattern with no notes on another track in its sequence is Free again, a bar long
 // until a take sets its length (shell/free_length.h).
 void Context::set_free() {
-    auto& p = pattern();
+    const unsigned n = project.scene % pattern_count;
     unsigned bar = std::max(project.bar_ticks(), 1u);
-    if (!free_offered(p, column_fit(project, patterns, ui.track).length)) return;
-    if (p.free && p.length == bar) return;
-    p.free = true;
-    p.length = bar;
-    p.fit_lanes();
-    sync_pattern(ui.track, track().pattern);
+    if (sequence_holds(patterns, n)) return; // Found OS 0.10: Free only while the whole sequence is empty
+    sequence_to(n, bar, true); // every track's pattern n Free, a bar long until a take sets the sequence's length
 }
 
 void Context::stop_growing(unsigned t, unsigned p) {
@@ -1977,7 +2037,7 @@ void Context::start_free(unsigned t, unsigned p, bool song) {
     sync_pattern(t, p);
     free_take.track = int(t); free_take.pattern = int(p);
     free_tick();
-    notice("P" + std::to_string(p + 1) + " Free: Seq Record ends it");
+    notice("SEQ " + std::to_string(p + 1) + " Free: Seq Record ends it");
 }
 
 // The take on a Free pattern ends: at the end of the bar playing, or in a bar's first eighth at that bar line,
@@ -1990,9 +2050,7 @@ void Context::end_free() {
     auto& pat = patterns.at[t][p];
     unsigned bar = std::max(project.bar_ticks(), 1u);
     if (pat.empty() && pat.motion.empty()) {
-        pat.free = true;
-        pat.length = bar;
-        sync_pattern(t, p);
+        sequence_to(p, bar, true); // Found OS 0.10: Free again, every track's
         return;
     }
     if (!take.full) {
@@ -2004,8 +2062,9 @@ void Context::end_free() {
         free_close(pat, free_end(position, bar, ticks_per_quarter / 2, project.max_length()));
         sync_pattern(t, p);
     }
+    even_sequence(p, t); // Found OS 0.10: the first take's length is the sequence's, every track's (the take's edit has the one pattern)
     unsigned bars = pattern_bars(project, pat);
-    notice("P" + std::to_string(p + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
+    notice("SEQ " + std::to_string(p + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
 }
 
 // Often (shell/lights.cpp): the growing take keeps the bar playing and the next in its pattern; K1's card learns
@@ -2031,7 +2090,7 @@ void Context::free_tick() {
     if (want > pat.length) { pat.length = want; sync_pattern(t, p); }
     if (pat.length >= most && position + bar >= most) {
         free_take.full = true;
-        notice("P" + std::to_string(p + 1) + ": " + std::to_string(max_bars) + " bars, the most");
+        notice("SEQ " + std::to_string(p + 1) + ": " + std::to_string(max_bars) + " bars, the most");
     }
 }
 
@@ -2067,12 +2126,6 @@ static void touch_tempo(Context& c) {
     c.touch_scope({UndoScope::Kind::Tempo, uint8_t(c.ui.track % track_count), 0}, uint32_t(UndoScope::Kind::Tempo) << 24);
 }
 
-void Context::set_seq_tempo(bool on) {
-    touch_tempo(*this);
-    project.seq_tempo = on;
-    send({Type::SeqTempo, 0, 0, ui.lead_pattern, int16_t(on)});
-    notice(on ? "BPM per pattern" : "BPM global");
-}
 
 // The wheel on Patterns: the playhead by a beat, or with Shift by Q. Stopped,
 // it sets where Shift + Play carries on from. ui.locate is a place in the
@@ -2221,29 +2274,27 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
         }
         if (play != SlicePlay::Poly && laid) said = std::string(play == SlicePlay::Thru ? "Thru" : "Mono") + ": mute group " + std::to_string(group);
     }
-    // The pattern (Live's Slice to New MIDI Track): into the track's pattern when it holds nothing, else the first that
-    // holds nothing, which then plays; none free, none written. The pattern's own settings (Q, feel, what follows) stay.
+    // The pattern (Live's Slice to New MIDI Track): Found OS 0.10, into the track's pattern in the sequence in hand when
+    // it holds nothing (a longer one lengthens the sequence on every track, place_pattern()), else none: a track plays
+    // only its sequence's pattern now. The pattern's own settings (Q, feel) stay. One undo with the pads.
     if (with_pattern && laid) {
-        auto& slots = patterns.at[ui.track % track_count];
-        auto blank = [&](unsigned p) { const auto& x = slots[p]; return x.empty() && x.motion.empty() && x.punches.empty() && x.euclids.empty(); };
-        unsigned target = t.pattern % pattern_count;
-        if (!blank(target)) for (target = 0; target < pattern_count && !blank(target); ++target) {}
-        if (target < pattern_count) {
+        const unsigned target = project.scene % pattern_count;
+        const auto& here = patterns.at[ui.track % track_count][target];
+        if (here.empty() && here.motion.empty() && here.punches.empty() && here.euclids.empty()) {
             const uint32_t region = ui.slices.end(ui.slices.count - 1, frames) - ui.slices.start[0];
-            const double per_frame = slice_ticks_per_frame(parent, t.params[sampler::Follow] != 0, region, project.tempo_of(target));
+            const double per_frame = slice_ticks_per_frame(parent, t.params[sampler::Follow] != 0, region, project.tempo);
             const Pattern made = slice_pattern(ui.slices, frames, keys, per_frame, project.bar_ticks(), project.max_length());
-            edit.pattern = int16_t(target);
-            edit.pattern_before = std::make_unique<Pattern>(slots[target]);
-            slots[target].length = made.length;
-            slots[target].events = made.events;
-            slots[target].free = false;
-            edit.pattern_after = std::make_unique<Pattern>(slots[target]);
-            sync_pattern(ui.track, target);
-            if (target != t.pattern % pattern_count) { edit.pattern_was = int16_t(t.pattern % pattern_count); pick(ui.track, target); }
-            const unsigned bars = made.length / std::max(1u, project.bar_ticks());
-            said += (said.empty() ? "" : "; ") + std::string("P") + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
+            edit.column = int16_t(target);
+            for (unsigned k = 0; k < track_count; ++k) edit.column_before.push_back({uint8_t(k), patterns.at[k][target]});
+            Pattern into = here;
+            into.events = made.events;
+            into.length = made.length;
+            place_pattern(ui.track, target, std::move(into));
+            for (unsigned k = 0; k < track_count; ++k) edit.column_after.push_back({uint8_t(k), patterns.at[k][target]});
+            const unsigned bars = seq_ticks(target) / std::max(1u, project.bar_ticks());
+            said += (said.empty() ? "" : "; ") + std::string("SEQ ") + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
                     (made.events.size() == 1 ? " note, " : " notes, ") + std::to_string(bars) + (bars == 1 ? " bar" : " bars");
-        } else said += (said.empty() ? "" : "; ") + std::string("No empty pattern for the slices");
+        } else said += (said.empty() ? "" : "; ") + std::string("No pattern: the track has notes in SEQ ") + std::to_string(target + 1);
     }
     if (laid) edits.push(std::move(edit));
     if (!said.empty()) notice(said);
@@ -2463,32 +2514,57 @@ void Context::toggle_reverse() {
     notice(pad().reverse ? "Reverse on" : "Reverse off");
 }
 
+// Found OS 0.10 (Worn PK, 2026-11-29: "It should affect every track ... Muscle memory and song mode workflow"): Double
+// and Half Seq change the sequence in hand on every track, one undo.
 void Context::double_length() {
-    if (pattern().length * 2 > project.max_length()) { notice("Double Seq: " + std::to_string(max_bars) + " bars at most"); return; }
-    edit_pattern(ui.track, track().pattern, "Double Seq", [&] { double_notes(); });
-    notice("Double Seq");
+    const unsigned n = project.scene % pattern_count;
+    if (seq_ticks(n) * 2 > project.max_length()) { notice("Double Seq: " + std::to_string(max_bars) + " bars at most"); return; }
+    close_gesture();
+    Edit edit;
+    edit.what = "Double Seq";
+    edit.track = ui.track;
+    edit.column = int16_t(n);
+    for (unsigned t = 0; t < track_count; ++t) edit.column_before.push_back({uint8_t(t), patterns.at[t][n]});
+    double_notes();
+    for (unsigned t = 0; t < track_count; ++t) edit.column_after.push_back({uint8_t(t), patterns.at[t][n]});
+    edits.push(std::move(edit));
+    const unsigned bars = seq_ticks(n) / std::max(project.bar_ticks(), 1u);
+    notice("Double Seq: " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
 }
 
+// Every track's pattern of the sequence in hand twice as long, its notes again in the new half (Settings > SEQ > Double
+// Seq: Empty, the new half bare), at the sequence's length first should one differ.
 void Context::double_notes() {
-    auto& p = pattern();
-    bool copy = ui.settings.double_copies;
-    if (!double_pattern(p, project.max_length(), copy)) return; // its motion too (Settings' Empty: the new half bare)
-    stop_growing(ui.track, track().pattern);
-    p.free = false; // a length set by hand
-    sync_pattern(ui.track, track().pattern);
+    const unsigned n = project.scene % pattern_count;
+    const bool copy = ui.settings.double_copies;
+    const uint32_t length = seq_ticks(n);
+    for (unsigned t = 0; t < track_count; ++t) {
+        auto& p = patterns.at[t][n];
+        stop_growing(t, n);
+        if (p.length < length) write_out(p, length);
+        if (!double_pattern(p, project.max_length(), copy)) continue; // its motion too
+        p.free = false; // a length set by hand
+        sync_pattern(t, n);
+    }
 }
 
 void Context::half_length() {
-    auto& p = pattern();
-    uint32_t half = std::max<uint32_t>(p.length / 2, 1);
-    if (half == p.length) return;
-    edit_pattern(ui.track, track().pattern, "Half Seq", [&] {
-        stop_growing(ui.track, track().pattern);
-        p.free = false; // a length set by hand
-        half_pattern(p); // its motion past the half goes with the notes
-        sync_pattern(ui.track, track().pattern);
-    });
-    notice("Half Seq");
+    const unsigned n = project.scene % pattern_count;
+    const uint32_t bar_ticks = std::max(project.bar_ticks(), 1u);
+    const uint32_t length = seq_ticks(n), half = std::max(length / 2 / bar_ticks * bar_ticks, bar_ticks); // whole bars, down
+    if (half >= length) { notice("Half Seq: 1 bar at least"); return; }
+    close_gesture();
+    Edit edit;
+    edit.what = "Half Seq";
+    edit.track = ui.track;
+    edit.column = int16_t(n);
+    for (unsigned t = 0; t < track_count; ++t) edit.column_before.push_back({uint8_t(t), patterns.at[t][n]});
+    sequence_to(n, half); // the notes and motion past the half go on every track
+    for (unsigned t = 0; t < track_count; ++t) edit.column_after.push_back({uint8_t(t), patterns.at[t][n]});
+    edits.push(std::move(edit));
+    const uint32_t bar = std::max(project.bar_ticks(), 1u);
+    const unsigned from = half / bar + 1, to = (length + bar - 1) / bar;
+    notice("Half Seq: " + (from == to ? "bar " + std::to_string(from) : "bars " + std::to_string(from) + "-" + std::to_string(to)) + " cut");
 }
 
 void Context::half_speed() {
@@ -2555,13 +2631,6 @@ void Context::seq_record() {
     if (ui.recording) { set_recording(false); return; }
     if (generate_record()) return; // Found OS 0.9: on a pattern Generate plays live, a take of it, armed first (shell/generate_jobs.cpp)
     if (frozen_edit(ui.track)) return; // freeze plan F2c: "Unfreeze track N?" first
-    if (track().used() && track().off && !host.song_playing()) { // off in its sequence: a new take in its first empty pattern, kept
-        int empty = -1;
-        for (unsigned n = 0; n < pattern_count && empty < 0; ++n) if (patterns.at[ui.track % track_count][n].empty()) empty = int(n);
-        if (empty < 0) { notice("No empty pattern left"); return; }
-        pick(ui.track, unsigned(empty));
-        notice("New take: P" + std::to_string(empty + 1));
-    }
     if (host.playing()) { set_recording(true); return; }
     ui.rec_armed = !ui.rec_armed;
 }
@@ -2576,16 +2645,14 @@ void Context::stop() {
     generate_take_off(); // Found OS 0.9: a Generate take armed lets go, as Seq Record's arm does; one running was cut short
 }
 
-// The tempo in play: the global one, or with BPM per pattern the lead pattern's own.
+// The tempo in play (TAP TEMPO, the Tempo page's K1, the wheel): Found OS 0.10, the live tempo and the sequence in
+// hand's own (Worn PK, 2026-11-29: "the user can change the tempo by holding down or tapping in the tempo for each
+// sequence").
 void Context::set_tempo(int tenths) {
     tenths = std::clamp(tenths, 300, 3000);
     touch_tempo(*this);
-    if (project.seq_tempo) {
-        project.pattern_tempo[ui.lead_pattern % pattern_count] = uint16_t(tenths);
-        send({Type::PatternTempo, 0, 0, ui.lead_pattern, int16_t(tenths)});
-        return;
-    }
     project.tempo = uint16_t(tenths);
+    project.scenes[project.scene % pattern_count].tempo = uint16_t(tenths);
     send({Type::Tempo, 0, 0, 0, int16_t(project.tempo)});
 }
 

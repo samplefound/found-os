@@ -3,15 +3,15 @@
 Previous: [Instrument and MIDI tracks](instrument-and-midi-tracks.md) · [Contents](../GUIDE.md) · Next: [Sequencing](sequencing.md)
 
 An audio track records what comes into the MPC Sample, as an audio track
-does on the MPC 3. Each take goes into the pattern you record it in, and
-plays wherever that pattern plays: from the pads' pages, on **Patterns** and
-in the **Song**. The pads play nothing on an audio track.
+does on the MPC 3. Each take goes into the sequence you record it in, on
+the track, and plays wherever the track's part of that sequence plays: in
+the sequence, and in the **Song**. The pads play nothing on an audio track.
 
 ## Make an audio track
 
 1. Select an empty track with **PAD BANK** + pad. Stage shows the
-   [track types](tracks.md#make-a-new-track). A new project opens on track 1
-   with the track types.
+   [track types](tracks.md#make-a-new-track). In a new project, press an
+   empty track's pad on the mixer's overview, where it opens.
 2. Turn the encoder to **Audio**, the last card, and push it. Stage opens on
    **INPUT**.
 
@@ -23,7 +23,7 @@ beside it, in the folder `<project> Audio`.
 ## Input
 
 Press **SAMPLE RECORD** on an audio track, or **B2** on Stage, to open
-**INPUT**. The frame shows the pattern in hand, numbered by its bars, and the
+**INPUT**. The frame shows the sequence in hand, numbered by its bars, and the
 bars under it show the input's level, left over right.
 
 ![INPUT](../images/screens/stageaudioinput.png)
@@ -44,27 +44,29 @@ not record.
 
 ## Record
 
-1. Select the pattern to record into. Its length is the length of the take:
-   set it on **Patterns** (**K1**).
-2. Press **SEQ RECORD**. The pattern's chip turns red: the track is armed.
+1. Select the sequence to record into. Its length is the length of the
+   take: set it with **K1** (**BARS**) on Sequences or with **SEQ** held.
+2. Press **SEQ RECORD**. The sequence's chip (**SEQ 2 · 4 BARS**) turns
+   red: the track is armed.
 3. Press **PLAY**. After the count-in (when Count-In is on), one pass of the
-   pattern is recorded from its top. At the end of the pass recording stops,
-   **SEQ RECORD** turns off and the pattern plays on with its new take.
+   sequence is recorded from its top. At the end of the pass recording
+   stops, **SEQ RECORD** turns off and the sequence plays on with its new
+   take.
 
 ![Armed](../images/screens/stageaudioarmed.png)
 
 ![Recording](../images/screens/stageaudiorec.png)
 
 - Press **SEQ RECORD** while the song plays: the take starts the next time
-  the pattern comes round.
+  the track's pattern comes round in the song.
 - Press **STOP** to end a take early. What was recorded is kept.
-- Recording into a pattern that already has a take replaces it. Press
+- Recording into a sequence where the track already has a take replaces it. Press
   **SHIFT** + **−** (Undo) to bring the old take back.
 
 ## Edit the take
 
-**B1** (**CLIP**) edits the take of the pattern in hand. The take always
-plays from the top of its pattern; **START** and **END** set which part of
+**B1** (**CLIP**) edits the track's take in the sequence in hand. The take
+always plays from the top of the sequence; **START** and **END** set which part of
 the recording it plays. Turn the encoder for fine steps.
 
 ![CLIP](../images/screens/stageaudioclip.png)
@@ -80,8 +82,8 @@ the recording it plays. Turn the encoder for fine steps.
 
 ## Patterns and the Song
 
-A take belongs to its pattern. Copy the pattern, or the whole track, and the
-take comes with it. On the Song, place the pattern on the track's lane like
+A take belongs to the track's part of its sequence, its pattern. Copy the
+sequence, or the whole track, and the take comes with it. On the Song, place the pattern on the track's lane like
 any other pattern: each clip shows the take's wave, and plays it each time
 the pattern starts.
 

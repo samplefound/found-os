@@ -56,7 +56,7 @@ as MIDI passes.
   [Track speed](tracks.md#track-speed)), as **SHIFT** + **PLAY**
   counts it.
 - **MTC in** (24, 25, 29.97 drop-frame and 30 fps): Melodee follows the
-  timecode: the song on Song, else the patterns. The header shows **EXT
+  timecode: the song on Song, else the sequence. The header shows **EXT
   MTC**. A cue while stopped moves the playhead there, counted the same way.
 - **MIDI out**: pads, patterns, the arpeggiator, MIDI clock (with Start,
   Continue, Stop and Song Position), MTC and the CV clock. What you play

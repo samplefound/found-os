@@ -114,6 +114,43 @@ public:
         pump();
         expect(!ui.name.open() && files() == 2, "its CANCEL writes nothing");
 
+        // Found OS 0.10 (a sequence owns its notes, model/sequence_columns.h): a project an older build saved converts as
+        // it opens, and before its first save over the file, the file as it was is copied byte for byte beside it as
+        // "<name> before 0.10", once; the project then saves as ever, with HOME.
+        {
+            auto older = std::make_unique<Project>();
+            auto older_bank = std::make_unique<PatternBank>();
+            older->tracks[0].engine = EngineKind::Sampler;
+            older->tracks[0].in_scene[0] = 2; // SEQ 1 keeps P2: not columns
+            Event e;
+            e.tick = 0; e.key = 36; e.velocity = 100;
+            older_bank->at[0][1].add(e);
+            older->owned = false; // as an older build wrote it: no HOME
+            const auto bytes = save_project(*older, *older_bank);
+            const fs::path old_path = root / "Old Song.mldp";
+            { std::ofstream out(old_path, std::ios::binary); out.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size())); }
+            store->load(old_path.string());
+            pump();
+            expect(c.project_path == old_path.string() && c.keep_original == old_path.string(), "an older project opens, its original to keep");
+            expect(!c.patterns.at[0][0].empty() && c.patterns.at[0][1].empty(), "converted: SEQ 1's notes its own pattern 1");
+            c.set_tempo(1300);
+            c.open(PageId::Project);
+            pump();
+            button(SurfaceButton::TopLeft); // B1 SAVE (Autosave Off above: to the same file)
+            pump();
+            const fs::path kept = root / "Old Song before 0.10.mldp";
+            std::ifstream in(kept, std::ios::binary);
+            const std::vector<uint8_t> copy((std::istreambuf_iterator<char>(in)), {});
+            expect(fs::exists(kept) && copy == bytes, "the original kept byte for byte as Old Song before 0.10");
+            std::ifstream now_in(old_path, std::ios::binary);
+            const std::vector<uint8_t> now_bytes((std::istreambuf_iterator<char>(now_in)), {});
+            expect(tempo_in(old_path.string()) == 1300 && now_bytes != bytes && c.keep_original.empty(), "then saved over as ever");
+            c.set_tempo(1310);
+            button(SurfaceButton::TopLeft);
+            pump();
+            expect(!fs::exists(root / "Old Song before 0.10 2.mldp") && tempo_in(old_path.string()) == 1310, "the next save keeps nothing more");
+        }
+
         std::printf("MELODEE_PROJECT_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);

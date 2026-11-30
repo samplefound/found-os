@@ -11,6 +11,7 @@
 #include "melodee/engine/dsp.h"
 #include "melodee/engine/engine_info.h"
 #include "melodee/model/project_file.h"
+#include "melodee/model/sequence_columns.h"
 #include "melodee/pages/pages.h"
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/model/scales.h"
@@ -235,7 +236,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             unsigned version = 0;
             PluginStates plugin_states;
             PrintTable prints;
-            if (loaded->error.empty() && load_project(loaded->bytes, *project, *bank, &version, &plugin_states, &prints).empty()) {
+            SequenceOpen opened; // Found OS 0.10: an older file's sequences converted (model/sequence_columns.h)
+            if (loaded->error.empty() && load_project(loaded->bytes, *project, *bank, &version, &plugin_states, &prints, &opened).empty()) {
                 for (auto& t : project->tracks) upgrade_params(t.engine, version, t.params); // older files: pad expression at its defaults
                 if (!context_.kit_from.empty() && context_.kit_from == loaded->path) // Load Kit: only its kit, onto the selected track
                     context_.load_kit(*project, std::filesystem::path(loaded->path).stem().string());
@@ -249,7 +251,17 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 else {
                     context_.switch_to(*project, *bank, loaded->path, &plugin_states, &prints);
                     read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
+                    if (opened.converted) // their patterns where the conversion put them
+                        for (auto& jam : context_.jams.jams)
+                            for (auto& bar : jam.bars)
+                                for (unsigned t = 0; t < track_count; ++t) {
+                                    if (bar.pattern[t] == jam_silent) continue;
+                                    const int to = opened.moved_to[t][bar.pattern[t] % pattern_count];
+                                    bar.pattern[t] = to >= 0 ? uint8_t(to) : jam_silent;
+                                }
                     context_.publish_jams();
+                    if (opened.older) context_.keep_original = loaded->path; // kept byte for byte before its first save
+                    if (const auto said = opened.notice(); !said.empty()) context_.notice(said);
                 }
             } else if (!loaded->note.empty()) context_.notice(loaded->note);
             if (context_.kit_from == loaded->path) context_.kit_from.clear();
@@ -271,8 +283,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.export_tick();     // an MPC 3 or Live Set export's plug-in tracks printed, then the export
     context_.stage_tick(now); // Stage's PRESET: the sound turned to, once the turning stops
     context_.live_erase_tick(); // Erase + pad while playing: the notes the playhead passed
-    context_.chain_tick();    // pattern chains: the next queued in the last bar of the one playing (seq-sheet2 B)
-    context_.follow_tick();   // roadmap P5: chains told to the audio thread, follow actions that came followed
+    context_.sequence_tick(); // Found OS 0.10: a sequence picked plays when the one playing ends; its key on that bar
+    context_.follow_tick();   // the bank in view follows the sequence playing
     context_.capture_tick();  // roadmap P5: the transport's runs, for what Capture keeps
     seq_follow(context_);     // Settings > SEQ > Follow: Step Edit and Roll with the playhead
     context_.note_preview_tick(); // Settings > SEQ > Note preview: a note written or moved heard, and ended on time
@@ -350,7 +362,12 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     }
     if (encoder_tick(enc, now)) menu_open(context_); // the encoder held: the MENU (shell/menu.h)
     if (history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
-    mixer_view_tick(mixer_view, ui_, now); // the mixer's Plus / Minus held: the card or the strips (shell/mixer_channels.h)
+    // The mixer's Plus / Minus held: the card or the strips; Found OS 0.10, the OVERVIEW under the strips (shell/mixer_channels.h).
+    switch (mixer_view_tick(mixer_view, ui_, now)) {
+    case MixerLadder::ToStrips: mixer_strips_from_overview(ui_, -1); context_.open(PageId::Mixer); break;
+    case MixerLadder::ToOverview: context_.open(PageId::Overview); break;
+    default: break;
+    }
     lesson_tick(context_, now); // a lesson: its kit loaded, or its last step done (shell/lesson_jobs.h)
     // Tap Tempo held half a second with nothing turned: the Tempo page; held on it, back to the page under it.
     switch (tap_tick(tap, now, ui_.page == PageId::Tempo)) {
@@ -550,7 +567,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     // the pads (A 1-16, B 17-32 ...): while Manual's take plays, the bank of the red pad's slice (model/slice_banks.h).
     const unsigned chop_view = chop_bank_slice(project, ui, now); // shell/zoom_view.h
     for (unsigned bank = 0; bank < surface_bank_lights; ++bank)
-        lights.bank(bank, ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes ? bank == ui.pattern_bank % pattern_banks
+        lights.bank(bank, ui.seq_held || ui.page == PageId::Scenes ? bank == ui.pattern_bank % pattern_banks
                                       : ui.page == PageId::Chop ? bank == slice_bank(chop_view)
                                       : (track.engine == EngineKind::Sampler && bank == track.bank % sampler_banks) || (drum_pads(track) && bank == drum_bank(track))
                                         || (octave_banks(track) && bank == octave_bank(track)));
@@ -638,7 +655,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     }
     bool sound_hub = ui.page == PageId::Stage || is_sampler_page(ui.page) || ui.sample_held; // Sample's hub (docs/HUBS_PLAN.md)
     on(B::Sample, sound_hub || ui.page == PageId::InputConfig);
-    on(B::Seq, ui.page == PageId::StepEdit || ui.page == PageId::Patterns || ui.page == PageId::Scenes || ui.page == PageId::Roll || ui.page == PageId::Motion || ui.page == PageId::ModPage); // its hub
+    on(B::Seq, ui.page == PageId::StepEdit || ui.page == PageId::Scenes || ui.page == PageId::Roll || ui.page == PageId::Motion || ui.page == PageId::ModPage); // its hub
     on(B::SampleSelect, ui.page == PageId::Sounds || ui.page == PageId::Samples);
     on(B::Chop, ui.page == PageId::Chop);
     on(B::NoteRepeat, track.repeat && ui.page != PageId::Song); // on Song it repeats the clip
@@ -666,7 +683,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     unsigned beat = project.beat_ticks();
     on(B::TapTempo, ui.settings.tap_light && playing && ticks % beat < beat / 3); // Settings > LIGHTS > Tap Tempo light
     on(B::Mute, ui.mute_mode());           // bright while mute mode is on, latched or held
-    on(B::PadBank, tracks_on_pads(ui) || ui.page == PageId::Mixer); // held, a track copy under way, or the mixer: the pads pick tracks
+    on(B::PadBank, tracks_on_pads(ui) || ui.page == PageId::Mixer || ui.page == PageId::Overview); // held, a track copy under way, or the mixer (its OVERVIEW too): the pads pick tracks
     on(B::Erase, ui.erase || ui.copying != UiState::Copying::Off); // lit while copying
     button_levels.store(levels, std::memory_order_relaxed);
 }

@@ -40,6 +40,7 @@
 #include "melodee/shell/generate_source.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/shift_pads.h"
+#include "melodee/model/sequence_columns.h"
 #include "surface/controls.h"
 #include <algorithm>
 #include <cmath>
@@ -333,7 +334,7 @@ void Shell::press(Button b, bool pressed) {
         return;
     }
     if ((b == Button::Minus || b == Button::Plus) && !pressed && mixer_view.down && (b == Button::Plus) == (mixer_view.way > 0)) {
-        if (const int way = mixer_view_release(mixer_view); way && ui.page == PageId::Mixer) page_spec(ui.page).nudge(context_, way); // a tap
+        if (const int way = mixer_view_release(mixer_view); way && mixer_ladder_page(ui.page)) page_spec(ui.page).nudge(context_, way); // a tap
         return;
     }
     // Found OS, Keys in Render: Minus or Plus let go. A tap does the page's own job now (as on every Keys page; on an
@@ -399,7 +400,7 @@ void Shell::press(Button b, bool pressed) {
         // Pad FX and Knob FX together, in either order: the MIX hub on Tracks (shell/mix_hub.h); alone, their own job
         // when let go. Shift + either acts as it goes down (the cases below).
         switch (fx_chord(ui, b, pressed)) {
-        case FxChord::Mix: context_.open(PageId::Mixer); end_copy_away(); return;
+        case FxChord::Mix: context_.open(PageId::Overview); end_copy_away(); return; // Found OS 0.10: the mixer opens on its OVERVIEW
         case FxChord::Wait:
             if (pressed && b == Button::PadFx) { ui.pad_fx_at = context_.now; ui.pad_fx_used = false; } // Found OS 0.9: a tap or a hold
             return;
@@ -504,7 +505,7 @@ void Shell::press(Button b, bool pressed) {
         // Shift + Knob FX (FX SELECT): the effect chains, the same cycle as MIX's B3 FX (track, bus, master,
         // a kit's pad); on the Looper the selected loop track's chain
         if (ui.page == PageId::Looper && context_.project.looper.on) { int8_t l = int8_t(ui.loop % loop_tracks); context_.open(PageId::Rack); ui.fx_loop = l; break; }
-        if (ui.page == PageId::Mixer) { context_.open_mixer_chain(false); break; } // the channel in hand's chain; B1 MIXER back
+        if (mixer_ladder_page(ui.page)) { context_.open_mixer_chain(false); break; } // the channel in hand's chain (the OVERVIEW: the track's); B1 MIXER back
         {
             bool kit = context_.track().engine == EngineKind::Sampler;
             bool own_chain = mix_section(ui.page) == MixSection::Fx && !(ui.page == PageId::Rack && ui.fx_loop >= 0);
@@ -580,7 +581,7 @@ void Shell::press(Button b, bool pressed) {
         else if (levels_held_cards(*project_, ui)) { ui.levels_used = true; levels_nudge(context_, -1); } // 16 Levels held
         else if (record_track_keys()) context_.record_octave(-1); // the source track's pads, while they play
         else if (pad_bank_move(context_, -1)) {}
-        else if (ui.page == PageId::Mixer) mixer_view_press(mixer_view, -1, context_.now); // a tap nudges as it is let go; held, the strips
+        else if (mixer_ladder_page(ui.page)) mixer_view_press(mixer_view, -1, context_.now); // a tap nudges as it is let go; held, the strips (from them, the OVERVIEW)
         else if (render_nudge_press(-1)) {} // Keys in Render: held, the wheel's Deviation; a tap acts as it is let go
         else page.nudge(context_, -1);
         break;
@@ -590,7 +591,7 @@ void Shell::press(Button b, bool pressed) {
         else if (levels_held_cards(*project_, ui)) { ui.levels_used = true; levels_nudge(context_, 1); }
         else if (record_track_keys()) context_.record_octave(1);
         else if (pad_bank_move(context_, 1)) {}
-        else if (ui.page == PageId::Mixer) mixer_view_press(mixer_view, 1, context_.now); // held, the card
+        else if (mixer_ladder_page(ui.page)) mixer_view_press(mixer_view, 1, context_.now); // held, the card (from the OVERVIEW, the strips)
         else if (render_nudge_press(1)) {} // Keys in Render: held, the wheel's Humanize
         else page.nudge(context_, 1);
         break;
@@ -612,7 +613,7 @@ void Shell::press(Button b, bool pressed) {
         else if (ui.shift && ui.page == PageId::Project && ui.project_list && !ui.sheet_open && !ui.move_open && project_folder_up(context_)) {
             // up a folder, done
         }
-        else if (ui.shift && ui.page == PageId::Mixer && ui.mixer_bank == 0 && context_.track().used()) page.push(context_); // the Name sheet (pages/mixer_page.cpp)
+        else if (ui.shift && ((ui.page == PageId::Mixer && ui.mixer_bank == 0) || ui.page == PageId::Overview) && context_.track().used()) page.push(context_); // the Name sheet (pages/mixer_page.cpp, overview_page.cpp)
         else if (ui.shift) context_.back();
         else encoder_press(enc, context_.now); // its job waits for the release: held, it opens the MENU (shell/menu.h)
         break;
@@ -730,7 +731,7 @@ void Shell::wheel(int delta) {
     }
     if (seq_wheel(context_, delta)) return;     // Seq held: the tempo
     if (pad_bank_move(context_, delta)) return; // Pad Bank held: the wheel jumps banks
-    if (ui_.shift && ui_.last_pot >= 0 && ui_.page != PageId::Patterns && ui_.page != PageId::Roll && ui_.page != PageId::Chop) { // Patterns: locates by Q; Roll: marks notes; Chop: hit to hit
+    if (ui_.shift && ui_.last_pot >= 0 && ui_.page != PageId::Roll && ui_.page != PageId::Chop) { // Roll: marks notes; Chop: hit to hit
         // Shift + wheel: fine edit of the last pot touched, one step a detent.
         ui_.shift_used = true;
         auto bindings = page_bindings(*project_, ui_, context_.pattern(), ui_.last_pot_shift);
@@ -794,7 +795,7 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
     case PadContext::Name: ui_.name.pad(pad, context_.now); return; // the pads type
     case PadContext::LoopHeld: loop_held_pad(context_, pad, true); return; // Loop held: the loop grid on any page
     case PadContext::PatternCopy: pattern_copy_pad(context_, pad); return; // Shift + Erase with Seq held: from, then to
-    case PadContext::SeqLayer: seq_pad(context_, pad, true); return; // Seq held: the selected track's patterns (shell/seq_layer.cpp)
+    case PadContext::SeqLayer: seq_pad(context_, pad, true); return; // Seq held: the sequences (Found OS 0.10, shell/seq_layer.cpp)
     case PadContext::RecordKeys: context_.record_key(pad, velocity, true); return; // a take of Melodee's own sound: the instrument
     case PadContext::Mute: mute_pad(context_, pad, kit_pads()); return; // mute; with Shift, solo
     case PadContext::SamplePick: // Sample held on a kit: the pad becomes the last pad. Found OS 0.9.1: on the Pads sheet it
@@ -873,7 +874,7 @@ void Shell::end_copy_away() {
     case UiState::Copying::Keys: here = key_pads() || ui_.page == PageId::Roll || (ui_.page == PageId::StepEdit && !ui_.step_pads); break;
     case UiState::Copying::Steps: here = ui_.page == PageId::StepEdit && ui_.step_pads; break;
     case UiState::Copying::Notes: here = ui_.page == PageId::Roll; break;
-    case UiState::Copying::Scenes: here = ui_.page == PageId::Scenes; break;
+    case UiState::Copying::Scenes: here = ui_.page == PageId::Scenes || ui_.seq_held; break; // Found OS 0.10: SEQ held's pads too
     default: break;
     }
     if (ui_.copying != UiState::Copying::Off && !here) ui_.stop_copying();
@@ -908,11 +909,12 @@ void copy_track_light(Track& to, const Track& from) {
 void copy_light(Project& to, const Project& from) {
     auto& [name, tempo, seq_tempo, pattern_tempo, signature, swing, root, scale, punch_target, punch_bank, punch_depth, punch_snap, punch_tail,
            punch_quantize, pad_fx_params, pad_fx_bank, pad_fx_settings, flex, tracks, knob_fx, compressor, song, buses, samples, chops, plugins,
-           master, looper, loop_mix, loop_fx, modulators, macros, scenes, scene, subs, master_strip, input_strip, input_wet] = to;
+           master, looper, loop_mix, loop_fx, modulators, macros, scenes, scene, subs, master_strip, input_strip, input_wet, home_tempo, home_root,
+           home_scale, owned] = to;
     const auto& [name_, tempo_, seq_tempo_, pattern_tempo_, signature_, swing_, root_, scale_, punch_target_, punch_bank_, punch_depth_, punch_snap_,
                  punch_tail_, punch_quantize_, pad_fx_params_, pad_fx_bank_, pad_fx_settings_, flex_, tracks_, knob_fx_, compressor_, song_, buses_,
                  samples_, chops_, plugins_, master_, looper_, loop_mix_, loop_fx_, modulators_, macros_, scenes_, scene_, subs_, master_strip_,
-                 input_strip_, input_wet_] = from;
+                 input_strip_, input_wet_, home_tempo_, home_root_, home_scale_, owned_] = from;
     put(name, name_); put(tempo, tempo_); put(seq_tempo, seq_tempo_); put(pattern_tempo, pattern_tempo_); put(signature, signature_);
     put(swing, swing_); put(root, root_); put(scale, scale_); put(punch_target, punch_target_); put(punch_bank, punch_bank_);
     put(punch_depth, punch_depth_); put(punch_snap, punch_snap_); put(punch_tail, punch_tail_); put(punch_quantize, punch_quantize_);
@@ -923,6 +925,7 @@ void copy_light(Project& to, const Project& from) {
     put(plugins, plugins_); put(master, master_); put(looper, looper_); put(loop_mix, loop_mix_); put(loop_fx, loop_fx_);
     put(modulators, modulators_); put(macros, macros_); put(scenes, scenes_); put(scene, scene_);
     put(subs, subs_); put(master_strip, master_strip_); put(input_strip, input_strip_); put(input_wet, input_wet_);
+    put(home_tempo, home_tempo_); put(home_root, home_root_); put(home_scale, home_scale_); put(owned, owned_); // Found OS 0.10
 }
 bool same_kits(const Project& a, const Project& b) {
     for (unsigned t = 0; t < track_count; ++t) {
@@ -942,6 +945,7 @@ void sketch_of(const Pattern& pattern, PatternSketch& sketch) {
     sketch.follows = pattern.follow.on(); // roadmap P5
     sketch.program = pattern.program;
     sketch.audio = pattern.audio; // freeze plan F3: an audio track's take
+    sketch.holds = pattern_holds(pattern); // Found OS 0.10: the OVERVIEW's cells
     for (const auto& e : pattern.events) { // the first note of each of the first 64 sixteenths
         unsigned k = e.tick / sixteenth_ticks;
         if (k >= sketch.keys.size() || e.tick >= pattern.length) break;

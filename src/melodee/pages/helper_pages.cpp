@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // The helpers around playing:
-// TEMPO (hold Tap Tempo): K1 tempo, K2 swing for the whole project, K3 click
-//   level; B1 halves, B3 doubles, B2 CLICK (or Shift + Tap Tempo anywhere)
-//   the metronome Off -> On -> Rec (only while Seq Record), its LED green on,
-//   amber on Rec; the wheel moves the tempo by 0.1; Push switches BPM per
-//   pattern and one for the project, named in the header. Tapping works from
-//   anywhere. The picture is a ring that beats: sixteen marks for the
+// TEMPO (hold Tap Tempo): K1 tempo (Found OS 0.10: the sequence in hand's own,
+//   named in the header), K2 swing for the whole project, K3 click level;
+//   Shift + K1 to K3 the project's own key, scale and tempo, where every
+//   sequence made from then on starts. B1 halves, B3 doubles, B2 CLICK (or
+//   Shift + Tap Tempo anywhere) the metronome Off -> On -> Rec (only while Seq
+//   Record), its LED green on, amber on Rec; the wheel moves the tempo by 0.1.
+//   (BPM per pattern, Push here, is gone: every sequence has its own tempo.)
+//   Tapping works from anywhere. The picture is a ring that beats: sixteen marks for the
 //   sixteenths, the swung ones off their places by the swing, an arc sweeping
 //   the bar as it plays, the tempo in the middle.
 #include "melodee/pages/common.h"
@@ -20,9 +22,8 @@ using namespace ui;
 // ---------- Tempo ----------
 void tempo_draw(Paint& p, const Snapshot& s) {
     Header h = header_of(s);
-    // Push: BPM per pattern (each pattern number its own tempo, the one launched last leading) or one for the project.
-    h.left.push_back(pill(s.project.seq_tempo ? "P" + juce::String(s.ui.lead_pattern % pattern_count + 1) : juce::String("PROJECT"),
-                          s.project.seq_tempo ? colour::text : colour::mid));
+    // Found OS 0.10: the sequence whose tempo K1, the wheel and the taps set (every sequence has its own).
+    h.left.push_back(pill("SEQ " + juce::String(s.project.scene % pattern_count + 1), colour::text));
     h.right.push_back(label(s.project.name));
     SoftKeys keys {{"HALF", "CLICK", "DOUBLE"}, -1, colour::text};
     keys.toggles = 2; keys.lit = s.ui.settings.click ? 2 : 0;
@@ -65,10 +66,7 @@ void tempo_wheel(Context& c, int delta) { c.set_tempo(int(c.tempo_now()) + delta
 
 } // namespace
 
-const PageSpec tempo_page {tempo_draw, play_pad, tempo_wheel, [](Context& c) {
-                               c.set_seq_tempo(!c.project.seq_tempo); // Push: per pattern or global
-                               c.notice(c.project.seq_tempo ? "BPM per pattern" : "One BPM for the project");
-                           }, tempo_soft,
+const PageSpec tempo_page {tempo_draw, play_pad, tempo_wheel, no_push, tempo_soft,
                            [](Context& c, int way) { c.set_tempo(int(c.tempo_now()) + way * 10); }}; // Minus / Plus: a whole BPM
 
 } // namespace melodee

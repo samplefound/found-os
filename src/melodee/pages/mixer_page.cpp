@@ -51,7 +51,7 @@ void fader(Paint& p, float x, float y, float h, float level, juce::Colour c) {
 }
 
 juce::String track_title(const Track& track) {
-    if (track.name[0]) return name_case(track.name);
+    if (track.name[0]) return shown_name(track.name);
     return track.used() ? engine_word(track.engine) : juce::String("Empty");
 }
 
@@ -81,7 +81,7 @@ Channel channel_of(const Snapshot& s, unsigned n) {
     case ChannelKind::Submix: {
         const unsigned sub = channel_sub(n);
         const auto& x = s.project.subs[sub];
-        ch.number = "S" + juce::String(sub + 1); ch.name = x.name[0] ? name_case(x.name) : juce::String("Submix");
+        ch.number = "S" + juce::String(sub + 1); ch.name = x.name[0] ? shown_name(x.name) : juce::String("Submix");
         ch.colour = sub_colour(sub);
         ch.level = x.mix.level / 127.0f; ch.mute = x.mix.mute; ch.solo = x.mix.solo; ch.pan = x.mix.pan;
         break;

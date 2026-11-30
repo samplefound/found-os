@@ -388,7 +388,6 @@ void instrument_info(Paint& p, const Snapshot& s) {
     const auto facts = instrument_facts(m.path.empty() ? std::string(ref.path) : m.path, ref.name, m.instrument, m.shapes, m.layers,
                                         m.parts, m.low_key, m.high_key, keyed_root(s.project, t));
     juce::String name = juce::String::fromUTF8(facts.name.c_str());
-    if (name == name.toUpperCase()) name = name_case(name); // a slot's name in capitals: as the header names it
     info_poster(p, name, colour::text);
     if (read) {
         float x = info_stat(p, px + 4, top + 48, juce::String(facts.layers), facts.layers == 1 ? "LAYER" : "LAYERS") + 18;

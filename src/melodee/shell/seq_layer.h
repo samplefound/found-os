@@ -4,22 +4,21 @@
 #include "melodee/shell/ui_state.h"
 #include "surface/controls.h"
 
-// Seq (docs/MELODEE.md, Sequencing): tap to open the SEQUENCE hub (Sequences, Patterns, Roll, Motion: the one last
+// Seq (docs/MELODEE.md, Sequencing): tap to open the SEQUENCE hub (Sequences, Roll, Motion: the one last
 // open; inside it home, Sequences; on Step Edit back to the page under it, shell/page_stack.h), hold to steer,
-// Shift + Seq for Step Edit. Held, on any page, the pads are the selected track's patterns, as on the Patterns page:
-//   pad              launches that pattern on the selected track only (next bar; stopped, at once); an empty one
-//                    starts as long as the one playing; pads tapped after the first in one hold chain the patterns
-//   Shift + pad      launches that sequence: its pattern on every used track (shell/sequences.h); Shift + pads
-//                    tapped after the first in one hold chain the sequences. With Shift held the pads and the
-//                    sheet show the sequences.
-//   pad held + pad   copies the selected track's first pattern onto the second
-//   Erase + pad      clears that pattern of the selected track, asked first
-//   Minus / Plus     the previous / next pattern
-//   wheel            the tempo (Push: whole BPM or tenths)
-//   K1-K3            length, Q, swing of the selected track's pattern (shell/bindings.cpp; Shift as on Patterns)
+// Shift + Seq for Step Edit. Found OS 0.10 (the Sequences and Song mockup, settled 2026-11-29): held, on any page, the
+// pads are the sequences, as on Sequences:
+//   pad              picks that sequence: it plays when the one playing ends (stopped, at once); a blank one is made
+//                    4 bars at the project's tempo, key and scale (Context::pick_sequence)
+//   Erase + pad      clears that sequence, asked first when it holds notes
+//   Shift + Erase    then a pad: the sequence in hand copied there (shell/erase_copy.h), asked first when it is in use;
+//                    B1 CANCEL or Erase stops it, and so does letting go of Seq away from Sequences
+//   Minus / Plus     the sequence before / after the one in hand
+//   wheel            the tempo (Push: whole BPM or tenths), the sequence in hand's
+//   K1-K3            K1 BARS and K2 TEMPO of the sequence in hand, as on Sequences (shell/bindings.cpp)
 //   B1-B3            Sequences, Roll, Motion
-//   Seq Record       a new take: the next empty pattern, armed (recording at once while playing)
-// After seq_sheet_ms the screen shows the Sequence sheet (pages/seq_sheet.cpp); a release
+//   Sample Record    the pads freeze or thaw the selected track's patterns until Seq is let go (freeze plan F2c)
+// After seq_sheet_ms the screen shows the Sequences picture (pages/seq_sheet.cpp); a release
 // that quick with nothing touched is a tap. Shift + Seq: Step Edit. MIDI thread.
 namespace melodee {
 

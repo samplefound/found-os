@@ -152,25 +152,27 @@ void draw_key_list(Paint& p, const Snapshot& s) {
 void draw_notice(Paint& p, const Snapshot& s) {
     juce::String text;
     bool copying = s.ui.copying != UiState::Copying::Off;
-    if (!copying && s.ui.captured_at && s.now - s.ui.captured_at < 3000) { // Capture (capture C): what landed, and the undo keys
+    if (!copying && s.ui.captured_at && s.now - s.ui.captured_at < 3000) { // Recall (capture C): where it landed, and the undo keys
         p.fill(0, zone::header_y, zone::width, zone::header_h, colour::bg);
         Header h = header_of(s);
-        h.left.push_back(chip(Icon::Check, "P" + juce::String(s.ui.captured_pattern + 1), colour_of(s)));
-        if (s.ui.captured_tracks > 1) h.left.push_back(pill("+" + juce::String(s.ui.captured_tracks - 1), colour::text)); // roadmap P5: other tracks too
+        // Found OS 0.10: into the sequence in hand, on the tracks played, as if recorded
+        // (one chip: the header keeps two at most, and on Sequences the pads chip is the first)
+        h.left.push_back(chip(Icon::Check, "SEQ " + juce::String(s.ui.captured_pattern + 1)
+                                  + (s.ui.captured_tracks > 1 ? juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(s.ui.captured_tracks) + " TRACKS" : juce::String()),
+                              colour_of(s)));
         h.left.push_back(pill(Icon::Undo, juce::String::fromUTF8("SHIFT \xe2\x88\x92")));
         h.right.push_back(tag_of(s, s.ui.track));
         header(p, h);
         return;
     }
-    if (s.ui.scene_capture && s.ui.page == PageId::Scenes) {
-        text = "Capture: pick a sequence"; // Scenes' Shift + B2: a pad takes what plays
-    } else if (s.ui.copying == UiState::Copying::Pads) {
+    if (s.ui.copying == UiState::Copying::Pads) {
         char label[4]; pad_label(unsigned(std::max<int>(s.ui.copy_from, 0)), label);
         text = s.ui.copy_from < 0 ? juce::String("Copy: pick a pad") : "Copy " + juce::String(label) + ": pick where";
     } else if (s.ui.copying == UiState::Copying::Patterns) {
         text = s.ui.copy_from < 0 ? juce::String("Copy: pick a pattern") : "Copy P" + juce::String(s.ui.copy_from + 1) + ": pick where";
-    } else if (s.ui.copying == UiState::Copying::Scenes) {
-        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a sequence") : "Copy SEQ " + juce::String(s.ui.copy_from + 1) + ": pick where";
+    } else if (s.ui.copying == UiState::Copying::Scenes) { // Found OS 0.10: the Sequences picture says it (COPY, TO a pad)
+        if (s.ui.page == PageId::Scenes || seq_sheet_shown(s.ui, s.now)) return;
+        text = "Copy SEQ " + juce::String(s.project.scene % pattern_count + 1) + ": pick where";
     } else if (s.ui.copying == UiState::Copying::Tracks) {
         juce::String verb = s.ui.moving ? "Move" : "Copy";
         text = s.ui.copy_from < 0 ? verb + ": pick a track" : verb + " track " + juce::String(s.ui.copy_from + 1) + ": pick where";

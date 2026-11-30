@@ -64,7 +64,7 @@ bool button_has_shift_job(const Project& project, const UiState& ui, SurfaceButt
     case B::Chop: return kit && project.tracks[ui.track % track_count].pads[project.tracks[ui.track % track_count].last_pad % sampler_pads].used(); // Note On
     case B::SixteenLevels: return project.tracks[ui.track % track_count].used() && !render_engine(project.tracks[ui.track % track_count]); // the 16 Levels type (Found OS: kits and MIDI tracks)
     case B::TopLeft: case B::TopMiddle: { // Loop Lock, Normalize on a kit's Stage TRIM; Extract, Split on Chop; LOAD, CLEAR on LAYERS; Patterns', Step Edit's
-        if (ui.page == PageId::Patterns || ui.page == PageId::StepEdit) return true; // SCENE, FOLLOW; PADS, TIE
+        if (ui.page == PageId::StepEdit) return true; // PADS, TIE
         if (!kit) return false;
         if (ui.page == PageId::Chop || ui.page == PageId::LayersPage) return true;
         const auto& tr = project.tracks[ui.track % track_count];
@@ -74,7 +74,7 @@ bool button_has_shift_job(const Project& project, const UiState& ui, SurfaceButt
         return kind == StageKind::Trim || kind == StageKind::Layers;
     }
     case B::TopRight: // (Found OS: no STEMS on a kit pad's TRIM, stem separation is gone)
-        return (ui.page == PageId::Chop && kit) || ui.page == PageId::Punch || ui.page == PageId::Patterns || ui.page == PageId::Scenes || ui.page == PageId::StepEdit || ui.page == PageId::ModPage; // Merge; QUANTIZE on Pad FX; VARY on Patterns; ALL on Scenes; INSERT on Step Edit; ADD on MOD and MACRO
+        return (ui.page == PageId::Chop && kit) || ui.page == PageId::Punch || ui.page == PageId::StepEdit || ui.page == PageId::ModPage; // Merge; QUANTIZE on Pad FX; INSERT on Step Edit; ADD on MOD and MACRO
     case B::SampleRecord: return kit;                                            // Audio Recall
     case B::Erase: // Copy: what the page holds (shell/erase_copy.h), or off
         return ui.copying != UiState::Copying::Off || copy_here(project, ui, kit_pads, key_pads) != CopyHere::None;

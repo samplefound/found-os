@@ -433,7 +433,7 @@ void own_pattern(Context& c, int index) {
 // Into the clip's pattern: its notes, or with `motion` its motion lanes.
 void open_clip(Context& c, int index, bool motion) {
     Clip clip = c.project.song.clips[size_t(index)];
-    c.launch(clip.track, clip.pattern);
+    c.launch_scene(clip.pattern, true); // Found OS 0.10: its pattern is that sequence's, in hand
     c.sync_song();
     auto engine = c.track().engine;
     c.open(motion ? PageId::Motion : engine == EngineKind::Sampler ? PageId::StepEdit : PageId::Roll);

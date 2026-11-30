@@ -52,6 +52,7 @@ void lesson_start(Context& c, unsigned lesson) {
     lesson_patterns(lesson % lesson_count, *bank);
     if (lesson % lesson_count == 1) { fresh->tracks[0].in_scene[0] = 1; fresh->tracks[0].in_scene[1] = 2; } // SEQ 1 keeps P1, SEQ 2 P2
     c.switch_to(*fresh, *bank, {});
+    c.ui.page = PageId::Stage; // Found OS 0.10: a project opens on the OVERVIEW; a lesson's starts on the kit's pads
     c.lesson_return = back;
     c.ui.lesson = uint8_t(lesson % lesson_count + 1);
     c.ui.lesson_step = 0; c.ui.lesson_pot = -1; c.ui.lesson_with = -1;

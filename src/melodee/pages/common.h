@@ -77,9 +77,13 @@ ui::Icon engine_icon(EngineKind kind);
 // overviews (Snapshot::audio_peaks); nothing while its take's overview is not in yet.
 void region_wave(ui::Paint& p, const Snapshot& s, const AudioRegion& r, float x, float y, float w, float h, juce::Colour c);
 
-// A sound, pad or track name as names are shown (words: capitals for labels, Title Case for names): a name stored
-// in capitals ("BASS II") in Title Case ("Bass II"), roman numerals and acronyms as written.
+// The app's own names stored in capitals (an effect's, a lane's, an engine's sounds) in Title Case ("TAPE ECHO":
+// "Tape Echo"), roman numerals and acronyms as written. A name he loaded or typed: shown_name().
 juce::String name_case(const juce::String& name);
+// Found OS: a name he loaded or typed (a track's, a sample's, a file's, a submix's) shown as it is written (Worn PK,
+// 2026-11-30: "As loaded": "DKV 124", not "Dkv 124"). The app's own names in capitals (effects, lanes, an engine's
+// sounds) still go through name_case(), and so do the two track names the app gives itself, "KEYS" and "AUDIO".
+juce::String shown_name(const juce::String& name);
 // A name in capitals ("BEAT REPEAT") for a narrow cell: as it is when it
 // fits `w` in `style`, else in title case ("Beat Repeat"), which is narrower.
 juce::String cell_name(const ui::Paint& p, const juce::String& name, const ui::Paint::Text& style, float w);
@@ -87,6 +91,9 @@ juce::String cell_name(const ui::Paint& p, const juce::String& name, const ui::P
 // them, so one grid never mixes "SHUFFLE" with "Pitch Down". Then cell_name(..., capitals) for each cell.
 bool cells_in_capitals(const ui::Paint& p, const juce::StringArray& names, const ui::Paint::Text& style, float w);
 juce::String cell_name(const juce::String& name, bool capitals);
+// As much of `name` as fits `w` in `style`, as a cell shortens it (no ellipsis, as the MPC shortens names). Found OS
+// 0.10: Sequences' cells and the Mixer's OVERVIEW share it (it was Sequences' own).
+juce::String shortened(const ui::Paint& p, juce::String name, const ui::Paint::Text& style, float w);
 
 // Effects (pages/fx_drawing.cpp): a family as its glyph; the six-slot strip of a chain (each slot its family's
 // glyph and name, the one in hand lit, empty ones dots and the next a plus), Stage's FX and FX Select's alike;

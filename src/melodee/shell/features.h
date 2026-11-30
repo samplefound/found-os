@@ -31,15 +31,13 @@ inline bool menu_tile_shown(const UiState& ui, unsigned tile) {
 }
 // Seq's B3 MOTION: Full, or the pattern in hand holds motion.
 inline bool motion_shown(const UiState& ui, const Pattern& pattern) { return full_features(ui) || !pattern.motion.empty(); }
-// The Looper (its page, Loop held's grid, Loop + 16 Levels), the follow actions' cards and keys, VARY, FREEZE in
-// the MENU.
+// The Looper (its page, Loop held's grid, Loop + 16 Levels), FREEZE in the MENU. (Found OS 0.10: the follow actions
+// and VARY are cut.)
 inline bool looper_shown(const UiState& ui) { return full_features(ui) || ui.page == PageId::Looper; }
 // Loop held's grid on the pads, on any page but the Looper's own.
 inline bool loop_grid_held(const UiState& ui) { return ui.loop_held && ui.page != PageId::Looper && full_features(ui); }
-inline bool follow_shown(const UiState& ui) { return full_features(ui); }
 // MOD and MACRO, the pages after MOTION on Seq's B3 (pages/mod_page.cpp): Full's, or the one open.
 inline bool mod_shown(const UiState& ui) { return full_features(ui) || ui.page == PageId::ModPage; }
-inline bool vary_shown(const UiState& ui) { return full_features(ui); }
 inline bool freeze_shown(const UiState& ui) { return full_features(ui); }
 
 // Stage's pages Basic passes over, a bit a StageKind.

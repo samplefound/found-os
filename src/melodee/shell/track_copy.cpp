@@ -30,6 +30,7 @@ TrackState track_state(const Context& c, unsigned t) {
 void restore_track(Context& c, unsigned t, const TrackState& state) {
     t %= track_count;
     c.project.tracks[t] = state.track;
+    c.project.tracks[t].pattern = uint8_t(c.project.scene % pattern_count); // Found OS 0.10: every track on the sequence in hand
     c.patterns.at[t] = state.patterns;
     c.free_retired();
     send_track(c, t);
@@ -77,7 +78,6 @@ void trade_tracks(Context& c, unsigned a, unsigned b) {
         records.erase(std::remove_if(records.begin(), records.end(), [&](const PrintRecord& r) { return r.track == a || r.track == b; }),
                       records.end());
     }
-    std::swap(c.chain_queued[a], c.chain_queued[b]);
     c.free_retired();
     send_track(c, a);
     send_track(c, b);
@@ -141,7 +141,12 @@ void clear_track(Context& c, unsigned t) {
     edit.track_before = std::make_unique<TrackState>(track_state(c, t));
     auto next = std::make_unique<TrackState>();
     next->track.mix = c.project.tracks[t].mix; // the strip stays
-    for (auto& p : next->patterns) p.length = c.project.bar_ticks();
+    for (unsigned p = 0; p < pattern_count; ++p) { // Found OS 0.10: each empty at its sequence's length, as the other tracks have it
+        uint32_t length = 0;
+        for (unsigned k = 0; k < track_count; ++k) if (k != t) length = std::max(length, c.patterns.at[k][p].length);
+        next->patterns[p].length = length ? length : c.project.bar_ticks();
+        next->patterns[p].free = !length;
+    }
     restore_track(c, t, *next);
     edit.track_after = std::move(next);
     c.notice(name + " cleared");

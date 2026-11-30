@@ -11,18 +11,18 @@
 //
 // Erase tapped on its own (nothing else pressed or turned while it was
 // down) erases the thing in focus: Roll's note, Steps' step under the
-// cursor, Step Edit's event, the pattern on Patterns, the track on Tracks,
-// the scene on Scenes, the loop on the Looper, the effect in a chain, the
+// cursor, Step Edit's event, the track on Tracks, the sequence in hand on
+// Sequences (asked first when it holds notes), the loop on the Looper, the effect in a chain, the
 // slice on Chop, the layer on LAYERS, the target on MOD, the project on
 // Project (Delete: tap again), the file or folder under the cursor on
 // Samples and on the plug-in picker, deleted from the card
 // (shell/delete_jobs.h). Song keeps its own (the clip, on the press).
 // What can be lost asks first, as Erase + pad does.
 //
-// Shift + Erase copies what the page holds. Pad Bank held: tracks; Seq
-// held: patterns. Then by page: Tracks the tracks, Patterns the patterns,
-// Sequences a sequence (its patterns copied: model/scene_links.h
-// copy_scene_links), Steps a step, Roll and Step Edit a key's notes, Song the
+// Shift + Erase copies what the page holds. Pad Bank held: tracks; SEQ
+// held: the sequence in hand, then the pad it goes to. Then by page: Tracks
+// the tracks, Sequences the sequence in hand (Found OS 0.10: every track's
+// notes, its name, tempo, key, scale, color and mutes), Steps a step, Roll and Step Edit a key's notes, Song the
 // clip (after itself), Project the project, a chain the effect (after itself),
 // Chop the slice (onto the next empty pad). Else a kit's pads, or a synth's
 // keys.
@@ -30,18 +30,17 @@ namespace melodee {
 
 class Context;
 
-// What Shift + Erase copies here. The first six arm a copy (the source, then
+// What Shift + Erase copies here. Pads, Tracks, Keys, Steps and Scenes arm a copy (the source, then
 // where); the rest copy at once.
-enum class CopyHere : uint8_t { None, Pads, Patterns, Tracks, Keys, Steps, Scenes, Clip, Project, Effect, Slice };
+enum class CopyHere : uint8_t { None, Pads, Tracks, Keys, Steps, Scenes, Clip, Project, Effect, Slice }; // Found OS 0.10: Patterns gone (never saved)
 
 // `kit_pads`: the pads play the selected kit (Shell::kit_pads); `key_pads`: they play a synth's keys (Shell::key_pads).
 inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pads, bool key_pads) {
     if (ui.pad_bank) return CopyHere::Tracks;
-    if (ui.seq_held) return CopyHere::Patterns;
+    if (ui.seq_held) return CopyHere::Scenes; // Found OS 0.10: Seq held, the pads are the sequences
     const auto& t = project.tracks[ui.track % track_count];
     switch (ui.page) {
-    case PageId::Patterns: return CopyHere::Patterns;
-    case PageId::Scenes: return ui.scene_capture ? CopyHere::None : CopyHere::Scenes;
+    case PageId::Scenes: return CopyHere::Scenes;
     case PageId::StepEdit: return !t.used() ? CopyHere::None : ui.step_pads ? CopyHere::Steps : CopyHere::Keys; // the bar's steps, or keys
     case PageId::Roll: return t.used() ? CopyHere::Keys : CopyHere::None;
     case PageId::Song:
@@ -71,7 +70,7 @@ inline bool erase_tap_page(const UiState& ui) {
     if (ui.plugin_panel.screen && (ui.plugin_panel.screen_keys & screen_key_erase)) return true; // a plug-in's page that takes it
     switch (ui.page) {
     case PageId::Mixer: return mixer_fx_lit(ui); // its FX block: the lit effect
-    case PageId::Roll: case PageId::StepEdit: case PageId::Patterns: case PageId::Scenes:
+    case PageId::Roll: case PageId::StepEdit: case PageId::Scenes:
     case PageId::Looper: case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx:
     case PageId::Chop: case PageId::LayersPage: case PageId::ModPage:
     case PageId::Samples: case PageId::Plugins:

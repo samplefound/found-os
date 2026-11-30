@@ -56,7 +56,13 @@ ChopState chop_of(const UiState& ui) {
     c.sample = ui.chop_sample; c.from = ui.chop_from; c.to = ui.chop_to;
     return c;
 }
-TempoState tempo_of(const Project& p) { return {p.tempo, p.pattern_tempo, p.seq_tempo}; }
+TempoState tempo_of(const Project& p) {
+    TempoState state;
+    state.tempo = p.tempo;
+    for (unsigned n = 0; n < pattern_count; ++n) state.scenes[n] = p.scenes[n].tempo;
+    state.home = p.home_tempo;
+    return state;
+}
 UndoScope binding_scope(const Project& project, const UiState& ui, const Binding& b) {
     using S = UndoScope::Kind;
     switch (b.kind) {
@@ -81,7 +87,7 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     case Kind::PadFxParam: case Kind::FlexMode: case Kind::FlexMix:
         return of(S::Master, ui);
     case Kind::SongPattern: case Kind::SongLength: return b.id >= 0 ? of(S::Song, ui) : UndoScope {};
-    case Kind::Tempo: return of(S::Tempo, ui);
+    case Kind::Tempo: case Kind::SceneTempo: case Kind::HomeTempo: return of(S::Tempo, ui); // Found OS 0.10: a sequence's tempo, the home one
     case Kind::SongTempo: case Kind::SongTempoShape: return of(S::Song, ui); // roadmap P5: the song's tempo lane
     case Kind::StepLength: case Kind::StepVelocity: case Kind::StepChance: case Kind::EventVelocity: case Kind::EventLength:
     case Kind::EventChance: case Kind::StepRatchet: case Kind::StepRamp: case Kind::StepPitchRamp: case Kind::EventRatchet:

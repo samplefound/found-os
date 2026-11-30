@@ -80,6 +80,9 @@ public:
     // Before the threads start: the card's settings (Settings::read() text), so that the runtime opens the audio
     // device at their rate and buffer at once. The service thread reads the same file again later.
     void start_settings(const std::string& text);
+    // Before the threads start (Found OS 0.10, settled by Worn PK, 2026-11-30): the app opens on the Mixer's OVERVIEW,
+    // before a project is resumed, which opens on it as well (Context::switch_to). A check's shell starts on Stage.
+    void start_on_overview() { ui_.page = PageId::Overview; ui_.overview_half = 0; }
 
     // Service thread: Power was pressed. MIDI thread acts on it in lights().
     void power_pressed() { power.fetch_add(1, std::memory_order_relaxed); }

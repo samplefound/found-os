@@ -6,6 +6,7 @@
 #include "melodee/model/slice_banks.h"
 #include "melodee/model/slice_hits.h"
 #include "melodee/model/song_steps.h"
+#include "melodee/model/sequence_columns.h"
 #include "melodee/model/jam_log.h"
 #include "melodee/engine/macros.h"
 #include <sstream>
@@ -1285,10 +1286,10 @@ void button_remap() {
     project->tracks[1].engine = EngineKind::Sampler;
     Pattern pattern; pattern.length = 3 * project->bar_ticks(); pattern.free = false; // a length set by hand
     UiState ui; ui.track = 0;
-    ui.page = PageId::Patterns;
+    ui.page = PageId::Scenes; // Found OS 0.10: Sequences, K1 BARS and K2 TEMPO of the sequence in hand (Patterns is gone)
     auto cards = page_bindings(*project, ui, pattern);
     CHECK(cards[0].kind == Binding::Kind::PatternLength && pattern_lengths[cards[0].value] == 2); // 1, 2, 4 ..: 3 bars sits on 2
-    CHECK(cards[1].kind == Binding::Kind::Division && cards[2].kind == Binding::Kind::Swing);
+    CHECK(cards[1].kind == Binding::Kind::SceneTempo && !cards[2].bound());
     ui.page = PageId::InputConfig; ui.settings.input.threshold = -24;
     cards = page_bindings(*project, ui, pattern);
     CHECK(cards[0].kind == Binding::Kind::RecSource && cards[1].kind == Binding::Kind::RecLength);
@@ -1297,12 +1298,13 @@ void button_remap() {
     auto record_cards = page_bindings(*project, ui, pattern);
     for (unsigned n = 0; n < 3; ++n) CHECK(record_cards[n].kind == cards[n].kind && record_cards[n].value == cards[n].value);
     CHECK(page_bindings(*project, ui, pattern, true)[2].kind == Binding::Kind::RecGain);
-    // Seq held, on any page: K1-K3 the pattern's length, Q and swing; Shift as on Patterns; before Knob FX's.
+    // Seq held, on any page: as on Sequences (Found OS 0.10), K1 BARS and K2 TEMPO, K3 none; Shift + K3 the track's speed
+    // (track 1 is used); before Knob FX's.
     ui.page = PageId::Mixer; ui.seq_held = true;
     cards = page_bindings(*project, ui, pattern);
-    CHECK(cards[0].kind == Binding::Kind::PatternLength && cards[1].kind == Binding::Kind::Division && cards[2].kind == Binding::Kind::Swing);
+    CHECK(cards[0].kind == Binding::Kind::PatternLength && cards[1].kind == Binding::Kind::SceneTempo && !cards[2].bound());
     cards = page_bindings(*project, ui, pattern, true);
-    CHECK(cards[0].kind == Binding::Kind::PatternSteps && cards[1].kind == Binding::Kind::TimeSignature && cards[2].kind == Binding::Kind::TrackSpeed);
+    CHECK(cards[0].kind == Binding::Kind::PatternLength && cards[1].kind == Binding::Kind::SceneTempo && cards[2].kind == Binding::Kind::TrackSpeed);
     project->knob_fx.on = true; project->knob_fx.kind = 1;
     CHECK(page_bindings(*project, ui, pattern)[0].kind == Binding::Kind::PatternLength);
     ui.seq_held = false;
@@ -1313,14 +1315,14 @@ void button_remap() {
     UiState nav;
     auto go = [&](PageId page) { push_back_stack(nav, page); nav.page = page; };
     auto back = [&] { PageId to = back_target(nav); go(to); };
-    go(PageId::Sounds); go(PageId::Patterns); go(PageId::Roll); go(PageId::Motion); go(PageId::Song);
+    go(PageId::Sounds); go(PageId::Scenes); go(PageId::Roll); go(PageId::Motion); go(PageId::Song);
     CHECK(nav.back_depth == 3);
     back(); CHECK(nav.page == PageId::Motion);
-    back(); CHECK(nav.page == PageId::Sounds); // Patterns, Roll and Motion are one stop
+    back(); CHECK(nav.page == PageId::Sounds); // Sequences, Roll and Motion are one stop
     back(); CHECK(nav.page == PageId::Stage && nav.back_depth == 0);
     back(); CHECK(nav.page == PageId::Stage);
     // Opening a page already on the stack goes back to it instead of growing it.
-    go(PageId::Sounds); go(PageId::Patterns); go(PageId::Sounds);
+    go(PageId::Sounds); go(PageId::Scenes); go(PageId::Sounds);
     CHECK(nav.back_depth == 1 && nav.back_stack[0] == PageId::Stage);
     // The pads chip (shell/pad_job.h): what the pads do when they do not play the track; "" while they play.
     {
@@ -1329,29 +1331,29 @@ void button_remap() {
         j.page = PageId::Stage; CHECK(job().empty());
         j.page = PageId::Scenes; CHECK(job() == "SEQUENCES");
         j.page = PageId::StepEdit; CHECK(job().empty()); j.step_pads = true; CHECK(job() == "STEPS"); j.step_pads = false;
-        j.page = PageId::Roll; j.seq_held = true; CHECK(job() == "PATTERNS"); // Seq held: the track's patterns
-        j.shift = true; CHECK(job() == "SEQUENCES");                          // + Shift: the sequences, every track
-        j.erase = true; CHECK(job() == "PATTERNS"); j.erase = false;          // Erase + pad clears the track's pattern
-        j.seq_print = true; CHECK(job() == "PATTERNS"); j.seq_print = false;  // freezing: the track's patterns
-        j.page = PageId::Patterns; CHECK(job() == "SEQUENCES"); j.shift = false; // on Patterns too
-        CHECK(job() == "PATTERNS");
+        // Found OS 0.10 (the Sequences mockup's screen 2, settled 2026-11-29): Seq held, the pads are the sequences.
+        j.page = PageId::Roll; j.seq_held = true; CHECK(job() == "SEQUENCES"); // Seq held: the sequences
+        j.shift = true; CHECK(job() == "SEQUENCES");                           // + Shift: the same
+        j.erase = true; CHECK(job() == "SEQUENCES"); j.erase = false;          // Erase + pad clears a sequence
+        j.seq_print = true; CHECK(job() == "PATTERNS"); j.seq_print = false;   // freezing: the track's patterns
+        j.shift = false; CHECK(job() == "SEQUENCES");
+        j.copying = UiState::Copying::Scenes; CHECK(job().empty()); j.copying = UiState::Copying::Off; // COPY: the page says SEQUENCES itself
         j.page = PageId::Roll;
         j.pad_bank = true; CHECK(job() == "TRACKS"); // Pad Bank held wins
         j.menu = menu_go_view; CHECK(job().empty()); // a sheet draws its own pads
         j.menu = menu_closed; j.copying = UiState::Copying::Tracks; CHECK(job().empty()); // a move's prompt has the header
     }
-    // Sequences first (shell/sequences.h): Seq held's pads are the track's patterns, the sequences with Shift held;
+    // Sequences first (shell/sequences.h): Found OS 0.10, Seq held's pads are the sequences (Shift or not, Erase too);
     // a launch takes every used track; an empty kept pattern takes the sequence's length; a track off what the
-    // sequence in hand keeps for it is marked.
+    // sequence in hand keeps for it is marked (the links an older file's conversion reads).
     {
         UiState q; q.track = 0; q.page = PageId::Stage;
         CHECK(!sequences_on_pads(q));
-        q.seq_held = true; CHECK(!sequences_on_pads(q) && !sequences_lit(q));
+        q.seq_held = true; CHECK(sequences_on_pads(q) && sequences_lit(q));
         q.shift = true; CHECK(sequences_on_pads(q) && sequences_lit(q));
-        q.erase = true; CHECK(sequences_on_pads(q) && !sequences_lit(q)); q.erase = false;
+        q.erase = true; CHECK(sequences_on_pads(q) && sequences_lit(q)); q.erase = false;
         q.seq_print = true; CHECK(!sequences_on_pads(q)); q.seq_print = false;
         q.copying = UiState::Copying::Patterns; CHECK(!sequences_on_pads(q)); q.copying = UiState::Copying::Off;
-        q.page = PageId::Patterns; CHECK(sequences_on_pads(q)); q.page = PageId::Stage;
         q.seq_held = false; CHECK(!sequences_on_pads(q)); q.shift = false; // Shift alone: its printed jobs
         auto p = std::make_unique<Project>();
         auto b = std::make_unique<PatternBank>();
@@ -1391,7 +1393,7 @@ void button_remap() {
         basic.reset_factory(); CHECK(!basic.full_features);                 // Reset Factory Settings keeps it
         { Settings rowless = basic; rowless.read(""); CHECK(rowless.full_features); } // no row read: Full, whatever came before
         UiState f; f.track = 0; f.page = PageId::Stage;
-        CHECK(full_features(f) && menu_tile_shown(f, 7) && !menu_tile_shown(f, 9) && looper_shown(f) && follow_shown(f) && new_pick_count(f) == 5);
+        CHECK(full_features(f) && menu_tile_shown(f, 7) && !menu_tile_shown(f, 9) && looper_shown(f) && new_pick_count(f) == 5);
         f.settings.full_features = false;
         // GO: MOTION and LOOPER are left out (pad 10 is free since the mixer); the other tiles keep their pads; the
         // wheel passes over them.
@@ -1400,12 +1402,12 @@ void button_remap() {
         CHECK(menu_tile_turn(f, 8, 1) == 10 && menu_tile_turn(f, 10, 1) == 4 && menu_tile_turn(f, 4, -1) == 10); // MIXER, EFFECTS, then the row below
         CHECK(menu_tile_turn(f, 12, -1) == 12 && menu_tile_turn(f, 3, 1) == 3 && menu_tile_turn(f, 12, 15) == 3);
         f.settings.full_features = true; CHECK(menu_tile_turn(f, 6, 1) == 7 && menu_tile_turn(f, 8, 1) == 10); f.settings.full_features = false;
-        // HERE: no LOOPER, no FREEZE, no FOLLOW TO ALL.
+        // HERE: no LOOPER, no FREEZE; Found OS 0.10: no FOLLOW TO ALL or CAPTURE, Basic or Full.
         std::array<MenuItem, menu_here_max> items {};
         f.page = PageId::Scenes;
         unsigned n = menu_here(*project, f, items);
-        CHECK(n == 4);
-        for (unsigned k = 0; k < n; ++k) CHECK(items[k].job != MenuJob::SequenceFollowAll);
+        CHECK(n == 6);
+        for (unsigned k = 0; k < n; ++k) CHECK(items[k].job != MenuJob::SequenceFollowAll && items[k].job != MenuJob::SequenceCapture);
         f.page = PageId::Mixer; n = menu_here(*project, f, items);
         for (unsigned k = 0; k < n; ++k) CHECK(items[k].job != MenuJob::Looper && items[k].job != MenuJob::Freeze);
         // Seq's MOTION: only for a pattern that holds motion. The loop grid: Full's.
@@ -1461,8 +1463,8 @@ void button_remap() {
         b.page = PageId::SettingsPage;
         b.settings_in = false; b.page = PageId::Scenes;
         CHECK(base_bindings(*project, b, pat)[0].kind == Binding::Kind::PatternLength);
-        b.settings.full_features = true;
-        CHECK(base_bindings(*project, b, pat)[0].kind == Binding::Kind::FollowAction || !base_bindings(*project, b, pat)[0].bound());
+        b.settings.full_features = true; // Found OS 0.10: K1 BARS and K2 TEMPO of the sequence in hand (follow actions are gone)
+        CHECK(base_bindings(*project, b, pat)[0].kind == Binding::Kind::PatternLength && base_bindings(*project, b, pat)[1].kind == Binding::Kind::SceneTempo);
     }
     // Lessons (shell/lesson.h): one control a step; any other press does nothing; the step's light blinks.
     {
@@ -1509,11 +1511,15 @@ void button_remap() {
         CHECK(lesson_takes_button(u, B::PadFx) && !lesson_takes_button(u, B::KnobFx));
         lesson_button(u, B::PadFx, true, 1000); CHECK(lesson_takes_button(u, B::KnobFx));
         lesson_button(u, B::KnobFx, true, 1000); CHECK(u.lesson_step == 1); // its page ends the step
-        u.page = PageId::Mixer; lesson_page(u, 1100); CHECK(u.lesson_step == 2 && lesson_knob_card(u) == 0 && lesson_soft_key(u) == -1);
+        u.page = PageId::Mixer; lesson_page(u, 1050); CHECK(u.lesson_step == 1); // Found OS 0.10: the mixer opens on its OVERVIEW, not the strips
+        u.page = PageId::Overview; lesson_page(u, 1100); CHECK(u.lesson_step == 2 && lesson_soft_key(u) == 0 && lesson_knob_card(u) == -1);
+        CHECK(lesson_takes_button(u, B::TopLeft) && !lesson_takes_knob(u, 0)); // PRESS B1 (SENDS): the knobs do nothing on the OVERVIEW
+        lesson_button(u, B::TopLeft, true, 1150); CHECK(u.lesson_step == 2); // pressed, the strips not open yet
+        u.page = PageId::Mixer; lesson_page(u, 1160); CHECK(u.lesson_step == 3 && lesson_knob_card(u) == 0 && lesson_soft_key(u) == -1);
         CHECK(lesson_takes_knob(u, 0) && !lesson_takes_knob(u, 1));
-        lesson_knob(u, 0, 60, 1200); lesson_knob(u, 0, 64, 1200); CHECK(u.lesson_step == 2); // a nudge is not a turn
-        lesson_knob(u, 0, 60 + lesson_knob_travel, 1300); CHECK(u.lesson_step == 3 && lesson_takes_pad(u, 1) && lesson_knob_card(u) == -1);
-        u.lesson_step = 5; CHECK(lesson_soft_key(u) == 0 && lesson_knob_card(u) == -1); // PRESS B1: back from the effects
+        lesson_knob(u, 0, 60, 1200); lesson_knob(u, 0, 64, 1200); CHECK(u.lesson_step == 3); // a nudge is not a turn
+        lesson_knob(u, 0, 60 + lesson_knob_travel, 1300); CHECK(u.lesson_step == 4 && lesson_takes_pad(u, 1) && lesson_knob_card(u) == -1);
+        u.lesson_step = 6; CHECK(lesson_soft_key(u) == 0 && lesson_knob_card(u) == -1); // PRESS B1: back from the effects
         // The settings keep the lessons done; a lesson shows Basic's pages.
         Settings done; done.lessons_done = 5;
         Settings read_back; read_back.read(done.text()); CHECK(read_back.lessons_done == 5);
@@ -1561,13 +1567,19 @@ void button_remap() {
         CHECK(encoder_tick(e, 2000 + menu_hold_ms) && !encoder_tick(e, 9000)); // held: the MENU, once
         CHECK(!encoder_release(e) && !encoder_release(e)); // its release is no tap
         CHECK(menu_tile_of(PageId::Mixer) == 8 && menu_tile_of(PageId::Scenes) == 4 && menu_tile_of(PageId::Master) == 10 && menu_tile_of(PageId::Edit) == 0);
-        CHECK(menu_tile_of(PageId::Patterns) == 4 && menu_places()[4].page == PageId::Scenes && std::string(menu_places()[4].name) == "SEQUENCE"); // Seq's home
+        CHECK(menu_places()[4].page == PageId::Scenes && std::string(menu_places()[4].name) == "SEQUENCE"); // Seq's home
         CHECK(menu_tile_turn(12, 1) == 13 && menu_tile_turn(15, 1) == 8 && menu_tile_turn(8, -1) == 15); // across a row, then the row below
         CHECK(menu_tile_turn(12, -1) == 12 && menu_tile_turn(3, 1) == 3 && menu_tile_turn(12, 15) == 3); // clamped at both ends
         std::array<MenuItem, menu_here_max> items {};
         UiState m; m.track = 0;
         m.page = PageId::Scenes;
-        CHECK(menu_here(*project, m, items) == 5 && items[0].job == MenuJob::SequenceCapture && items[4].danger);
+        CHECK(menu_here(*project, m, items) == 6 && items[0].job == MenuJob::SequenceName && items[1].job == MenuJob::SequenceCopy &&
+              items[5].job == MenuJob::SequenceClear && items[5].danger); // Found OS 0.10: CAPTURE and FOLLOW TO ALL are cut
+        for (PageId page : {PageId::Roll, PageId::Motion, PageId::StepEdit}) { // CLEAR NOTES: no shortcut claims SEQ + ERASE + PAD now
+            m.page = page;
+            const unsigned here = menu_here(*project, m, items);
+            for (unsigned k = 0; k < here; ++k) if (items[k].job == MenuJob::PatternClear) CHECK(std::string(items[k].name) == "CLEAR NOTES" && !*items[k].key);
+        }
         m.page = PageId::Mixer;
         unsigned count = menu_here(*project, m, items);
         CHECK(count >= 4 && items[0].job == MenuJob::TrackMove && items[count - 1].job == MenuJob::TrackClear);
@@ -1697,15 +1709,16 @@ void button_remap() {
     }
     // The mixer and its chains are one stop: Mixer -> Stage, Back lands on the mixer; Mixer -> Rack -> Bus is one stop.
     {
-        UiState m; m.page = PageId::Patterns;
+        UiState m; m.page = PageId::Scenes;
         auto to = [&](PageId page) { push_back_stack(m, page); m.page = page; };
         to(PageId::Mixer); to(PageId::Stage);
         CHECK(back_target(m) == PageId::Mixer);
         to(PageId::Mixer); to(PageId::Rack); to(PageId::Bus);
-        CHECK(back_target(m) == PageId::Patterns);
+        CHECK(back_target(m) == PageId::Scenes);
     }
-    // Seq, the SEQUENCE hub (docs/HUBS_PLAN.md): a tap opens the hub's page last open on the track (Patterns until
-    // another is), per track; inside the hub home, Patterns; Step Edit goes back to the page under it.
+    // Seq, the SEQUENCE hub (docs/HUBS_PLAN.md): a tap opens the hub's page last open on the track (Sequences until
+    // another is), per track; inside the hub home, Sequences; Step Edit goes back to the page under it. Found OS 0.10:
+    // Patterns is gone, and opening it opens Sequences.
     {
         UiState q; q.track = 0;
         q.page = PageId::Stage; CHECK(seq_tap_page(q) == PageId::Scenes); // Seq's home: Sequences, every track
@@ -1715,10 +1728,11 @@ void button_remap() {
         q.track = 1; CHECK(seq_tap_page(q) == PageId::Scenes); // each track its own
         q.track = 0; remember_editor(q, PageId::Stage); CHECK(seq_editor_page(q) == PageId::Motion); // only the hub's pages count
         q.page = PageId::Motion; CHECK(seq_tap_page(q) == PageId::Scenes); // home
-        q.page = PageId::Patterns; CHECK(seq_tap_page(q) == PageId::Scenes && seq_home == PageId::Scenes);
+        q.page = PageId::Scenes; CHECK(seq_tap_page(q) == PageId::Scenes && seq_home == PageId::Scenes);
         q.page = PageId::ModPage; CHECK(seq_tap_page(q) == PageId::Scenes && menu_tile_of(PageId::ModPage) == 7); // MOD and MACRO: Motion's next pages, in the hub
         q.page = PageId::StepEdit; CHECK(seq_tap_page(q) == PageId::Motion);
-        CHECK(seq_editor(PageId::Roll) && !seq_editor(PageId::StepEdit) && seq_editor(PageId::Patterns));
+        CHECK(seq_editor(PageId::Roll) && !seq_editor(PageId::StepEdit) && seq_editor(PageId::Scenes) && !seq_editor(PageId::Patterns));
+        remember_editor(q, PageId::Patterns); CHECK(seq_editor_page(q) == PageId::Motion); // never kept
     }
     // A full stack drops its oldest page.
     for (unsigned n = 0; n < 40; ++n) go(n % 2 ? PageId::Tempo : PageId::Project), go(PageId(unsigned(PageId::Samples) + n % 3));
@@ -1730,7 +1744,7 @@ void button_remap() {
     CHECK(button_has_job(*project, l, B::Seq, false, false));
     CHECK(!button_has_job(*project, l, B::Chop, false, false) && button_has_job(*project, l, B::Loop, false, false));
     CHECK(!button_has_job(*project, l, B::Erase, false, false) && button_has_job(*project, l, B::Erase, false, true));
-    l.page = PageId::Patterns; // Erase tapped clears the pattern in hand, Shift + Erase copies patterns (shell/erase_copy.h)
+    l.page = PageId::Scenes; // Erase tapped clears the sequence in hand, Shift + Erase copies it (shell/erase_copy.h)
     CHECK(button_has_job(*project, l, B::Erase, false, false) && button_has_shift_job(*project, l, B::Erase, false));
     l.page = PageId::Edit; // a synth's sound: Erase + pot only, nothing to copy
     CHECK(!button_has_job(*project, l, B::Erase, false, false) && !button_has_shift_job(*project, l, B::Erase, false));
@@ -2080,7 +2094,7 @@ void timing() {
         CHECK(load_project(data, again, *again_bank).empty());
         CHECK(again_bank->at[0][3] == old && again_bank->at[0][3].motion[0].tick == 10 * sixteenth_ticks);
         CHECK(again.signature == 12 && again.time_signature().beats == 7 && again.bar_ticks() == 336 && again.seq_tempo && again.pattern_tempo[3] == 905);
-        CHECK(again.tempo_of(3) == 905 && again.tempo_of(2) == again.tempo);
+        CHECK(again.tempo_of(3) == again.tempo && again.tempo_of(2) == again.tempo); // Found OS 0.10: kept in the file, never played
     }
     // 128 bars of sixteenths: 2048 notes, saved and loaded whole.
     {
@@ -2174,7 +2188,8 @@ void timing() {
         render(*host, 40);
         CHECK(host->pattern_of(0) == 1);
     }
-    // BPM per pattern: launching pattern 2 brings its own tempo; global again, the project's.
+    // BPM per pattern is gone (Found OS 0.10: each sequence has its own tempo, SceneTempo): a file's per-pattern tempos
+    // play nothing, launched or turned on.
     {
         Project settings;
         settings.seq_tempo = true; settings.pattern_tempo[1] = 905;
@@ -2182,8 +2197,8 @@ void timing() {
         CHECK(host->tempo_now() == 1200);
         host->send({Command::Type::Pattern, 0, 0, 0, 1});
         render(*host, 1);
-        CHECK(host->tempo_now() == 905);
-        host->send({Command::Type::SeqTempo, 0, 0, 1, 0});
+        CHECK(host->tempo_now() == 1200);
+        host->send({Command::Type::SeqTempo, 0, 0, 1, 1});
         render(*host, 1);
         CHECK(host->tempo_now() == 1200);
     }
@@ -2223,17 +2238,17 @@ void timing() {
     // time signature.
     {
         Project project;
-        UiState ui; ui.page = PageId::Patterns;
+        UiState ui; ui.page = PageId::Scenes; // Found OS 0.10: Sequences, where Patterns' cards were
         Pattern five; five.length = 5 * 384; five.free = false; // a length set by hand (Free: shell/free_length.h)
         auto base = page_bindings(project, ui, five, false);
         CHECK(base[0].kind == Binding::Kind::PatternLength && base[0].max == 7 && pattern_lengths[base[0].value] == 4);
-        auto shifted = page_bindings(project, ui, five, true);
-        CHECK(shifted[0].kind == Binding::Kind::PatternSteps && shifted[0].value == 64 && shifted[0].min == 1 && shifted[0].max == 64);
-        Pattern seven; seven.length = 7 * sixteenth_ticks; seven.free = false; // 7/16 against a bar on another track
-        CHECK(page_bindings(project, ui, seven, true)[0].value == 7 && pattern_lengths[page_bindings(project, ui, seven, false)[0].value] == 1);
-        CHECK(shifted[1].kind == Binding::Kind::TimeSignature && shifted[1].value == int(common_time));
+        auto shifted = page_bindings(project, ui, five, true); // no length in sixteenths (a sequence is whole bars), no TIME SIG
+        CHECK(shifted[0].kind == Binding::Kind::PatternLength && shifted[1].kind == Binding::Kind::SceneTempo && !shifted[2].bound());
+        CHECK(!shift_bindings(project, ui, five)[0].bound() && !shift_bindings(project, ui, five)[1].bound());
         project.tracks[0].engine = EngineKind::Sampler; // a used track: its speed on Shift + K3 since the mixer (the click level is on Tempo)
         CHECK(page_bindings(project, ui, five, true)[2].kind == Binding::Kind::TrackSpeed);
+        ui.page = PageId::StepEdit; // the time signature: Step Edit's Shift + K3
+        CHECK(page_bindings(project, ui, five, true)[2].kind == Binding::Kind::TimeSignature);
         project.tracks[0].engine = EngineKind::None;
         ui.page = PageId::TimeCorrect; five.feel.strength = 70; five.feel.swing = 60; five.feel.humanize = 20;
         auto tc = page_bindings(project, ui, five, false); // time-correct C: Q, then the strength and swing heard live
@@ -4516,8 +4531,9 @@ void projects_and_polish() {
     CHECK(scope(K::Param).kind == S::Sound && scope(K::ModAmount).kind == S::Sound);
     CHECK(scope(K::SongLength, 2).kind == S::Song && scope(K::SongLength, -1).none());
     CHECK(scope(K::Tempo).kind == S::Tempo && scope_name(project, ui, scope(K::Tempo)) == "Tempo"); // K1 on TEMPO: one step a turn
-    project.tempo = 1200; project.pattern_tempo[3] = 900; project.seq_tempo = true;
-    CHECK((tempo_of(project) == TempoState {1200, project.pattern_tempo, true}));
+    project.tempo = 1200; project.scenes[3].tempo = 900; project.home_tempo = 1100; // Found OS 0.10: each sequence's, and the home one
+    { TempoState want; want.tempo = 1200; want.scenes[3] = 900; want.home = 1100; CHECK(tempo_of(project) == want); }
+    CHECK(scope(K::SceneTempo, 3).kind == S::Tempo && scope(K::HomeTempo).kind == S::Tempo);
     CHECK(scope(K::ClickLevel).none() && scope(K::PatternLength).none() && scope(K::FileJump).none());
     ui.track = 0; // a synth track has no kit pad
     CHECK(scope(K::PadLevel).none());
@@ -4554,7 +4570,7 @@ void projects_and_polish() {
     CHECK(scope(K::StepChance).kind == S::Pattern && scope(K::EventVelocity).kind == S::Pattern && scope(K::EventLength).kind == S::Pattern);
     CHECK(scope(K::Division).none()); // the grid moves no note
     CHECK(scope_name(project, ui, pattern_scope(project, ui)) == "T3 P4");
-    ui.page = PageId::Patterns; CHECK(press_scope(project, ui, B::Count, true).none()); // a pad there launches, it writes nothing
+    ui.page = PageId::Scenes; CHECK(press_scope(project, ui, B::Count, true).none()); // a pad there picks a sequence, it writes nothing
     ui.page = PageId::Roll; ui.seq_held = true; // Seq held: a pad launches, B1-B3 open editors; nothing is written
     CHECK(press_scope(project, ui, B::Count, true).none() && press_scope(project, ui, B::TopMiddle, false).none());
     ui.seq_held = false;
@@ -4603,9 +4619,10 @@ void projects_and_polish() {
         UiState ui;
         Pattern pattern;
         using K = Binding::Kind;
-        ui.page = PageId::Tempo;
+        ui.page = PageId::Tempo; // Found OS 0.10: Shift + K1 to K3 the project's home key, scale and tempo
         auto shifted = page_bindings(*p, ui, pattern, true);
-        CHECK(shifted[0].kind == K::Root && shifted[1].kind == K::Scale && shifted[1].max == int(scales().size()) - 1);
+        CHECK(shifted[0].kind == K::HomeRoot && shifted[1].kind == K::HomeScale && shifted[1].max == int(scales().size()) - 1);
+        CHECK(shifted[2].kind == K::HomeTempo && shifted[2].value == int(p->home_tempo / 10) && shifted[0].value == p->home_root);
         // Found OS 0.9 (Worn PK, 2026-11-28): on a kit's Pads, SHIFT + K1 is the pad's pan; K3 is the kit's LAYOUT (Kit or
         // Generate). Found OS 0.9.1 REVERSES the key on SHIFT + K2 and K3 ("no function for this on the drum kit"): the
         // Shift row has nothing there, so K2 and K3 stay their own cards (16 Levels held still sets the key for Scale).
@@ -5649,7 +5666,7 @@ void stage() {
         CHECK(!sample_sheet_shown(held, 5000) && sample_held_named(held, 5000));
         held.page = PageId::Roll;
         CHECK(!sample_sheet_shown(held, 5000) && sample_held_named(held, 5000));
-        held.page = PageId::Patterns;
+        held.page = PageId::Scenes;
         CHECK(sample_sheet_shown(held, 5000) && !sample_held_named(held, 5000));
         held.sample_held = false;
         CHECK(!sample_sheet_shown(held, 5000) && !sample_held_named(held, 5000));
@@ -6360,7 +6377,7 @@ static void song_buttons() {
     ui.shift = false;
     project->tracks[2].repeat = true;
     CHECK(!repeat_keys(*project, ui));
-    ui.page = PageId::Patterns;
+    ui.page = PageId::Scenes;
     CHECK(repeat_keys(*project, ui));
 }
 
@@ -8041,26 +8058,28 @@ void pad_lights() {
     ui.page = PageId::Song; project->song.clips[0].track = 0; project->song.clips[0].bars = 2; project->song.count = 1; light({});
     CHECK(is(1, Hue::Track, 4) && is(0, Hue::Track, 3) && is(5, Hue::Track, 1));
 
-    // Seq held: the sequences, white (shell/sequences.h): the one in hand Full, one keeping notes on a track Faint,
-    // one keeping nothing dark. On Patterns the selected track's patterns: the one in play Full, with notes Dim;
-    // + Erase red; + Shift the sequences; a copy.
+    // Found OS 0.10: Seq held, the sequences, white (shell/sequences.h): the one in hand Full, one holding notes on a
+    // track Faint, an empty one dark; the same on Patterns and with Shift held; + Erase red where there is something to
+    // clear; a copy waiting for its pad: the one in hand white, a pad it would replace red, an empty one faint. While
+    // a pick waits for the one playing to end it blinks.
     auto& p = bank->at[1][0];
     put(p, 0, uint8_t(sampler_first_note + 1), 127);
     put(p, 2, uint8_t(sampler_first_note), 100);
     put(bank->at[1][2], 0, uint8_t(sampler_first_note), 100);
-    ui.page = PageId::Stage; ui.seq_held = true; light(plays); // Seq held: the track's patterns, as on Patterns
-    CHECK(is(0, Hue::Track, 4) && is(2, Hue::Track, 2) && is(5, Hue::None, 0));
-    ui.page = PageId::Patterns; light(plays);
-    CHECK(is(0, Hue::Track, 4) && is(2, Hue::Track, 2) && is(5, Hue::None, 0));
-    ui.page = PageId::Stage;
+    ui.page = PageId::Stage; ui.seq_held = true; light(plays); // Seq held: the sequences, as on Sequences
+    CHECK(is(0, Hue::White, 4) && is(2, Hue::White, 1) && is(5, Hue::None, 0) && is(1, Hue::None, 0));
+    ui.seq_held = false; ui.page = PageId::Scenes; light(plays);
+    CHECK(is(0, Hue::White, 4) && is(2, Hue::White, 1) && is(5, Hue::None, 0));
+    ui.page = PageId::Stage; ui.seq_held = true;
     ui.erase = true; light(plays);
-    CHECK(is(0, Hue::Red, 3) && is(2, Hue::Red, 2) && is(5, Hue::None, 0));
-    project->tracks[1].in_scene[0] = 1; project->tracks[1].in_scene[2] = 3; // SEQ 1 (in hand) keeps P1, SEQ 3 P3
+    CHECK(is(0, Hue::Red, 2) && is(2, Hue::Red, 2) && is(5, Hue::None, 0));
     ui.erase = false; ui.shift = true; light(plays);
     CHECK(is(0, Hue::White, 4) && is(2, Hue::White, 1) && is(1, Hue::None, 0));
-    ui.shift = false; ui.copying = UiState::Copying::Patterns; ui.copy_from = 0; ui.copy_track = 1; light(plays);
-    CHECK(is(0, Hue::White, 4) && is(2, Hue::Red, 1) && is(3, Hue::Track, 1));
-    ui.copying = UiState::Copying::Off; ui.copy_from = -1; ui.seq_held = false;
+    ui.shift = false; ui.copying = UiState::Copying::Scenes; light(plays);
+    CHECK(is(0, Hue::White, 4) && is(2, Hue::Red, 1) && is(3, Hue::White, 1));
+    ui.copying = UiState::Copying::Off; ui.seq_next = 2; ui.seq_now = 0; light(plays);
+    CHECK(is(0, Hue::White, 4) && (is(2, Hue::White, 3) || is(2, Hue::White, 1)));
+    ui.seq_next = -1; ui.seq_held = false;
     // Step Edit's pads on the steps, on a kit: the last pad's lane only, by velocity; past the pattern's end faint as
     // an empty step while a step there would make it longer (shell/spare_bar.h), dark at 128 bars.
     ui.page = PageId::StepEdit; ui.step_pads = true; light(plays);
@@ -8287,11 +8306,9 @@ void erase_copy_everywhere() {
     ui.track = 1;
     CHECK(copy_here(*project, ui, true, false) == C::Pads);
     ui.pad_bank = true; CHECK(copy_here(*project, ui, true, false) == C::Tracks); ui.pad_bank = false;
-    ui.seq_held = true; CHECK(copy_here(*project, ui, true, false) == C::Patterns); ui.seq_held = false;
+    ui.seq_held = true; CHECK(copy_here(*project, ui, true, false) == C::Scenes); ui.seq_held = false; // Found OS 0.10: the sequence in hand
     ui.page = PageId::Mixer; CHECK(copy_here(*project, ui, false, false) == C::None); // SENDS: nothing (Pad Bank held: the tracks)
-    ui.page = PageId::Patterns; CHECK(copy_here(*project, ui, true, false) == C::Patterns); // the page's patterns before the kit's pads
-    ui.page = PageId::Scenes; CHECK(copy_here(*project, ui, true, false) == C::Scenes); // Sequences: a sequence
-    ui.scene_capture = true; CHECK(copy_here(*project, ui, true, false) == C::None); ui.scene_capture = false; // CAPTURE waits for its pad
+    ui.page = PageId::Scenes; CHECK(copy_here(*project, ui, true, false) == C::Scenes); // Sequences: the sequence in hand, before the kit's pads
     ui.page = PageId::StepEdit; ui.step_pads = true; CHECK(copy_here(*project, ui, false, false) == C::Steps);
     ui.page = PageId::Roll; CHECK(copy_here(*project, ui, false, false) == C::Keys);
     ui.page = PageId::StepEdit; ui.step_pads = false; CHECK(copy_here(*project, ui, false, false) == C::Keys);
@@ -8318,7 +8335,7 @@ void erase_copy_everywhere() {
     ui.page = PageId::SettingsPage; ui.track = 0; CHECK(copy_here(*project, ui, false, false) == C::None);
 
     // Where a tap of Erase has a job.
-    for (PageId page : {PageId::Roll, PageId::StepEdit, PageId::Patterns,
+    for (PageId page : {PageId::Roll, PageId::StepEdit, PageId::Scenes,
                         PageId::Looper, PageId::Rack, PageId::Bus, PageId::Master, PageId::PadFx, PageId::Chop,
                         PageId::LayersPage, PageId::ModPage}) {
         ui.page = page; CHECK(erase_tap_page(ui));
@@ -8369,13 +8386,15 @@ void erase_copy_everywhere() {
     ui.copy_from = 0;
     light({}); CHECK(is(0, Hue::White, 4) && is(1, Hue::Track, 1));
     ui.page = PageId::Roll; CHECK(pad_context(ui, synth, PadFacts {}, 0) == PadContext::Page); // steps only on Step Edit's steps
-    // Patterns' pads are the track's patterns without Seq held; Shift + pad keeps the printed jobs.
+    // Sequences' pads are the page's (they pick sequences); Seq held's are the layer's on any page; Shift + pad keeps the
+    // printed jobs. (Found OS 0.10: Patterns, whose pads were the track's patterns, is gone.)
     {
-        UiState q; q.page = PageId::Patterns;
+        UiState q; q.page = PageId::Scenes;
         Track kit; kit.engine = EngineKind::Sampler;
-        CHECK(pad_context(q, kit, PadFacts {}, 0) == PadContext::SeqLayer);
+        CHECK(pad_context(q, kit, PadFacts {}, 0) == PadContext::Page);
         q.shift = true; CHECK(pad_context(q, kit, PadFacts {}, 0) == PadContext::Shift);
         q.shift = false; q.page = PageId::Roll; CHECK(pad_context(q, kit, PadFacts {}, 0) != PadContext::SeqLayer);
+        q.seq_held = true; CHECK(pad_context(q, kit, PadFacts {}, 0) == PadContext::SeqLayer);
     }
     ui.stop_copying();
 }
@@ -9923,8 +9942,6 @@ void generators() {
         ui.track = 3; ui.page = PageId::StepEdit; ui.step_cards = 3;
         auto cards = page_bindings(*project, ui, p, false);
         CHECK(cards[0].kind == Binding::Kind::EuclidHits && cards[0].value == 16 && cards[1].kind == Binding::Kind::EuclidSteps && cards[2].value == 3);
-        ui.page = PageId::Patterns; ui.sheet_open = true; // Shift + B3 VARY on Patterns
-        CHECK(page_bindings(*project, ui, p, false)[0].kind == Binding::Kind::VaryAmount);
     }
     // Variations.
     VaryPlace place;
@@ -10090,7 +10107,7 @@ void track_speed() {
         synth(project->tracks[2], 2);
         project->tracks[2].speed = 3;
         UiState ui;
-        ui.page = PageId::Patterns; ui.track = 2; // since the mixer: Patterns, Shift + K3 (Kerem's pick)
+        ui.page = PageId::Scenes; ui.track = 2; // since the mixer: Patterns', Shift + K3 (Kerem's pick); Found OS 0.10: Sequences'
         Pattern none;
         auto cards = shift_bindings(*project, ui, none);
         CHECK(cards[2].kind == Binding::Kind::TrackSpeed && cards[2].value == 3 && cards[2].id == 2 && cards[2].max == int(speed_count) - 1);
@@ -10950,7 +10967,7 @@ void banks_f1() {
     CHECK(back->tracks[3].pattern == 100 && back_bank->at[3][100].events.size() == 1 && back_bank->at[3][100].length == 64 * sixteenth_ticks);
     CHECK(back->pattern_tempo[2] == 905 && back->pattern_tempo[90] == 1305 && back->scenes[77].tempo == 1400);
     CHECK(back_bank->at[3][5].feel.groove_from == groove_source(1, 3) && back_bank->at[3][6].feel.groove_from == groove_source(3, 100));
-    CHECK(back->tempo_of(90) == 1305 && back->tempo_of(91) == back->tempo);
+    CHECK(back->tempo_of(90) == back->tempo && back->tempo_of(91) == back->tempo); // Found OS 0.10: kept in the file, never played
     // As an older build saved it (no TIM2, no GRVB): P1-P16's tempos from TIME, a groove from past P16 gone.
     auto older = without_sections(bytes, {"TIM2", "GRVB"});
     CHECK(load_project(older, *back, *back_bank).empty());
@@ -11008,31 +11025,45 @@ void scenes_p5() {
         data[text.find("FOLW")] = 'X'; data[text.find("SCNE")] = 'X';
         CHECK(load_project(data, *back, *back_bank).empty() && !back_bank->at[3][5].follow.on() && back->scenes[2].plain());
     }
-    // SCENES' cards: the selected track's pattern's follow action; Shift + K1 the second.
+    // Found OS 0.10 (the Sequences and Song mockup, screens 1, 2, 4 and 7): Sequences' cards and SEQ held's are one: K1
+    // BARS, K2 TEMPO of the sequence in hand, K3 none; the Shift row only Shift + K3 SPEED; none while COPY waits for its
+    // pad. Follow actions and VARY bind nothing anywhere. The new project sheet: K1 TEMPO, K2 KEY, K3 SCALE.
     {
         auto project = std::make_unique<Project>();
         synth(project->tracks[1], 2);
         UiState ui;
-        ui.page = PageId::Patterns; ui.patterns_cards = 2; ui.track = 1; // FOLLOW
-        Pattern p;
-        p.follow = f;
+        ui.page = PageId::Scenes; ui.track = 1;
+        project->tracks[1].pattern = 4; project->scene = 19; project->scenes[19].tempo = 1284;
+        Pattern p; p.length = 8 * project->bar_ticks(); p.free = false;
         auto cards = base_bindings(*project, ui, p);
-        CHECK(cards[0].kind == Binding::Kind::FollowAction && cards[0].value == int(FA::Next) && cards[1].kind == Binding::Kind::FollowAfter &&
-              cards[1].value == 66 && cards[2].kind == Binding::Kind::FollowChance && cards[2].value == 75);
+        CHECK(cards[0].kind == Binding::Kind::PatternLength && pattern_lengths[cards[0].value] == 8);
+        CHECK(cards[1].kind == Binding::Kind::SceneTempo && cards[1].id == 19 && cards[1].value == 128 && !cards[2].bound());
         auto shifted = shift_bindings(*project, ui, p);
-        CHECK(shifted[0].kind == Binding::Kind::FollowOther && shifted[0].value == int(FA::Previous) && !shifted[1].bound());
-        // SEQUENCE (Shift + B1): K1 the tempo of the sequence in hand, whatever pattern the track is on; the pattern's
-        // cards again on PATTERNS.
-        ui.patterns_cards = 1; project->tracks[1].pattern = 4; project->scene = 19; project->scenes[19].tempo = 1284;
-        auto scene = base_bindings(*project, ui, p);
-        CHECK(scene[0].kind == Binding::Kind::SceneTempo && scene[0].id == 19 && scene[0].value == 128);
-        CHECK(scene[1].kind == Binding::Kind::SceneColour && scene[1].id == 19 && scene[1].value == 0 && scene[1].max == 16 && !scene[2].bound());
-        CHECK(!shift_bindings(*project, ui, p)[0].bound());
-        ui.patterns_cards = 0;
-        CHECK(base_bindings(*project, ui, p)[0].kind == Binding::Kind::PatternLength);
+        CHECK(!shifted[0].bound() && !shifted[1].bound() && shifted[2].kind == Binding::Kind::TrackSpeed);
+        UiState held = ui; held.page = PageId::Mixer; held.seq_held = true; // SEQ held on any page: the same
+        auto on_held = base_bindings(*project, held, p);
+        CHECK(on_held[0].kind == Binding::Kind::PatternLength && on_held[1].kind == Binding::Kind::SceneTempo && !on_held[2].bound());
+        CHECK(shift_bindings(*project, held, p)[2].kind == Binding::Kind::TrackSpeed);
+        ui.copying = UiState::Copying::Scenes; held.copying = UiState::Copying::Scenes; // COPY: the knobs wait
+        for (const auto& b : base_bindings(*project, ui, p)) CHECK(!b.bound());
+        for (const auto& b : base_bindings(*project, held, p)) CHECK(!b.bound());
+        for (const auto& b : shift_bindings(*project, held, p)) CHECK(!b.bound());
+        ui.copying = UiState::Copying::Off;
+        for (PageId page : {PageId::Scenes, PageId::Roll, PageId::StepEdit, PageId::Motion, PageId::Stage, PageId::Tempo})
+            for (bool shift : {false, true}) {
+                ui.page = page;
+                for (const auto& b : page_bindings(*project, ui, p, shift))
+                    CHECK(b.kind != Binding::Kind::FollowAction && b.kind != Binding::Kind::FollowOther && b.kind != Binding::Kind::FollowAfter &&
+                          b.kind != Binding::Kind::FollowChance && b.kind != Binding::Kind::VaryAmount);
+            }
+        ui.page = PageId::NewProject; ui.new_sheet.tempo = 905; ui.new_sheet.root = 9; ui.new_sheet.scale = 1;
+        auto sheet = base_bindings(*project, ui, p);
+        CHECK(sheet[0].kind == Binding::Kind::NewTempo && sheet[0].value == 90 && sheet[1].kind == Binding::Kind::NewRoot && sheet[1].value == 9 &&
+              sheet[2].kind == Binding::Kind::NewScale && sheet[2].value == 1 && sheet[2].max == int(scales().size()) - 1);
     }
     // Heard: a MIDI track's patterns 1-3 (one note each), P1 Next after a bar, P2 (half a bar) Next after two plays,
-    // P3 Stop after a bar: 60, 62 62, 64, then nothing, the track stopped; three follow actions came.
+    // P3 Stop after a bar. Found OS 0.10: follow actions are cut (Worn PK, 2026-11-27): read and kept, never played, so
+    // P1 plays on, 60 every bar, and none comes.
     auto run = [](bool chained, std::vector<std::pair<int, uint64_t>>& ons, EngineHost*& out_host) {
         using namespace midi_track;
         auto project = std::make_unique<Project>();
@@ -11064,13 +11095,9 @@ void scenes_p5() {
         EngineHost* host = nullptr;
         run(false, ons, host);
         const double bar = 44100 * 2.0;
-        CHECK(ons.size() == 4 && ons[0].first == 60 && ons[1].first == 62 && ons[2].first == 62 && ons[3].first == 64);
-        if (ons.size() == 4) {
-            CHECK(std::llabs(int64_t(ons[1].second - ons[0].second) - std::llround(bar)) <= 2);
-            CHECK(std::llabs(int64_t(ons[2].second - ons[1].second) - std::llround(bar / 2)) <= 2);
-            CHECK(std::llabs(int64_t(ons[3].second - ons[1].second) - std::llround(bar)) <= 2);
-        }
-        CHECK(host->follows_of(0) == 3 && (host->stopped_tracks() & 1) && host->position_of(0) < 0);
+        CHECK(ons.size() == 5 && host->follows_of(0) == 0 && !(host->stopped_tracks() & 1) && host->position_of(0) >= 0);
+        for (auto& on : ons) CHECK(on.first == 60);
+        if (ons.size() == 5) CHECK(std::llabs(int64_t(ons[1].second - ons[0].second) - std::llround(bar)) <= 2);
         host->send({Command::Type::Pattern, 0, 0, 0, 0}); // a launch brings it back on the next bar
         std::vector<int32_t> buffer(256);
         bool back = false;
@@ -11775,7 +11802,7 @@ void usage_log() {
     log.nojob(6400, "K2", PageId::Chop);    // still turning (each step within 2 s of the last)
     log.nojob(9500, "B2", PageId::Chop);
     log.edited(10000);
-    log.undo(10850, false, "Clear pattern 2", PageId::Patterns);
+    log.undo(10850, false, "Clear pattern 2", PageId::Scenes);
     log.undo(11000, true, "Replace Surge XT", PageId::Stage); // its first word only
     log.undo(11100, false, "+3 dB", PageId::Stage);          // no word: Edit
     log.menu_go(12000, 3);
@@ -11790,7 +11817,7 @@ void usage_log() {
         "2.500 page Chop Stage 2500\n"
         "3.000 nojob K2 Chop\n"
         "8.500 nojob B2 Chop\n"
-        "9.850 undo 850 Clear Patterns\n"
+        "9.850 undo 850 Clear Scenes\n"
         "10.000 redo 1000 Replace Stage\n"
         "10.100 undo 1100 Edit Stage\n"
         "11.000 menu GO 4\n"
@@ -11837,7 +11864,7 @@ void controls_audit() {
     CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"SENDING", "BUS", ""})).empty()); // SysEx going out, not a send
 
     CHECK(controls_breaks(row(PageId::Roll, {"SEQUENCES", "ROLL", ""})).empty()); // Basic: no MOTION
-    CHECK(controls_breaks(row(PageId::Patterns, {"PATTERNS", "ROLL", "MOTION"})).empty());
+    CHECK(controls_breaks(row(PageId::Scenes, {"SEQUENCES", "ROLL", "MOTION"})).empty());
     CHECK(controls_breaks(row(PageId::ModPage, {"SEQUENCES", "ROLL", "MACRO"})).empty());
     auto mod = controls_breaks(row(PageId::ModPage, {"MOD", "MACRO", "ADD"}));
     CHECK(mod.size() == 1 && mod[0] == "seq: MOD / MACRO / ADD");
@@ -11852,7 +11879,7 @@ void controls_audit() {
     CHECK(loop.loop_chain && controls_breaks(loop).empty());
     auto bare = row(PageId::Rack, {"", "", ""}); bare.keys_drawn = false;
     CHECK(controls_breaks(bare).empty());
-    ui = UiState {}; ui.page = PageId::Patterns; ui.sheet_open = true;
+    ui = UiState {}; ui.page = PageId::Scenes; ui.sheet_open = true;
     CHECK(controls_overlay(ui));
     std::puts("controls audit ok");
 }
@@ -12252,22 +12279,26 @@ void sequence_links() {
         auto bytes = save_project(*p, *bank);
         auto back = std::make_unique<Project>();
         auto back_bank = std::make_unique<PatternBank>();
+        // Found OS 0.10: a project here keeps no links (a sequence owns its notes, model/sequence_columns.h): it comes
+        // back with the sequence in hand, no track off and none kept in memory; its notes where they were.
         CHECK(load_project(bytes, *back, *back_bank).empty());
-        CHECK(back->scene == 5 && back->tracks[1].off && !back->tracks[0].off);
-        CHECK(back->tracks[0].in_scene == p->tracks[0].in_scene && back->tracks[1].in_scene == p->tracks[1].in_scene);
-        CHECK(!scene_kept(*back, 0) && !scene_kept(*back, 3)); // new sequences stay new: no columns
-        // Without SEQL (an older file): its columns, scene 1 (notes on track 1) and 4 (notes on track 2).
+        CHECK(back->scene == 5 && !back->tracks[1].off && !back->tracks[0].off && back->owned);
+        CHECK(!scene_kept(*back, 0) && !scene_kept(*back, 2) && !scene_kept(*back, 3) && !back_bank->at[0][0].empty() && !back_bank->at[1][3].empty());
+        // Without SEQL or HOME (an older file before links): its columns, scene 1 (notes on track 1) and 4 (notes on
+        // track 2), converted as they are (nothing to move).
         std::vector<uint8_t> old(bytes.begin(), bytes.begin() + 8);
         for (size_t at = 8; at + 8 <= bytes.size();) {
             size_t size = size_t(bytes[at + 4]) | size_t(bytes[at + 5]) << 8 | size_t(bytes[at + 6]) << 16 | size_t(bytes[at + 7]) << 24;
-            if (std::memcmp(bytes.data() + at, "SEQL", 4) != 0) old.insert(old.end(), bytes.begin() + long(at), bytes.begin() + long(at + 8 + size));
+            if (std::memcmp(bytes.data() + at, "SEQL", 4) != 0 && std::memcmp(bytes.data() + at, "HOME", 4) != 0)
+                old.insert(old.end(), bytes.begin() + long(at), bytes.begin() + long(at + 8 + size));
             at += 8 + size;
         }
         CHECK(old.size() < bytes.size());
-        CHECK(load_project(old, *back, *back_bank).empty());
-        CHECK(back->scene == 0 && !back->tracks[1].off);
-        CHECK(back->tracks[0].in_scene[0] == 1 && back->tracks[1].in_scene[0] == 1 && back->tracks[0].in_scene[3] == 4);
-        CHECK(!scene_kept(*back, 2) && !scene_kept(*back, 5));
+        SequenceOpen opened;
+        CHECK(load_project(old, *back, *back_bank, nullptr, nullptr, nullptr, &opened).empty());
+        CHECK(back->scene == 0 && !back->tracks[1].off && opened.older && opened.converted && opened.columns);
+        CHECK(!back_bank->at[0][0].empty() && !back_bank->at[1][3].empty() && back->scenes[0].tempo == back->tempo && back->scenes[3].tempo == back->tempo);
+        CHECK(back->scenes[2].plain() && back->scenes[5].plain() && back_bank->at[0][2].empty());
         // A print's hash does not see them (prints made before links stay good).
         std::array<std::vector<uint8_t>, max_plugins> states;
         const uint64_t with = print_hash(*p, *bank, states, PrintTap::PostFx, PrintTail::Loop, 48000);
@@ -12324,8 +12355,9 @@ void sequence_links() {
             if (std::memcmp(old_bytes.data() + at, "SEQL", 4) != 0) older.insert(older.end(), old_bytes.begin() + long(at), old_bytes.begin() + long(at + 8 + size));
             at += 8 + size;
         }
+        older = without_sections(older, {"HOME"}); // Found OS 0.10: as an older build wrote it, converted as it opens
         CHECK(load_project(older, *back, *back_bank).empty());
-        CHECK(back->tracks[2].in_scene[1] == 2 && scene_muted(back->tracks[2], 1) && !scene_muted(back->tracks[0], 1));
+        CHECK(scene_muted(back->tracks[2], 1) && !scene_muted(back->tracks[0], 1));
         CHECK(!scene_muted(back->tracks[2], 5)); // a scene that keeps nothing keeps no mute
         // A print's hash does not see them.
         std::array<std::vector<uint8_t>, max_plugins> states;

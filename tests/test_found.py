@@ -41,6 +41,28 @@ class FoundTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("render ok", result.stdout)
 
+    def test_sequences_own_their_notes(self):
+        """Found OS 0.10: an older project's sequences converted as it opens, nothing lost (tests/found_sequences.cpp):
+        every note in a sequence at its tick, the song bar by bar, one length a sequence, the file read back the same,
+        an older build's reading as columns, and a project too big to convert opened as it was."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("test_melodee", ROOT / "tests/test_melodee.py")
+        melodee = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(melodee)
+        sys_path = str(ROOT / "tests")
+        import sys
+        if sys_path not in sys.path:
+            sys.path.insert(0, sys_path)
+        from sources import source
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp) / "found_sequences"
+            subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-I" + str(ROOT / "src"),
+                            "-I" + str(ROOT / "core/src"), "-I" + str(ROOT / "base/src"), str(ROOT / "tests/found_sequences.cpp"),
+                            *[source(s) for s in melodee.SOURCES], "-o", str(binary)], check=True)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("sequences ok", result.stdout)
+
     def test_render_engine_is_renders_own(self):
         """src/melodee/render: Render for MPC's engine, unchanged (17a3451). Change it in Render, then copy it again."""
         import hashlib
@@ -122,6 +144,66 @@ class FoundTests(unittest.TestCase):
         done = subprocess.run([str(binary), "--melodee-generate-check"], capture_output=True, text=True, timeout=180)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_GENERATE_CHECK checks=\d+ failed=0")
+
+    def test_sequences_through_the_shell(self):
+        """Found OS 0.10 (Worn PK, 2026-11-29): a sequence owns its notes, through the shell and the engine: a new
+        project's home values, a blank sequence, Double and Half Seq and K1 BARS on every track with one undo, a pick
+        waiting for the sequence playing to end, its key and tempo on that bar, COPY, Recall (src/melodee/sequence_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-sequence-check"], capture_output=True, text=True, timeout=180)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_SEQUENCE_CHECK checks=\d+ failed=0")
+
+    def test_sequence_screens_previews(self):
+        """Found OS 0.10, the screens (the Sequences and Song mockup): the cut pages are gone from the previews (Patterns,
+        its sheets, chains, BPM per pattern, CAPTURE, VARY, FOLLOW), and the new ones draw with every string inside its box
+        and every control where the rules want it: Sequences, SEQ held, a blank sequence, COPY, a sequence's own key, the
+        new project sheet."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        cut = ["patterns", "patternsbank", "patternsbankh", "seqchain", "seqbpm", "patterncopy", "patternsvary",
+               "patternsscene", "patternsfollow", "patternsshift", "scenescapture"]
+        new = ["scenes", "seqsheet", "seqblank", "seqcopy", "seqcopyheld", "seqownkey", "scenesplaying", "scenesshift", "seqlong",
+               "seqclear", "askcopyseq", "newprojectsheet", "newprojectchromatic", "newprojectsharp"]
+        with tempfile.TemporaryDirectory() as temp:
+            for name in cut:
+                done = subprocess.run([str(binary), "--melodee-preview", temp, name], capture_output=True, text=True, timeout=120)
+                self.assertNotEqual(done.returncode, 0, name + " is still a preview")
+                self.assertIn("Unknown Found OS page", done.stdout + done.stderr, name)
+            done = subprocess.run([str(binary), "--melodee-preview", temp, *new], capture_output=True, text=True, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(new), done.stdout)
+        source = (ROOT / "src/melodee/tools.cpp").read_text()
+        for name in cut:
+            self.assertNotIn('{"%s", ' % name, source)
+        self.assertFalse((ROOT / "src/melodee/pages/patterns_page.cpp").exists())
+
+    def test_overview_through_the_shell(self):
+        """Found OS 0.10, the Mixer's OVERVIEW (settled by Worn PK, 2026-11-30): the page at power-on, after a project
+        opens and after START; the hold + / hold - ladder; the pads picking tracks and flipping the half, PAD BANK, SEQ
+        held; the knobs changing nothing; B1-B3 to the strips; its cells drawn against pattern_holds
+        (src/melodee/overview_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-overview-check"], capture_output=True, text=True, timeout=180)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_OVERVIEW_CHECK checks=\d+ failed=0")
+
+    def test_overview_previews(self):
+        """Found OS 0.10, the OVERVIEW's previews (the mockup's screen 2): tracks 1-8, 9-16, a new project's empty tracks,
+        and the longest names it draws, every string inside its box and every control where the rules want it."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        names = ["overview", "overviewhalf", "overviewempty", "overviewlong"]
+        with tempfile.TemporaryDirectory() as temp:
+            done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(names), done.stdout)
 
     def test_kits_through_the_shell(self):
         """Drum and Sample kits (Worn PK, 2026-11-28): the kind in the file and an older project's kits, each kind's

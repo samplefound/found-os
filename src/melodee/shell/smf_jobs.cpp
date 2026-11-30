@@ -46,15 +46,21 @@ void import_midi(Context& c, const std::string& path) {
     Pattern laid;
     if (!smf_pattern(tracks, track, c.project.bar_ticks(), laid)) { c.notice("MIDI file: no notes for this track"); return; }
     unsigned t = c.ui.track, p = track.pattern % pattern_count;
-    std::string what = "MIDI file onto P" + std::to_string(p + 1);
-    c.edit_pattern(t, p, what.c_str(), [&] {
-        auto& pattern = c.patterns.at[t][p];
-        pattern.events = laid.events;
-        pattern.length = laid.length;
-        pattern.free = false;
-        pattern.fit_lanes();
-        c.sync_pattern(t, p);
-    });
+    std::string what = "MIDI file onto SEQ " + std::to_string(p + 1);
+    // Found OS 0.10: at the sequence's length (a longer file lengthens it on every track, no note cut); one undo.
+    c.close_gesture();
+    Edit edit;
+    edit.what = what;
+    edit.track = uint8_t(t);
+    edit.column = int16_t(p);
+    for (unsigned k = 0; k < track_count; ++k) edit.column_before.push_back({uint8_t(k), c.patterns.at[k][p]});
+    Pattern made = c.patterns.at[t][p];
+    made.events = laid.events;
+    made.length = laid.length;
+    made.fit_lanes();
+    c.place_pattern(t, p, std::move(made));
+    for (unsigned k = 0; k < track_count; ++k) edit.column_after.push_back({uint8_t(k), c.patterns.at[k][p]});
+    c.edits.push(std::move(edit));
     c.dirty = true;
     c.notice(what);
 }

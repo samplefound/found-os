@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
+// --melodee-sequence-check: Found OS 0.10, Stage 1, a sequence owns its notes (model/sequence_columns.h,
+// shell/scene_jobs.cpp, shell/chain_jobs.cpp), through the shell and listening to the engine. A new project at the
+// last answers' home tempo, key and scale, its first sequence 4 bars; a blank sequence picked: 4 bars at the home
+// tempo and key; Double and Half Seq on every track, one undo each; K1 BARS lowered cutting the bars past the new end
+// on every track with a notice, a turn's cuts one undo that brings them back; a pick while playing waiting for the
+// sequence playing to END (not the next bar), its tempo and its own key going live on the bar it takes over, the
+// project's key back with the next; picking the playing one taking a wait back; SEQ held making the pads the
+// sequences; a whole sequence copied (an empty one at once, one in use asked), one undo; Recall written into the
+// sequence in hand as if recorded, one undo; the Tempo page's SHIFT row the project's home values. The screens' side
+// (the mockup's screens 1 to 4 and 7): Patterns gone, Sequences in its place; SEQ held's cards Sequences' (K1 BARS, K2
+// TEMPO, K3 none, the Shift row SPEED alone); COPY under SEQ held on another page waiting for its pad, B1 CANCEL and
+// letting go of SEQ stopping it, a pad copying; BPM per pattern gone from the Tempo page's Push; the new project
+// sheet after New project's question, on the last answers, CANCEL leaving the project as it was, START making it.
+// Run by tests/test_found.py.
+#include "melodee/tools.h"
+#include "melodee/engine/engine_host.h"
+#include "melodee/engine/engine_info.h"
+#include "melodee/model/sequence_columns.h"
+#include "melodee/pages/page.h"
+#include "melodee/shell/ask.h"
+#include "melodee/shell/bindings.h"
+#include "melodee/shell/shell.h"
+#include "surface/controls.h"
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace melodee {
+namespace {
+
+class SequenceCheck {
+public:
+    unsigned run() {
+        shell = std::make_unique<Shell>(host);
+        shell->load_engine();
+        auto& c = shell->context();
+        auto& ui = shell->ui();
+        const uint32_t bar = c.project.bar_ticks();
+
+        // A new project: the home tempo, key and scale the last answers (Settings), sequence 1 blank at them, 4 bars.
+        ui.settings.new_tempo = 900; ui.settings.new_root = 9; ui.settings.new_scale = 1;
+        c.new_project();
+        settle();
+        expect(c.project.home_tempo == 900 && c.project.home_root == 9 && c.project.home_scale == 1, "a new project's home values: the last answers");
+        expect(c.project.tempo == 900 && c.project.root == 9 && c.project.scale == 1 && c.project.scenes[0].tempo == 900, "live: sequence 1's, the home ones");
+        expect(c.seq_ticks(0) == 4 * bar && all_tracks(0, 4 * bar), "sequence 1: 4 bars on every track");
+        c.start_new_project_at(false, 1000, 2, 0); // the sheet's START
+        settle();
+        expect(c.project.home_tempo == 1000 && c.project.home_root == 2 && c.project.home_scale == 0 && c.project.tempo == 1000 &&
+                   ui.settings.new_tempo == 1000 && ui.settings.new_root == 2 && ui.settings.new_scale == 0,
+               "START: a new project at the sheet's tempo, key and scale, kept for the next sheet");
+        load_sound(c.project.tracks[0], EngineKind::Sampler, 0);
+        load_sound(c.project.tracks[1], EngineKind::Sampler, 0);
+        c.select_track(0);
+        shell->load_engine();
+
+        // Notes: track 1 a note on bars 1 and 3, track 2 on bar 2 (4 bars).
+        note(0, 0, 0, 36); note(0, 0, 2 * bar, 37); note(1, 0, bar + 96, 38);
+
+        // Double Seq: every track 8 bars, the notes again in the new half; one undo.
+        c.double_length();
+        expect(all_tracks(0, 8 * bar) && c.patterns.at[0][0].events.size() == 4 && c.patterns.at[1][0].events.size() == 2 &&
+                   has(1, 0, 5 * bar + 96), "Double Seq: every track 8 bars, its notes twice");
+        c.undo();
+        expect(all_tracks(0, 4 * bar) && c.patterns.at[0][0].events.size() == 2 && c.patterns.at[1][0].events.size() == 1, "one undo: back to 4 bars on every track");
+        // Half Seq: every track 2 bars, track 1's bar-3 note cut; one undo.
+        c.half_length();
+        expect(all_tracks(0, 2 * bar) && c.patterns.at[0][0].events.size() == 1 && has(1, 0, bar + 96), "Half Seq: every track 2 bars, what lay past cut");
+        c.undo();
+        expect(all_tracks(0, 4 * bar) && c.patterns.at[0][0].events.size() == 2, "one undo: Half Seq's bars back");
+
+        // K1 BARS lowered: the bars past the new end cut on every track, named; a turn (4, 2, 1) one undo that brings them back.
+        const size_t depth = c.edits.size();
+        c.set_length(2 * bar);
+        expect(all_tracks(0, 2 * bar) && c.patterns.at[0][0].events.size() == 1 && std::string(ui.notice) == "Bars 3-4 cut",
+               "BARS down to 2: bars 3-4 cut on every track (" + std::string(ui.notice) + ")");
+        c.now += 300;
+        c.set_length(bar);
+        expect(all_tracks(0, bar) && c.patterns.at[1][0].empty() && std::string(ui.notice) == "Bars 2-4 cut" && c.edits.size() == depth + 1,
+               "BARS down to 1 in the same turn: one edit, bars 2-4 (" + std::string(ui.notice) + ")");
+        c.set_length(4 * bar);
+        expect(all_tracks(0, 4 * bar) && c.patterns.at[0][0].events.size() == 1 && c.edits.size() == depth + 1, "BARS up: empty bars added, nothing to undo");
+        c.undo();
+        expect(all_tracks(0, 4 * bar) && c.patterns.at[0][0].events.size() == 2 && has(1, 0, bar + 96), "one undo: every note cut is back");
+
+        // A blank sequence picked (stopped): 4 bars at the home tempo and key, in hand at once.
+        c.set_key(5, 2); // sequence 1's own key and scale: not the project's
+        expect(c.project.scenes[0].root == 5 && c.project.scenes[0].scale == 2 && c.project.root == 5, "SAMPLE held K1 KEY and K2 SCALE: live and the sequence's own");
+        c.pick_sequence(2);
+        pump();
+        expect(c.project.scene == 2 && all_tracks(2, 4 * bar) && c.project.scenes[2].tempo == 1000 && c.project.tempo == 1000,
+               "SEQ 3, blank: in hand at once, 4 bars at the home tempo");
+        expect(c.project.root == 2 && c.project.scale == 0 && c.project.scenes[2].root == scene_home, "a blank sequence on the project's key");
+        c.set_tempo(1100); // TAP TEMPO, K1 on Tempo, the wheel: live and the sequence in hand's
+        expect(c.project.scenes[2].tempo == 1100 && c.project.scenes[0].tempo == 1000 && c.project.tempo == 1100, "the tempo: the sequence in hand's");
+        c.pick_sequence(0);
+        pump();
+        expect(c.project.root == 5 && c.project.scale == 2 && c.project.tempo == 1000, "SEQ 1 again: its own key and tempo live");
+        // The Tempo page's SHIFT row: the project's home key, scale and tempo; a sequence on the project's key follows.
+        ui.page = PageId::Tempo;
+        const Pattern pattern;
+        const auto home = page_bindings(c.project, ui, pattern, true);
+        expect(home[0].kind == Binding::Kind::HomeRoot && home[1].kind == Binding::Kind::HomeScale && home[2].kind == Binding::Kind::HomeTempo &&
+                   home[2].value == 100, "the Tempo page's SHIFT + K1 to K3: the home key, scale and tempo");
+        c.apply(home[2], 95);
+        expect(c.project.home_tempo == 950 && c.project.tempo == 1000, "SHIFT + K3: the home tempo (sequences made from now on), the live one stays");
+        ui.page = PageId::Stage;
+
+        // Switching: SEQ 1 (4 bars) plays; SEQ 2 picked in its first bar waits for its END, not the next bar.
+        c.select_track(0);
+        c.pick_sequence(1);
+        pump();
+        c.set_key(7, 0); // SEQ 2's own key
+        c.set_tempo(1200);
+        c.pick_sequence(0);
+        pump();
+        expect(c.project.scene == 0 && c.project.root == 5, "SEQ 1 in hand (stopped: at once)");
+        c.play();
+        const uint64_t start = frame; // the transport's first frame (within a block)
+        blocks(8);
+        expect(host.playing() && host.pattern_of(0) == 0, "playing SEQ 1");
+        const uint32_t frames_bar = uint32_t(44100.0 * 60.0 / 100.0 * 4); // a bar at SEQ 1's 100 BPM
+        until(start + frames_bar / 2);
+        expect(host.tempo_now() == 1000, "SEQ 1 plays at its 100 BPM (" + std::to_string(host.tempo_now()) + ")");
+        c.pick_sequence(1);
+        pump();
+        expect(ui.seq_next == 1 && ui.seq_now == 0 && host.pattern_of(0) == 0, "picked in bar 1: NEXT is SEQ 2, SEQ 1 plays on");
+        until(start + frames_bar + frames_bar / 2); // bar 2: the next bar line passed
+        expect(host.ticks() >= bar + bar / 2 - 8 && host.ticks() <= bar + bar / 2 + 8, "bar 2 and a half (" + std::to_string(host.ticks()) + ")");
+        expect(host.pattern_of(0) == 0 && host.pattern_of(1) == 0 && c.project.root == 5, "at bar 2 SEQ 1 still plays (not the next bar)");
+        int switched = -1, sent = -1;
+        while (frame < start + 3 * frames_bar + frames_bar / 2) { // its last bar: launched for the bar line, not taken over
+            blocks(1);
+            if (sent < 0 && c.takeover.scene >= 0) sent = int(host.ticks());
+            if (switched < 0 && host.pattern_of(0) == 1) switched = int(host.ticks());
+        }
+        expect(switched < 0 && sent >= int(3 * bar), "launched in the last bar (sent at tick " + std::to_string(sent) + ", switched at " + std::to_string(switched) + ")");
+        expect(host.pattern_of(0) == 0 && ui.seq_next == 1 && c.project.root == 5 && host.tempo_now() == 1000,
+               "its last bar: SEQ 1 still, its tempo and key (pattern " + std::to_string(host.pattern_of(0)) + ", next " + std::to_string(ui.seq_next) +
+                   ", key " + std::to_string(c.project.root) + ", " + std::to_string(host.tempo_now()) + ")");
+        until(start + 4 * frames_bar + 2048); // the end of SEQ 1's 4 bars
+        expect(host.pattern_of(0) == 1 && host.pattern_of(1) == 1 && ui.seq_next == -1 && ui.seq_now == 1, "at its end SEQ 2 takes over, every track");
+        expect(c.project.root == 7 && c.project.scale == 0 && host.tempo_now() == 1200, "SEQ 2's own key and tempo live as it takes over");
+        // Back to SEQ 3 (on the project's key): the home key back as it takes over; picking the one playing takes a wait back.
+        c.pick_sequence(2);
+        pump();
+        expect(ui.seq_next == 2, "SEQ 3 waits");
+        c.pick_sequence(1);
+        pump();
+        expect(ui.seq_next == -1 && c.scene_waiting < 0, "the one playing picked again: the wait taken back");
+        c.pick_sequence(2);
+        until(start + 4 * frames_bar + 4 * 88200 + 4096); // the end of SEQ 2's 4 bars at 120 BPM
+        expect(host.pattern_of(0) == 2 && c.project.root == 2 && c.project.scale == 0 && c.project.scene == 2,
+               "SEQ 3 takes over at SEQ 2's end: the project's key back");
+        // SEQ held: the pads are the sequences; a pad picks one (it waits).
+        button(SurfaceButton::Seq, true);
+        expect(ui.seq_held, "SEQ held");
+        pad(0, true); pad(0, false);
+        expect(ui.seq_next == 0, "SEQ held + pad 1: SEQ 1 picked, waiting (next " + std::to_string(ui.seq_next) + ", " + ui.notice + ")");
+        button(SurfaceButton::Seq, false);
+        c.stop();
+        blocks(4); // the Stop heard, the waiting pick launched at once
+        blocks(2); // and taken
+        expect(!host.playing() && c.project.scene == 0 && host.pattern_of(0) == 0, "stopped: the waiting pick in hand at once");
+
+        // COPY: the sequence in hand into an empty one at once, into one in use asked first; one undo each.
+        c.copy_scene(0, 6);
+        expect(same_column(0, 6) && std::string(c.project.scenes[6].name) == std::string(c.project.scenes[0].name) &&
+                   c.project.scenes[6].tempo == c.project.scenes[0].tempo && c.project.scenes[6].root == 5, "COPY into an empty SEQ 7: at once, notes, tempo, key");
+        c.undo();
+        expect(!sequence_holds(c.patterns, 6) && c.project.scenes[6].plain(), "one undo: SEQ 7 empty again");
+        c.copy_scene(0, 1);
+        expect(ui.ask == UiState::Ask::CopySequence && !same_column(0, 1), "COPY into SEQ 2, in use: asked first");
+        ask_button(c, SurfaceButton::TopRight);
+        expect(same_column(0, 1) && c.project.scenes[1].root == 5, "Do it: SEQ 2 a copy of SEQ 1");
+        c.undo();
+        expect(!same_column(0, 1) && c.project.scenes[1].root == 7, "one undo: SEQ 2 as it was");
+
+        // Recall: what was played onto the tracks played, in the sequence in hand, added as if recorded; one undo.
+        const size_t before = c.patterns.at[1][0].events.size();
+        c.now += 5000;
+        c.keep_played(1, sampler_first_note + 3, 100, true);
+        c.now += 100;
+        c.keep_played(1, sampler_first_note + 3, 0, false);
+        c.now += 100;
+        c.capture();
+        expect(c.patterns.at[1][0].events.size() == before + 1 && all_tracks(0, 4 * bar) && c.patterns.at[0][0].events.size() == 2,
+               "Recall: the note onto track 2 in SEQ 1, beside its own (" + std::string(ui.notice) + ")");
+        c.undo();
+        expect(c.patterns.at[1][0].events.size() == before, "one undo: Recall taken back");
+
+        // The screens (the Sequences and Song mockup, settled 2026-11-29): Patterns is gone; Sequences opens in its place,
+        // and its B1 stays there.
+        c.open(PageId::Patterns);
+        expect(ui.page == PageId::Scenes, "Patterns opened: Sequences in its place");
+        button(SurfaceButton::TopLeft, true); button(SurfaceButton::TopLeft, false);
+        expect(ui.page == PageId::Scenes, "B1 on Sequences: Sequences still (no second page)");
+        // SEQ held over Roll: the Sequences picture's cards, K1 BARS and K2 TEMPO of the sequence in hand, K3 none.
+        c.open(PageId::Roll);
+        button(SurfaceButton::Seq, true);
+        const auto held = page_bindings(c.project, ui, c.pattern(), false);
+        expect(held[0].kind == Binding::Kind::PatternLength && held[1].kind == Binding::Kind::SceneTempo && held[1].id == int(c.project.scene) &&
+                   !held[2].bound(), "SEQ held over Roll: K1 BARS, K2 TEMPO, K3 none");
+        const auto held_shift = page_bindings(c.project, ui, c.pattern(), true);
+        expect(held_shift[0].kind == Binding::Kind::PatternLength && held_shift[1].kind == Binding::Kind::SceneTempo &&
+                   held_shift[2].kind == Binding::Kind::TrackSpeed, "SEQ held + Shift: SPEED on K3 alone");
+        // COPY under SEQ held: waits for its pad (the knobs with it); B1 CANCEL stops it, still on Roll.
+        copy_press_held();
+        expect(ui.copying == UiState::Copying::Scenes, "SEQ held + SHIFT + ERASE over Roll: COPY waits for its pad");
+        bool idle = true;
+        for (const auto& b : page_bindings(c.project, ui, c.pattern(), false)) idle &= !b.bound();
+        expect(idle, "COPY waiting: no knob has a job");
+        button(SurfaceButton::TopLeft, true); button(SurfaceButton::TopLeft, false);
+        expect(ui.copying == UiState::Copying::Off && ui.page == PageId::Roll, "B1 CANCEL: the copy off, still on Roll");
+        copy_press_held();
+        button(SurfaceButton::Seq, false);
+        expect(ui.copying == UiState::Copying::Off, "SEQ let go over Roll: the copy off");
+        // And a pad copies: the sequence in hand into empty SEQ 8 at once, one undo.
+        const unsigned hand = c.project.scene % pattern_count;
+        button(SurfaceButton::Seq, true);
+        copy_press_held();
+        pad(7, true); pad(7, false);
+        expect(ui.copying == UiState::Copying::Off && same_column(hand, 7) && sequence_holds(c.patterns, 7), "COPY, then pad 8: the sequence in hand copied there");
+        button(SurfaceButton::Seq, false);
+        c.undo();
+        expect(!sequence_holds(c.patterns, 7), "one undo: SEQ 8 empty again");
+        // The Tempo page's Push: BPM per pattern is gone; nothing changes.
+        c.open(PageId::Tempo);
+        const bool per_pattern = c.project.seq_tempo;
+        const unsigned tempo = c.project.tempo;
+        page_spec(PageId::Tempo).push(c);
+        expect(c.project.seq_tempo == per_pattern && c.project.tempo == tempo, "Push on Tempo: no BPM per pattern");
+
+        // The new project sheet (the mockup's screen 7): after New project's question, on the last answers.
+        c.open(PageId::Project);
+        ui.settings.new_tempo = 950; ui.settings.new_root = 4; ui.settings.new_scale = 3;
+        const unsigned home_before = c.project.home_tempo;
+        c.ask_new_project();
+        expect(ui.ask == UiState::Ask::NewProject, "Project's NEW: the question first");
+        button(SurfaceButton::TopRight, true); button(SurfaceButton::TopRight, false);
+        expect(ui.ask == UiState::Ask::None && ui.page == PageId::NewProject && ui.new_sheet.tempo == 950 && ui.new_sheet.root == 4 &&
+                   ui.new_sheet.scale == 3 && !ui.new_sheet.kit, "the question's NEW: the sheet, on the last answers");
+        const auto sheet = page_bindings(c.project, ui, c.pattern(), false);
+        expect(sheet[0].kind == Binding::Kind::NewTempo && sheet[0].value == 95 && sheet[1].kind == Binding::Kind::NewRoot &&
+                   sheet[2].kind == Binding::Kind::NewScale, "the sheet: K1 TEMPO, K2 KEY, K3 SCALE");
+        button(SurfaceButton::TopLeft, true); button(SurfaceButton::TopLeft, false);
+        expect(ui.page == PageId::Project && c.project.home_tempo == home_before && ui.settings.new_tempo == 950, "B1 CANCEL: back, nothing made");
+        c.ask_new_project();
+        button(SurfaceButton::TopMiddle, true); button(SurfaceButton::TopMiddle, false);
+        expect(ui.page == PageId::NewProject && ui.new_sheet.kit, "the question's KIT: the sheet, the kit asked for");
+        c.apply(sheet[0], 87); c.apply(sheet[1], 9); c.apply(sheet[2], 1);
+        page_spec(PageId::NewProject).wheel(c, 5); // the wheel: by a tenth
+        expect(ui.new_sheet.tempo == 875 && ui.new_sheet.root == 9 && ui.new_sheet.scale == 1, "K1 to K3 and the wheel set the sheet");
+        button(SurfaceButton::TopRight, true); button(SurfaceButton::TopRight, false);
+        settle();
+        expect(ui.page != PageId::NewProject && c.project.home_tempo == 875 && c.project.home_root == 9 && c.project.home_scale == 1 &&
+                   c.project.tempo == 875 && c.project.scenes[0].tempo == 875 && ui.settings.new_tempo == 875 && ui.settings.new_root == 9,
+               "B3 START: a new project at 87.5 BPM in A Minor, kept for the next sheet");
+
+        std::printf("MELODEE_SEQUENCE_CHECK checks=%u failed=%u\n", checks, failures);
+        return failures;
+    }
+
+private:
+    EngineHost host;
+    std::unique_ptr<Shell> shell;
+    std::vector<int32_t> audio = std::vector<int32_t>(256 * 2);
+    uint64_t frame = 0;
+    unsigned checks = 0, failures = 0;
+
+    void expect(bool ok, const std::string& what) {
+        ++checks;
+        if (!ok && ++failures <= 24) std::printf("MELODEE_SEQUENCE_CHECK failed: %s\n", what.c_str());
+    }
+    void pump() { auto& c = shell->context(); c.now += 10; c.reload_tick(); c.sequence_tick(); }
+    // A new project: the engine takes it (blocks while it parks), and the Loading sheet goes.
+    void settle() {
+        auto& c = shell->context();
+        for (unsigned n = 0; n < 4000 && (c.ui.loading || c.reloading.pack); ++n) blocks(1);
+    }
+    // A block of the engine, then the MIDI thread's pass (a waiting pick, a takeover).
+    void blocks(unsigned n) {
+        for (unsigned k = 0; k < n; ++k) {
+            host.render(audio.data(), 128, 0.7f);
+            frame += 128;
+            MidiOutEvent e;
+            while (host.take_midi(e)) {}
+            auto& c = shell->context();
+            c.now += 3;
+            c.reload_tick();
+            c.sequence_tick();
+        }
+    }
+    void until(uint64_t f) { while (frame < f) blocks(1); }
+    void note(unsigned t, unsigned n, uint32_t tick, uint8_t key) {
+        auto& c = shell->context();
+        Event e;
+        e.tick = tick; e.key = key; e.velocity = 100;
+        c.patterns.at[t][n].add(e);
+        c.sync_pattern(t, n);
+    }
+    bool has(unsigned t, unsigned n, uint32_t tick) const {
+        for (const auto& e : shell->context().patterns.at[t][n].events) if (e.tick == tick) return true;
+        return false;
+    }
+    bool all_tracks(unsigned n, uint32_t length) const {
+        for (unsigned t = 0; t < track_count; ++t) if (shell->context().patterns.at[t][n].length != length) return false;
+        return true;
+    }
+    bool same_column(unsigned a, unsigned b) const {
+        for (unsigned t = 0; t < track_count; ++t) if (!(shell->context().patterns.at[t][a] == shell->context().patterns.at[t][b])) return false;
+        return true;
+    }
+    void button(SurfaceButton b, bool pressed) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Button;
+        e.input.index = uint8_t(b);
+        e.input.pressed = pressed;
+        shell->context().now += 50;
+        shell->surface(e, shell->context().now);
+    }
+    // SHIFT + ERASE (COPY), SEQ held or not.
+    void copy_press_held() {
+        button(SurfaceButton::Shift, true); button(SurfaceButton::Erase, true);
+        button(SurfaceButton::Erase, false); button(SurfaceButton::Shift, false);
+    }
+    void pad(unsigned p, bool down) {
+        SurfaceEvent e;
+        e.pad = int(p);
+        e.midi.status = uint8_t(down ? 0x90 : 0x80);
+        e.midi.key = uint8_t(p);
+        e.midi.value = down ? 100 : 0;
+        shell->context().now += 20;
+        shell->surface(e, shell->context().now);
+    }
+};
+
+} // namespace
+
+int sequence_check() {
+    auto check = std::make_unique<SequenceCheck>(); // its engine host is large: off the stack
+    return check->run() ? 1 : 0;
+}
+
+} // namespace melodee

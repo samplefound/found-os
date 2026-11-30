@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
+// Found OS 0.10: the Mixer's OVERVIEW, the page Found OS opens on. Worn PK, 2026-11-30: "I think I want a new page that is
+// part of the Mixer. It shows all the tracks and what type of track it is and what is loaded on it. On the right side
+// are the first 16 sequences that you can scroll through and see what tracks are active in the sequences. I'll never
+// use more than 8 sequences so it can even be limited to 8 for spacing." Settled the same day as the mockup's layout B
+// (mockups/mixer-overview, overviewB in make/overview.swift, whose geometry this keeps): a grid, the tracks down and
+// sequences 1 to 8 across, eight tracks at a time.
+//
+// A row a track: its number in its color, its type's icon (the new-track chooser's), its name (Track::name, so a name
+// given on the Name sheet shows) fitted down to 12 px and then shortened as the app shortens names; an empty track its
+// number dim and "Empty". A column a sequence: its number on top (the sequence in hand bold, a used one mid, a blank
+// one dim), the one in hand on a band; a square a cell, filled in the track's color where the track's pattern n holds
+// anything (model/sequence_columns.h pattern_holds), a ring where not; a blank sequence's column has none. The
+// selected track's row raised and ringed.
+//
+// The header: OVERVIEW, the tracks in view and the project's name, nothing more. B1-B3 are the mixer's SENDS, EQ and
+// COMP, none lit: each opens the strips on that block (Claude's call, open to Worn PK's review). The pads pick the
+// track, as the mixer's do (an empty one: its new-track cards; Erase + pad clears one, asked first), and a track in
+// the other half flips the view to it; PAD BANK flips it (shell/pad_bank.cpp). The knobs do nothing here
+// (shell/bindings.cpp); the fader is the selected track's level, as on the mixer. Plus held: the strips; on them,
+// Minus held comes back here (shell/mixer_channels.h MixerLadder).
+#include "melodee/pages/common.h"
+#include "melodee/pages/pages.h"
+#include "melodee/shell/erase_copy.h"
+#include "melodee/shell/features.h"
+#include "melodee/shell/mixer_channels.h"
+#include "melodee/shell/new_track.h"
+#include <algorithm>
+
+namespace melodee {
+namespace {
+using namespace ui;
+
+// The mockup's geometry (overviewB): the sequences' columns from x 186, 16 px apart; the rows from y 60, 22 px apart
+// and 20 tall; the name at x 43, 138 px wide; the band of the sequence in hand from under the header to the foot.
+constexpr unsigned shown_sequences = 8, shown_tracks = 8;
+constexpr float grid_x = 186, column_w = 16, grid_top = 60, row_pitch = 22, row_h = row_pitch - 2;
+constexpr float numbers_y = 46, band_bottom = 238;
+constexpr float number_x = zone::pad + 4, icon_x = zone::pad + 20, name_x = zone::pad + 37;
+constexpr float row_w = grid_x - zone::pad - 2, name_w = grid_x - 3 - name_x - 2;
+constexpr float cell = 10;
+
+// A track's type as the new-track chooser draws it (pages/stage_page.cpp): Drum the pads, Sample the scissors, Keygroup
+// the keyboard, Plugin the plug, Audio the wave; a MIDI track (an older project's) the DIN socket.
+Icon type_icon(const Track& t) {
+    if (t.engine == EngineKind::Sampler) return t.sample_kit() ? Icon::Scissors : Icon::Pads;
+    return engine_icon(t.engine);
+}
+
+// Its name as the mixer's card and the header's tag show it (name_case); one with none, its engine's word.
+juce::String track_title(const Track& t) { return t.name[0] ? shown_name(t.name) : engine_word(t.engine); }
+
+// The sequence in hand: stopped, the project's; playing, the one playing (as Sequences' NOW, pages/scenes_page.cpp).
+unsigned sequence_in_hand(const Snapshot& s) {
+    return s.playing ? unsigned(std::max<int>(s.ui.seq_now, 0)) % pattern_count : s.project.scene % pattern_count;
+}
+
+// Sequence n in use (model/sequence_columns.h sequence_used): a Scene of its own, or something on a track.
+bool sequence_shown(const Snapshot& s, unsigned n) {
+    if (!s.project.scenes[n % pattern_count].plain()) return true;
+    for (unsigned t = 0; t < track_count; ++t) if (s.sketches[t][n % pattern_count].holds) return true;
+    return false;
+}
+
+void draw(Paint& p, const Snapshot& s) {
+    const bool basic = !full_features(s.ui);
+    const unsigned half = s.ui.overview_half % 2, hand = sequence_in_hand(s), selected = s.ui.track % track_count;
+    std::array<bool, shown_sequences> used {};
+    for (unsigned n = 0; n < shown_sequences; ++n) used[n] = sequence_shown(s, n);
+
+    // The sequence in hand's column, behind the rest; then the columns' numbers.
+    if (hand < shown_sequences) p.fill(grid_x + float(hand) * column_w, numbers_y, column_w, band_bottom - numbers_y, colour::surf, 3);
+    for (unsigned n = 0; n < shown_sequences; ++n) {
+        const auto ink = n == hand ? colour::text : used[n] ? colour::mid : colour::dim;
+        p.text(juce::String(n + 1), grid_x + float(n) * column_w, numbers_y, column_w, 13, plain(ink, type::small, Weight::Bold), juce::Justification::centred);
+    }
+
+    // A row a track of the eight in view.
+    for (unsigned r = 0; r < shown_tracks; ++r) {
+        const unsigned t = half * shown_tracks + r;
+        const auto& tr = s.project.tracks[t];
+        const auto c = track_colour(t);
+        const float y = grid_top + float(r) * row_pitch, mid = y + row_h / 2;
+        if (t == selected) {
+            p.fill(zone::pad, y, row_w, row_h, colour::raised, 4);
+            p.ring(zone::pad, y, row_w, row_h, colour::text, 4, 1.5f);
+        }
+        p.text(juce::String(t + 1), number_x, mid - 7, 16, 14, plain(tr.used() ? c : colour::dim, type::small, Weight::Bold));
+        if (!tr.used()) {
+            p.text("Empty", name_x, mid - 7, 100, 14, plain(colour::dim, type::small, Weight::Medium));
+            continue;
+        }
+        icon(p, type_icon(tr), icon_x, mid - 6, 12, colour::mid, 1.4f);
+        const juce::String title = track_title(tr);
+        const auto style = p.fit(title, plain(colour::text, type::body, Weight::Medium), name_w, 12);
+        p.text(shortened(p, title, style, name_w), name_x, mid - 8, name_w, 16, style);
+        for (unsigned n = 0; n < shown_sequences; ++n) {
+            if (!used[n]) continue; // a blank sequence: no cells
+            const float cx = grid_x + float(n) * column_w + column_w / 2;
+            if (s.sketches[t][n].holds) p.fill(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f);
+            else p.ring(cx - cell / 2, mid - cell / 2, cell, cell, colour::line, 2.5f, 1);
+        }
+    }
+
+    // The header (OVERVIEW, the tracks in view, the project's name) and the mixer's keys, none lit; after the grid, so
+    // a held key's cards (PAD BANK's, Knob FX's) sit over its last rows.
+    Header h = header_of(s);
+    h.left.push_back(chip("OVERVIEW", colour::text));
+    h.left.push_back(pill(half ? "TRACKS 9-16" : "TRACKS 1-8", colour::mid));
+    const juce::String name(s.project.name);
+    if (name.isNotEmpty()) h.right.push_back(label(shortened(p, name, plain(colour::text, type::body, Weight::Medium), header_room(p, h)), colour::text));
+    SoftKeys keys {{"SENDS", basic ? "" : "EQ", basic ? "" : "COMP"}, -1, colour_of(s)};
+    if (!basic) { keys.dots[0] = 2; keys.dots[1] = 3; } // as the mixer's: SENDS and FX, the EQ's three groups
+    frame(p, s, keys, h);
+}
+
+// A pad: its track, as the mixer's SELECT; an empty one opens its new-track cards (back here once it is made), and Erase
+// + pad asks to clear one. A track in the other half flips the view to it (Context::select_track).
+void pad(Context& c, unsigned pad, uint8_t, bool down) {
+    if (!down) return;
+    c.select_track(pad % track_count);
+    if (c.ui.erase) ask_clear_track(c);
+    else offer_new_track(c);
+}
+
+// The wheel: the next track, as on the mixer's tracks (Claude's call).
+void wheel(Context& c, int delta) { c.select_track(unsigned(std::clamp(int(c.ui.track % track_count) + delta, 0, int(track_count) - 1))); }
+
+// Push on an empty track: its new-track cards; Shift + Push names the selected track (shell/shell.cpp), as on the mixer.
+void push(Context& c) {
+    if (!c.track().used()) { offer_new_track(c); return; }
+    if (c.ui.shift) { c.ui.shift_used = true; c.name_track(c.ui.track); }
+}
+
+// B1 SENDS, B2 EQ, B3 COMP: the strips on that block (Basic: SENDS alone).
+void soft(Context& c, int key) {
+    if (!full_features(c.ui) && key != 0) return;
+    mixer_strips_from_overview(c.ui, key % 3);
+    c.open(PageId::Mixer);
+}
+
+// Minus / Plus tapped: nothing (held, Plus the strips: shell/mixer_channels.h).
+void nudge(Context&, int) {}
+} // namespace
+
+const PageSpec overview_page {draw, pad, wheel, push, soft, nudge};
+
+} // namespace melodee

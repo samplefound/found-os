@@ -31,7 +31,7 @@ bool ask_button(Context& c, SurfaceButton button) {
     }
     if (button == B::TopMiddle && ui.ask == UiState::Ask::NewProject) { // KIT: a new project with the factory kit on track 1
         ui.ask = UiState::Ask::None;
-        c.start_new_project(true);
+        c.open_new_project_sheet(true); // Found OS 0.10: its tempo, key and scale first
         return true;
     }
     if (button != B::TopRight) return true;                                  // the rest wait
@@ -40,16 +40,18 @@ bool ask_button(Context& c, SurfaceButton button) {
     if (kind == UiState::Ask::EraseKeyEvents) erase_key_events(c, int(ui.ask_target));
     else if (kind == UiState::Ask::EraseLane) c.clear_lane(int(ui.ask_target));
     else if (kind == UiState::Ask::ResetSettings) c.reset_settings();
-    else if (kind == UiState::Ask::NewProject) c.start_new_project();
+    else if (kind == UiState::Ask::NewProject) c.open_new_project_sheet(false); // Found OS 0.10: its tempo, key and scale first
     else if (kind == UiState::Ask::ClearLoop) { looper_do(c, looper::Do::Clear, unsigned(ui.ask_target)); c.notice("L" + std::to_string(ui.ask_target + 1) + " cleared"); }
     else if (kind == UiState::Ask::LooperOff) set_looper(c, false);
-    else if (kind == UiState::Ask::ClearPattern) { // Seq held + Erase + pad: that pattern of the selected track
+    else if (kind == UiState::Ask::ClearPattern) { // the MENU's CLEAR NOTES: the selected track's notes in sequence n
         unsigned n = unsigned(ui.ask_target) % pattern_count;
-        c.edit_pattern(ui.track, n, "Clear pattern", [&] { c.clear_pattern(ui.track, n); });
-        c.notice("P" + std::to_string(n + 1) + " cleared");
+        c.edit_pattern(ui.track, n, "Clear notes", [&] { c.clear_pattern(ui.track, n); });
+        c.notice("Track " + std::to_string(ui.track % track_count + 1) + " cleared in SEQ " + std::to_string(n + 1));
     } else if (kind == UiState::Ask::ErasePunches) c.erase_punches(); // Erase + KEEP on Pad FX (pad-fx C)
     else if (kind == UiState::Ask::ClearTrack) clear_track(c, unsigned(ui.ask_target)); // Pad Bank held + Erase + pad
     else if (kind == UiState::Ask::DeleteFile) delete_asked(c);    // shell/delete_jobs.h: Erase in a browser
+    else if (kind == UiState::Ask::CopySequence) c.copy_scene_now(c.project.scene % pattern_count, unsigned(ui.ask_target)); // Found OS 0.10
+    else if (kind == UiState::Ask::ClearSequence) c.clear_scene_now(unsigned(ui.ask_target));
     else if (kind == UiState::Ask::ReplacePlugin && c.plugins) { // the picker's row asked about, picked again
         auto view = c.plugins->view();
         if (unsigned(ui.ask_target) < view.files.size()) { ui.plugin_replace = true; c.choose_plugin(view.files[size_t(ui.ask_target)]); }
@@ -80,7 +82,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::TakeCardBack: return "Eject anyway?";
     case UiState::Ask::ClearLoop: return "Clear L" + std::to_string(ui.ask_target + 1) + "?";
     case UiState::Ask::LooperOff: return "Turn the Looper off?";
-    case UiState::Ask::ClearPattern: return "Clear P" + std::to_string(ui.ask_target % pattern_count + 1) + " of track " + std::to_string(ui.track % track_count + 1) + "?";
+    case UiState::Ask::ClearPattern: return "Clear track " + std::to_string(ui.track % track_count + 1) + " in SEQ " + std::to_string(ui.ask_target % pattern_count + 1) + "?";
     case UiState::Ask::ErasePunches: return "Erase kept punches?";
     case UiState::Ask::ClearTrack: return "Clear track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::InstallUpdate: return ""; // Found OS: Melodee's updater is gone (shell/update.h)
@@ -88,13 +90,15 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::DeleteFile: return std::string("Delete ") + ui.ask_name.data() + "?";
     case UiState::Ask::ReplacePlugin: return std::string("Replace ") + ui.ask_name.data() + "?";
     case UiState::Ask::Rechop: return std::string("Rechop ") + (ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].name : "") + "?";
+    case UiState::Ask::CopySequence: return "Copy SEQ " + std::to_string(project.scene % pattern_count + 1) + " to SEQ " + std::to_string(ui.ask_target % pattern_count + 1) + "?";
+    case UiState::Ask::ClearSequence: return "Clear SEQ " + std::to_string(ui.ask_target % pattern_count + 1) + "?";
     default: return {};
     }
 }
 
 std::string ask_detail(const Project& project, const UiState& ui, const Pattern& pattern) {
     const auto& t = project.tracks[ui.track % track_count];
-    std::string where = " in P" + std::to_string(t.pattern % pattern_count + 1);
+    std::string where = " in SEQ " + std::to_string(t.pattern % pattern_count + 1); // Found OS 0.10: the track's part of it
     unsigned count = 0;
     if (ui.ask == UiState::Ask::EraseKeyEvents) {
         for (const auto& e : pattern.events) count += e.key == ui.ask_target;
@@ -113,8 +117,10 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
     if (ui.ask == UiState::Ask::ClearLoop) return "Its audio and its undo go.";
     if (ui.ask == UiState::Ask::LooperOff) return "Every loop goes, and L1-L4 with them.";
     if (ui.ask == UiState::Ask::ClearPattern) return "Its notes and motion go; Shift + Minus brings them back.";
-    if (ui.ask == UiState::Ask::ClearTrack) return "Its sound and patterns go; Shift + Minus brings them back.";
+    if (ui.ask == UiState::Ask::ClearTrack) return "Its sound and notes go; Shift + Minus brings them back.";
     if (ui.ask == UiState::Ask::Unfreeze) return "Its sound plays live again; prints stay until what made them changes.";
+    if (ui.ask == UiState::Ask::CopySequence) return "What it holds is replaced; Shift + Minus brings it back.";
+    if (ui.ask == UiState::Ask::ClearSequence) return "Every track's notes in it go; Shift + Minus brings them back.";
     if (ui.ask == UiState::Ask::DeleteFile) return "It goes from the card. Undo can't bring it back.";
     if (ui.ask == UiState::Ask::ReplacePlugin) return "Its sound and settings go. Undo brings them back.";
     if (ui.ask == UiState::Ask::Rechop)

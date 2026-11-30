@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/step_edit.h"
+#include "melodee/model/sequence_columns.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/context.h"
@@ -198,11 +199,8 @@ bool grow_to_step(Context& c, unsigned step) {
     auto& p = c.pattern();
     uint32_t length = spare_length(c.project, p, step);
     if (!length) return false;
-    c.stop_growing(ui.track, c.track().pattern); // a Free take's growing ends with a length set by hand
-    p.length = length;
-    p.free = false;
-    p.fit_lanes();
-    c.sync_pattern(ui.track, c.track().pattern);
+    // Found OS 0.10: the sequence's length on every track, in whole bars (a Free take's growing ends with it)
+    c.sequence_to(c.track().pattern, whole_bars(length, c.project.bar_ticks(), c.project.max_length()));
     ui.spare_step = -1;
     ui.step_cursor = int16_t(std::min(step, 0x7fffu));
     ui.steps_bar = uint8_t(std::min(step / bar_steps, 255u));

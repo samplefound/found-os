@@ -14,6 +14,8 @@
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/track_copy.h"
+#include "melodee/model/scales.h"
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -32,8 +34,28 @@ void Context::start_new_project(bool kit) {
     const bool factory = kit && store && std::filesystem::exists(factory_kit_path);
     new_project(factory);
     notice("New project");
-    if (factory) { open(PageId::Stage); load_kit_file(factory_kit_path, factory_kit_name); return; }
-    offer_new_track(*this); // no tracks: the track types on track 1 at once
+    // Found OS 0.10 (settled by Worn PK, 2026-11-30): it opens on the Mixer's OVERVIEW (Context::switch_to), the kit
+    // landing on track 1 there. This REVERSES Melodee's track types on track 1 at once: an empty track's pad opens them.
+    if (factory) load_kit_file(factory_kit_path, factory_kit_name);
+}
+
+// Found OS 0.10 (Worn PK, 2026-11-29: "when you start a project a couple of questions pop up. Project Tempo? Project
+// Key? Project Scale?"): one sheet (the mockup's screen 7, Claude's call), on the last new project's answers.
+void Context::open_new_project_sheet(bool kit) {
+    ui.new_sheet.tempo = uint16_t(std::clamp<unsigned>(ui.settings.new_tempo, 300, 3000));
+    ui.new_sheet.root = uint8_t(ui.settings.new_root % 12);
+    ui.new_sheet.scale = uint8_t(ui.settings.new_scale < scales().size() ? ui.settings.new_scale : chromatic_scale);
+    ui.new_sheet.kit = kit;
+    open(PageId::NewProject);
+}
+
+// The sheet's answers kept for the next one's start (Settings), then the new project at them.
+void Context::start_new_project_at(bool kit, unsigned tempo, unsigned root, unsigned scale) {
+    ui.settings.new_tempo = uint16_t(std::clamp(tempo, 300u, 3000u));
+    ui.settings.new_root = uint8_t(root % 12);
+    ui.settings.new_scale = uint8_t(scale < scales().size() ? scale : chromatic_scale);
+    if (store) store->save_settings(ui.settings.text());
+    start_new_project(kit);
 }
 
 void Context::load_kit_file(const std::string& path, const std::string& name) {

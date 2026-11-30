@@ -14,6 +14,11 @@ red light past −0.1 dBFS.
 
 ## The screen
 
+Melodee opens on the mixer's **OVERVIEW**: every track with its type and
+name, and the sequences it has something in. It does so when it starts,
+when you open a project and after a new project's **START** (see
+[Overview](mixer-and-effects.md#overview)).
+
 ![The parts of a Melodee page](../images/guide/screen.png)
 
 The header shows a state with a symbol and a short word: a play triangle, a
@@ -22,9 +27,9 @@ armed. The **place bar** under the soft keys shows where playback is: green
 while playing, red while recording, amber while waiting for a bar to start.
 
 When the pads do not play the selected track, the first chip in the header
-says what they do: **TRACKS**, **PATTERNS**, **SEQUENCES**, **STEPS**,
+says what they do: **TRACKS**, **SEQUENCES**, **PATTERNS** (freezing them with **SEQ** held), **STEPS**,
 **PAD FX**, **LOOPS**, **LEVELS** or **ARP** (the arpeggiator is on). The button of that job is bright; on
-the mixer, where the pads select channels, that is **PAD BANK**. Press **SAMPLE** to
+the mixer and its overview, where the pads select tracks and channels, that is **PAD BANK**. Press **SAMPLE** to
 open the sound's page, where the pads play again.
 
 Lists work the same way on every page: the symbol before a name shows what
@@ -57,7 +62,7 @@ back. A held key's cards also take over from Knob FX.
 | Hold | The pads pick | K1–K3 set |
 | --- | --- | --- |
 | **SAMPLE** | A kit pad, played as it is picked (on Step Edit and Roll, without playing it) | Its pitch, volume and pan |
-| **SEQ** | A sequence, on every track. On Patterns: a pattern of the selected track | The length and Q of the selected track's pattern, and the project's swing |
+| **SEQ** | A sequence: it plays when the one playing ends | **BARS** and **TEMPO** of the sequence in hand |
 | **PAD BANK** | A track | Its level, pan and send to bus A |
 
 On an instrument track, **SAMPLE** held shows the keys and their root, scale
@@ -93,7 +98,7 @@ the lit place opens without the Menu.
 | 8 | Motion | 16 | Learn |
 
 The Menu opens on **HERE** when the page has something to list (Stage, the
-mixer's pages, Sequences, Patterns, Roll, Motion, MOD and Step Edit), and on
+mixer's pages, Sequences, Roll, Motion, MOD and Step Edit), and on
 **GO** otherwise. Any other button closes the Menu and does its own job.
 Pad 10 is empty. In Basic (see [Settings](settings.md#basic-and-full)),
 pads 8 and 12 are empty too.
@@ -110,7 +115,7 @@ finished lesson keeps a check.
 | Lesson | What it covers |
 | --- | --- |
 | First beat | Play two pads and record them into a pattern. |
-| Sequences | Launch sequences from the Sequences page, then a track's pattern with **SEQ** held. |
+| Sequences | Pick sequences from the Sequences page, then one with **SEQ** held on another page. |
 | Mix a track | Open the mixer, set a track's level and pan, open its effects. |
 | Shape a pad | Set a pad's end on Trim, then its tune. |
 
@@ -183,8 +188,7 @@ creating a project clears the undo history.
 | --- | --- |
 | Roll | The selected note, or the marked notes |
 | Step Edit | The selected event. In STEPS mode: the caret's step |
-| Sequences | The selected sequence's name and tempo |
-| Patterns | The pattern (asks first). On the **SEQUENCE** cards: the sequence's name and tempo |
+| Sequences | The sequence in hand: every track's notes in it, its name and tempo (asks first when it holds notes) |
 | Tracks | The track (asks first) |
 | Looper | The selected loop (asks first) |
 | Effect chains | The selected effect |
@@ -201,8 +205,7 @@ creating a project clears the undo history.
 | Where | SHIFT + ERASE |
 | --- | --- |
 | **PAD BANK** held, or Tracks | Tracks |
-| **SEQ** held, or Patterns | The selected track's patterns |
-| Sequences | A sequence, with copies of its patterns (see [Sequences page](sequencing.md#sequences-page)) |
+| **SEQ** held, or Sequences | The sequence in hand, onto the pad you press next (see [Copy a sequence](sequencing.md#copy-a-sequence)) |
 | Step Edit in STEPS mode | A step to another step |
 | Roll with marked notes | The marked notes: push the encoder to paste them at the cursor |
 | Roll, Step Edit in PLAY mode, the play pages of a keygroup, plug-in or MIDI track | A key's notes to another key |
@@ -232,8 +235,8 @@ it is held.
 
 Muted pads light red. Soloed pads light white.
 
-A track mute is kept in the sequence in hand. Launching a sequence sets each
-track's mute as the sequence keeps it, at the next bar. See
+A track mute is kept in the sequence in hand. A sequence that takes over
+sets each track's mute as it keeps it. See
 [Sequences](sequencing.md#sequences). Solo and kit pad mutes are not kept.
 
 **Mute** in [Settings](settings.md) (**SEQ**) sets what a mute does:

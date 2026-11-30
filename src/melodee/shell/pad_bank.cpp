@@ -4,6 +4,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/model/slice_banks.h"
@@ -76,9 +77,10 @@ void pad_bank_button(Context& c, bool pressed) {
     ui.pad_bank = false;
     if (!pad_bank_tap(ui, c.now)) return; // held (for a track, a jump, a copy, or just long): no step; only a tap steps
     if (ui.shift) ui.shift_used = true;
-    if (ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes) { step_pattern_bank(c, ui.shift ? -1 : 1); return; } // the patterns' bank (Seq's layer)
+    if (ui.seq_held || ui.page == PageId::Scenes) { step_pattern_bank(c, ui.shift ? -1 : 1); return; } // the sequences' bank (Seq's layer)
     if (ui.page == PageId::Punch) { c.step_punch_bank(ui.shift ? -1 : 1); return; } // the next bank of punches
     if (ui.page == PageId::Mixer) { ui.mixer_bank = ui.mixer_bank ? 0 : 1; return; } // the tracks, or the submixes, buses, input and master
+    if (ui.page == PageId::Overview) { ui.overview_half = ui.overview_half ? 0 : 1; return; } // Found OS 0.10: tracks 1-8, or 9-16
     if (ui.page == PageId::Chop) { step_slice_bank(c, ui.shift ? -1 : 1); return; } // the next sixteen slices
     if (c.track().engine == EngineKind::Sampler || drum_pads(c.track())) { step_bank(c, ui.shift ? -1 : 1); say_bank(c); return; }
     if (octave_banks(c.track())) { step_octave_bank(c, ui.shift ? -1 : 1); return; } // Found OS: an instrument's octave, on any page
@@ -89,9 +91,10 @@ bool pad_bank_move(Context& c, int way) {
     auto& ui = c.ui;
     if (!ui.pad_bank || !way) return false;
     ui.pad_bank_used = true;
-    if (ui.seq_held || ui.page == PageId::Patterns || ui.page == PageId::Scenes) step_pattern_bank(c, way);
+    if (ui.seq_held || ui.page == PageId::Scenes) step_pattern_bank(c, way);
     else if (ui.page == PageId::Punch) c.step_punch_bank(way);
     else if (ui.page == PageId::Mixer) ui.mixer_bank = way > 0 ? 1 : 0;
+    else if (ui.page == PageId::Overview) ui.overview_half = way > 0 ? 1 : 0; // Found OS 0.10: tracks 9-16, or 1-8
     else if (ui.page == PageId::Chop) step_slice_bank(c, way);
     else if (c.track().engine == EngineKind::Sampler || drum_pads(c.track())) { step_bank(c, way); say_bank(c); }
     else if (octave_banks(c.track())) step_octave_bank(c, way); // Found OS: an instrument's octave
@@ -131,7 +134,7 @@ bool track_soft(Context& c, int key) {
     bool moving = c.ui.moving;
     auto did = track_key(c.ui, key);
     if (did == TrackKey::Ended) c.notice(moving ? "Move off" : "Copy off");
-    if (did == TrackKey::Tracks && c.ui.page != PageId::Mixer) { c.ui.mixer_bank = 0; c.open(PageId::Mixer); } // B1 TRACKS: the mixer, on the tracks
+    if (did == TrackKey::Tracks && !mixer_ladder_page(c.ui.page)) c.open(PageId::Overview); // B1 TRACKS: the mixer, on its OVERVIEW (Found OS 0.10)
     return did != TrackKey::Ignored;
 }
 

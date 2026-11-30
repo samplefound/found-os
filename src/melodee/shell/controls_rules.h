@@ -33,13 +33,13 @@ struct ControlsRow {
 // questions, pickers, the MENU, Name and Exit draw their own.
 inline bool controls_overlay(const UiState& ui) {
     return ui.shift || ui.ask != UiState::Ask::None || ui.menu || ui.exit_open || ui.sheet_open || ui.map_open || ui.picker_open
-        || ui.scene_capture || ui.sample_held || ui.seq_held || ui.move_open || ui.settings_look || ui.loop_sheet || ui.loop_held
+        || ui.sample_held || ui.seq_held || ui.move_open || ui.settings_look || ui.loop_sheet || ui.loop_held
         || ui.levels_held || ui.pad_bank || ui.erase || ui.repeat_held || ui.copying != UiState::Copying::Off
         || ui.name.open() || ui.loading || ui.lesson;
 }
 
 inline bool controls_seq_hub(PageId page) {
-    return page == PageId::Scenes || page == PageId::Patterns || page == PageId::Roll || page == PageId::Motion || page == PageId::ModPage;
+    return page == PageId::Scenes || page == PageId::Roll || page == PageId::Motion || page == PageId::ModPage;
 }
 inline bool controls_mix_hub(PageId page) {
     return page == PageId::Rack || page == PageId::Bus || page == PageId::Master

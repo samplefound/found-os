@@ -753,30 +753,28 @@ std::array<Binding, 3> trig_cards(const Event& e, bool step) {
             Binding {step ? Kind::StepRamp : Kind::EventRamp, 0, -100, 100, e.ramp},
             Binding {step ? Kind::StepCondition : Kind::EventCondition, 0, 0, int(trig_count) - 1, e.condition}};
 }
-// Patterns' cards, and Seq held's on any page (shell/seq_layer.h): the selected track's pattern,
-// K1 length by the bar, K2 Q, K3 swing; Shift: the length in sixteenths (issue 27), the time signature, the metronome's
-// level (as on the MPC).
-std::array<Binding, 3> pattern_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
-    return {length_card(project, ui, pattern),
-            Binding {Kind::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)},
-            Binding {Kind::Swing, 0, 50, 75, project.swing}};
+// Found OS 0.10 (the Sequences and Song mockup, screens 1 and 2): Sequences and SEQ held on any page alike, K1 BARS
+// and K2 TEMPO of the sequence in hand, every track's, K3 none; nothing while a copy waits for its pad (screen 4).
+std::array<Binding, 3> sequence_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
+    if (ui.copying == UiState::Copying::Scenes) return {};
+    const unsigned scene = project.scene % pattern_count;
+    return {length_card(project, ui, pattern), Binding {Kind::SceneTempo, int32_t(scene), 30, 300, int((project.scene_tempo(scene) + 5) / 10)}, Binding {}};
 }
-std::array<Binding, 3> pattern_shift_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
-    uint32_t length = free_shown(pattern, ui.column_ticks);
-    if (!length) length = pattern.length;
-    unsigned steps = std::clamp<unsigned>((length + sixteenth_ticks - 1) / sixteenth_ticks, 1, pattern_step_max);
+// Their Shift row: Shift + K3 the selected track's playback speed (Found OS 0.10, Claude's call: Patterns' Shift + K3,
+// kept here now that Patterns is gone). Patterns' Shift + K1 (a length in sixteenths) can't be had now that a
+// sequence is whole bars (Context::set_length), and its Shift + K2 TIME SIG is Step Edit's Shift + K3 too; so K1 and K2
+// carry no Shift mark, as the mockup draws them.
+std::array<Binding, 3> sequence_shift_cards(const Project& project, const UiState& ui, const Pattern&) {
     const auto& track = project.tracks[ui.track % track_count];
-    const Binding speed = track.used() ? Binding {Kind::TrackSpeed, int(ui.track % track_count), 0, int(speed_count) - 1, track.speed % int(speed_count)} : Binding {};
-    return {Binding {Kind::PatternSteps, 0, 1, int(pattern_step_max), int(steps)},
-            Binding {Kind::TimeSignature, 0, 0, int(time_signature_count) - 1, project.signature},
-            speed}; // the track's playback speed (roadmap P1; since the mixer, here: the click level is on Tempo)
+    if (ui.copying == UiState::Copying::Scenes || !track.used()) return {};
+    return {Binding {}, Binding {}, Binding {Kind::TrackSpeed, int(ui.track % track_count), 0, int(speed_count) - 1, track.speed % int(speed_count)}};
 }
 } // namespace
 
 std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui, const Pattern& pattern) {
     const auto& track = project.tracks[ui.track % track_count];
     if (ui.name.open()) return {};
-    if (ui.seq_held) return pattern_shift_cards(project, ui, pattern); // Seq held: the pattern's, on any page
+    if (ui.seq_held) return sequence_shift_cards(project, ui, pattern); // SEQ held: as on Sequences, on any page
     if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
     if (ui.levels_held) return {}; // 16 Levels held: no Shift row
     if (generate_punch_held(ui, track)) return {}; // Found OS 0.9: Pad FX held on a Generate kit
@@ -788,6 +786,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     if (knob_owns(project, ui)) return knob_bindings(project, true);
     switch (ui.page) {
     case PageId::Mixer: return mixer_cards(project, ui, true);
+    case PageId::Overview: return {}; // Found OS 0.10: the Mixer's OVERVIEW, no knob cards (settled by Worn PK, 2026-11-30)
     case PageId::Looper: { // Shift: feedback, Quantize, After take (the loop's sheet too); on MIX Shift + K3 the bus
         unsigned l = ui.loop % loop_tracks;
         if (!project.looper.on) return {};
@@ -801,16 +800,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         Binding tap = in.source == InputSource::Track ? Binding {Kind::RecTap, 0, 0, 1, int(in.post)} : Binding {};
         return {tap, Binding {}, Binding {Kind::RecGain, 0, -12, 24, in.gain}};
     }
-    case PageId::Patterns: // FOLLOW: Shift + K1 the follow action's second, on the odds the first leaves; SCENE none
-        if (ui.sheet_open || ui.patterns_cards == 1) return {};
-        if (ui.patterns_cards == 2 && follow_shown(ui))
-            return track.used() ? std::array<Binding, 3> {Binding {Kind::FollowOther, 0, 0, int(FollowAction::Count) - 1, pattern.follow.other}, Binding {}, Binding {}}
-                                : std::array<Binding, 3> {};
-        return pattern_shift_cards(project, ui, pattern);
-    case PageId::Scenes: // roadmap P5: Shift + K1 the follow action's second, on the odds the first leaves
-        if (!follow_shown(ui)) return pattern_shift_cards(project, ui, pattern); // Basic: as Patterns' Shift row
-        if (!track.used()) return {};
-        return {Binding {Kind::FollowOther, 0, 0, int(FollowAction::Count) - 1, pattern.follow.other}, Binding {}, Binding {}};
+    case PageId::Scenes: return sequence_shift_cards(project, ui, pattern); // Found OS 0.10: Patterns' Shift row, kept here
     case PageId::Song: { // roadmap P5: the tempo lane at the cursor's bar: its tempo, and (a point there) its shape
         if (ui.song_export || ui.jam_sheet) return {};
         const auto& lane = project.song.tempo;
@@ -900,7 +890,9 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     case PageId::Generate: // Found OS 0.9: the Kick, Snare and Hats density; none while Minus or Plus holds its one card
         if (generate_pads(track) && !ui.render_nudge) return generate_shift_cards(track);
         return {};
-    case PageId::Tempo: return project_key(project); // Shift + K1 / K2: the project's key, no synth track needed
+    case PageId::Tempo: // Found OS 0.10: Shift + K1 to K3, the project's home key, scale and tempo (for sequences made from now on)
+        return {Binding {Kind::HomeRoot, 0, 0, 11, project.home_root}, Binding {Kind::HomeScale, 0, 0, int(scales().size()) - 1, project.home_scale},
+                Binding {Kind::HomeTempo, 0, 30, 300, int(project.home_tempo / 10)}};
     case PageId::TimeCorrect: { // Shift: humanize, its velocity, the groove's amount (a pad picks the groove)
         auto feel = feel_cards(pattern, 0), more = feel_cards(pattern, 1);
         return {feel[2], more[0], more[2]};
@@ -939,7 +931,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::NameSuggest, 0, 0, int(std::max(count, 2u)) - 1, std::min<int>(ui.name.suggestion, int(count) - 1)},
                 Binding {Kind::NameChar, 0, 0, int(NameEntry::charset_size()) - 1, int(ui.name.char_at())}, Binding {}};
     }
-    if (ui.seq_held) return pattern_cards(project, ui, pattern); // Seq held: the pattern's, on any page
+    if (ui.seq_held) return sequence_cards(project, ui, pattern); // SEQ held: as on Sequences, on any page
     if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) { // Pad Bank held, or a track move or copy picking its tracks:
         if (!track.used()) return {};                             // the selected track's strip, as the mixer's Tracks and Stage MIX
         return {Binding {Kind::Level, 0, 0, 127, track.mix.level}, Binding {Kind::Pan, 0, -50, 50, track.mix.pan},
@@ -1020,29 +1012,10 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         unsigned t = ui.track % track_count;
         return {lane_binding(track, t, lanes[0]), lane_binding(track, t, lanes[1]), lane_binding(track, t, lanes[2])};
     }
-    case PageId::Patterns: { // the pattern's cards; SEQUENCE: the sequence in hand's tempo and colour; FOLLOW: the pattern's follow action
-        if (ui.sheet_open) return {Binding {Kind::VaryAmount, 0, 0, 100, ui.vary_amount}, Binding {}, Binding {}}; // the VARY sheet
-        if (ui.patterns_cards == 1) {
-            unsigned scene = project.scene % pattern_count; // the sequence in hand
-            unsigned tempo = project.scenes[scene].tempo;
-            return {Binding {Kind::SceneTempo, int32_t(scene), 29, 300, tempo ? int((tempo + 5) / 10) : 29},
-                    Binding {Kind::SceneColour, int32_t(scene), 0, 16, project.scenes[scene].colour}, Binding {}};
-        }
-        if (ui.patterns_cards == 2) { // roadmap P5: the selected track's pattern's follow action, after how long, on what odds
-            if (!track.used()) return {};
-            const auto& f = pattern.follow;
-            return {Binding {Kind::FollowAction, 0, 0, int(FollowAction::Count) - 1, f.action}, Binding {Kind::FollowAfter, 0, 0, 127, follow_after_card(f)},
-                    Binding {Kind::FollowChance, 0, 0, 100, f.chance}};
-        }
-        return pattern_cards(project, ui, pattern);
-    }
-    case PageId::Scenes: { // roadmap P5: the selected track's pattern's follow action, after how long, on what odds
-        if (!follow_shown(ui)) return pattern_cards(project, ui, pattern); // Basic: the pattern's length, Q and swing, as on Patterns
-        if (!track.used()) return {};
-        const auto& f = pattern.follow;
-        return {Binding {Kind::FollowAction, 0, 0, int(FollowAction::Count) - 1, f.action}, Binding {Kind::FollowAfter, 0, 0, 127, follow_after_card(f)},
-                Binding {Kind::FollowChance, 0, 0, 100, f.chance}};
-    }
+    case PageId::NewProject: // Found OS 0.10, the new project sheet (the mockup's screen 7): K1 TEMPO, K2 KEY, K3 SCALE
+        return {Binding {Kind::NewTempo, 0, 30, 300, int(ui.new_sheet.tempo / 10)}, Binding {Kind::NewRoot, 0, 0, 11, ui.new_sheet.root},
+                Binding {Kind::NewScale, 0, 0, int(scales().size()) - 1, ui.new_sheet.scale}};
+    case PageId::Scenes: return sequence_cards(project, ui, pattern); // Found OS 0.10 (the mockup's screen 1): K1 BARS, K2 TEMPO
     case PageId::ModPage: { // roadmap P4: the modulator in hand, its rate (or a follower's rise), the target in hand's depth; a macro, its value, a target's high
         if (ui.mod_view == 1) {
             const auto& macro = project.macros[ui.macro_index % macro_count];
@@ -1188,7 +1161,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::ProjectJump, 0, 0, std::max(int(ui.project_rows) - 1, 1), ui.project_cursor},
                 Binding {Kind::ProjectSort, 0, 0, 1, ui.project_sort}, Binding {}};
     case PageId::Tempo:
-        return {Binding {Kind::Tempo, 0, 30, 300, int(project.tempo_of(ui.lead_pattern) / 10)}, Binding {Kind::Swing, 0, 50, 75, project.swing},
+        return {Binding {Kind::Tempo, 0, 30, 300, int(project.tempo / 10)}, Binding {Kind::Swing, 0, 50, 75, project.swing},
                 Binding {Kind::ClickLevel, 0, 0, 100, ui.settings.click_level}};
     case PageId::PadMix:
     case PageId::LayersPage:
@@ -1253,6 +1226,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     }
     case PageId::About: return {};
     case PageId::Mixer: return mixer_cards(project, ui, false);
+    case PageId::Overview: return {}; // Found OS 0.10: the Mixer's OVERVIEW: the knobs do nothing (settled by Worn PK, 2026-11-30)
     default: return favourite_bindings(track);
     }
 }

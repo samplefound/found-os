@@ -130,11 +130,12 @@ struct MasterState {
     }
 };
 // The tempo: the project's, each pattern's own and whether patterns keep their own (BPM per pattern).
+// Found OS 0.10: the live tempo and each sequence's own (Scene::tempo; BPM per pattern is gone), and the home tempo.
 struct TempoState {
     uint16_t tempo = 0;
-    std::array<uint16_t, pattern_count> patterns {};
-    bool per_pattern = false;
-    bool operator==(const TempoState& o) const { return tempo == o.tempo && patterns == o.patterns && per_pattern == o.per_pattern; }
+    std::array<uint16_t, pattern_count> scenes {};
+    uint16_t home = 0;
+    bool operator==(const TempoState& o) const { return tempo == o.tempo && scenes == o.scenes && home == o.home; }
 };
 // Chop's slices of the region in hand (UI state, not saved).
 struct ChopState {
@@ -201,6 +202,7 @@ struct Edit {
     std::unique_ptr<TempoState> tempo_before, tempo_after; // the wheel, K1, B1 / B3, Minus / Plus and Tap Tempo
     std::unique_ptr<RenderSettings> render_before, render_after; // Found OS: a track's Render settings (`track`), Keys' cards and wheel
     std::unique_ptr<GenerateSettings> generate_before, generate_after; // Found OS 0.9: its Generate settings (`track`): GENERATE's cards and wheel, PRINT, a take
+    std::vector<std::pair<uint8_t, GenerateSettings>> generates_before, generates_after; // Found OS 0.10: several tracks' (a sequence copied)
     std::unique_ptr<PluginSwap> plugin; // a plug-in replaced (its track's name and pads in track_before / after)
     std::unique_ptr<SceneState> scene_before, scene_after; // a sequence kept or cleared
     std::unique_ptr<JamList> jams_before, jams_after;      // a jam deleted (JAMS' ERASE)

@@ -60,9 +60,9 @@ inline const std::array<MenuPlace, 16>& menu_places() {
 }
 // The tile the cursor starts on: the open page's place, else STAGE.
 inline unsigned menu_tile_of(PageId page) {
-    if (page == PageId::Patterns) return 4;                                                  // Sequences' second page
     if (page == PageId::ModPage) return 7;                                                   // Motion's next pages
     if (page == PageId::Bus || page == PageId::Master || page == PageId::PadFx) return 10;   // the other chains
+    if (page == PageId::Overview) return 8;                                                  // the mixer's OVERVIEW (Found OS 0.10)
     if (page == PageId::Sounds || page == PageId::Plugins) return 1;                         // the other browsers
     const auto& places = menu_places();
     for (unsigned n = 0; n < places.size(); ++n) if (places[n].page == page) return n;
@@ -96,6 +96,7 @@ enum class MenuJob : uint8_t {
     PatternDouble, PatternHalf, PatternClear, TrackMove, TrackCopy, TrackClear, Looper, Freeze, ModAdd,
     Chords, ChordFile, Stems, // Found OS: Melodee's CHORDS, CHORD FILE and STEMS, never listed now
     TrackName,
+    SequenceCopy, // Found OS 0.10: COPY on Sequences (SequenceCapture and SequenceFollowAll are cut, never listed now)
 };
 struct MenuItem {
     MenuJob job = MenuJob::None;
@@ -108,12 +109,11 @@ constexpr unsigned menu_here_max = 9;
 inline const char* menu_page_name(PageId page) {
     switch (page) {
     case PageId::Scenes: return "SEQUENCES";
-    case PageId::Patterns: return "PATTERNS";
     case PageId::Roll: return "ROLL";
     case PageId::Motion: return "MOTION";
     case PageId::ModPage: return "MOD";
     case PageId::StepEdit: return "STEP EDIT";
-    case PageId::Mixer: return "MIXER";
+    case PageId::Mixer: case PageId::Overview: return "MIXER";
     case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: return "EFFECTS";
     case PageId::Stage: return "STAGE";
     default: return "";
@@ -128,30 +128,24 @@ inline unsigned menu_here(const Project& project, const UiState& ui, std::array<
         if (freeze_shown(ui) && track.used() && !track.is_audio()) add(J::Freeze, "FREEZE", track.engine == EngineKind::Sampler ? "SAMPLE RECORD, B3" : "SAMPLE RECORD");
     };
     switch (ui.page) {
-    case PageId::Scenes:
-        add(J::SequenceCapture, "CAPTURE", "SHIFT + B2");
+    case PageId::Scenes: // Found OS 0.10: CAPTURE and FOLLOW TO ALL are cut
         add(J::SequenceName, "NAME", "PUSH");
-        if (follow_shown(ui)) add(J::SequenceFollowAll, "FOLLOW TO ALL", "SHIFT + B3");
-        add(J::SequenceLaunch, "LAUNCH", "PAD");
+        add(J::SequenceCopy, "COPY", "SHIFT + ERASE");
+        add(J::SequenceLaunch, "PLAY NEXT", "PAD");
+        add(J::PatternDouble, "DOUBLE SEQ", "SHIFT + PAD 3");
+        add(J::PatternHalf, "HALF SEQ", "SHIFT + PAD 2");
         add(J::SequenceClear, "CLEAR", "ERASE", true);
         break;
-    case PageId::Patterns:
-        add(J::SequenceLaunch, "LAUNCH SEQUENCE", "PUSH");
-        add(J::PatternDouble, "DOUBLE", "SHIFT + PAD 3");
-        add(J::PatternHalf, "HALF", "SHIFT + PAD 2");
-        freeze();
-        add(J::PatternClear, "CLEAR PATTERN", "SEQ + ERASE + PAD", true);
-        break;
     case PageId::Roll: case PageId::Motion: case PageId::StepEdit:
-        add(J::PatternDouble, "DOUBLE", "SHIFT + PAD 3");
-        add(J::PatternHalf, "HALF", "SHIFT + PAD 2");
+        add(J::PatternDouble, "DOUBLE SEQ", "SHIFT + PAD 3");
+        add(J::PatternHalf, "HALF SEQ", "SHIFT + PAD 2");
         freeze();
-        add(J::PatternClear, "CLEAR PATTERN", "SEQ + ERASE + PAD", true);
+        add(J::PatternClear, "CLEAR NOTES", "", true); // the track's, in the sequence in hand (Found OS 0.10)
         break;
     case PageId::ModPage: // MOD and MACRO: the lane last turned onto the modulator or macro in hand
         add(J::ModAdd, "ADD TARGET", "SHIFT + B3");
         break;
-    case PageId::Mixer: case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: case PageId::Stage:
+    case PageId::Mixer: case PageId::Overview: case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: case PageId::Stage:
         add(J::TrackMove, "MOVE TRACK", "PAD BANK + B2");
         add(J::TrackCopy, "COPY TRACK", "PAD BANK + B3");
         if (track.used()) add(J::TrackName, "NAME TRACK", "MIXER, SHIFT + PUSH");

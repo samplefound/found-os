@@ -5,8 +5,9 @@ Previous: [Sequencing](sequencing.md) · [Contents](../GUIDE.md) · Next: [Loope
 Press **SHIFT** + **Pad 12** to open **Song**. Press it again on Song to close
 it. Song's own keys stay its actions: **B1** (**EXPORT**), **B2** (**MUTE**)
 and **B3** (**PLACE**, or **DUPLICATE** on a clip). Each track has a lane.
-Each lane holds clips of that track's patterns. The header shows the
-cursor's bar and time, and the loop.
+Each lane holds clips of that track's patterns. A track's pattern 3 is its
+part of sequence 3, so a clip of **P3** plays the track's notes in **SEQ 3**.
+The header shows the cursor's bar and time, and the loop.
 
 ![Song](../images/screens/song.png)
 
@@ -47,38 +48,30 @@ With points, the lane shows over the tracks with the tempo at the cursor.
 
 ## Record into the song
 
-With **SEQ RECORD** on while the song plays, each pattern you launch
-becomes a clip.
+While the song plays, the song plays the tracks: picking a sequence says
+**Not while the song plays**. Place clips with **B3**, or take a jam (see
+[Jam capture](#jam-capture)).
 
-1. Press **PLAY** on Song. The song plays from the cursor.
-2. Press **SEQ RECORD**.
-3. Launch patterns or sequences: on Patterns, on Sequences, or with **SEQ**
-   held. Each launch starts a clip on that track's lane at the next bar.
-   The clip grows a bar at a time while the pattern plays. After 16 bars a
-   new clip carries on.
-4. Press **SEQ RECORD** again, or **STOP**. Each clip ends with the bar that
-   was playing.
-
-Pad FX punches you play while recording are written into the song too.
-They end where the song ends.
+With **SEQ RECORD** on while the song plays, the Pad FX punches you play are
+written into the song. They end where the song ends.
 
 ## Jam capture
 
 Melodee keeps each jam. From **PLAY** to **STOP** outside Song, it notes
 for every bar the pattern each track plays, the tracks that are muted, the
-tempo and the sequences you launch. You do not have to arm anything. Each
+tempo and the sequences you pick. You do not have to arm anything. Each
 run from **PLAY** to **STOP** is a jam of its own. Song shows how many
 there are at the bottom right (**3 JAMS**), with a red dot while one is
 being written.
 
-1. Play your patterns: launch patterns and sequences, mute and unmute
-   tracks, change the tempo.
+1. Play your sequences: pick them, mute and unmute tracks, change the
+   tempo.
 2. Press **STOP**.
 3. Open Song (**SHIFT** + **Pad 12**) and press **SHIFT** + **B1**
    (**JAMS**).
 4. Turn the encoder to pick a jam, and press **B3** (**TAKE**).
 
-**JAMS** shows the picked jam large: the sequences you launched, the bars,
+**JAMS** shows the picked jam large: the sequences you played, the bars,
 and each track's patterns. Under it, each jam has a row with a small picture
 and its length, the newest first.
 
@@ -98,7 +91,7 @@ is empty, and goes back to Song:
   played nothing, or an empty pattern, gets no clip there.
 - Bars where a track was muted (or another track was soloed) become muted
   clips. **B2** (**UNMUTE**) brings one back.
-- Each launched sequence gets a marker with its name, or **SEQ** and its
+- Each sequence played gets a marker with its name, or **SEQ** and its
   number.
 - Tempo changes become steps in the tempo lane.
 

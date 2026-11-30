@@ -68,7 +68,8 @@ inline const Lesson& lesson_at(unsigned n) {
         {"PRESS SEQ RECORD", K::Button, b(B::SeqRecord)},
         {"PRESS STOP", K::Button, b(B::Stop)},
     };
-    // Sequences: two sequences launched from their page, then the track's pattern 2 with Seq held from another page.
+    // Sequences: two sequences picked on their page (each plays when the one playing ends), then sequence 2 again with
+    // SEQ held from another page (Found OS 0.10: SEQ held's pads are the sequences).
     static const LessonStep sequences[] {
         {"LOADING KIT", K::Wait},
         {"PRESS PLAY", K::Button, b(B::Play)},
@@ -79,10 +80,12 @@ inline const Lesson& lesson_at(unsigned n) {
         {"SEQ + PAD 2", K::Pad, 1, w(B::Seq)},
         {"PRESS STOP", K::Button, b(B::Stop)},
     };
-    // Mix: the mixer opened, a track's send, another track picked, its effects, and back (docs/MIXER_PLAN.md).
+    // Mix: the mixer opened, a track's send, another track picked, its effects, and back (docs/MIXER_PLAN.md). Found OS
+    // 0.10: the mixer opens on its OVERVIEW, where the knobs do nothing; B1 SENDS opens the strips on the sends.
     static const LessonStep mix[] {
         {"LOADING KIT", K::Wait},
-        {"PAD FX + KNOB FX", K::Button, b(B::KnobFx), w(B::PadFx), PageId::Mixer},
+        {"PAD FX + KNOB FX", K::Button, b(B::KnobFx), w(B::PadFx), PageId::Overview},
+        {"PRESS B1", K::Button, b(B::TopLeft), -1, PageId::Mixer},
         {"TURN K1", K::Knob, 0},
         {"TAP PAD 2", K::Pad, 1},
         {"SHIFT + KNOB FX", K::Button, b(B::KnobFx), w(B::Shift), PageId::Rack},

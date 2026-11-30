@@ -28,7 +28,7 @@ bool project_folder_up(Context& c);
 void song_repeat(Context& c);
 // Loop: the brace on the clip's bars, or off. False when there was nothing to do.
 bool song_loop(Context& c);
-extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, motion_page, patterns_page, song_page, input_config_page,
+extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, motion_page, song_page, input_config_page,
     rack_page, bus_page, master_page,
     pads_page, samples_page, chop_page,
     record_page, project_page, tempo_page,
@@ -37,7 +37,13 @@ extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, 
     pad_mix_page, pad_filter_page, filter_env_page, knob_fx_page, compressor_page, flex_beat_page,
     fader_page, midi_config_page, card_access_page, looper_page, plugins_page,
     plugin_presets_page, print_page, auto_sample_page,
-    mixer_page, generate_page;
+    mixer_page, generate_page, new_project_page, overview_page;
+// Found OS 0.10 (the Sequences and Song mockup, screens 1 to 4 and 8): the Sequences picture, the page's and SEQ held's
+// alike (pages/scenes_page.cpp): `keys` on B1-B3, the header, the bank's sixteen sequences as the pads sit, NOW and
+// NEXT (or where a copy goes) beside them, a dot a track, and the knob strip.
+void draw_sequences(ui::Paint& p, const Snapshot& s, const ui::SoftKeys& keys);
+// Sequence n's key as it shows: "A Minor" (its own, else the project's).
+juce::String sequence_key_text(const Project& project, unsigned n);
 // Found OS 0.9.1: PAD FX held on a Generate kit, its punch-ins filling the screen below the header (punch_page.cpp).
 void draw_generate_punch_sheet(ui::Paint& p, const Snapshot& s);
 // Found OS 0.9.2: Pad FX's header, the PAD FX chip and the bank's name (pages/punch_page.cpp).

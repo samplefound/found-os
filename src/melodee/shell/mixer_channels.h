@@ -116,7 +116,8 @@ inline bool mixer_master_comp(const UiState& ui) {
 inline bool mixer_fx_lit(const UiState& ui) { return ui.page == PageId::Mixer && mixer_block_of(ui, channel_kind(mixer_strip(ui))) == block_fx; }
 
 // The mixer's Minus / Plus: a tap moves through the lit block as it is let go; held mixer_view_hold_ms, Plus shows the
-// channel in hand's card and Minus every channel of the row as strips (UiState::mixer_card); the release does no more.
+// channel in hand's card and Minus every channel of the row as strips (UiState::mixer_card), then the OVERVIEW; the
+// release does no more.
 constexpr uint32_t mixer_view_hold_ms = 400;
 struct MixerViewHold {
     bool down = false, fired = false;
@@ -134,17 +135,34 @@ inline float mixer_card_shown(const UiState& ui, uint32_t now) {
     const float t = 1 - float(gone) / float(mixer_view_ms);
     return to + (ui.mixer_card_from - to) * t * t * t; // 1 - (1 - x)^3 of the way
 }
-// Each pass while it is down: the card or the strips once it has been held long enough. Off the mixer (a page opened
-// while it was down), it is let go.
-inline void mixer_view_tick(MixerViewHold& h, UiState& ui, uint32_t now) {
-    if (h.down && ui.page != PageId::Mixer) h.down = false;
-    if (!h.down || h.fired || now - h.at < mixer_view_hold_ms) return;
+// Found OS 0.10 (settled by Worn PK, 2026-11-30): the Mixer's OVERVIEW (pages/overview_page.cpp) is the ladder's first
+// rung, under the strips: Plus held there opens the strips, Minus held on the strips (either row) opens it again. A
+// page opens on the shell's side, so the tick says which.
+enum class MixerLadder : uint8_t { Stay, ToStrips, ToOverview };
+inline bool mixer_ladder_page(PageId page) { return page == PageId::Mixer || page == PageId::Overview; }
+// Each pass while it is down: the card or the strips once it has been held long enough (on the OVERVIEW, Plus the
+// strips; on the strips, Minus the OVERVIEW). Off the mixer (a page opened while it was down), it is let go.
+inline MixerLadder mixer_view_tick(MixerViewHold& h, UiState& ui, uint32_t now) {
+    if (h.down && !mixer_ladder_page(ui.page)) h.down = false;
+    if (!h.down || h.fired || now - h.at < mixer_view_hold_ms) return MixerLadder::Stay;
     h.fired = true;
+    if (ui.page == PageId::Overview) return h.way > 0 ? MixerLadder::ToStrips : MixerLadder::Stay; // nothing further out
+    if (h.way < 0 && !ui.mixer_card) return MixerLadder::ToOverview;
     if (const bool card = h.way > 0; card != ui.mixer_card) {
         ui.mixer_card_from = mixer_card_shown(ui, now);
         ui.mixer_card = card;
         ui.mixer_card_at = now ? now : 1;
     }
+    return MixerLadder::Stay;
+}
+// The strips from the OVERVIEW: the tracks' row, every channel a strip; B1-B3 there light their block (`block` 0 SENDS,
+// 1 EQ, 2 COMP; Basic: SENDS), Plus held (-1) keeps the block last lit. The caller then opens the mixer.
+inline void mixer_strips_from_overview(UiState& ui, int block) {
+    ui.mixer_bank = 0;
+    ui.mixer_card = false; ui.mixer_card_from = 0; ui.mixer_card_at = 0;
+    if (block < 0) return;
+    ui.mixer_block = uint8_t(full_features(ui) ? unsigned(block) % 3 : 0);
+    ui.mixer_b1 = 0; ui.mixer_row = 0;
 }
 // Its button let go: the way to move when it was a tap, else 0.
 inline int mixer_view_release(MixerViewHold& h) {

@@ -73,5 +73,8 @@ struct Header {
     unsigned lead = 0; // how many of `left` come first on every page (states, the pads chip): a page's own follow
 };
 void header(Paint& p, const Header& h);
+// Found OS 0.10: the room (px) the right side has beside the left side's items as header() lays them out, so a page can
+// shorten what it puts there (the Mixer's OVERVIEW, the project's name) rather than run it under them.
+float header_room(Paint& p, const Header& h);
 
 } // namespace melodee::ui

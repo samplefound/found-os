@@ -220,7 +220,7 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
         if (!config_port || !config.program_change || (config.in_channel && config.in_channel != channel)) return;
         int pattern = m.getProgramChangeNumber();
         if (pattern >= int(pattern_count)) return;
-        c.launch_scene(unsigned(pattern), true); // sequence n, as a pad on Sequences
+        c.pick_sequence(unsigned(pattern)); // sequence n, as a pad on Sequences (Found OS 0.10: when the one playing ends)
         c.notice("Program change: SEQ " + std::to_string(pattern + 1));
         return;
     }
@@ -299,12 +299,9 @@ void MidiIo::do_remote(Context& c, const RemoteJob& job) {
         if (job.index != c.ui.track % track_count) c.select_track(job.index);
         c.notice("Track " + std::to_string(job.index + 1));
         break;
-    case K::Pattern:
-        c.pick(c.ui.track % track_count, job.index);
-        c.notice("Pattern " + print_pattern_name(job.index));
-        break;
+    case K::Pattern: // Found OS 0.10: a track's pattern n is sequence n
     case K::Scene:
-        c.launch_scene(job.index);
+        c.pick_sequence(job.index);
         c.notice("Sequence " + print_pattern_name(job.index));
         break;
     default: break;
@@ -362,7 +359,7 @@ void MidiIo::follow_mtc(Context& c, const MtcReader::Event& e) {
     case K::None: break;
     case K::Cue: { // the master located while stopped: the playhead there, as Play would start it
         if (c.host.playing()) break;
-        double ticks = e.seconds * c.project.tempo_of(c.ui.lead_pattern) / 10.0 / 60.0 * ticks_per_quarter;
+        double ticks = e.seconds * c.project.tempo / 10.0 / 60.0 * ticks_per_quarter;
         if (c.ui.page == PageId::Song) {
             const auto& song = c.project.song;
             auto bar = unsigned(ticks / c.project.bar_ticks());

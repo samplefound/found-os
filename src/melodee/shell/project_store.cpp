@@ -165,6 +165,7 @@ void ProjectStore::start_export(Request& r) {
     });
 }
 void ProjectStore::duplicate(const std::string& path) { push(new Request {Request::Kind::Duplicate, path, {}}); }
+void ProjectStore::keep_original(const std::string& path) { push(new Request {Request::Kind::KeepOriginal, path, {}}); }
 void ProjectStore::remove(const std::string& path) { push(new Request {Request::Kind::Remove, path, {}}); }
 void ProjectStore::new_folder() { push(new Request {Request::Kind::NewFolder, {}, {}}); }
 void ProjectStore::open_at_start(const std::string& path) { push(new Request {Request::Kind::OpenAtStart, path, {}}); }
@@ -442,6 +443,19 @@ void ProjectStore::run(Request& r) {
         else if (is_mpc_project(r.path) || is_drum_program(r.path)) import_mpc(*l, root);
         if (!loaded.push(l)) delete l;
         return;
+    }
+    case Request::Kind::KeepOriginal: { // before the save that follows it in the queue: the file as an older build wrote it
+        const fs::path from(r.path);
+        if (!fs::exists(from, error)) break;
+        for (unsigned n = 1; n < 1000; ++n) {
+            const std::string name = from.stem().string() + " before 0.10" + (n == 1 ? std::string() : " " + std::to_string(n));
+            const fs::path to = from.parent_path() / (name + from.extension().string());
+            if (fs::exists(to, error)) continue;
+            fs::copy_file(from, to, fs::copy_options::none, error); // never over anything
+            if (error) publish_message("Could not keep the original");
+            break;
+        }
+        break;
     }
     case Request::Kind::Duplicate: {
         auto base = fs::path(r.path).stem().string();

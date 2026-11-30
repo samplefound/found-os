@@ -44,8 +44,8 @@ To install Melodee:
    [Plug-ins](guide/plug-ins.md) for what runs.
 4. Put the card in the MPC and switch it on. The stock app starts first.
    On firmware 1.4 it asks whether to run the card's autorun script: press
-   Yes. A few seconds later Melodee starts, with a new project open on
-   track 1.
+   Yes. A few seconds later Melodee starts, with a new project open on the
+   mixer's **OVERVIEW**.
 
 Melodee changes nothing on the MPC itself. To stop it from starting, delete
 the `autorun` folder and `autorun.sh` from the card.
@@ -94,17 +94,26 @@ Melodee has 16 tracks, one for each pad. Pad 1 (bottom left) is track 1.
 To select a track, hold **PAD BANK** and press a pad. This works on any
 page.
 
-A new project has no tracks. It opens on track 1 with the track types, so
-you choose what it is first ([step 4](#4-load-samples-into-a-kit) makes it a
-kit). The other tracks stay empty until you choose what they are (see
+A new project has no tracks. It opens on the mixer's **OVERVIEW**, where
+every track says **Empty**. Press a pad to choose what that track is
+([step 4](#4-load-samples-into-a-kit) makes track 1 a kit). The other tracks
+stay empty until you choose what they are (see
 [step 7](#7-add-a-plug-in-instrument)).
 
+The overview shows eight tracks at a time, each with its type and name, and
+which of sequences 1 to 8 it has something in. **PAD BANK** shows the other
+eight. Melodee opens on it when it starts, when you open a project and after
+a new project's **START**.
+
+![The mixer's overview](images/screens/overview.png)
+
 To mix the tracks, press **PAD FX** and **KNOB FX** together to open the
-mixer. Every track is a strip; the selected one is lit. Hold **+** to see
-its card (its sends, EQ or compressor), hold **−** to go back to the
-strips. Press a pad or turn the encoder to pick a track. The
-fader sets its level, **K1**–**K3** its sends A–C. Press **B2** for its EQ
-and **B3** for its compressor (see
+mixer. It opens on the overview. Hold **+** for the strips: every track is
+a strip, the selected one lit. Hold **+** again to see its card (its sends,
+EQ or compressor); hold **−** to go back, card to strips to overview. Press
+a pad or turn the encoder to pick a track. The fader sets its level; on the
+strips and the card, **K1**–**K3** set its sends A–C. Press **B2** for its
+EQ and **B3** for its compressor (see
 [The mixer](guide/mixer-and-effects.md#the-mixer)).
 
 ![The mixer](images/screens/mixer.png)
@@ -121,8 +130,8 @@ of samples.
 
 To load an MPC kit:
 
-1. Select track 1 (hold **PAD BANK**, press pad 1). In a new project it
-   shows the track types.
+1. Select track 1 (hold **PAD BANK**, press pad 1, or press pad 1 on the
+   overview). In a new project it shows the track types.
 2. Turn the encoder to **Drum** and push it, then push it on **Card**.
    Track 1 is now a Drum track, and the browser opens with the card's MPC
    kits (`.xpm` and `.xty`) and folders. On a Drum track already made, press
@@ -184,24 +193,21 @@ To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling
 
 ## 6. Record a beat
 
-1. Press **SEQ** to open **Sequences**. If Patterns, Roll or Motion opens
-   instead, press **B1** (**SEQUENCES**). The bank's 16 sequences are laid out as
-   the pads: pad 1 bottom left. A sequence keeps one pattern for each
-   track.
-2. Hold **SEQ** and use **K1** to set the pattern length in bars and **K2**
-   the grid (Q) of the selected track's pattern. **K3** sets the swing of
-   the project.
-3. To change to another sequence, press its pad. Pad 1 is sequence 1. Every
-   track goes to the pattern that sequence keeps. A new sequence keeps
-   nothing: the tracks play on until you launch a pattern. On other pages,
-   hold **SEQ** and press **SHIFT** + a pad.
+1. Press **SEQ** to open **Sequences**. If Roll or Motion opens instead,
+   press **B1** (**SEQUENCES**). The bank's 16 sequences are laid out as the
+   pads: pad 1 bottom left. A sequence holds the notes of all 16 tracks,
+   with one length and one tempo.
+2. Press a pad to pick that sequence. An empty one is made 4 bars at the
+   project's tempo. **K1** (**BARS**) sets its length, on every track, and
+   **K2** (**TEMPO**) its tempo.
+3. While it plays, a pad you press waits for the sequence playing to end,
+   then takes over. On any other page, hold **SEQ**: the same picture shows
+   over the page, and the pads are the sequences.
 
    ![Sequences](images/screens/scenes.png)
 
-   To put one track on another pattern, press **B1** again for
-   **Patterns**. Its pads are the selected track's patterns. On any page,
-   hold **SEQ** and press a pad for the same. The sequence you are on keeps
-   the pattern you launch.
+   To build on a sequence, copy it: **SHIFT** + **ERASE**, then the pad it
+   goes to. Edit the copy; the first stays as it was.
 
 4. Press **SEQ RECORD**. The button flashes and the screen shows that
    recording is armed.
@@ -218,7 +224,7 @@ Recording options:
 
 - **SHIFT** + **Pad 4**: turn the one-bar count-in on or off.
 - **SHIFT** + **Pad 10**: turn **Rec Quantize** on or off. It is on at
-  first: recorded notes land on the pattern's Q.
+  first: recorded notes land on the track's Q.
 - **SHIFT** + **TAP TEMPO**: set the metronome to Off, On or Rec.
 
 To edit the notes, press **B2** (**ROLL**) for the piano roll, or **SHIFT** +
@@ -318,13 +324,21 @@ Press **POWER** briefly. The Exit screen opens:
 
 ![The Exit screen](images/screens/exitcard.png)
 
-When Melodee starts again, it opens the project you had open.
+To start another project, press **B3** (**NEW**) on **Project**. After its
+question, the **NEW PROJECT** sheet asks the project's tempo (**K1**), key
+(**K2**) and scale (**K3**); **B3** (**START**) makes it and opens it on
+the overview. Every sequence starts on them.
+
+![NEW PROJECT](images/screens/newprojectsheet.png)
+
+When Melodee starts again, it opens the project you had open, on the
+overview.
 
 ## Next steps
 
 - [Coming from the stock MPC Sample](guide/coming-from-the-stock-mpc-sample.md):
   what is the same and what is different.
-- [Sequencing](guide/sequencing.md): patterns, sequences, Roll, Step Edit and
+- [Sequencing](guide/sequencing.md): sequences, Roll, Step Edit and
   parameter locks.
 - [Song](guide/song.md): arrange patterns and export a mixdown or an MPC 3
   project.

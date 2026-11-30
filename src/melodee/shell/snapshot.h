@@ -31,6 +31,7 @@ struct PatternSketch {
     uint8_t program = 0;  // a MIDI track's own program for it (Pattern::program)
     std::array<uint8_t, 64> keys {};
     AudioRegion audio; // freeze plan F3: an audio track's pattern's take (Pattern::audio)
+    bool holds = false; // Found OS 0.10: it holds anything (model/sequence_columns.h pattern_holds), for the Mixer's OVERVIEW
 };
 
 // Found OS, the Render layout on Keys (pages/keys_page.cpp): the selected track's chords as the MIDI thread last made

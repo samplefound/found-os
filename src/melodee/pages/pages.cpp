@@ -16,8 +16,8 @@ const PageSpec& page_spec(PageId page) {
     case PageId::Edit: return edit_page;
     case PageId::Roll: return roll_page;
     case PageId::Motion: return motion_page;
-    case PageId::Patterns: return patterns_page;
-    case PageId::Scenes: return scenes_page; // roadmap P5: B1 again on Patterns
+    case PageId::Patterns: // Found OS 0.10: gone (a sequence owns its notes); never opened (Context::open), Sequences if it were
+    case PageId::Scenes: return scenes_page; // Sequences, Seq's home
     case PageId::Song: return song_page;
     case PageId::InputConfig: return input_config_page;
     case PageId::Rack: return rack_page;
@@ -60,6 +60,8 @@ const PageSpec& page_spec(PageId page) {
     case PageId::Stems: return stage_page; // Found OS: Melodee's STEMS sheet is gone; never opened
     case PageId::Mixer: case PageId::Tracks: case PageId::Sends: return mixer_page; // the last two gone with it (step 6)
     case PageId::Generate: return generate_page; // Found OS 0.9: a Generate kit's groove
+    case PageId::NewProject: return new_project_page; // Found OS 0.10: a new project's tempo, key and scale
+    case PageId::Overview: return overview_page; // Found OS 0.10: the Mixer's OVERVIEW, the page Found OS opens on
     case PageId::Trim: // lives on Stage now (Context::open lands there)
     case PageId::Stage:
     default: return stage_page;

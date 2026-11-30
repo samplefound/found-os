@@ -127,26 +127,34 @@ void Context::song_to_pattern() {
     bars = std::min(bars, max_bars);
     uint32_t bar = project.bar_ticks();
     int column = -1;
-    for (unsigned p = 0; p < pattern_count && column < 0; ++p) {
-        bool free = true;
+    for (unsigned p = 0; p < pattern_count && column < 0; ++p) { // Found OS 0.10: a blank sequence
+        bool free = project.scenes[p].plain();
         for (unsigned t = 0; t < track_count && free; ++t) free = patterns.at[t][p].empty();
         for (unsigned n = 0; n < song.count && free; ++n) free = song.clips[n].pattern != p;
         if (free) column = int(p);
     }
     if (column < 0) { notice("Song: no empty pattern"); return; }
     Edit edit;
-    edit.what = "Song to P" + std::to_string(column + 1);
+    edit.what = "Song to SEQ " + std::to_string(column + 1);
     edit.track = ui.track;
     edit.column = int16_t(column);
     bool full = false;
+    bool any_notes = false;
     for (unsigned t = 0; t < track_count; ++t) {
         Pattern out;
         bool any = flatten_lane(song, t, patterns.at[t], bar, bars, out, full);
-        if (!any) continue;
+        any_notes |= any;
+        if (!any) { out = Pattern {}; out.length = std::max(1u, bars) * bar; out.free = false; } // Found OS 0.10: one length, every track
         edit.column_before.emplace_back(uint8_t(t), patterns.at[t][size_t(column)]);
         edit.column_after.emplace_back(uint8_t(t), std::move(out));
     }
-    if (edit.column_after.empty()) { notice("Song: no notes"); return; }
+    if (!any_notes) { notice("Song: no notes"); return; }
+    edit.scene_before = std::make_unique<SceneState>();
+    edit.scene_before->index = uint8_t(column);
+    edit.scene_before->scene = project.scenes[size_t(column)];
+    project.scenes[size_t(column)].tempo = uint16_t(std::clamp<unsigned>(project.tempo, 300, 3000)); // made: the tempo playing
+    edit.scene_after = std::make_unique<SceneState>(*edit.scene_before);
+    edit.scene_after->scene = project.scenes[size_t(column)];
     for (const auto& [t, value] : edit.column_after) restore_pattern(t, unsigned(column), value);
     std::string what = edit.what;
     edits.push(std::move(edit));

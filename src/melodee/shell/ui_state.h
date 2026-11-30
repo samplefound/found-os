@@ -37,6 +37,8 @@ enum class PageId : uint8_t { Stage, Keys, Sounds, Edit, Roll, Motion, Patterns,
                             Stems,                             // Melodee's STEMS sheet (stem separation), gone in Found OS: kept so the numbers stay
                             Mixer,                             // the mixer (docs/MIXER_PLAN.md): Pad FX + Knob FX
                             Generate,                          // Found OS 0.9: GENERATE, a Generate kit's groove (pages/generate_page.cpp)
+                            NewProject,                        // Found OS 0.10: a new project's tempo, key and scale (pages/new_project_page.cpp)
+                            Overview,                          // Found OS 0.10: the Mixer's OVERVIEW, the page Found OS opens on (pages/overview_page.cpp)
                             Count };
 
 // Takeover (shell/takeover.h): a pot or the fader drives its value once it has
@@ -189,7 +191,10 @@ struct UiState {
     bool fill = false;                        // Play held while playing: Fill (FILL trig conditions play)
     int8_t held_note = -1;                    // Roll: the pad held on the note in focus (its cards lock it, roadmap P1)
     bool euclid_cards = false;                // Steps on a kit, STEPS a third time: the EUCLID row of the last pad's lane (roadmap P1)
-    uint8_t vary_amount = 30;                 // Steps' VARY sheet (Push): how far thinner, busier, humanised go, percent
+    // Found OS 0.10, the new project sheet (pages/new_project_page.cpp; the mockup's screen 7): after New project's
+    // question, its tempo (tenths), key (0 C .. 11 B) and scale (scales()'s index), starting on the last new project's
+    // answers (Settings), and whether the question's B2 KIT asked for the factory kit on track 1. B3 START makes it.
+    struct NewSheet { uint16_t tempo = 1200; uint8_t root = 0, scale = 12; bool kit = false; } new_sheet;
     // The fader (shell/fader.cpp): where it sits (-1 until it moves)
     // and whether it has met the value it drives (takeover), when it last moved (its card shows a moment).
     Pot fader;
@@ -285,7 +290,6 @@ struct UiState {
     enum class PluginTarget : uint8_t { Instrument, Effect };
     uint16_t plugins_cursor = 0, plugins_count = 0;
     bool plugin_replace = false; // REPLACE was pressed on "Replace <plug-in>?": choose_plugin goes ahead
-    bool scene_capture = false;  // Scenes' Shift + B2 CAPTURE: the next pad picks the scene the playing patterns go to
     PluginTarget plugin_target = PluginTarget::Instrument;
     uint8_t plugin_chain = 0, plugin_slot = 0;  // Effect: where it goes
     PageId plugin_back = PageId::Stage;          // where a load goes, and an effect's B1 (CANCEL) at the top
@@ -327,6 +331,10 @@ struct UiState {
     // sheet stays away until Seq is let go). Each track's editor last open (0 none yet, then 1 + EditorKind).
     bool seq_held = false, seq_used = false, seq_left = false;
     uint32_t seq_down = 0;
+    // Found OS 0.10 (Context::sequence_tick): the sequence playing now (stopped: the one in hand), and the one that plays
+    // when it ends, picked and waiting (or launched for the bar line it takes over on); -1 none. NOW and NEXT.
+    int16_t seq_now = 0, seq_next = -1;
+    uint16_t seq_pads = 0; // pads pressed with SEQ held (a bit each): their releases are the layer's
     std::array<uint8_t, track_count> seq_editor {};
     uint8_t warp_stretch = 0;   // Shift + Pad 15: the Follow how (Beats or Tones) Time stretch goes back to
     // Chop (parity phase 5): the last pad's region cut into slices.
@@ -376,16 +384,18 @@ struct UiState {
     // B1's two pages on a track or submix (0 SENDS, 1 FX: its chain in the card), and the row − / + put SENDS and
     // COMP on (0 the first, 1 the second, as Shift shows it).
     uint8_t mixer_b1 = 0, mixer_row = 0;
-    // The mixer's view: every channel of the row as a strip as Melodee starts; the channel in hand's card (its
+    // The mixer's view: every channel of the row as a strip (as the OVERVIEW opens them, Found OS 0.10); the channel in hand's card (its
     // block, the neighbours narrow) once Plus is held, until Minus held (shell/mixer_channels.h MixerViewHold).
     bool mixer_card = false;
     float mixer_card_from = 0;   // the view on its way from here (0 the strips, 1 the card) ...
     uint32_t mixer_card_at = 0;  // ... since then, ms (0: still)
+    // Found OS 0.10, the Mixer's OVERVIEW (pages/overview_page.cpp): the eight tracks in view, 0 tracks 1-8, 1 tracks 9-16.
+    // The half holding the selected track as it opens and when a track is picked; PAD BANK flips it.
+    uint8_t overview_half = 0;
     uint8_t sends_bus = 0;        // the bus in view on Bus (its chain page), and on a kit's Stage SENDS
     // Roadmap P4, the MOD page: modulators (0) or macros (1), the one in hand and its target in hand; the lane a pot
     // turned last (-1 none) and its track, which ADD takes (shell/mod_jobs.h).
     uint8_t mod_view = 0, mod_index = 0, mod_target = 0, macro_index = 0, macro_target = 0;
-    uint8_t patterns_cards = 0; // Patterns' cards: 0 the pattern's, 1 SCENE (Shift + B1), 2 FOLLOW (Shift + B2)
     uint8_t step_cards = 0;     // Step Edit's B1: 0 NOTE, 1 LOCK, 2 TRIG, 3 EUCLID (a kit or Drums lane)
     bool step_pads = false;     // Step Edit's Shift + B1 PADS: false PLAY (entry at the caret), true STEPS (the bar's steps)
     int16_t learn_lane = -1;
@@ -460,7 +470,7 @@ struct UiState {
     // A question over the page that B1 (Cancel) or B3 (Do it) answers, as the
     // MPC asks before erasing: Erase + pad on Step Edit (`ask_target` the
     // key), Erase + pot on Motion (the lane, bindings.h). shell/ask.cpp.
-    enum class Ask : uint8_t { None, EraseKeyEvents, EraseLane, ResetSettings, NewProject, TakeCardBack, ClearLoop, LooperOff, ClearPattern, ErasePunches, ClearTrack, InstallUpdate, Unfreeze, DeleteFile, ReplacePlugin, Rechop }; // Rechop (issue 24, Context::chop_change): Chop's slices renumbered under slice hits; target how many hits // ReplacePlugin (shell/plugin_jobs.cpp): a picked plug-in over one in use; target the picker's row, `ask_name` the old plug-in's name // DeleteFile (shell/delete_jobs.h): Erase in a browser; target what it is (DeleteWhat), `ask_name` its name // Unfreeze (freeze plan F2c): an edit of a frozen track; target the track // InstallUpdate: Melodee's update question, never asked in Found OS (shell/update.h); ClearLoop: target the loop; ClearPattern (Seq held + Erase + pad): target the pattern; ClearTrack (Pad Bank held + Erase + pad): target the track // NewProject (phase 10): target 0 nothing unsaved, 1 saved first, 2 lost; TakeCardBack (10b): the computer still holds the card
+    enum class Ask : uint8_t { None, EraseKeyEvents, EraseLane, ResetSettings, NewProject, TakeCardBack, ClearLoop, LooperOff, ClearPattern, ErasePunches, ClearTrack, InstallUpdate, Unfreeze, DeleteFile, ReplacePlugin, Rechop, CopySequence, ClearSequence }; // CopySequence, ClearSequence (Found OS 0.10): Shift + Erase then a pad in use, Erase + pad with notes; target the sequence // Rechop (issue 24, Context::chop_change): Chop's slices renumbered under slice hits; target how many hits // ReplacePlugin (shell/plugin_jobs.cpp): a picked plug-in over one in use; target the picker's row, `ask_name` the old plug-in's name // DeleteFile (shell/delete_jobs.h): Erase in a browser; target what it is (DeleteWhat), `ask_name` its name // Unfreeze (freeze plan F2c): an edit of a frozen track; target the track // InstallUpdate: Melodee's update question, never asked in Found OS (shell/update.h); ClearLoop: target the loop; ClearPattern (Seq held + Erase + pad): target the pattern; ClearTrack (Pad Bank held + Erase + pad): target the track // NewProject (phase 10): target 0 nothing unsaved, 1 saved first, 2 lost; TakeCardBack (10b): the computer still holds the card
     Ask ask = Ask::None;
     int32_t ask_target = 0;
     std::array<char, 48> ask_name {}; // DeleteFile: the file's or the folder's name

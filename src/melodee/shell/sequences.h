@@ -19,11 +19,12 @@ namespace melodee {
 
 // Whether Seq held's pads launch sequences now: with Shift held, as Shift + pad launches the sequence. Not while
 // patterns freeze (Seq + Sample Record) or a pattern copy waits for its pads.
+// Found OS 0.10: with Seq held alone (shell/seq_layer.h).
 inline bool sequences_on_pads(const UiState& ui) {
-    return ui.seq_held && ui.shift && !ui.seq_print && ui.copying != UiState::Copying::Patterns;
+    return ui.seq_held && !ui.seq_print && ui.copying != UiState::Copying::Patterns;
 }
-// The same for the lights and the pads chip: with Erase held the pads clear the selected track's patterns.
-inline bool sequences_lit(const UiState& ui) { return sequences_on_pads(ui) && !ui.erase; }
+// The same for the lights and the pads chip (Found OS 0.10: Erase + pad clears a sequence, so they stay its).
+inline bool sequences_lit(const UiState& ui) { return sequences_on_pads(ui); }
 
 // The sequence in view: the sequence in hand.
 inline unsigned sequence_in_view(const Project& project, const UiState&) { return project.scene % pattern_count; }

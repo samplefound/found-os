@@ -54,7 +54,7 @@ void go(Context& c, unsigned tile) {
         c.open(PageId::StepEdit);
         break;
     case 7: c.open(PageId::Motion); break;
-    case 8: c.open(PageId::Mixer); break;
+    case 8: c.open(PageId::Overview); break; // Found OS 0.10: the mixer opens on its OVERVIEW
     case 10: ui.fx_loop = -1; ui.fx_sub = -1; c.open(PageId::Rack); break; // the selected track's chain
     case 11: c.open(PageId::Looper); break;
     case 12: c.open(PageId::Song); break;
@@ -82,14 +82,14 @@ void run(Context& c, MenuJob job) {
     const unsigned column = c.track().pattern % pattern_count; // the selected track's pattern
     const unsigned scene = c.project.scene % pattern_count;    // the sequence in hand
     switch (job) {
-    case J::SequenceCapture: ui.scene_capture = true; break; // the next pad picks the sequence
+    case J::SequenceCapture: case J::SequenceFollowAll: break; // Found OS 0.10: cut, never listed
     case J::SequenceName: c.name_scene(scene); break;
-    case J::SequenceFollowAll: c.follow_to_column(); break;
-    case J::SequenceLaunch: c.launch_scene(scene); break; // every track back on what the sequence keeps
+    case J::SequenceCopy: ui.stop_copying(); ui.copying = UiState::Copying::Scenes; break; // then the pad it goes to
+    case J::SequenceLaunch: c.pick_sequence(scene); break; // every track on the sequence in hand (Found OS 0.10: when the one playing ends)
     case J::SequenceClear: c.clear_scene(scene); break;
     case J::PatternDouble: c.double_length(); break;
     case J::PatternHalf: c.half_length(); break;
-    case J::PatternClear: ask(c, UiState::Ask::ClearPattern, int(column)); break; // asked first, as Seq + Erase + pad
+    case J::PatternClear: ask(c, UiState::Ask::ClearPattern, int(column)); break; // the track's notes in the sequence, asked first
     case J::TrackName: c.name_track(ui.track); break;
     case J::TrackMove: start_track_pick(ui, true); break;  // then the track, then where
     case J::TrackCopy: start_track_pick(ui, false); break;
@@ -113,7 +113,6 @@ void menu_open(Context& c) {
     auto& ui = c.ui;
     if (ui.menu || ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || ui.loading || card_owns_controls(ui)) return;
     ui.stop_copying(); // a copy or a move waiting for its pads gives way
-    ui.scene_capture = false;
     ui.history = false; // the undo list gives way
     ui.menu = here_count(c) ? menu_here_view : menu_go_view;
     ui.menu_row = 0;

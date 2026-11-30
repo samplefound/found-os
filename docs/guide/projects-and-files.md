@@ -16,11 +16,33 @@ Press **SHIFT** + **Pad 16**.
 - **B2** (**OPEN**): the list of projects.
 - **B3** (**NEW**): start a new project (asks first). The question says
   whether the open project is saved first or its changes are lost.
-  **B3** (**NEW**) starts it with no tracks and opens the track types on
-  track 1. **B2** (**KIT**) starts it with one of the MPC's factory kits on
+  **B3** (**NEW**) is for a project with no tracks: the track types open on
+  track 1. **B2** (**KIT**) is for one with one of the MPC's factory kits on
   track 1, so the pads play at once. **B1** cancels.
 
 Or turn the encoder to pick one and push it.
+
+Either way, the **NEW PROJECT** sheet comes next: the new project's tempo,
+key and scale. Every sequence starts on them and can change its own (see
+[A sequence's tempo and key](sequencing.md#a-sequences-tempo-and-key)).
+
+![NEW PROJECT](../images/screens/newprojectsheet.png)
+
+- **K1** (**TEMPO**) by a whole BPM, the encoder by 0.1 BPM.
+- **K2** (**KEY**) and **K3** (**SCALE**). The keys show two octaves from C:
+  the scale's notes tinted and named, the root filled. Under them, **The
+  pads play** names the scale's notes from the root.
+- **B3** (**START**) makes the project. **B1** (**CANCEL**) goes back, and
+  nothing is made.
+- The sheet starts on the last new project's answers.
+
+The project's own tempo, key and scale stay on the Tempo page's **SHIFT** +
+**K1**–**K3**, for sequences made later.
+
+A project from before Found OS 0.10 converts as it opens: each sequence
+takes its own copies of the patterns it used, so nothing is lost. The
+notice says **Converted to sequences**. The first save over it keeps the
+file as it was beside it, as "*name* before 0.10".
 
 ### Saving
 

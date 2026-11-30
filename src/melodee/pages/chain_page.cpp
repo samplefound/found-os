@@ -116,7 +116,7 @@ void draw(Paint& p, const Snapshot& s) {
         unsigned last = s.track().last_pad % sampler_pads;
         char label[4]; pad_label(last, label);
         juce::String name = "PAD " + juce::String(label);
-        if (s.track().pads[last].used()) name += juce::String::fromUTF8(" \xc2\xb7 ") + name_case(pad_name(s, last, false));
+        if (s.track().pads[last].used()) name += juce::String::fromUTF8(" \xc2\xb7 ") + shown_name(pad_name(s, last, false));
         h.left.push_back(pill(name, c));
         h.right.push_back(tag_of(s, s.ui.track));
     } else if (track && s.ui.fx_loop >= 0) { // a loop track's chain (docs/LOOPER.md): B1 back to the Looper
@@ -132,7 +132,7 @@ void draw(Paint& p, const Snapshot& s) {
         ends("MIXER", "S" + juce::String(sub + 1), "");
         h.left.push_back(pill("SUBMIX FX", c));
         const auto& name = s.project.subs[sub].name;
-        h.right.push_back(label(name[0] ? name_case(name) : "S" + juce::String(sub + 1), colour::mid));
+        h.right.push_back(label(name[0] ? shown_name(name) : "S" + juce::String(sub + 1), colour::mid));
     } else if (track && s.ui.fx_from_stage) { // Found OS 0.8.6: opened from Stage's FX, B1 BACK there (Context::stage_fx_back())
         keys = SoftKeys {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
         h.left.push_back(pill("TRACK FX", c));

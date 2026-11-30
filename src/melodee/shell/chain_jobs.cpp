@@ -1,97 +1,93 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
-// A track's pattern chain (round 2, seq-sheet2 B): the patterns tapped in
-// order while Seq is held, each played once through and the next at its end,
-// round again; a song for one track without opening Song. The first tap
-// launches as ever (at the next bar while playing) and starts the chain; each
-// tap after it in the same hold adds a pattern. The chain is queued a
-// pattern at a time: in the last bar of the one playing the next is launched
-// for the bar line, where it begins as this one ends. A pattern launched by
-// hand, a single tap, ends it; the song playing leaves it be. Shift + pads
-// tapped are sequences (shell/sequences.h): the chain is still the selected
-// track's (chain_lead), and each sequence plays as long as it is
-// (sequence_length), counted from the bar it began on; in its last bar the
-// next is launched on every track.
+// Found OS 0.10: switching sequences and keeping their lengths, where round 2's pattern chains were (seq-sheet2 B,
+// gone with Melodee's links). A chain queued a pattern in the last bar of the one playing so it began as that one
+// ended; a sequence picked while another plays is launched the same way: in the last bar of the sequence playing,
+// counted from the bar it took over on (EngineHost::launched_at()), every track for the bar line, so it takes over as
+// that one ends (Worn PK, 2026-11-29: "when you pick a new sequence, the old one must play to the end before
+// switching"). Its tempo and mutes come on that bar from the audio thread; its key and scale go live here on it.
+// Every track's pattern n is one length (model/sequence_columns.h): the helpers below keep it so.
 #include "melodee/shell/context.h"
 #include "melodee/engine/engine_host.h"
+#include "melodee/model/sequence_columns.h"
 #include "melodee/shell/sequences.h"
 #include <algorithm>
 #include <string>
 
 namespace melodee {
 
-void Context::chain_start(unsigned pattern) {
-    auto& tr = track();
-    tr.chain = {};
-    tr.chain[0] = uint8_t(pattern % pattern_count);
-    tr.chain_count = 1;
-    tr.chain_at = 0;
-    chain_queued[ui.track % track_count] = false;
-}
-
-void Context::chain_add(unsigned pattern) {
-    auto& tr = track();
-    if (tr.chain_count >= max_chain) { notice("Chain full"); return; }
-    if (!tr.chain_count) { chain_start(pattern); return; }
-    tr.chain[tr.chain_count++] = uint8_t(pattern % pattern_count);
-    bool sequences = chain_lead == int(ui.track % track_count);
-    std::string shown = sequences ? "SEQ " : "";
-    for (unsigned n = 0; n < tr.chain_count && n < 4; ++n) shown += (n ? " > " : "") + std::string(sequences ? "" : "P") + std::to_string(tr.chain[n] + 1);
-    if (tr.chain_count > 4) shown += " +" + std::to_string(tr.chain_count - 4);
-    notice("Chain " + shown);
-    dirty = true;
-}
-
-void Context::chain_sequence(unsigned pattern, bool first) {
-    if (!first && chain_lead == int(ui.track % track_count)) { chain_add(pattern); return; }
-    chain_start(pattern); // after launch_scene(), which ended every chain
-    chain_lead = int8_t(ui.track % track_count);
+void Context::sequence_tick() {
     const uint32_t bar = std::max(1u, project.bar_ticks());
-    chain_from[ui.track % track_count] = host.playing() ? (host.ticks() / bar + 1) * bar : UINT32_MAX; // it begins on the next bar
-}
-
-// A chain of sequences, its lead track `t`: in the last bar of the sequence playing, the next is launched for the
-// bar line.
-void Context::sequence_chain_tick(unsigned t, uint32_t bar) {
-    auto& tr = project.tracks[t];
-    const uint32_t ticks = host.ticks();
-    if (chain_from[t] == UINT32_MAX) chain_from[t] = ticks / bar * bar; // after Play: from this bar
-    if (ticks < chain_from[t]) {
-        if (chain_from[t] - ticks > bar) chain_from[t] = ticks / bar * bar; // the playhead moved back: from this bar
-        else return; // the sequence waits for its bar
-    }
-    const unsigned scene = tr.chain[tr.chain_at % max_chain];
-    uint32_t length = sequence_length(project, patterns, t, scene, bar);
-    length = std::max(bar, (length + bar - 1) / bar * bar);
-    const uint32_t end = chain_from[t] + length;
-    if (ticks + bar < end) return; // not in its last bar yet
-    chaining = true;
-    launch_scene(tr.chain_ahead(1), true); // every track, its tempo with it
-    chaining = false;
-    tr.chain_at = uint8_t((tr.chain_at + 1) % std::max<unsigned>(tr.chain_count, 1));
-    chain_from[t] = end;
-}
-
-void Context::chain_tick() {
-    bool running = host.playing() && !host.song_playing();
-    uint32_t bar = std::max(1u, project.bar_ticks());
-    for (unsigned t = 0; t < track_count; ++t) {
-        auto& tr = project.tracks[t];
-        if (!running || !tr.chained()) { chain_queued[t] = false; chain_from[t] = UINT32_MAX; continue; }
-        if (chain_lead == int(t)) { sequence_chain_tick(t, bar); continue; }
-        unsigned playing = host.pattern_of(t) % pattern_count;
-        if (playing != tr.chain[tr.chain_at]) { // the queued one began (or the chain is still to start): find it in the chain
-            for (unsigned k = 1; k < tr.chain_count; ++k)
-                if (tr.chain[(tr.chain_at + k) % tr.chain_count] == playing) { tr.chain_at = uint8_t((tr.chain_at + k) % tr.chain_count); break; }
-            if (playing != tr.chain[tr.chain_at]) continue; // not one of the chain's yet: the first waits for its bar
-            chain_queued[t] = false;
+    if (scene_waiting >= 0) {
+        if (!host.playing()) { const unsigned n = unsigned(scene_waiting); scene_waiting = -1; launch_scene(n, true); } // stopped meanwhile: now
+        else if (host.song_playing()) scene_waiting = -1; // the song plays the tracks
+        else if (takeover.scene < 0) { // the sequence playing is the one in hand: is the next bar line its end?
+            // host.ticks() is the next tick to play: a launch sent now takes the first bar line at or after it, so it
+            // goes once that line ends a pass (inside the last bar, never on its first tick, which is a bar line too).
+            const uint32_t ticks = host.ticks(), from = host.launched_at();
+            const uint32_t length = whole_bars(seq_ticks(project.scene), bar, project.max_length());
+            const uint32_t line = (ticks + bar - 1) / bar * bar;
+            if (line > from && (line - from) % length == 0 && line != ticks) launch_scene(unsigned(scene_waiting), true);
         }
-        if (chain_queued[t] || !chain_due(host.position_of(t), patterns.at[t][playing].length, bar)) continue;
-        chaining = true;
-        launch(t, tr.chain_ahead(1)); // for the bar line: it begins as this one ends
-        chaining = false;
-        chain_queued[t] = true;
     }
+    // It took over: the bar line's tick has played (ticks() is past it).
+    if (takeover.scene >= 0 && (!host.playing() || host.song_playing() || host.ticks() > takeover.at)) {
+        take_live(unsigned(takeover.scene));
+        takeover = {};
+    }
+    ui.seq_now = int16_t(takeover.scene >= 0 ? takeover.was : int16_t(project.scene % pattern_count));
+    ui.seq_next = scene_waiting >= 0 ? scene_waiting : takeover.scene;
+}
+
+uint32_t Context::seq_ticks(unsigned n) const { return sequence_ticks(patterns, n); }
+
+void Context::sequence_to(unsigned n, uint32_t ticks, bool free) {
+    n %= pattern_count;
+    ticks = std::clamp<uint32_t>(ticks, 1, project.max_length());
+    for (unsigned t = 0; t < track_count; ++t) {
+        auto& p = patterns.at[t][n];
+        stop_growing(t, n);
+        if (p.length == ticks && p.free == free) continue;
+        if (ticks > p.length) p.cut(p.length); // the new bars empty: nothing hidden past the old end comes back
+        else p.cut(ticks);                      // past the new end: gone
+        p.length = ticks;
+        p.free = free;
+        p.fit_lanes();
+        sync_pattern(t, n);
+    }
+}
+
+void Context::even_sequence(unsigned n, unsigned from) {
+    n %= pattern_count;
+    uint32_t holding = 0;
+    for (unsigned t = 0; t < track_count; ++t)
+        if (pattern_holds(patterns.at[t][n])) holding = std::max(holding, patterns.at[t][n].length);
+    const auto& source = patterns.at[from % track_count][n];
+    const uint32_t length = holding ? holding : source.length;
+    const bool free = holding ? false : source.free;
+    for (unsigned t = 0; t < track_count; ++t) {
+        auto& p = patterns.at[t][n];
+        if (pattern_holds(p) || (p.length == length && p.free == free)) continue;
+        p.length = length;
+        p.free = free;
+        p.fit_lanes();
+        sync_pattern(t, n);
+    }
+}
+
+void Context::place_pattern(unsigned t, unsigned n, Pattern made, bool cut) {
+    t %= track_count; n %= pattern_count;
+    const uint32_t bar = std::max(1u, project.bar_ticks()), most = project.max_length();
+    bool elsewhere = false; // the sequence holds something on another track: its length stands
+    for (unsigned k = 0; k < track_count; ++k) elsewhere |= k != t && pattern_holds(patterns.at[k][n]);
+    uint32_t length = elsewhere ? seq_ticks(n) : whole_bars(made.length, bar, most);
+    if (made.length > length && cut) { made.cut(length); made.length = length; }
+    if (made.length > length) length = whole_bars(made.length, bar, most); // no note cut: the sequence longer on every track
+    sequence_to(n, length); // (another track's notes stand: it is as long as they are, or longer)
+    write_out(made, length);
+    made.free = false;
+    patterns.at[t][n] = std::move(made);
+    sync_pattern(t, n);
 }
 
 } // namespace melodee

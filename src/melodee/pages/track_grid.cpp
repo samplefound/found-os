@@ -27,7 +27,8 @@ float meter_of(const Snapshot& s, unsigned t) {
     return m > 0 ? std::clamp((20 * std::log10(m) + 48) / 48, 0.0f, 1.0f) : 0;
 }
 
-// One cell: number, the pattern it plays, the engine as a glyph, the level up its right edge; muted, a crossed speaker.
+// One cell: number, the engine as a glyph, the level up its right edge; muted, a crossed speaker. (Found OS 0.10: no
+// pattern number: every track plays the sequence in hand.)
 void cell(Paint& p, const Snapshot& s, unsigned t, float x, float y, int copying) {
     const auto& track = s.project.tracks[t];
     auto number = juce::String(t + 1);
@@ -41,7 +42,6 @@ void cell(Paint& p, const Snapshot& s, unsigned t, float x, float y, int copying
     p.fill(x, y, cell_w, cell_h, selected ? colour::raised : colour::surf, 3);
     if (selected) p.fill(x, y, 2.5f, cell_h, c, 1);
     p.text(number, x + 6, y + 2, 20, 16, plain(muted ? colour::dim : c, type::body, Weight::Bold));
-    p.text("P" + juce::String(track.pattern + 1), x + 6, y + 16, 24, 14, plain(colour::dim, type::small, Weight::Medium));
     bool frozen = s.freeze[t].frozen(); // freeze plan F2c: a snowflake in place of the engine (F2d: on a tile, deep)
     Icon snow = s.freeze[t].state == FreezeState::Deep ? Icon::DeepSnow : Icon::Snow;
     icon(p, muted ? Icon::SpeakerOff : frozen ? snow : engine_icon(track.engine), x + 26, y + 5, 12,
@@ -66,7 +66,7 @@ void strip(Paint& p, const Snapshot& s) {
         icon(p, s.freeze[t].state == FreezeState::Deep ? Icon::DeepSnow : Icon::Snow, x + strip_w - 17, y + 4, 12, colour::ice, 1.5f);
     auto name = plain(colour::text, type::small, Weight::SemiBold);
     float iw = strip_w - 12;
-    auto lines = p.wrap(name_case(track.name), name, iw, 2);
+    auto lines = p.wrap(shown_name(track.name), name, iw, 2);
     for (int l = 0; l < lines.size(); ++l) p.text(lines[l], x + 6, y + 19 + l * 12, iw, 14, p.fit(lines[l], name, iw, type::floor));
     float fy = y + 48, fh = h - 56;
     column(p, x + 8, fy, 7, fh, track.mix.level / 127.0f, c);

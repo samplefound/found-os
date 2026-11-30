@@ -1,210 +1,88 @@
-<h1 align="center"><img src="docs/images/melodee-wordmark.png" alt="Melodee" width="404"></h1>
+# Found OS
 
-<p align="center">A 16-track groovebox for the Akai MPC Sample</p>
+Found OS runs on the Akai MPC Sample in place of Akai's app, started from the microSD card. It is built around the old MPC way of working: sixteen tracks, one to a pad, recorded into sequences that a song arranges, with Sample Found's [Generate](https://samplefound.com/apps/generate) drum grooves and [Render](https://samplefound.com/apps/render) chords built in.
 
-![Melodee screens on the MPC Sample](docs/images/melodee-promo.png)
+<p align="center">
+  <img src="docs/images/screens/seqownkey.png" alt="The Sequences page: five sequences on the pads, the Chorus playing" width="400">
+  <img src="docs/images/screens/generate.png" alt="The Generate page: a two-bar groove on a drum kit" width="400">
+</p>
 
-Melodee is a 16-track groovebox for the **Akai MPC Sample**. It runs on the
-MPC in place of the stock app, started from the microSD card. Each pad is a
-track: a drum kit, a keygroup (a sampled instrument), a plug-in instrument,
-a MIDI track for external gear, or an audio track. Tracks play patterns,
-patterns make sequences and a song, and every track has a mixer strip and an
-effect chain that takes plug-in effects.
+Found OS changes nothing inside the MPC. It runs from files on the card, and when it stops, or fails to start, Akai's app comes back.
 
-Melodee does not change anything on the MPC itself. It runs from files on
-the card. Choose **MPC APP** on its Exit screen, or remove its `autorun`
-folder from the card, and the stock app runs as before.
+## Where it stands
 
-Back up your card before you install Melodee.
+**Found OS is a work in progress.** It will be considered a fully working copy once its version number reaches 1.0.0. Every build before that is a test build, and its version ends in `-test`.
 
-New to Melodee? Start with the [quickstart](docs/QUICKSTART.md). For every
-page and control, read the [user guide](docs/GUIDE.md).
+Test builds run day to day on one MPC Sample, on firmware 1.4.0.8. Song is being rebuilt to arrange sequences as blocks, each a sequence and its repeats; until then, the Song page in the builds is the older one. **There is no download yet.** For now, Found OS is built from source (below).
 
-## Features
+## Before you start
 
-- **16 tracks**, one per pad. Hold **PAD BANK** and press a pad to select a
-  track from any page.
-- **VST3, LV2, CLAP and VST2 plug-in host**: load instruments and effects from
-  the card. Use a plug-in instrument as a track's sound, and plug-in effects
-  on track, bus, master and loop chains. Melodee runs 64-bit ARM Linux builds, Open
-  MPC plug-ins, and 32-bit ARM plug-ins through a bridge. It loads each
-  plug-in's presets, keeps its state in the project, plays drum machine
-  plug-ins on pads, and compensates for plug-in latency.
-- **Melodee synths**: three Open MPC instruments of its own, Melodee Poly
-  (analog-style polysynth), Melodee PD (phase distortion) and Melodee Chip
-  (chip voice), each with factory presets.
-- **Kits** of 128 pads in 8 banks, with the stock Sample mode pages (Trim,
-  Mix, Amp Env, Tune, Play, Filter, Filt Env) plus Layers, Follow (tempo
-  follow), Cloud (granular) and a kit filter. Each pad has its own effects
-  and sends to the four buses.
-- **Sampling**: Chop (by hits, regions, beats, or by hand as the sample
-  plays, up to 128 slices), Sample Record, Audio Recall, Resample and 16
-  Levels.
-  Samples load from WAV, MP3, FLAC, Ogg Vorbis and AIFF files. A sample
-  longer than 10 seconds plays from the card, up to 6 hours; a project holds
-  as many samples as fit in memory.
-- **Stems**: separate a pad's sample into drums, bass, music and vocals on
-  four new pads, on the MPC itself.
-- **Sampled instruments**: SFZ, MPC keygroup and drum programs (`.xpm`,
-  `.xty`), MPC expansions (`.xpn`), Logic EXS24 (`.exs`), SoundFont (`.sf2`)
-  and DecentSampler (`.dspreset`), streamed from the card, on a keygroup
-  track or a kit pad. Stock MPC Sample projects (`.xpj`) open too.
-- **Auto sampler**: samples a plug-in track, or an external instrument on a
-  MIDI track, into an MPC keygroup program on a new keygroup track.
-- **Audio tracks**: record the input into a pattern, as on the MPC 3. Each
-  take has its level, start and end, fades, reverse and warp.
-- **MIDI tracks** for external synths and drum machines over USB-C or the
-  MIDI jacks, with program changes, CC knobs and SysEx.
-- **Chords**: MPC 3 chord progressions on the pads, on any track, and a
-  chord builder for your own.
-- **Sequencing**: 128 patterns per track in 8 banks, up to 128 bars each. Step
-  sequencer, piano roll, step entry, parameter locks, ratchets and trig
-  conditions. Sequences, as on the stock app, sequence chains and follow
-  actions.
-- **Song**: an arrangement with a lane per track, markers and a tempo lane.
-  Export a WAV mixdown, stems, a MIDI file, an MPC 3 project or an Ableton
-  Live Set.
-- **Looper**: four loops that follow the tempo, with overdub and undo.
-- **Effects**: 41 effects. A six-slot chain on every track, four send buses
-  and the master. Knob FX, Pad FX, Flex Beat and the master compressor work
-  as on the stock app.
-- **Freeze**: print a track to audio and play it from the card, or deep
-  freeze it to unload its plug-ins too.
-- **Sync**: MIDI clock and MTC in and out, and CV clock out.
-- **The Menu**: hold the encoder on any page for the page's jobs with their
-  shortcuts, and the 16 places laid out as the pads. Four short **lessons**
-  run on the MPC itself.
-- **Basic and Full**: Basic shows the stock app's pages plus tracks,
-  plug-ins, the mixer and Song. Full shows every page. Melodee starts on
-  Full.
-- **Web page**: connect the MPC to a computer by USB-C and open
-  http://melodee.local to install updates and plug-ins, manage the card's
-  files and read this guide. The MPC can also show up as a USB webcam with
-  Melodee's screen.
-- **Updates from the card**: copy a release zip to the card and Melodee
-  installs it.
+- **Not affiliated with, endorsed by or supported by Akai Professional or inMusic.** MPC and MPC Sample are trademarks of inMusic Brands.
+- **Back up your card first.**
+- **On firmware 1.4, Found OS needs Developer Mode,** which lets a computer on the MPC's USB-C port log in as root with no password. The stock app also has code that can mark the MPC's boot settings as having used Developer Mode. What either means for a warranty is not known.
+- **It starts only on the firmware it knows** (below). After an update to any other firmware it doesn't start, and Akai's app runs as before.
+- It comes as is, with no warranty, as the license says.
 
-## Requirements
+## What it does
 
-- Akai MPC Sample with firmware **1.3.0.12**, **1.4.0.7** or **1.4.0.8**. On any other
-  firmware Melodee does not start and the stock app keeps running.
-- On firmware 1.4: **Developer Mode** on, in the stock app's Settings on the
-  **DEV ENHANCEMENTS (BETA)** page.
+- **Sixteen tracks, one to a pad.** A track is a **Drum** kit (MPC drum programs load whole), a **Sample** kit (samples to chop across the pads), a **Keygroup**, a **Plugin** instrument or an **Audio** track. Hold **PAD BANK** and press a pad to pick a track from any page.
+- **Sequences, as on the old MPC.** A sequence holds the notes of all sixteen tracks, with one length and one tempo for all of them. Hold **SEQ** and the pads are the sequences: press one and it plays when the sequence playing ends. Copy a sequence to start the next, or start a blank one. A new project asks for its tempo, key and scale, and each sequence can have a key and scale of its own.
+- **Instruments play one note a pad.** Keygroup and plug-in tracks are always Poly, and **PAD BANK** steps them an octave at a time. Notes carry Akai's names (C3 is MIDI note 60). The arpeggiator has its own page, and the header shows **ARP** while it is on.
+- **Render's chords.** On a keygroup or plug-in track, Render's layout puts one of its chords on each pad, in the project's key, from Render for MPC's own engine, with its genre, strum and humanize on the Chords page. The chords can play through the arpeggiator. Render is the only way to chords in Found OS.
+- **Generate's grooves.** On a kit, Generate's layout plays a two-bar groove of kick, snare, hats and ghost notes on the kit's own pads, locked to the bar, from Generate for MPC's own engine: 100 grooves, Takes and Densities that change one drum's part, and five Feels. Hold **PAD FX** for its punch-ins, and **PRINT** writes the groove as notes.
+- **Kits and sampling.** MPC drum programs (`.xpm`, `.xty`) and expansions (`.xpn`), 128 pads in 8 banks, 16 Levels, mute groups, Chop, Sample Record and Warp. Samples load from WAV, MP3, FLAC, Ogg Vorbis and AIFF files.
+- **Keygroups** from MPC keygroup programs, Logic EXS24, SFZ, SoundFont and DecentSampler files, streamed from the card.
+- **Editing.** Step Edit with per-step locks, ratchets and conditions; Roll, the note editor; Motion for knob and effect moves; Time Correct; and Recall, which keeps what you played without recording.
+- **Mixer and effects.** A six-effect chain on every track, four buses and the master, sends from each kit pad, Knob FX, Flex Beat and a master compressor. **Pad FX** has two banks of 12 punch-ins, **TIME** and **TONE**, each with its own three knobs. Pad pressure never changes a punch-in: its knobs do.
+- **A guard against runaway effects.** Every built-in effect's feedback dies out, a stress test runs each one at its extremes, and a guard after every effect, plug-ins included, clears one that runs away and names it on the screen.
+- **Plug-ins** from `FoundOS/Plugins` on the card: VST3, LV2, CLAP and VST2 instruments and effects built for 64-bit ARM Linux, Open MPC plug-ins, and 32-bit ARM VST2 plug-ins through a bridge. Plug-ins built only for Windows or macOS don't run on the MPC.
+- **Exports** of stems (each track, bus and kit pad as its own WAV) and of an MPC 3 project.
+- **Projects save themselves** 3 seconds after the last change while nothing plays, and the Project page shows **SAVED** or **UNSAVED**. A project from an older build converts when it opens, with the original kept beside it.
+
+## What it needs
+
+- An Akai MPC Sample on firmware **1.3.0.12**, **1.4.0.7** or **1.4.0.8**. Found OS has been tested on 1.4.0.8 only; the runtime under it starts on all three.
+- On firmware 1.4: **Developer Mode** on, in the stock app's Settings on the **DEV ENHANCEMENTS (BETA)** page.
 - A microSD card.
-
-## Install
-
-1. Download the latest `Melodee-MPC-Sample-<version>.zip` from
-   [Releases](https://github.com/keremimo/melodee-sample/releases).
-2. Back up the card. If the card already has an `autorun` folder at its top
-   level, move it somewhere safe.
-3. Unzip it. The zip holds the `autorun` folder and an `autorun.sh` file.
-   Copy both to the top level of the card. Do not edit or rename anything
-   inside them.
-4. Put the card in the MPC and switch it on. The stock app starts first.
-   On firmware 1.4 it asks whether to run the card's autorun script: press
-   Yes. A few seconds later Melodee starts.
-
-On firmware 1.4, Screen Mirror is not available and Melodee runs at
-44.1 kHz only: the firmware no longer lets apps load their own kernel
-drivers, and its audio driver takes 44.1 kHz alone.
-
-The [quickstart](docs/QUICKSTART.md) has the full steps, with screenshots.
-
-### Plug-ins
-
-Put plug-ins in `Melodee/Plugins` on the card (the `Plugins` folder inside
-the `Melodee` folder at the top level), in any subfolders. Melodee loads:
-
-- VST3 bundles with a `Contents/aarch64-linux/` build
-- LV2 bundles (`.lv2` folders) built for 64-bit ARM Linux (aarch64)
-- CLAP plug-ins (`.clap` files) built for 64-bit ARM Linux (aarch64)
-- [Open MPC](https://open-mpc.github.io) plug-in folders
-- VST2 `.so` files built for 64-bit ARM (aarch64) or 32-bit ARM (armv7)
-
-Plug-ins built only for Windows or macOS do not run on the MPC. The
-plug-in picker shows them dimmed, with the reason.
-
-The Melodee synths are free downloads:
-[Melodee Poly](https://github.com/keremimo/mpc-vst-melodee-poly/releases/latest), [Melodee PD](https://github.com/keremimo/mpc-vst-melodee-pd/releases/latest) and
-[Melodee Chip](https://github.com/keremimo/mpc-vst-melodee-chip/releases/latest). From each release, download the
-`-mpc-sample.zip`, unzip it and copy the plug-in folder inside (for example
-`Ellic Studio - VST - Melodee Poly`) into `Melodee/Plugins`. The synths also run on
-MPC OS devices that load Open MPC plug-ins; those devices use the
-`-mpc-aarch64.zip` or `-mpc-armv7.zip`.
-
-## Documentation
-
-| Document | What it covers |
-| --- | --- |
-| [Quickstart](docs/QUICKSTART.md) | Install, first start, a first beat, saving |
-| [User guide](docs/GUIDE.md) | Every page and control, and a chapter for users of the stock app |
-| [Reference](docs/MELODEE.md) | The complete control reference, file formats and internals |
-
-The design notes for the [Looper](docs/LOOPER.md) and
-[MIDI tracks](docs/MIDI_TRACKS.md) record the choices made while each was
-built. They are for developers; the user guide covers both.
+- To build it: Docker and Python 3.
 
 ## Build from source
 
-Melodee is built for linux/arm64 in a Docker image. You need Docker and
-Python 3.
-
-```sh
-git clone --recurse-submodules https://github.com/keremimo/melodee-sample.git
-cd melodee-sample
+```bash
+git clone --recurse-submodules https://github.com/samplefound/found-os.git
+cd found-os
 ./build.sh
 ```
 
-`./build.sh` builds `build/melodee`, then runs the tests, a sound
-self-test, a monkey test and the page previews (`build/melodee-preview/`).
+`./build.sh` builds `build/foundos` for linux/arm64 in a Docker image, then runs the tests, a sound self-test, a monkey test (random presses on every control) and the page previews.
 
-| Path | Contents |
-| --- | --- |
-| `src/melodee/` | The app: model, engines, pages, shell, design system |
-| `src/main.cpp` | Connects Melodee to the sample-base runtime |
-| `base/` | [sample-base](https://github.com/keremimo/sample-base) (git submodule): drivers, runtime, build, install scripts |
-| `tests/` | Engine, sequencer and shell tests, layout and release checks |
-| `tools/make_release.py`, `release/` | The SD card release zip |
+## Run it on the MPC
 
-To run a build on an MPC over SSH, use `device.py` (the base's device tool):
-
-```sh
+```bash
 python3 device.py start
 ```
 
-`start` copies Melodee into RAM and starts it. `status`, `ctl` and
-`screenshot` talk to the running app. `install-sd` starts it from the card at
-every boot.
+`device.py` reaches the MPC over SSH: on firmware 1.4, Developer Mode over USB-C. Connecting is covered in [found-os-base's README](https://github.com/samplefound/found-os-base#run-on-the-mpc), under "Run on the MPC". It reads the unit's model first and changes nothing unless it is an MPC Sample. `start` copies Found OS into the MPC's memory and runs it, `install-sd` puts it on the card to start at every power-on (on firmware 1.4 the stock app asks first, and Yes starts it), `uninstall-sd` takes it off the card, and `stock` goes back to Akai's app.
 
-To make a release zip from a committed tree:
+## Documentation
 
-```sh
-./release.sh v0.3.0
-```
+- [Quickstart](docs/QUICKSTART.md): install, a first beat, saving.
+- [User guide](docs/GUIDE.md): every page and control.
 
-This writes `dist/Melodee-MPC-Sample-<version>.zip`.
+## Credits
 
-To move the base to its latest commit:
+Found OS started from [Melodee](https://github.com/keremimo/melodee-sample) by Kerem Kiliç (Ellic Studio), as it stood on 2026-11-25 (commit `c14eec5`), and has been changed by Sample Found from there. It is not Melodee, and is not made or supported by Ellic Studio. The runtime under it, [found-os-base](https://github.com/samplefound/found-os-base), and its engine and model, [found-os-core](https://github.com/samplefound/found-os-core), are forks of his sample-base and ellic-core.
 
-```sh
-git -C base pull origin main
-git add base
-```
+Generate's groove statistics are adapted from the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google LLC, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): its 4/4 performances in funk, hip hop and soul, cut into two-bar windows and reduced to per-pad step statistics. No MIDI from the dataset is included. A fourth style is measured from a notebook of written drum patterns, reduced the same way, and no pattern from it is included.
 
-## Support
+Sources and attribution for everything else, JUCE, the plug-in SDKs and the fonts among them, are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Melodee is free. If you use it, you can support it on
-[Ko-fi](https://ko-fi.com/keremimo).
+## License
 
-## Credits and licence
+Found OS is licensed under the GNU Affero General Public License, version 3 only ([LICENSE](LICENSE)). In plain words: you may use it, change it and share it, and whoever shares a build, changed or not, shares its source under the same license. The license text is what governs.
 
-Melodee is made by Kerem Kiliç (Ellic Studio).
+Each file keeps the license and copyright its header names:
 
-Melodee is licensed under AGPL-3.0-only ([LICENSE](LICENSE)). It uses JUCE
-under the AGPLv3, and the Rubik typeface and the other screen fonts under the
-SIL Open Font License 1.1 ([THIRD_PARTY.md](THIRD_PARTY.md)). The boot animation's logo and backdrop
-are not covered by the AGPL.
-
-Melodee is not affiliated with or endorsed by inMusic or Akai Professional.
-MPC and MPC Sample are trademarks of inMusic Brands.
+- **Files Sample Found wrote for Found OS:** AGPL-3.0-only, Copyright (C) 2026 Sample Found.
+- **Melodee's files:** Kerem Kiliç's copyright, AGPL-3.0-only in `src/` and `base/`, MIT in `core/`.
+- **Generate's and Render's engines,** in `src/melodee/generate/` and `src/melodee/render/`: Sample Found's, under the PolyForm Shield License 1.0.0 in each folder's `LICENSE.md`.

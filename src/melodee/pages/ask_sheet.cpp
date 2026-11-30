@@ -44,10 +44,10 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
             sheet.lines = {"Erase all events for Pad " + pad + "?", count_of(count, "note", "notes") + ". " + (count == 1 ? "Undo brings it back." : undo_line)};
         } else {
             sheet.title = "Erase " + pad + " here?";
-            sheet.lines = {(count == 1 ? juce::String("Its note") : "Its " + count_of(count, "note", "notes")) + " in this pattern go" + (count == 1 ? "es." : "."),
+            sheet.lines = {(count == 1 ? juce::String("Its note") : "Its " + count_of(count, "note", "notes")) + " in this sequence go" + (count == 1 ? "es." : "."),
                            count == 1 ? juce::String("Undo brings it back.") : undo_line};
         }
-        sheet.chip = "P" + juce::String(playing + 1);
+        sheet.chip = "SEQ " + juce::String(playing + 1); // Found OS 0.10: the sequence
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -59,7 +59,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.title = "Erase this lane?";
         sheet.lines = {count_of(moves, "move", "moves") + " of " + name_case(juce::String(lane_name(t, int(s.ui.ask_target), &s.project))) + (moves == 1 ? " goes." : " go."),
                        moves == 1 ? juce::String("Undo brings it back.") : undo_line};
-        sheet.chip = "P" + juce::String(playing + 1);
+        sheet.chip = "SEQ " + juce::String(playing + 1); // Found OS 0.10: the sequence
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -70,10 +70,10 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         unsigned notes = s.sketches[track][pattern].count, moves = s.sketches[track][pattern].moves;
         juce::String what = count_of(notes, "note", "notes");
         if (moves) what += " and " + count_of(moves, "motion move", "motion moves");
-        sheet.title = "Clear pattern " + juce::String(pattern + 1) + "?";
-        sheet.lines = {what + " of track " + juce::String(track + 1) + (notes + moves == 1 ? " goes." : " go."),
+        sheet.title = "Clear track " + juce::String(track + 1) + "?"; // Found OS 0.10: its notes in the sequence
+        sheet.lines = {what + " in SEQ " + juce::String(pattern + 1) + (notes + moves == 1 ? " goes." : " go."),
                        notes + moves == 1 ? juce::String("Undo brings it back.") : undo_line};
-        sheet.chip = "P" + juce::String(pattern + 1);
+        sheet.chip = "SEQ " + juce::String(pattern + 1);
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -84,8 +84,10 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         unsigned which = unsigned(s.ui.ask_target) % track_count, filled = 0;
         const auto& target = s.project.tracks[which];
         for (const auto& sketch : s.sketches[which]) filled += sketch.count + sketch.moves > 0;
-        juce::String what = !target.used() ? juce::String("Its ") + count_of(filled, "pattern", "patterns")
-                          : juce::String(target.engine == EngineKind::Sampler ? "Its kit" : "Its sound") + (filled ? " and " + count_of(filled, "pattern", "patterns") : "");
+        // Found OS 0.10: a track's pattern n is its part of sequence n
+        const juce::String parts = "its notes in " + count_of(filled, "sequence", "sequences");
+        juce::String what = !target.used() ? "Its notes in " + count_of(filled, "sequence", "sequences")
+                          : juce::String(target.engine == EngineKind::Sampler ? "Its kit" : "Its sound") + (filled ? " and " + parts : "");
         bool one = target.used() ? !filled : filled == 1;
         sheet.title = "Clear track " + juce::String(which + 1) + "?";
         sheet.lines = {what + (one ? " goes." : " go."), one ? juce::String("Undo brings it back.") : undo_line};
@@ -94,6 +96,32 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.name = "TRACK " + juce::String(which + 1);
         sheet.undo = true;
         verb = "CLEAR";
+        break;
+    }
+    case Ask::ClearSequence: { // Found OS 0.10: Erase + a sequence's pad, one holding notes
+        const unsigned n = unsigned(s.ui.ask_target) % pattern_count;
+        unsigned notes = 0, with = 0;
+        for (unsigned k = 0; k < track_count; ++k) { notes += s.sketches[k][n].count; with += s.sketches[k][n].count + s.sketches[k][n].moves > 0; }
+        sheet.title = "Clear SEQ " + juce::String(n + 1) + "?";
+        sheet.lines = {count_of(notes, "note", "notes") + " on " + count_of(with, "track", "tracks") + (notes == 1 ? " goes," : " go,"),
+                       "its name and tempo too. " + undo_line};
+        sheet.chip = "SEQ " + juce::String(n + 1);
+        sheet.chip_colour = colour::text;
+        sheet.name = juce::String(s.project.scenes[n].name).toUpperCase();
+        sheet.undo = true;
+        verb = "CLEAR";
+        break;
+    }
+    case Ask::CopySequence: { // Found OS 0.10: COPY (Shift + Erase), then a pad in use
+        const unsigned from = s.project.scene % pattern_count, to = unsigned(s.ui.ask_target) % pattern_count;
+        sheet.icon = Icon::Copy;
+        sheet.title = "Copy SEQ " + juce::String(from + 1) + " to SEQ " + juce::String(to + 1) + "?";
+        sheet.lines = {"What SEQ " + juce::String(to + 1) + " holds is replaced.", "Undo brings it back."};
+        sheet.chip = "SEQ " + juce::String(to + 1);
+        sheet.chip_colour = colour::text;
+        sheet.name = juce::String(s.project.scenes[to].name).toUpperCase();
+        sheet.undo = true;
+        verb = "COPY"; verb_glyph = Icon::Copy;
         break;
     }
     case Ask::ResetSettings:

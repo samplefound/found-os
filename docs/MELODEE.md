@@ -384,10 +384,13 @@ beat; the meters show the mix.
     track (none in a new project).
     Picked with a pad (the mixer, Pad Bank held, Song's lanes), the track goes
     back to that page once made.
-- **Mixer** (Pad FX + Knob FX together; the MENU's MIXER; docs/MIXER_PLAN.md, pages/mixer_page.cpp): it opens on
-  the strips, every channel of the row side by side from the left (16 tracks 20 px apart, the second row 22; number,
-  stereo meter, level, M / S), the one in hand lit. + held: the card view, one channel at a time; − held: the strips
-  again (kept until a restart; a tap of − / + acts as it is let go). Between them the strips slide and the one in
+- **Mixer** (Pad FX + Knob FX together; the MENU's MIXER; docs/MIXER_PLAN.md, pages/mixer_page.cpp): Found OS 0.10, it
+  opens on its OVERVIEW every time (pages/overview_page.cpp, settled by Worn PK 2026-11-30), and Found OS opens on it at
+  power-on, after a project opens and after START: eight tracks down (number, type icon, name; PAD BANK the other
+  eight), sequences 1-8 across, a square where the track's pattern n holds anything, no knob cards; B1-B3 the strips on
+  SENDS, EQ, COMP. + held there: the strips, every channel of the row side by side from the left (16 tracks 20 px
+  apart, the second row 22; number, stereo meter, level, M / S), the one in hand lit. + held: the card view, one
+  channel at a time; − held: the strips again, and from them the OVERVIEW (a tap of − / + acts as it is let go). Between them the strips slide and the one in
   hand grows into the card, its contents fading in (180 ms, eased out). The channel in hand is a card in the middle (its name on its colour, M and S, a stereo meter, its fader,
   its pan and one block), its neighbours narrow strips either side (number, meter, level). Pad Bank steps between two
   rows (shell/mixer_channels.h): the sixteen tracks, and the submixes S1-S8 (pads 1-8), buses A-D (9-12), the input

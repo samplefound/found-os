@@ -115,17 +115,18 @@ ui::HeaderItem bank_pill(const Snapshot& s) {
                     ui::colour::text);
 }
 
-// The pattern the editors and the pattern cards edit: in the track's colour, amber while another one plays.
+// The sequence the editors edit (Found OS 0.10: a track's pattern n is its part of sequence n, so the chip names the
+// sequence, "SEQ 2", where it named the pattern): in the track's color, amber while another one plays.
 ui::HeaderItem edit_pattern_chip(const Snapshot& s) {
     unsigned edited = s.track().pattern % pattern_count;
     bool apart = s.playing && s.playing_patterns[s.ui.track % track_count] % pattern_count != edited;
-    return ui::chip(ui::Icon::Pattern, "P" + juce::String(edited + 1), apart ? ui::colour::amber : colour_of(s));
+    return ui::chip("SEQ " + juce::String(edited + 1), apart ? ui::colour::amber : colour_of(s));
 }
 
 ui::HeaderItem tag_of(const Snapshot& s, unsigned track) {
     const auto& t = s.project.tracks[track % track_count];
     const auto& info = engine_info(t.engine);
-    return ui::track_tag(int(track % track_count) + 1, t.used() ? info.name : "", t.used() ? name_case(t.name) : "Empty",
+    return ui::track_tag(int(track % track_count) + 1, t.used() ? info.name : "", t.used() ? shown_name(t.name) : "Empty",
                          ui::track_colour(track));
 }
 
@@ -175,6 +176,7 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         if (second[n].bound()) c.shift = s.ui.shift ? 2 : 1;
         if (s.ui.page == PageId::Stage) c.focus = int(n) == stage_focus(s.ui, s.track()); // the wheel's card
         if (s.ui.page == PageId::Generate) c.focus = s.ui.render_nudge && n == 0; // Found OS 0.9: - or + held, the wheel turns it
+        if (s.ui.page == PageId::NewProject) c.focus = n == 0; // Found OS 0.10: the wheel turns the tempo
         if (s.ui.page == PageId::FaderPage) c.focus = followed.bound() && followed.kind == b.kind && followed.id == b.id;
         // A bus or the master belongs to no track: its cards are neutral.
         bool neutral = s.ui.page == PageId::Bus || s.ui.page == PageId::Master;
@@ -260,6 +262,17 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PadOut: c.label = "OUTPUT"; c.value = b.value ? "SUB " + juce::String(b.value) : juce::String("KIT"); break;
     case Kind::Root: c.label = "ROOT"; c.value = note_letter(unsigned(b.value)); break;
     case Kind::Scale: c.label = "SCALE"; c.value = scales()[size_t(b.value)].name; break;
+    // Found OS 0.10, the Tempo page's Shift row: the project's own key, scale and tempo, for sequences made from now on.
+    case Kind::HomeRoot: c.label = "PROJ KEY"; c.label_mixed = "Project key"; c.value = note_letter(unsigned(b.value)); break;
+    case Kind::HomeScale: c.label = "PROJ SCALE"; c.label_mixed = "Project scale"; c.value = scales()[size_t(b.value) % scales().size()].name; break;
+    case Kind::HomeTempo: c.label = "PROJ TEMPO"; c.label_mixed = "Project tempo"; c.value = juce::String(b.value); c.unit = "BPM"; break;
+    case Kind::NewTempo: { // Found OS 0.10, the new project sheet: to a tenth (the wheel's), "TEMPO 90.0 BPM"
+        const unsigned tenths = s.ui.new_sheet.tempo;
+        c.label = "TEMPO"; c.value = juce::String(tenths / 10) + "." + juce::String(tenths % 10); c.unit = "BPM";
+        break;
+    }
+    case Kind::NewRoot: c.label = "KEY"; c.value = note_letter(unsigned(b.value)); break;
+    case Kind::NewScale: c.label = "SCALE"; c.value = scales()[size_t(b.value) % scales().size()].name; break;
     case Kind::Layout: { // Found OS: a place in the track's layout_choices() (model/scales.h)
         std::array<PadLayout, layout_choice_most> layouts {};
         const unsigned count = layout_choices(track, layouts);
@@ -356,11 +369,15 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::FollowAfter: c.label = "AFTER"; c.value = juce::String(b.value % 64 + 1); c.unit = b.value >= 64 ? (b.value == 64 ? "play" : "plays") : (b.value == 0 ? "bar" : "bars"); break;
     case Kind::FollowChance: c.label = "CHANCE"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::SceneColour: c.label = "COLOR"; c.value = b.value ? juce::String(ui::track_colour_names[size_t(b.value - 1) % 16]) : juce::String("None"); break;
-    case Kind::SceneTempo: c.label = "SEQ " + juce::String(b.id + 1) + " TEMPO"; c.label_mixed = "Seq " + juce::String(b.id + 1) + " tempo"; c.value = b.value < 30 ? juce::String("None") : juce::String(b.value); c.unit = b.value < 30 ? "" : "BPM"; break;
+    case Kind::SceneTempo: { // Found OS 0.10: the sequence in hand's own tempo, to a tenth ("TEMPO 90.0 BPM", the mockup's screen 1)
+        const unsigned tenths = s.project.scene_tempo(unsigned(b.id));
+        c.label = "TEMPO"; c.value = juce::String(tenths / 10) + "." + juce::String(tenths % 10); c.unit = "BPM";
+        break;
+    }
     case Kind::PatternProgram: { // the pattern in hand's own program, as PROGRAM shows one
         const auto& p = engine_info(EngineKind::Midi).params[midi_track::PatternProgram0];
         auto shown = show(p, b.value);
-        c.label = "P" + juce::String(track.pattern % pattern_count + 1) + " PROG"; c.value = shown.value; c.unit = shown.unit;
+        c.label = "PROGRAM"; c.value = shown.value; c.unit = shown.unit; // Found OS 0.10: the track's own in the sequence in hand
         c.fill = gauge_of(p, b.value);
         break;
     }
@@ -402,24 +419,22 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.value = (b.value > 0 ? "+" : b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String()) + juce::String(std::abs(b.value));
         break;
     case Kind::PatternSteps: case Kind::PatternLength: { // by the bar; a length not whole bars in sixteenths (issue 27), else steps of Q
+        // Found OS 0.10: the sequence's length on every track, BARS as the mockup's screen 1 draws it ("BARS 8").
         unsigned bar = std::max(s.project.bar_ticks(), 1u);
-        juce::String which = "P" + juce::String(s.track().pattern % pattern_count + 1) + " "; // the pattern it belongs to
-        c.label = which + "LENGTH"; c.label_mixed = which + "Length"; // mixed case where capitals don't fit (P128)
+        c.label = "BARS";
         if (s.ui.free_growing) { // Free length: the bars the take has reached, growing (shell/free_length.h)
-            unsigned bars = s.position / bar + 1;
-            c.label = which + "FREE"; c.label_mixed = which + "Free";
-            c.value = juce::String(bars); c.unit = bars == 1 ? "bar" : "bars";
+            c.label = "FREE"; c.value = juce::String(s.position / bar + 1); c.unit = "bars";
             break;
         }
         uint32_t length = free_shown(s.pattern, s.ui.column_ticks); // a Free pattern: the take's length (0 Free)
+        c.label = "LENGTH"; // not whole bars: its length in sixteenths or steps
         if (!length) { c.value = "Free"; break; }
         if (length % bar && length % sixteenth_ticks == 0) { c.value = juce::String(length / sixteenth_ticks) + "/16"; break; }
         if (length % bar) { c.value = juce::String((length + s.pattern.q() - 1) / s.pattern.q()); c.unit = "steps"; break; }
-        unsigned bars = length / bar;
-        c.value = juce::String(bars); c.unit = bars == 1 ? "bar" : "bars";
+        c.label = "BARS"; c.value = juce::String(length / bar);
         break;
     }
-    case Kind::Division: c.label = "P" + juce::String(s.track().pattern % pattern_count + 1) + " Q"; c.value = division_name(Division(b.value)); break;
+    case Kind::Division: c.label = "Q"; c.value = division_name(Division(b.value)); break; // the track's notes in the sequence in hand
     case Kind::TimeSignature: {
         auto sig = time_signatures[unsigned(b.value) % time_signature_count];
         c.label = "TIME SIG"; c.value = juce::String(sig.beats) + "/" + juce::String(sig.unit);
@@ -492,7 +507,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.label = "OUTPUT";
         if (!b.value) { c.value = "MASTER"; break; }
         const auto& sub = s.project.subs[unsigned(b.value - 1) % sub_count];
-        c.value = sub.name[0] ? name_case(sub.name) : "SUB " + juce::String(b.value);
+        c.value = sub.name[0] ? shown_name(sub.name) : "SUB " + juce::String(b.value);
         break;
     }
     case Kind::SongZoom: c.label = "ZOOM"; c.value = juce::String(song_zooms[b.value]); c.unit = "bars"; break;
@@ -926,7 +941,7 @@ void midi_route(ui::Paint& p, const Snapshot& s, float x, float y, float w, floa
     icon(p, Icon::Pads, x0 - g / 2, cy - g / 2, g, colour::sec, 1.4f);
     icon(p, missing ? Icon::Warn : port, x1 - g / 2, cy - g / 2, g, missing ? colour::amber : c, 1.4f);
     icon(p, Icon::Keyboard, x2 - g / 2, cy - g / 2, g, colour::text, 1.4f);
-    juce::String name = t.name[0] ? name_case(juce::String(t.name)) : juce::String("MIDI");
+    juce::String name = t.name[0] ? shown_name(juce::String(t.name)) : juce::String("MIDI");
     p.text(name, x2 - 60, cy + g / 2 + 6, 120, 16, p.fit(name, plain(colour::text, type::body, Weight::SemiBold), 112, type::floor),
            juce::Justification::centred);
     // Notes on their way out: a dot each, from the track to the instrument in 0.7 s, brighter for harder.
@@ -1055,8 +1070,6 @@ unsigned key_pages(const Snapshot& s, unsigned key, std::array<juce::String, 6>&
     } else if ((s.ui.page == PageId::Motion || s.ui.page == PageId::ModPage) && key == 2 && mod_shown(s.ui)) { // Seq's B3: its three pages
         names[0] = "MOTION"; names[1] = "MOD"; names[2] = "MACRO"; n = 3;
         at = s.ui.page == PageId::Motion ? 0 : s.ui.mod_view == 1 ? 2 : 1;
-    } else if ((s.ui.page == PageId::Patterns || s.ui.page == PageId::Scenes) && key == 0) { // Seq's B1: its two pages
-        names[0] = "SEQUENCES"; names[1] = "PATTERNS"; n = 2; at = s.ui.page == PageId::Patterns ? 1 : 0;
     }
     return n > 1 ? n : 0;
 }
@@ -1087,7 +1100,7 @@ void mix_soft(Context& c, int key) {
 const char* motion_key(const Snapshot& s) { return motion_shown(s.ui, s.pattern) ? "MOTION" : ""; }
 
 void seq_hub_soft(Context& c, int key) {
-    static const PageId pages[] {seq_home, PageId::Roll, PageId::Motion}; // B1: Sequences (again there: Patterns)
+    static const PageId pages[] {seq_home, PageId::Roll, PageId::Motion}; // B1: Sequences (Found OS 0.10: its one page)
     if (unsigned(key) % 3 == 2 && !motion_shown(c.ui, c.pattern())) return; // Basic: no MOTION key (shell/features.h)
     if (pages[unsigned(key) % 3] != c.ui.page) c.open(pages[unsigned(key) % 3]);
 }
@@ -1129,6 +1142,10 @@ juce::String pad_name(const Snapshot& s, unsigned kit, bool short_form) {
 }
 
 
+juce::String shown_name(const juce::String& name) {
+    return name == "KEYS" || name == "AUDIO" ? name_case(name) : name; // shell/new_track.cpp's own, not loaded
+}
+
 juce::String name_case(const juce::String& name) {
     // Words kept as written: roman numerals and the acronyms sound names use.
     static const char* keep[] {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "FM", "LFO", "MIDI", "SID", "CZ", "DX", "PWM",
@@ -1162,6 +1179,11 @@ juce::String cell_name(const juce::String& name, bool capitals) {
     words.addTokens(name.toLowerCase(), " ", "");
     for (auto& word : words) word = word.substring(0, 1).toUpperCase() + word.substring(1);
     return words.joinIntoString(" ");
+}
+
+juce::String shortened(const ui::Paint& p, juce::String name, const ui::Paint::Text& style, float w) {
+    while (name.length() > 1 && p.width(name, style) > w) name = name.dropLastCharacters(1);
+    return name.trimEnd();
 }
 
 bool cells_in_capitals(const ui::Paint& p, const juce::StringArray& names, const ui::Paint::Text& style, float w) {

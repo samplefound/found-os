@@ -143,6 +143,11 @@ struct Binding {
         // drum's take (id the drum, 0 kick .. 3 ghosts; 0 Original .. 20), Shift + K1-K3 a drum's density (id the drum,
         // 0..6, 3 as played).
         GenerateGroove, GenerateFeel, GenerateTake, GenerateDensity,
+        // Found OS 0.10, the Tempo page's Shift row: the project's home key (0..11), scale (an index into scales()) and
+        // tempo (whole BPM), where every sequence made from then on starts (Project::home_*).
+        HomeRoot, HomeScale, HomeTempo,
+        // Found OS 0.10, the new project sheet (UiState::new_sheet): its tempo (whole BPM), key (0..11) and scale.
+        NewTempo, NewRoot, NewScale,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
@@ -162,8 +167,8 @@ struct Binding {
         return min + (position * (max - min) + 63) / 127;
     }
 };
-// Kind is a byte and Binding::key() keeps it in one: 249 kinds of 256 so far (2026-11-28); new ones go on the end.
-static_assert(unsigned(Binding::Kind::GenerateDensity) < 255, "Binding::Kind outgrows its byte");
+// Kind is a byte and Binding::key() keeps it in one: 255 kinds of 256 so far (2026-11-30); new ones go on the end.
+static_assert(unsigned(Binding::Kind::NewScale) < 255, "Binding::Kind outgrows its byte");
 
 // Found OS, the Render layout on Keys (shell/render_pads.h): its cards for `track` (K1 the last pad's voicing, K2
 // Strum, K3 Direction; while Minus is held Deviation alone on K1, while Plus is held Humanize alone on K1), its Shift

@@ -30,7 +30,7 @@ void draw(Paint& p, const Snapshot& s) {
     bool heard = !f.plain();
     Header h = header_of(s);
     h.left.push_back(pill("TIME CORRECT"));
-    h.left.push_back(pill("P" + juce::String(s.track().pattern + 1), c));
+    h.left.push_back(pill("SEQ " + juce::String(s.track().pattern % pattern_count + 1), c)); // Found OS 0.10: the track's notes in this sequence
     h.right.push_back(tag_of(s, s.ui.track));
     SoftKeys keys {{"", "ALL", "QUANTIZE"}, -1, c}; // Shift + Pad 14 again closes (T-a)
     keys.toggles = 4;

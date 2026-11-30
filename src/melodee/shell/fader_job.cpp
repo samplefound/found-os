@@ -127,6 +127,7 @@ FaderJob fader_job(const Project& project, const UiState& ui) {
         }
         return job;
     }
+    case PageId::Overview: page({Kind::Level, 0, 0, 127, track.mix.level}); return job; // Found OS 0.10: as the mixer's tracks, the selected one's level
     case PageId::Compressor: page({Kind::CompAmount, 0, 0, 100, project.compressor.amount}); return job;
     case PageId::FlexBeat: page({Kind::FlexMix, 0, 0, 100, project.flex.mix}); return job;
     case PageId::KnobFx: // Knob FX C: A to B (no effect loaded: the track's target)

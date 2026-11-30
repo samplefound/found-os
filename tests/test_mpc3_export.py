@@ -515,12 +515,13 @@ class Mpc3Export(unittest.TestCase):
 
     def test_print_loops_in_a_longer_sequence(self):
         # A one-bar print in a two-bar sequence (the kit's pattern is longer): the clip spans the sequence, the print
-        # once each bar, as Melodee loops it.
+        # once each bar, as Melodee loops it. (Found OS 0.10 imports every track's pattern at its sequence's length, so
+        # the one-bar pattern is set here, L:1.0, as a project from before Found OS 0.10 left it.)
         with tempfile.TemporaryDirectory() as folder:
             prints = Path(folder) / "Song Prints"
             prints.mkdir()
             float_wav(prints / "T02 A1.wav", 44100, 2, 100)
-            _, out = self.export(folder, f"1@0={prints}/T02 A1.wav")
+            _, out = self.export(folder, f"1@0={prints}/T02 A1.wav", "L:1.0=384")
             _, data = read(out / "Beat.xpj")
         sequence = next(s["value"] for s in data["sequences"] if s["key"] == 0)
         clip = next(c["value"] for c in sequence["trackClipMaps"][0] if c["key"] == "Synth")

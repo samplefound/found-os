@@ -70,6 +70,10 @@ public:
     // (shell/card_warm.h), so a project's plug-ins and samples never meet folders that have gone from memory.
     unsigned loads_asked() const { return load_count.load(std::memory_order_acquire); }
     void duplicate(const std::string& path);
+    // Found OS 0.10: an older project's file, before its first save converts it (model/sequence_columns.h), copied
+    // byte for byte beside it as "<name> before 0.10" (" 2", " 3" when that is taken; nothing is overwritten). The
+    // copy is one more project in the list, which an older build opens as it was. A copy that fails says so (View::message).
+    void keep_original(const std::string& path);
     void remove(const std::string& path);
     void new_folder();
     void open_at_start(const std::string& path);
@@ -128,7 +132,7 @@ public:
 
 private:
     struct Request {
-        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive } kind;
+        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, KeepOriginal } kind;
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file

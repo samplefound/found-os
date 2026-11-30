@@ -171,4 +171,10 @@ void header(Paint& p, const Header& h) {
     for (const auto& it : right_items) at += item(p, it, at, false) + 4;
 }
 
+float header_room(Paint& p, const Header& h) {
+    float x = zone::pad + 13 + p.width(h.bpm, plain(colour::text, type::bpm, Weight::Medium)) + 5;
+    for (size_t n = 0; n < std::min<size_t>(h.left.size(), 2); ++n) x += item(p, h.left[n], 0, true) + 4;
+    return std::max(0.0f, zone::width - zone::pad - (x + 2));
+}
+
 } // namespace melodee::ui

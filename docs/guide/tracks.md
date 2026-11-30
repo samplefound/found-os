@@ -31,13 +31,14 @@ it is held, on any page.
 
 ## Track speed
 
-A track can play its patterns slower or faster: ×½, ×¾, ×1, ×1½ or ×2. Set
-it on Patterns with **SHIFT** + **K3** (**SPEED**). The Patterns header
-shows it when it is not ×1.
+A track can play its notes slower or faster: ×½, ×¾, ×1, ×1½ or ×2. Set it
+on Sequences, or with **SEQ** held, with **SHIFT** + **K3** (**SPEED**).
 
 ## Make a new track
 
-A new project has no tracks: it opens on track 1 with the track types.
+A new project has no tracks: it opens on the mixer's
+[overview](mixer-and-effects.md#overview), where every track says
+**Empty**. Press a track's pad there for its track types.
 
 Select an empty track with **PAD BANK** + pad, or press **SAMPLE** on an
 empty track. Stage shows the track types as on the MPC: **Drum**,

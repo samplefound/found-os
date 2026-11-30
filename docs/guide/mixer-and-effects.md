@@ -41,14 +41,50 @@ A level shows at once and falls back by 60 dB a second.
 Press **PAD FX** and **KNOB FX** together, from any page, to open the
 mixer. It is also pad 9 (**MIXER**) on the Menu's **GO**.
 
+The mixer always opens on its **OVERVIEW**. Melodee opens on it too: when
+it starts, when you open a project and after a new project's **START**.
+
+### Overview
+
+![The mixer's overview](../images/screens/overview.png)
+
+The overview shows eight tracks down the left and sequences 1 to 8 across.
+Each row is a track: its number in its color, its type and its name. The
+type is the icon of the [new track cards](tracks.md#make-a-new-track):
+Drum, Sample, Keygroup, Plugin or Audio. A name you gave the track shows
+your name. An empty track says **Empty**. The header shows the tracks in
+view (**TRACKS 1-8** or **TRACKS 9-16**) and the project's name.
+
+Each column is a sequence. Its number is dim until the sequence is made.
+A filled square in the track's color: the track has something in that
+sequence (notes, an audio take, Motion or kept punches). A ring: it has
+nothing there. A sequence never made has no squares. The sequence in hand
+is on a band, its number bold. The selected track's row is outlined.
+
+| Control | Does |
+| --- | --- |
+| Pads | Select a track. No sound. A track of the other eight shows those eight. An empty track opens its [new track cards](tracks.md#make-a-new-track); once it is made, you come back here. |
+| **PAD BANK** | Tracks 1-8 or 9-16. |
+| Encoder | Turn: select the next track. |
+| **SHIFT** + encoder push | Name the selected track. |
+| **B1**, **B2**, **B3** | Open the strips on **SENDS**, **EQ** or **COMP**. |
+| Hold **+** | The strips. |
+| **K1**–**K3** | Nothing. |
+| Fader | The level of the selected track. |
+| **SEQ** held + pad | Pick a sequence, as on any page. |
+| **ERASE** + pad | Clear that track (asks first). |
+
+### Strips and cards
+
 ![The mixer](../images/screens/mixer.png)
 
-The mixer opens on the strips: every channel of the row side by side, each
-with its number, a stereo meter, its fader and **M** or **S** when on. The
-selected channel's strip is lit.
+The strips show every channel of the row side by side, each with its
+number, a stereo meter, its fader and **M** or **S** when on. The selected
+channel's strip is lit.
 
-Hold **+** to open the selected channel's card. Hold **−** to go back to the
-strips. The mixer stays on the view you left it on until Melodee restarts.
+Hold **+** to open the selected channel's card. Hold **−** to go back: from
+the card to the strips, from the strips to the overview (from the second
+row too).
 
 ![The card](../images/screens/mixercard.png)
 
@@ -77,7 +113,7 @@ when you pick another channel.
 | **SHIFT** + encoder push | Name the selected track (see [Naming](projects-and-files.md#naming)). |
 | **−** / **+** | Move through the lit block: SENDS and COMP their first and second row, EQ its three groups, FX its effects and the **+**. Acts when you let go. |
 | Hold **+** | The card. |
-| Hold **−** | The strips. |
+| Hold **−** | The strips; on the strips, the overview. |
 | **SHIFT** + **−** / **+** | Undo / redo, as on every page. |
 | Fader | The level of the selected channel. |
 | **PAD BANK** | The tracks, or the submixes, buses, input and master (see [Submixes, buses, input and master](#submixes-buses-input-and-master)). |

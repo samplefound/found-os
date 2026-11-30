@@ -89,7 +89,7 @@ void draw_list(Paint& p, const Snapshot& s) {
     for (unsigned row = 0; row < visible && first + row < count; ++row) {
         const auto& file = s.files[first + row];
         ListRow r;
-        r.name = name_case(juce::String(file.name)); r.accent = c; r.current = first + row == cursor;
+        r.name = shown_name(juce::String(file.name)); r.accent = c; r.current = first + row == cursor;
         const juce::String path(file.path);
         juce::String format = path.endsWithIgnoreCase(".xpm") ? "XPM" : path.endsWithIgnoreCase(".xty") ? "XTY" : path.endsWithIgnoreCase(".exs") ? "EXS"
                             : path.endsWithIgnoreCase(".xpn") ? "XPN" : path.endsWithIgnoreCase(".sf2") || path.contains(".sf2#") || path.contains(".SF2#") ? "SF2"
@@ -116,7 +116,7 @@ void draw_list(Paint& p, const Snapshot& s) {
                     break;
                 }
         }
-        if (in_list && !file.where.empty()) r.fact = name_case(juce::String(file.where)); // the folder it is in
+        if (in_list && !file.where.empty()) r.fact = shown_name(juce::String(file.where)); // the folder it is in
         if (r.current && heard.shown && !file.folder && !file.bank) { // the time heard of its length
             char now[16], of[24];
             std::snprintf(now, sizeof(now), "%.1f", heard.heard);

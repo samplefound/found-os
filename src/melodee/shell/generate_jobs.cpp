@@ -128,7 +128,7 @@ void Context::generate_print() {
     Edit edit = begin_edit(name.c_str(), t, int(p), false);
     edit.generate_before = std::make_unique<GenerateSettings>(tr.generate);
     auto& pattern = patterns.at[t][p];
-    if (pattern.is_free()) { stop_growing(t, p); pattern.length = generate_bars_ticks; pattern.free = false; }
+    if (pattern.is_free()) sequence_to(p, generate_bars_ticks); // Found OS 0.10: every track's, one length a sequence
     const uint32_t length = std::max<uint32_t>(pattern.length, 1);
     const auto gate = uint16_t(std::lround(generate_gate * ticks_per_quarter));
     bool full = false;
@@ -217,10 +217,8 @@ bool Context::generate_record() {
     k.edit->generate_before = std::make_unique<GenerateSettings>(track().generate);
     auto& pattern = patterns.at[t][p];
     if (pattern.is_free()) {
-        stop_growing(t, p);
-        pattern.length = generate_bars_ticks; pattern.free = false;
+        sequence_to(p, generate_bars_ticks); // Found OS 0.10: every track's, one length a sequence
         k.lengthened = true;
-        sync_pattern(t, p);
     }
     ui.rec_armed = false;
     send({Type::LiveTake, uint8_t(t), 0, 0, 1});
@@ -242,7 +240,10 @@ void Context::generate_takes() {
         switch (w.kind) {
         case W::Kind::Began:
             if (int(w.pattern) != k.pattern) { // another pattern played by its top: the take is that one's
-                if (k.lengthened && k.edit && k.edit->pattern_before) restore_pattern(unsigned(k.track), unsigned(k.pattern), *k.edit->pattern_before);
+                if (k.lengthened && k.edit && k.edit->pattern_before) {
+                    restore_pattern(unsigned(k.track), unsigned(k.pattern), *k.edit->pattern_before);
+                    even_sequence(unsigned(k.pattern), unsigned(k.track)); // Found OS 0.10: Free again on every track
+                }
                 const std::string name = track_name(unsigned(k.track)) + " Generate take";
                 k.pattern = w.pattern;
                 k.lengthened = false;
@@ -289,9 +290,10 @@ void Context::generate_take_end(bool whole) {
         if (k.edit) commit_edit(std::move(*k.edit));
         dirty = true;
         ++heavy_serial;
-        notice(full ? std::string("Pattern full") : "Take printed: P" + std::to_string(p + 1));
+        notice(full ? std::string("Pattern full") : "Take printed: SEQ " + std::to_string(p + 1));
     } else if (k.lengthened && k.edit && k.edit->pattern_before) {
         restore_pattern(t, p, *k.edit->pattern_before);
+        even_sequence(p, t); // Found OS 0.10: Free again on every track
     }
     k = {};
     generate_tick();
