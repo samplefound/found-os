@@ -770,7 +770,7 @@ void region_picture(Paint& p, const Snapshot& s, const StagePage& page) {
     auto c = colour_of(s);
     const float h = 92;
     take_frame(p, s, h);
-    if (!r.used()) { glyph_hint(p, take_y + h / 2 - 8, "RECORDS P" + juce::String(s.track().pattern + 1) + " ONCE", false); return; }
+    if (!r.used()) { glyph_hint(p, take_y + h / 2 - 8, "RECORDS SEQ " + juce::String(s.track().pattern % pattern_count + 1) + " ONCE", false); return; }
     const float w = take_span(s, r);
     region_wave(p, s, r, take_x + 2, take_y + 2, w - 4, h - 4, c);
     if (page.kind == StageKind::Fades || page.kind == StageKind::Clip) {
@@ -832,7 +832,7 @@ void input_picture(Paint& p, const Snapshot& s) {
     } else if (r.used()) {
         region_wave(p, s, r, take_x + 2, take_y + 2, take_span(s, r) - 4, h - 4, c);
     } else {
-        glyph_hint(p, take_y + h / 2 - 8, "RECORDS P" + juce::String(s.track().pattern + 1) + " ONCE", false);
+        glyph_hint(p, take_y + h / 2 - 8, "RECORDS SEQ " + juce::String(s.track().pattern % pattern_count + 1) + " ONCE", false);
     }
     // The input's level, left over right; recording, which bar of how many.
     const float my = take_y + h + 10;

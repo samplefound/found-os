@@ -194,7 +194,7 @@ struct UiState {
     // Found OS 0.10, the new project sheet (pages/new_project_page.cpp; the mockup's screen 7): after New project's
     // question, its tempo (tenths), key (0 C .. 11 B) and scale (scales()'s index), starting on the last new project's
     // answers (Settings), and whether the question's B2 KIT asked for the factory kit on track 1. B3 START makes it.
-    struct NewSheet { uint16_t tempo = 1200; uint8_t root = 0, scale = 12; bool kit = false; } new_sheet;
+    struct NewSheet { uint16_t tempo = 1200; uint8_t root = 0, scale = 12; bool kit = false; char name[32] {}; } new_sheet; // name: as it saves (0.10.7)
     // Found OS 0.10.5, Copy Tracks (Sequences' SHIFT + B2; the mockup's screen 5, settled 2026-11-29): K1 the sequence
     // the tracks come FROM, K2 the one they go INTO, the pads the 16 tracks (a bit each, lit ones copied), B3 COPY.
     // Open only on Sequences (Context::open() closes it); while open it owns the pads, B1 to B3 and K1 and K2.

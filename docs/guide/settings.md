@@ -90,15 +90,15 @@ them. The whole screen changes as you go, so you see each one on the page.
 Press **Push** or **B3 KEEP** to keep it, or **B1 BACK** to go back to the
 one you had.
 
-Palettes: NIGHT (the default), DAY, CONTRAST, SUNSET, OCEAN, NEON, CANDY,
-LO-FI and LCD. LCD looks like an old sampler's backlit LCD: dark letters on a
-gray-green screen, no color, always in the Melodee Pixel font. Each track keeps its color family in every palette, so track 1 is
-always coral; on DAY and CANDY the colors are darker so they read on the
+Palettes: NEON, PHOS HI and CANDY (the default). NEON and PHOS HI are dark;
+CANDY is light, on cream. Each track keeps its color family in every palette,
+so track 1 is always coral; on CANDY the colors are darker so they read on the
 light screen. The pads keep their own colors.
 
-Fonts: Rubik (the default), Inter Tight, Atkinson, Space Grotesk, IBM Plex
-and Manrope, and two pixel fonts: Melodee Pixel and VT323. Melodee Pixel is
-drawn only at whole sizes of its grid, so its edges stay sharp.
+Fonts: Rubik, Inter Tight, Atkinson, Space Grotesk, IBM Plex (the default),
+Manrope and M Plus Rounded, and two pixel fonts: Melodee Pixel and VT323.
+Melodee Pixel is drawn only at whole sizes of its grid, so its edges stay
+sharp.
 
 ![Palette cards](../images/screens/settingspalette.png)
 

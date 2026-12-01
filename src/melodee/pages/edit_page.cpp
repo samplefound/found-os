@@ -59,7 +59,7 @@ void bars_picture(Paint& p, const Snapshot& s, const EditPage& page) {
             if (s.track().engine == EngineKind::Midi) { // a slot by what it sends; this pattern's program (roadmap P4)
                 if (midi_track::is_cc(id)) label = midi_track::slot_label(v[size_t(midi_track::slot_address(id - midi_track::Cc1))]);
                 else if (midi_track::slot_of_address(id) >= 0) label = "SLOT " + juce::String(midi_track::slot_of_address(id) + 1);
-                else if (id == midi_track::PatternProgram0) label = "P" + juce::String(s.track().pattern % pattern_count + 1) + " PROG";
+                else if (id == midi_track::PatternProgram0) label = "SEQ " + juce::String(s.track().pattern % pattern_count + 1) + " PROG"; // Found OS 0.10.7: the sequence in hand's program
             }
             p.text(label, x, y, cw, 10, caps_text(shade_of(s, page, id)));
             p.text(shown.value + (shown.unit.empty() ? "" : " " + shown.unit), x, y + 10, cw, 13, plain(colour::sec, type::small, Weight::Medium));

@@ -242,7 +242,7 @@ void draw(Paint& p, const Snapshot& s) {
                                        ? (s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "CHANGES LOST") : "");
                 break;
             case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "TO SAVED"); break;
-            case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO PATTERNS"); break;
+            case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO SEQUENCES"); break;
             case Save: m.items[k] = card_item(Icon::Save, "SAVE"); break;
             case SaveAsNew: m.items[k] = card_item(Icon::File, "SAVE AS NEW"); break;
             case Rename: m.items[k] = card_item(Icon::Keyboard, "RENAME"); break;

@@ -199,8 +199,9 @@ When it is done, the program is in **FoundOS/Samples/Keygroups/<name>/**:
   the velocities of two (8 layers: layers 2, 4, 6 and 8). The .xty and the
   keygroup track in Found OS have all of them.
 
-The first empty track becomes a keygroup track with the plug-in track's
-patterns, Song clips, mix and pitch bend. With **TAP** at Pre FX it also
+The first empty track becomes a keygroup track with the plug-in track's part
+of every sequence, its Song clips, mix and pitch bend. With **TAP** at Pre FX
+it also
 gets the plug-in track's effects (not plug-in effects); at Post FX the
 effects are in the samples. The plug-in track stays as it was. **SHIFT** + **−** undoes the new
 track; the files stay on the card.
@@ -300,8 +301,9 @@ listening to the input again. Each sample starts where its sound starts.
 - When sampling stops, the reason stays at the top of the sheet in amber,
   with the key it stopped on in amber on the keys, until you press
   **SAMPLE** again.
-- The program goes on the first empty track as a keygroup track with the
-  MIDI track's patterns, Song clips and mix. The MIDI track stays as it was.
+- The program goes on the first empty track as a keygroup track with the MIDI
+  track's part of every sequence, its Song clips and mix. The MIDI track stays
+  as it was.
 
 ## Keys
 
@@ -351,8 +353,8 @@ track's chord, or 16 Levels' Chords type) opens on Scale, a note a pad.
 
 ## MIDI tracks
 
-A MIDI track sends its pads, patterns and arpeggiator to an external
-instrument on its own port and channel.
+A MIDI track sends its pads, its recorded notes and its arpeggiator to an
+external instrument on its own port and channel.
 
 The track types no longer offer **MIDI**: a MIDI track comes from a project
 that already has one.
@@ -395,7 +397,7 @@ change rows.
 
 | Page | K1 | K2 | K3 |
 | --- | --- | --- | --- |
-| **DEVICE** | **PORT** | **CHANNEL** | **DELAY**: −50 to +50 ms. − sends the pattern's notes that much early, for an instrument heard late (one on a computer: about −12 ms); + later. What you play goes out at once, later only by a + delay |
+| **DEVICE** | **PORT** | **CHANNEL** | **DELAY**: −50 to +50 ms. − sends the recorded notes that much early, for an instrument heard late (one on a computer: about −12 ms); + later. What you play goes out at once, later only by a + delay |
 | **PROGRAM** | **BANK MSB** | **BANK LSB** | **PROGRAM**. Second row: the track's own program in the sequence in hand, sent when the sequence starts |
 | **SLOTS 1**–**8** | Three knobs a page, 24 in all. Second row: what each sends (CC, 14-bit CC, pitch bend, channel pressure or NRPN). | | |
 | **PADS** | **LAYOUT**, as on Keys | **NOTE**: on Drums, the note of the last pad played, with its General MIDI drum name | |

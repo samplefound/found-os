@@ -303,7 +303,7 @@ void steps_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
             uint8_t v = uint8_t(std::max<int>(velocity, 64));
             if (lane >= 0) {
                 if (add_lane_note(pattern, st, uint8_t(lane), v)) c.sync_pattern(ui.track, c.track().pattern);
-                else c.notice("The pattern is full");
+                else c.notice("No room for more notes");
             } else {
                 Step step;
                 step.notes[0] = {c.track().step_note(), v};

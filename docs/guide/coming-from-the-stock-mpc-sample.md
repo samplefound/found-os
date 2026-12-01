@@ -39,7 +39,8 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
 - Hold **SAMPLE** and press a pad to play and select that pad, so you can
   tune it by ear while the Pads page is open. On Step Edit and Roll it is
   selected without playing.
-- **SEQ RECORD** and **PLAY** record a pattern. **ERASE** + pad erases a pad
+- **SEQ RECORD** and **PLAY** record into the sequence. **ERASE** + pad erases
+  a pad
   or its notes, as on the stock app. **ERASE** + **SEQ RECORD** erases the
   selected pad's notes, and asks first in the stock app's words.
 - **SHIFT** + **Pad 12** opens Song. **SHIFT** + **Pad 16** opens Project.

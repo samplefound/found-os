@@ -140,7 +140,7 @@ void key_copy_pad(Context& c, unsigned pad) {
         all = copy_key_events(c.pattern(), from, key);
         c.sync_pattern(ui.track, c.track().pattern);
     });
-    c.notice(all ? what : std::string("The pattern is full"));
+    c.notice(all ? what : std::string("No room for more notes"));
     ui.stop_copying();
 }
 
@@ -165,7 +165,7 @@ void step_copy_pad(Context& c, unsigned pad) {
         c.sync_pattern(ui.track, c.track().pattern);
     });
     ui.step_cursor = int16_t(st);
-    c.notice(all ? what : std::string("The pattern is full"));
+    c.notice(all ? what : std::string("No room for more notes"));
     ui.stop_copying();
 }
 

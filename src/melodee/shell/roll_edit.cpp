@@ -30,7 +30,7 @@ void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
         e.length = uint16_t(std::clamp<uint32_t>(std::min(length, pattern.length - e.tick), 1, 0xffff));
         e.velocity = uint8_t(std::clamp<int>(velocity, 1, 127));
         if (cutoff >= 0 && c.track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, 100) + 1); // as Seq Record keeps it
-        if (!pattern.add(e)) { c.notice("The pattern is full"); return; }
+        if (!pattern.add(e)) { c.notice("No room for more notes"); return; }
         c.sync_pattern(ui.track, c.track().pattern);
     }
     roll_follow(pattern, ui);
@@ -79,7 +79,7 @@ bool roll_selection_wheel(Context& c, int way) {
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
         const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
         bool moved = ui.shift ? roll_marks_pitch(c.pattern(), ui, way, lane, max_key) : roll_marks_move(c.pattern(), ui, way);
-        if (!moved) { c.notice(ui.shift ? "No room to move the notes" : "Notes at the pattern's edge"); return true; }
+        if (!moved) { c.notice(ui.shift ? "No room to move the notes" : "Notes at the sequence's edge"); return true; }
         c.sync_pattern(ui.track, c.track().pattern);
         roll_select(c.pattern(), ui, lane);
         if (ui.shift) roll_hear_marks(c, true); // at their new pitch, once the wheel rests

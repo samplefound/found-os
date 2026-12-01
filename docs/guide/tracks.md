@@ -16,10 +16,10 @@ it is held, on any page.
 
 - Press **B1** (**TRACKS**) to open the mixer on the tracks.
 - Press **B2** (**MOVE**), then a track, then a pad to move the track there.
-  A track already there swaps places with it. The track takes its sound,
-  patterns and mixer strip, and everything that refers to it: its Song
-  clips, Looper sources, Knob FX tracks, sidechain keys, the Pad FX punches
-  kept in any pattern, and **MOD** and **MACRO** lanes.
+  A track already there swaps places with it. The track takes its sound, its
+  part of every sequence and its mixer strip, and everything that refers to
+  it: its Song clips, Looper sources, Knob FX tracks, sidechain keys, the Pad
+  FX punches kept in any sequence, and **MOD** and **MACRO** lanes.
 - Press **B3** (**COPY**) or **SHIFT** + **ERASE**, then a track, then a pad
   to copy the track there.
 - During a move or copy the screen shows the tracks. **B1** (**BACK**) steps
@@ -54,7 +54,7 @@ step.
 | **Sample** | Makes a Sample track, a kit named SAMPLE for building banks of samples, such as one sample chopped across the pads. The Samples browser opens, with no kits in it; once the sample is on pad A01, Chop opens on it, on the Manual type. **B1** (**CANCEL**) at the top of Samples leaves the track empty. |
 | **Keygroup** | Makes a [keygroup track](instrument-and-midi-tracks.md#keygroup-tracks): one instrument or sample played across the keys. The Samples browser opens for it. **B1** (**CANCEL**) at the top of Samples leaves the track empty. |
 | **Plugin** | Makes a plug-in track. The plug-in picker opens. The track stays empty until you pick a plug-in. |
-| **Audio** | Makes an [audio track](audio-tracks.md), which records the input into its patterns. Stage opens on its **INPUT**. |
+| **Audio** | Makes an [audio track](audio-tracks.md), which records the input, a take in each sequence. Stage opens on its **INPUT**. |
 
 Drum shows its sources next. Push makes the card in the middle.
 **B1** (**BACK**) goes back to the types.
@@ -85,16 +85,17 @@ back to the page you picked it on.
 
 ## Freeze a track
 
-Freezing renders a track's patterns to audio files (prints) on the card.
+Freezing renders a track's part of each sequence to audio files (prints) on
+the card.
 The frozen track plays the prints instead of its sound and its effect
 chain. This saves CPU. The pads still play the sound live.
 
 1. Select the track.
 2. Press **SAMPLE RECORD** to open the **FREEZE** sheet. On a kit, press
    **SAMPLE RECORD** for Record, then **B3** (**FREEZE**).
-3. The pads are the track's patterns. Lit pads are printed. Tap a pad to
-   leave its pattern out or take it back. **B2** (**ALL**) lights every
-   pattern with notes. **−** / **+** change the bank of patterns.
+3. The pads are the sequences. Lit pads are printed. Tap a pad to leave that
+   sequence out or take it back. **B2** (**ALL**) lights every sequence the
+   track has notes in. **−** / **+** change the bank of sequences.
 4. **K1** (**TAP**): **Post FX** prints the sound with its effect chain;
    **Pre FX** prints the sound alone, and the chain runs live.
 5. **K2** (**TAIL**): **Loop** (the end wraps into the start), **Ring** (one
@@ -103,16 +104,18 @@ chain. This saves CPU. The pads still play the sound live.
 
 ![The FREEZE sheet](../images/screens/print.png)
 
-Beside the pads the sheet shows how many patterns are lit, the space the
+Beside the pads the sheet shows how many sequences are lit, the space the
 prints take on the card, and the CPU the freeze saves. While the prints
 are made, **B1** (**CANCEL**) calls them off. The track plays live until the
 prints are ready, then switches on a bar line.
 
-To freeze single patterns, hold **SEQ** and press **SAMPLE RECORD**: each
-pattern pad freezes or thaws that pattern. The prints are made when you let
-go of **SEQ**. The other patterns play live.
+To freeze the track in single sequences, hold **SEQ** and press **SAMPLE
+RECORD**: the header says **FREEZE**, and each sequence's pad freezes or thaws
+the track there. The prints are made when you let go of **SEQ**. The track
+plays live in the other sequences.
 
-**SHIFT** + **B3** (**DEEP FREEZE**) freezes every pattern with notes and
+**SHIFT** + **B3** (**DEEP FREEZE**) freezes every sequence the track has
+notes in and
 also unloads the track's plug-ins to save memory; its pads then play
 nothing. It works on the FREEZE sheet and on a frozen track's Stage.
 
@@ -121,17 +124,17 @@ MIDI tracks cannot be frozen yet: their sheet says **MIDI TRACKS** Later.
 Level, pan, sends, mute and solo stay live on a frozen track. A kit's pad
 sends are printed with it and still reach the buses. Stage and the Menu's
 header show a snowflake on a frozen track; Stage shows the print of the
-pattern playing. Cards whose values the print holds are dim with a snowflake.
+sequence playing. Cards whose values the print holds are dim with a snowflake.
 
-Changing anything a print is made of (the sound, a pad, the chain, a
-frozen pattern's notes) asks **Unfreeze track N?** first: **B3**
+Changing anything a print is made of (the sound, a pad, the chain, the track's
+notes in a frozen sequence) asks **Unfreeze track N?** first: **B3**
 (**UNFREEZE**) or **B1** (**CANCEL**).
 
 To unfreeze, open the **FREEZE** sheet and press **SHIFT** + **B1**
-(**UNFREEZE**), or press **B3** (**UNFREEZE**) with no pattern lit. A
+(**UNFREEZE**), or press **B3** (**UNFREEZE**) with no sequence lit. A
 deep-frozen track shows **THAWING** while its plug-ins load again; the
 prints play meanwhile. The prints stay on the card. At the next freeze,
-only patterns you changed are printed again.
+only sequences you changed are printed again.
 
 ---
 

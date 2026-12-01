@@ -2,16 +2,19 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Builds the web page's bundle (src/melodee/web/web_bundle.h).
 
-The device page, the quickstart and the user guide are written as HTML pages
-in the shell of src/melodee/web/static/shell.html, beside the style sheet,
-the script and every image the docs show. The docs are converted from their
-Markdown here: headings, paragraphs, lists, tables, images, links, bold and
-code, which is all the user docs use. Links between them become the page's
-own; links to other files go to the repository on GitHub.
+The device page, the files page, the quickstart and the user guide are HTML pages in the shell of
+src/melodee/web/static/shell.html, in the look of Sample Found's FM-1 manual pages (Worn PK, 2026-11-30, from
+mockups/found-os-web): every page opens with its number, its headline and two lines (static/ledes.json), and a
+docs page lists its parts under the number and shows one at a time. The bundle carries the style sheet, the
+script, the page's two typefaces (assets/fonts/oswald, assets/fonts/ibm-plex-mono) and every image the docs show,
+so the page needs nothing from the internet. The docs are converted from their Markdown here: headings,
+paragraphs, lists, tables, images, links, bold and code, which is all the user docs use. Links between them become
+the page's own; links to other files go to the repository on GitHub.
 
 Usage: web_bundle.py OUT.bin
 """
 import html
+import json
 import re
 import struct
 import sys
@@ -20,9 +23,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 STATIC = ROOT / "src/melodee/web/static"
+FONTS = ROOT / "assets/fonts"
 REPO = "https://github.com/samplefound/found-os/blob/main/"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml"}
+         ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
+         ".woff2": "font/woff2"}
 
 
 def slug(text):
@@ -45,8 +50,9 @@ def page_of(path):
 
 
 class Converter:
-    def __init__(self, source):
+    def __init__(self, source, figs=""):
         self.source = source
+        self.figs, self.fig = figs, 0  # the figures' numbers: "09" makes Fig 09.1, 09.2, ...
         self.images = set()
         self.headings = []  # (level, text, id)
         self.ids = {}
@@ -81,7 +87,7 @@ class Converter:
         text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: self.link(m.group(1), m.group(2)), text)
         text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
         # A button or knob printed on the MPC (SHIFT, K1, PAD BANK): drawn as a key.
-        text = re.sub(r"<strong>((?=[^<]*[A-Z])[A-Z0-9][A-Z0-9 +\-/.]*)</strong>", r'<strong class="key">\1</strong>', text)
+        text = re.sub(r"<strong>((?=[^<]*[A-Z])[A-Z0-9][A-Z0-9 +\-/.]*)</strong>", r'<span class="ui">\1</span>', text)
         text = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", text)
         return re.sub("\x00(\\d+)\x00", lambda m: codes[int(m.group(1))], text)
 
@@ -187,7 +193,10 @@ class Converter:
             body = self.inline(" ".join(para))
             if re.fullmatch(r'<img [^>]+>', body):
                 alt = re.search(r'alt="([^"]*)"', body).group(1)
-                out.append("<figure>%s%s</figure>" % (body, "<figcaption>%s</figcaption>" % alt if alt else ""))
+                self.fig += 1
+                wide = ' class="wide"' if "/img/guide/" in body else ""
+                cap = "<b>Fig %s.%d</b>%s" % (self.figs, self.fig, " &middot; " + alt if alt else "") if self.figs else alt
+                out.append('<figure%s><span class="bez">%s</span>%s</figure>' % (wide, body, "<figcaption>%s</figcaption>" % cap if cap else ""))
             else:
                 out.append("<p>%s</p>" % body)
         return "\n".join(out)
@@ -214,78 +223,119 @@ def chapters():
     return out
 
 
-def shell(title, active, main, description=""):
+LEDES = json.loads((STATIC / "ledes.json").read_text())
+TABS = [("device", "Device", "/"), ("files", "Files", "/files"), ("quickstart", "Quickstart", "/docs/quickstart"),
+        ("manual", "Manual", "/docs/manual")]
+
+
+def shell(title, active, main, nxt=None, count=None):
+    """A page in the shell: the header's tabs, Next and where you are; main is the page under the header."""
+    tabs = "".join('<a class="tab" href="%s"%s><b>%02d</b> %s</a>' % (href, ' aria-current="page"' if key == active else "", n + 1, name)
+                   for n, (key, name, href) in enumerate(TABS))
+    nx = ('<div class="nx"><a class="btn2" href="%s"><em>Next: %s</em><span>&rarr;</span></a></div>' % (nxt[0], html.escape(nxt[1]))
+          if nxt else '<div class="nx none"></div>')
+    ct = '<div class="cnt">%s</div>' % count if count else '<div class="cnt none"></div>'
     page = (STATIC / "shell.html").read_text()
-    current = {k: ' aria-current="page"' if k == active else "" for k in ("device", "files", "quickstart", "manual")}
     return (page.replace("{{title}}", html.escape(title))
-                .replace("{{device}}", current["device"])
-                .replace("{{files}}", current["files"])
-                .replace("{{quickstart}}", current["quickstart"])
-                .replace("{{manual}}", current["manual"])
+                .replace("{{wordmark}}", (STATIC / "wordmark.svg").read_text().strip())
+                .replace("{{tabs}}", tabs).replace("{{next}}", nx).replace("{{count}}", ct)
                 .replace("{{main}}", main))
 
 
-def toc(headings, here=""):
-    items = "".join('<li><a href="%s#%s">%s</a></li>' % (here, a, re.sub(r"<[^>]+>", "", t)) for lvl, t, a in headings if lvl == 2)
-    return '<nav class="toc" aria-label="On this page"><p class="label">On this page</p><ol>%s</ol></nav>' % items
+def opener(num, title, key):
+    """Opener A, as every FM-1 page has it: the outlined number, the headline (one line: --n shrinks a long one to
+    fit), and the page's two lines from ledes.json, the version running filled in by app.js."""
+    lines = [html.escape(l).replace("{version}", "<span data-version></span>") for l in LEDES.get(key, [])]
+    if key == "device" and lines:  # app.js says so here when the MPC stops answering
+        lines[0] = '<span id="device-line">%s</span>' % lines[0]
+    lede = '<p class="lede">%s</p>' % "<br>".join(lines) if lines else ""
+    return ('<section class="open g"><div class="num"><span>%s</span></div><div class="ttl">'
+            '<h1 class="hx" style="--n:%d">%s</h1>%s</div></section>' % (num, len(title), html.escape(title), lede))
+
+
+def parts_of(body, title):
+    """A docs page's parts, split at its h2s: [(label, number, id, html)]. Text before the first h2 is a part of
+    its own, named for the page, when it's more than a few lines; otherwise it opens the first part."""
+    pieces = re.split(r'(<h2 id="[^"]+">.*?</h2>)', body)
+    intro, out = pieces[0].strip(), []
+    for i in range(1, len(pieces), 2):
+        m = re.match(r'<h2 id="([^"]+)">(.*?)</h2>', pieces[i])
+        label = re.sub(r"<[^>]+>", "", m.group(2))
+        n = re.match(r"(\d+)\. (.*)", label)
+        out.append([n.group(2) if n else label, n and int(n.group(1)), m.group(1), pieces[i] + pieces[i + 1]])
+    if not out:
+        return [[title, None, "start", intro]]
+    if len(re.sub(r"<[^>]+>", "", intro)) > 400:
+        out.insert(0, [title, None, "start", intro])
+    elif intro:
+        out[0][3] = intro + out[0][3]
+    return out
+
+
+def docs_page(num, title, key, body, active, nxt, count, side="", numbered=True):
+    parts = parts_of(body, title)
+    nav, secs = [], []
+    for k, (label, n, anchor, part) in enumerate(parts):
+        b = "%02d" % n if n else ("%02d" % (k + 1) if numbered else "")
+        nav.append('<a class="part" href="#%s" data-part="%s"%s><b>%s</b><span>%s</span></a>'
+                   % (anchor, anchor, ' aria-current="true"' if k == 0 else "", b, html.escape(label)))
+        secs.append('<section data-sec="%s"%s%s>%s</section>' % (anchor, ' id="start"' if anchor == "start" else "",
+                                                                  ' hidden="until-found"' if k else "", part))
+    main = opener(num, title, key) + (
+        '<section class="wel docs g"><div class="whats"><div class="parts"><details class="menu" open><summary>%d parts</summary>%s</details>%s'
+        '</div></div><div class="shot"><article class="prose">%s<nav class="pager" id="pager"></nav></article></div></section>'
+        % (len(parts), "".join(nav), side, "".join(secs)))
+    return shell(title + " · Found OS", active, main, nxt, count)
 
 
 def main():
     out_path = Path(sys.argv[1])
     files, images = {}, set()
 
-    files["/files"] = shell("Files · Found OS", "files", (STATIC / "files.html").read_text())
     files["/app.css"] = (STATIC / "app.css").read_text()
     files["/app.js"] = (STATIC / "app.js").read_text()
+    files["/font/oswald.woff2"] = (FONTS / "oswald/oswald-latin.woff2").read_bytes()
+    for w in ("400", "500", "700"):
+        files["/font/plex-mono-%s.woff2" % w] = (FONTS / ("ibm-plex-mono/ibm-plex-mono-%s-latin.woff2" % w)).read_bytes()
 
-    # Quickstart: one page, its sections at the side.
-    qs = Converter(DOCS / "QUICKSTART.md")
+    parts = chapters()
+    files["/"] = shell("Found OS", "device", opener("01", "Device", "device") + (STATIC / "device.html").read_text())
+    files["/files"] = shell("Files · Found OS", "files", opener("02", "Files", "files") + (STATIC / "files.html").read_text())
+
+    # Quickstart: its steps are its parts, each numbered as the quickstart numbers it.
+    qs = Converter(DOCS / "QUICKSTART.md", "Q")
     body = qs.convert((DOCS / "QUICKSTART.md").read_text())
     body = re.sub(r"^<h1[^>]*>.*?</h1>\n<p>.*?</p>\n<ol>.*?</ol>", "", body, count=1, flags=re.S)  # its own contents list
-    files["/docs/quickstart"] = shell("Quickstart · Found OS", "quickstart",
-        '<div class="doc-layout"><aside>%s</aside><article class="doc"><p class="kicker">Quickstart</p>'
-        '<h1>From the zip to a saved beat</h1>%s</article></div>' % (toc(qs.headings), body))
+    files["/docs/quickstart"] = docs_page("03", "Quickstart", "quickstart", body, "quickstart", ("/docs/manual", "Manual"), None,
+                                          numbered=False)
     images |= qs.images
 
-    # The manual: a contents page of chapter cards, then a page per chapter.
-    parts = chapters()
+    # The manual: its chapters as rows, then a page per chapter.
     guide = Converter(DOCS / "GUIDE.md")
     intro = (DOCS / "GUIDE.md").read_text().split("## Contents")[0]
     intro_html = guide.convert("\n".join(l for l in intro.split("\n") if not l.startswith("# ")))
-    cards = "".join(
-        '<a class="chapter" href="/docs/manual/%s"><span class="num">%02d</span><span class="name">%s</span>'
-        '<span class="sections">%s</span></a>' % (s, n + 1, html.escape(t), html.escape(" · ".join(x for x, _ in secs[:4]) + (" …" if len(secs) > 4 else "")))
-        for n, (s, t, secs) in enumerate(parts))
-    files["/docs/manual"] = shell("Manual · Found OS", "manual",
-        '<div class="manual-index"><p class="kicker">Manual</p><h1>Melodee user guide</h1><div class="lead">%s</div>'
-        '<div class="chapters">%s</div></div>' % (intro_html, cards))
+    bodies, labels = [], []
     for n, (s, title, _) in enumerate(parts):
-        conv = Converter(DOCS / "guide" / (s + ".md"))
+        conv = Converter(DOCS / "guide" / (s + ".md"), "%02d" % (n + 1))
         body = conv.convert(nav_lines_out((DOCS / "guide" / (s + ".md")).read_text()))
-        body = re.sub(r"^<h1[^>]*>.*?</h1>", "", body, count=1, flags=re.S)
+        bodies.append(re.sub(r"^<h1[^>]*>.*?</h1>", "", body, count=1, flags=re.S))
+        labels.append([label for label, _, _, _ in parts_of(bodies[-1], title)])
         images |= conv.images
-        side = "".join(
-            '<li%s><a href="/docs/manual/%s"><span class="num">%02d</span>%s</a>%s</li>' % (
-                ' class="here"' if k == n else "", ps, k + 1, html.escape(pt),
-                toc(conv.headings).replace('<nav class="toc" aria-label="On this page"><p class="label">On this page</p>', '<nav class="toc">') if k == n else "")
-            for k, (ps, pt, _) in enumerate(parts))
-        prev_next = '<nav class="pager">'
-        if n > 0:
-            prev_next += '<a class="prev" href="/docs/manual/%s"><span class="label">Previous</span>%s</a>' % (parts[n - 1][0], html.escape(parts[n - 1][1]))
-        if n + 1 < len(parts):
-            prev_next += '<a class="next" href="/docs/manual/%s"><span class="label">Next</span>%s</a>' % (parts[n + 1][0], html.escape(parts[n + 1][1]))
-        prev_next += "</nav>"
-        files["/docs/manual/" + s] = shell(title + " · Found OS", "manual",
-            '<div class="doc-layout"><aside><details class="chapters-menu" open><summary>Chapters</summary><ol class="chapter-list">%s</ol>'
-            '</details></aside><article class="doc"><p class="kicker">Chapter %d</p><h1>%s</h1>%s%s</article></div>'
-            % (side, n + 1, html.escape(title), body, prev_next))
-
-    # The device page, with the docs' contents on its Learn cards.
-    steps = "".join("<li>%s</li>" % re.sub(r"^\d+\.\s*", "", re.sub(r"<[^>]+>", "", t)) for lvl, t, a in qs.headings if lvl == 2 and re.match(r"\d+\.", t))
-    names = "".join("<li>%s</li>" % html.escape(t) for _, t, _ in parts)
-    files["/"] = shell("Found OS", "device", (STATIC / "device.html").read_text()
-                       .replace("{{quickstart_steps}}", steps).replace("{{chapter_names}}", names)
-                       .replace("{{chapter_count}}", str(len(parts))))
+    rows = "".join(
+        '<a class="chrow" href="/docs/manual/%s"><span class="n">%02d</span><span><span class="t">%s</span><span class="s">%s</span></span>'
+        '<span class="go">&rarr;</span></a>' % (s, n + 1, html.escape(t), html.escape(" · ".join(x for x in labels[n] if x != t)))
+        for n, (s, t, _) in enumerate(parts))
+    files["/docs/manual"] = shell("Manual · Found OS", "manual",
+        opener("04", "Manual", "manual") + '<section class="wel g"><div class="whats"><div class="intro">%s</div></div>'
+        '<div class="shot"><div class="chapters-list">%s</div></div></section>' % (intro_html, rows),
+        ("/docs/manual/" + parts[0][0], parts[0][1]))
+    for n, (s, title, _) in enumerate(parts):
+        body = bodies[n]
+        side = '<details class="chapters"><summary>All %d chapters</summary>%s</details>' % (len(parts), "".join(
+            '<a href="/docs/manual/%s"%s><b>%02d</b>%s</a>' % (ps, ' aria-current="page"' if k == n else "", k + 1, html.escape(pt))
+            for k, (ps, pt, _) in enumerate(parts)))
+        nxt = ("/docs/manual/" + parts[n + 1][0], parts[n + 1][1]) if n + 1 < len(parts) else None
+        files["/docs/manual/" + s] = docs_page("%02d" % (n + 1), title, s, body, "manual", nxt, "%02d/%02d" % (n + 1, len(parts)), side)
 
     for rel in sorted(images):
         files["/img/" + rel] = (DOCS / "images" / rel).read_bytes()

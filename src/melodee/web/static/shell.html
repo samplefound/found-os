@@ -3,27 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#17141F">
+<meta name="theme-color" content="#ecede9">
 <title>{{title}}</title>
 <link rel="stylesheet" href="/app.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2317141F'/%3E%3Crect x='3' y='3' width='4.5' height='4.5' rx='1' fill='%23FF7A5C'/%3E%3Crect x='8.5' y='3' width='4.5' height='4.5' rx='1' fill='%23FFC145'/%3E%3Crect x='3' y='8.5' width='4.5' height='4.5' rx='1' fill='%2346D9B0'/%3E%3Crect x='8.5' y='8.5' width='4.5' height='4.5' rx='1' fill='%239D8CFF'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23ecede9'/%3E%3Crect x='6' y='44' width='10' height='30' rx='2' fill='%23121212'/%3E%3Crect x='26' y='22' width='10' height='64' rx='2' fill='%23121212'/%3E%3Crect x='46' y='52' width='10' height='26' rx='2' fill='%23121212'/%3E%3Crect x='64' y='8' width='30' height='30' rx='7' fill='%23ec5c80'/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="/">Found OS</a>
-  <nav class="tabs" aria-label="Pages">
-    <a href="/"{{device}}>Device</a>
-    <a href="/files"{{files}}>Files</a>
-    <a href="/docs/quickstart"{{quickstart}}>Quickstart</a>
-    <a href="/docs/manual"{{manual}}>Manual</a>
-  </nav>
-  <div class="link" id="link" data-state="wait" title="Connection to the MPC">
-    <span class="led"></span><span class="word" id="link-word">MPC</span>
-  </div>
+<div class="pg">
+<!-- The top bar, as on Sample Found's FM-1 pages: the name, the card and the plug-ins, the MPC as the page sees it,
+     its link, Sample Found; then the four tabs, a hatched cell, Next and where you are. -->
+<header class="top g">
+  <a class="brand r1" href="/" aria-label="Found OS, Device">{{wordmark}}</a>
+  <div class="rd card r1"><span class="lbl">SD card</span><span class="val" id="v-card">&ndash;</span><i class="use" id="g-card"></i></div>
+  <div class="rd plug r1"><span class="lbl">Plug-ins</span><span class="val" id="v-plugins">&ndash;</span></div>
+  <div class="st r1" id="st"><svg class="link" viewBox="0 0 196 36" width="196" height="36" aria-hidden="true"><g class="ln" fill="none" stroke="currentColor" stroke-width="1"><g transform="translate(4 .6) scale(.455)"><rect x="1.5" y="1.5" width="57" height="73" rx="4"/><rect x="3.5" y="3.5" width="53" height="20.5" rx="2"/><circle cx="10.5" cy="13" r="3.6"/><rect class="scr" x="21.5" y="8.4" width="17.6" height="13.4" rx=".8"/><path class="lanes" d="M23.5 12.2H37.1M23.5 15.1H37.1M23.5 18H37.1" stroke-dasharray="1.2 1.6"/><rect x="16.70" y="34.00" width="6.4" height="6.9" rx=".6"/><rect x="23.95" y="34.00" width="6.4" height="6.9" rx=".6"/><rect x="31.20" y="34.00" width="6.4" height="6.9" rx=".6"/><rect x="38.45" y="34.00" width="6.4" height="6.9" rx=".6"/><rect x="16.70" y="41.75" width="6.4" height="6.9" rx=".6"/><rect x="23.95" y="41.75" width="6.4" height="6.9" rx=".6"/><rect x="31.20" y="41.75" width="6.4" height="6.9" rx=".6"/><rect x="38.45" y="41.75" width="6.4" height="6.9" rx=".6"/><rect x="16.70" y="49.50" width="6.4" height="6.9" rx=".6"/><rect x="23.95" y="49.50" width="6.4" height="6.9" rx=".6"/><rect x="31.20" y="49.50" width="6.4" height="6.9" rx=".6"/><rect x="38.45" y="49.50" width="6.4" height="6.9" rx=".6"/><rect x="16.70" y="57.25" width="6.4" height="6.9" rx=".6"/><rect x="23.95" y="57.25" width="6.4" height="6.9" rx=".6"/><rect x="31.20" y="57.25" width="6.4" height="6.9" rx=".6"/><rect x="38.45" y="57.25" width="6.4" height="6.9" rx=".6"/><rect x="3.5" y="66.2" width="53" height="6.8" rx="2"/><circle cx="52.6" cy="44.7" r="3.4"/></g><rect x="148.5" y="1.5" width="41" height="5" rx="1"/><rect x="148.5" y="8.5" width="41" height="26" rx="2"/><path d="M152.5 12H185.5M152.5 15H185.5M152.5 18H185.5M152.5 21H185.5" stroke-dasharray="2.2 1.3"/><path d="M152.5 24H158.5M163.5 24H174.5M179.5 24H185.5" stroke-dasharray="2.2 1.3"/><rect x="161.5" y="26.5" width="15" height="5.5" rx="1"/><path class="on" d="M32 20H141"/><path class="off" d="M32 20H120"/><path class="bad" d="M135.5 16L143.5 24M143.5 16L135.5 24"/></g><rect class="on plug" x="141" y="18.25" width="7.5" height="3.5"/><rect class="off plug" x="120" y="18.25" width="7.5" height="3.5"/><path class="off" d="M127.5 19.25h3M127.5 20.75h3" stroke="currentColor" stroke-width="1"/></svg></div>
+  <div class="act r1" id="link" role="status"><span class="sq r"></span><span id="link-word">Connecting</span></div>
+  <a class="sf r1" href="https://samplefound.com/" target="_blank" rel="noopener" aria-label="Sample Found"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true" focusable="false"><rect x="6" y="44" width="10" height="30" rx="2"/><rect x="26" y="22" width="10" height="64" rx="2"/><rect x="46" y="52" width="10" height="26" rx="2"/><rect class="sun" x="64" y="8" width="30" height="30" rx="7"/></svg></a>
+  <nav class="tabs" aria-label="Pages">{{tabs}}</nav>
+  <div class="rest"></div>
+  {{next}}
+  {{count}}
 </header>
 <main>
 {{main}}
 </main>
+<footer class="foot g">
+  <div class="ver">Found OS <span data-version></span> &middot; Created by <span class="sig">Worn PK</span></div>
+  <div class="cred">
+    <p>Found OS started from Melodee by Kerem Kili&ccedil; (Ellic Studio), and has been changed by Sample Found from there.</p>
+    <details class="legal"><summary>Licenses and notices</summary>
+      <p>Found OS is free software under the GNU Affero General Public License, version 3. Its source is at <a href="https://github.com/samplefound/found-os" target="_blank" rel="noopener">github.com/samplefound/found-os</a>. It is not Melodee, and is not made or supported by Ellic Studio. Not affiliated with Akai Professional.</p>
+      <p>Typefaces: Oswald, IBM Plex Mono and Bricolage Grotesque, under the SIL Open Font License 1.1.</p>
+    </details>
+  </div>
+</footer>
+</div>
 <script src="/app.js" defer></script>
 </body>
 </html>

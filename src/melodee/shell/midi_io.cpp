@@ -129,8 +129,13 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
         if (own[t] && track_hears(c.project.tracks[t].midi_in, port.driver, port.surface)) heard = uint16_t(heard | 1u << t);
     }
     juce::MidiMessage m(packet.bytes.data(), int(packet.size));
-    const RemoteJob remote = channel_message && m.isController()
+    RemoteJob remote = channel_message && m.isController()
         ? remote_cc(config, unsigned(m.getChannel()), unsigned(m.getControllerNumber()), unsigned(m.getControllerValue())) : RemoteJob {};
+    // Found OS 0.10.7: Remote pattern CC is gone from MIDI Config (Worn PK, 2026-12-01: "All picks"), so its CC (103 by
+    // default, or a saved remote_pattern_cc) is an ordinary CC and goes on to the tracks; one that is also Remote
+    // sequence CC's still picks a sequence (the core asks the pattern CC first).
+    if (remote.kind == RemoteJob::Kind::Pattern)
+        remote = unsigned(m.getControllerNumber()) == config.scene_cc ? RemoteJob {RemoteJob::Kind::Scene, remote.index} : RemoteJob {};
     if (!config_port && remote.kind == RemoteJob::Kind::None &&
         !(channel_message && note_tracks(config, own, heard, c.ui.track, unsigned(m.getChannel()), false)))
         return; // not for anything here
@@ -291,7 +296,7 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
     }
 }
 
-// Remote: a CC on MIDI Config's Remote channel selects a track, launches a pattern on the selected track or a scene.
+// Remote: a CC on MIDI Config's Remote channel selects a track or picks a sequence (Found OS 0.10.7: no pattern CC).
 void MidiIo::do_remote(Context& c, const RemoteJob& job) {
     using K = RemoteJob::Kind;
     switch (job.kind) {
@@ -299,7 +304,6 @@ void MidiIo::do_remote(Context& c, const RemoteJob& job) {
         if (job.index != c.ui.track % track_count) c.select_track(job.index);
         c.notice("Track " + std::to_string(job.index + 1));
         break;
-    case K::Pattern: // Found OS 0.10: a track's pattern n is sequence n
     case K::Scene:
         c.pick_sequence(job.index);
         c.notice("Sequence " + print_pattern_name(job.index));

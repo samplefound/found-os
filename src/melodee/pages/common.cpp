@@ -324,7 +324,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::GrooveFrom: // a groove taken from track T's pattern P
         c.label = "GROOVE";
         c.value = b.value <= 0 ? juce::String("Off")
-                               : "T" + juce::String((b.value - 1) / int(pattern_count) + 1) + " P" + juce::String((b.value - 1) % int(pattern_count) + 1);
+                               : "T" + juce::String((b.value - 1) / int(pattern_count) + 1) + " SEQ " + juce::String((b.value - 1) % int(pattern_count) + 1);
         break;
     case Kind::GrooveAmount: c.label = "AMOUNT"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::EuclidHits: c.label = "HITS"; c.value = juce::String(b.value); c.unit = "of " + juce::String(b.max); break; // generators (roadmap P1)
@@ -1087,7 +1087,9 @@ ui::SoftKeys mix_keys(const Snapshot& s) {
     auto here = mix_section(s.ui.page);
     std::array<PageId, 4> fx {};
     unsigned count = mix_fx_pages(kit, fx);
-    ui::SoftKeys keys {{"MIXER", "", "FX"}, here == MixSection::None ? -1 : int(here), colour_of(s)}; // decision 8
+    // decision 8: B2 blank, so the active key is B1 for the mixer and B3 for FX, not the section's number (Found OS 0.10.7)
+    const int active = here == MixSection::Tracks ? 0 : here == MixSection::Fx ? 2 : -1;
+    ui::SoftKeys keys {{"MIXER", "", "FX"}, active, colour_of(s)};
     keys.dots[2] = uint8_t(count);
     keys.dot_at[2] = uint8_t(here == MixSection::Fx ? mix_fx_at(s.ui.page, kit) : 0);
     return keys;

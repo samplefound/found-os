@@ -2,7 +2,7 @@
 
 This guide explains every part of Found OS for the Akai MPC Sample. If you
 have not installed Found OS yet, start with the [quickstart](QUICKSTART.md).
-For the complete control reference, see [MELODEE.md](MELODEE.md).
+For the complete control reference, see the [shortcut tables](guide/shortcut-tables.md).
 
 ## Contents
 

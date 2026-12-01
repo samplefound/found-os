@@ -153,8 +153,9 @@ without playing, as the editor's pad.
 ## Generate
 
 Generate, Sample Found's drum groove engine, plays a groove on a kit, locked to
-the bar: two bars of kick, snare, hats and ghost notes, played on the kit's own
-pads over and over through the pattern. The pads still play the kit while it
+the bar: two bars of kick, snare, hats and ghost notes, played on the kit's
+own pads over and over through the sequence. The pads still play the kit while
+it
 runs, with every kit option (16 Levels, mute groups and the rest).
 
 ### Turn it on
@@ -224,32 +225,32 @@ A punch-in starts on the 16th note after you press its pad and stops on the
 **Hold** alone to let them all go. A04 and A08 have none and stay dark.
 
 Tap **PAD FX** to open Pad FX on its **GENERATE** bank, the same punch-ins
-under the bar of the pattern; **PAD BANK** steps on to the other banks.
+under the bar of the sequence; **PAD BANK** steps on to the other banks.
 Play punch-ins there, then press **B3** (**KEEP**) to keep them in the
-pattern: they play with it while Generate plays it live. **ERASE** + a
+sequence: they play with it while Generate plays live there. **ERASE** + a
 punch-in's pad takes its kept punches out, and **ERASE** + **KEEP** takes
 them all out after asking.
 
 ### PRINT and Record
 
-**PRINT** (**B3** on GENERATE) writes the groove as it plays now as notes
-over the whole pattern, each on its kit pad. Generate then goes quiet on that
-pattern, and the page says **PRINTED**. A pattern with no length yet gets
+**PRINT** (**B3** on GENERATE) writes the groove as it plays now as notes over
+the whole sequence, each on its kit pad. Generate then goes quiet in that
+sequence, and the page says **PRINTED**. A sequence with no length yet gets
 Generate's two bars. **B1** (**GROOVE**) makes it live again; its notes stay.
 Where Generate is off and the sequence holds none of its notes, the page says
 **OFF**, and **PRINT** writes nothing until **B1** turns it on.
 
-To keep the punch-ins you play as notes, record instead. On a pattern
-Generate plays live, **SEQ RECORD** arms a take, even while playing, and the
-header shows **REC 1-4** (the pattern's bars). The take starts at the top of
-the pattern, after the count-in when it is on, records exactly one pass of
+To keep the punch-ins you play as notes, record instead. Where Generate plays
+live, **SEQ RECORD** arms a take, even while playing, and the header shows
+**REC 1-4** (the sequence's bars). The take starts at the top of the sequence,
+after the count-in when it is on, records exactly one pass of
 what Generate plays, punch-ins and all, and stops by itself; meanwhile the
-header shows the bar, **REC 2/4**. Then the pattern is printed. **SEQ RECORD**
-again, or **STOP**, calls a take off and keeps nothing. On a printed pattern
-**SEQ RECORD** records as on any kit.
+header shows the bar, **REC 2/4**. Then the sequence is printed. **SEQ RECORD**
+again, or **STOP**, calls a take off and keeps nothing. Where Generate is
+printed, **SEQ RECORD** records as on any kit.
 
-A track can't be frozen while Generate plays its pattern live: **PRINT** it
-first.
+A track can't be frozen while Generate plays live in the sequence in hand:
+**PRINT** it first.
 
 ## Loading a kit
 
@@ -258,8 +259,8 @@ MPC drum kits (`.xpm`, or `.xty` from MPC 3, each with a pads icon) and
 folders, and **STARRED** and **RECENT** show only kits too. Push the encoder
 on a kit to load it whole, at once: every pad, the kit's pad note map (so a
 kit fitted for Generate keeps its roles), and its pad colors and sends. The
-kit replaces every pad of the track as one undo; the track's patterns and
-mixer strip stay. Nothing else is asked.
+kit replaces every pad of the track as one undo; the track's part of every
+sequence and its mixer strip stay. Nothing else is asked.
 
 From **SAMPLE SELECT** a Drum track loads no bank files and no single
 samples. **LAYERS**' **LOAD** still loads a sample onto a pad's layer, and
@@ -305,8 +306,9 @@ one like a folder; **B1** goes back.
 
 Each row shows the folder its file is in. A file deleted or moved on the
 card is left out. Found OS keeps the two lists in `FoundOS/Starred.txt` and
-`FoundOS/Recent.txt`. Push on a MIDI file (a note icon, **MIDI**) puts its notes on the
-track's pattern in place of the notes there.
+`FoundOS/Recent.txt`. Push on a MIDI file (a note icon, **MIDI**) puts its
+notes in the track's part of the sequence in hand, in place of the notes
+there.
 
 **ERASE** deletes for good; undo does not bring a file back.
 
@@ -418,9 +420,9 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **SHIFT** + encoder | Move that cut to the next or previous hit. |
 | **−** / **+** | The slice before / after. |
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
-| **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to D). **SHIFT** + **PAD BANK**: the 16 before. |
+| **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
-| **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with a pattern of them. |
+| **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with their notes when the **NOTES** card is on. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `FoundOS/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
 | **SHIFT** + **B3** (**MERGE**) | Join the slice to the one before. |
@@ -554,9 +556,9 @@ tune, Warp, mute group and other settings. With Warp on Seq and a number of
 beats set, each slice keeps the tempo those beats give the chopped pad, so it
 plays at the same speed.
 
-The **PATTERN** card turns the pattern on or off (push the encoder on it).
-When it is on, TO PADS also writes a pattern with a note for each slice where
-it falls, so **PLAY** gives you the loop back, now on pads you can change.
+The **NOTES** card turns the notes on or off (push the encoder on it). When
+it is on, TO PADS also writes a note for each slice where it falls, so
+**PLAY** gives you the loop back, now on pads you can change.
 With KIT, each slice's note plays the pad of its sound. The notes go into the
 track in the sequence in hand when it has none there; a longer loop makes
 the sequence longer on every track. When the track already has notes in the
@@ -567,7 +569,7 @@ turns it off first, so the recording is a step of its own before it.
 
 ### Recording slices
 
-You can record slices into a pattern straight from Chop, as on the stock MPC
+You can record slices into a sequence straight from Chop, as on the stock MPC
 Sample. The kit's pads stay as they are: no pad is taken for a slice.
 
 1. Select the pad and press **CHOP**.
@@ -622,8 +624,8 @@ Press **SAMPLE RECORD** on a kit to open **Record**.
 1. Use **K1** to choose the source, **K2** the length (Free, Seq, or 1–16
    bars) and **K3** the threshold.
 2. Tap a pad, or push the encoder to record onto the first empty pad.
-   Recording starts at the threshold, or when the pattern comes round if
-   the length is Seq. To start at once, push the encoder again.
+   Recording starts at the threshold, or when the sequence comes round if the
+   length is Seq. To start at once, push the encoder again.
 3. Tap other pads during the take to cut it there.
 4. To stop, tap the pad again, press **STOP** or push the encoder. To stop
    and open **TRIM**, press **SAMPLE RECORD**.
@@ -665,8 +667,8 @@ the pads play that track.
 - **Audio Recall** (**SHIFT** + **SAMPLE RECORD**): the input is always
   recorded into a 25-second buffer. Audio Recall puts the last phrase onto
   the next empty pad.
-- **Resample** (**SHIFT** + **Pad 11**, then a pad): records the selected
-  pattern with every track playing onto the pad you press. On the Song page,
+- **Resample** (**SHIFT** + **Pad 11**, then a pad): records the sequence in
+  hand with every track playing onto the pad you press. On the Song page,
   it records the song. On a plug-in or MIDI track, **SHIFT** + **Pad 11**
   opens **AUTO SAMPLE** instead (see
   [Auto sample a plug-in](instrument-and-midi-tracks.md#auto-sample-a-plug-in)).

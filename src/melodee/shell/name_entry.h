@@ -13,7 +13,7 @@
 // Only characters a card takes in a file name are offered.
 namespace melodee {
 
-enum class NameTarget : uint8_t { None, ProjectSave, ProjectSaveAs, ProjectRename, Marker, Sound, Sample, Mixdown, Bank, Scene, Track };
+enum class NameTarget : uint8_t { None, ProjectSave, ProjectSaveAs, ProjectRename, Marker, Sound, Sample, Mixdown, Bank, Scene, Track, NewProject }; // NewProject: New project's B2 NAME (Found OS 0.10.7), appended
 
 struct NameEntry {
     static constexpr unsigned capacity = 32;

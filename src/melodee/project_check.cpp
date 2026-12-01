@@ -151,6 +151,55 @@ public:
             expect(!fs::exists(root / "Old Song before 0.10 2.mldp") && tempo_in(old_path.string()) == 1310, "the next save keeps nothing more");
         }
 
+        // Found OS 0.10.7 (Worn PK, 2026-12-01: "On New project"): the sheet shows the next free Project N; B2 NAME
+        // opens the Name sheet; a name on the card shows as the name it saves as; START names the project, and
+        // Autosave's first file takes that name, so no Project N file comes first.
+        {
+            const std::string free_name = fs::path(store->free_path("")).stem().string();
+            c.open_new_project_sheet(false);
+            pump();
+            expect(ui.page == PageId::NewProject && std::string(ui.new_sheet.name) == free_name,
+                   "the sheet shows the next free name (" + std::string(ui.new_sheet.name) + ", free " + free_name + ")");
+            button(SurfaceButton::TopMiddle); // B2 NAME
+            pump();
+            expect(ui.name.open() && ui.name.target == NameTarget::NewProject && std::string(ui.name.first_suggestion) == free_name,
+                   "B2 NAME opens the Name sheet, K1 SUGGEST on the free name");
+            ui.name.set("Old Song"); // on the card above
+            button(SurfaceButton::TopRight); // the Name sheet's B3 KEEP
+            pump();
+            expect(!ui.name.open() && ui.page == PageId::NewProject && std::string(ui.new_sheet.name) == "Old Song 2",
+                   "a name on the card shows as the name it saves as (" + std::string(ui.new_sheet.name) + ")");
+            button(SurfaceButton::TopMiddle);
+            pump();
+            ui.name.set("Night Drive");
+            button(SurfaceButton::TopLeft); // CANCEL: the name as it was
+            pump();
+            expect(!ui.name.open() && std::string(ui.new_sheet.name) == "Old Song 2", "the Name sheet's CANCEL leaves the name");
+            button(SurfaceButton::TopMiddle);
+            pump();
+            ui.name.set("Night Drive");
+            button(SurfaceButton::TopRight);
+            pump();
+            expect(std::string(ui.new_sheet.name) == "Night Drive", "B3 KEEP: the sheet's name is Night Drive");
+            const unsigned before = files();
+            button(SurfaceButton::TopRight); // START
+            pump();
+            expect(ui.page != PageId::NewProject && std::string(c.project.name) == "Night Drive" && c.project_path.empty() &&
+                       files() == before, "START: the project is Night Drive, no file yet");
+            c.set_tempo(1250); // a change, then Autosave's first write
+            expect(c.autosave(), "Autosave writes it");
+            pump();
+            expect(fs::exists(root / "Night Drive.mldp") && files() == before + 1 && c.project_path == (root / "Night Drive.mldp").string(),
+                   "Autosave's first file is Night Drive, no Project N first (" + std::to_string(files() - before) + " new)");
+            const std::string next = fs::path(store->free_path("")).stem().string();
+            c.open_new_project_sheet(false);
+            pump();
+            expect(std::string(ui.new_sheet.name) == next, "the next sheet: the next free name again, not Night Drive");
+            button(SurfaceButton::TopRight);
+            pump();
+            expect(std::string(c.project.name) == next, "START with no name typed: " + next);
+        }
+
         std::printf("MELODEE_PROJECT_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);

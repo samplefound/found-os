@@ -4,7 +4,34 @@ Previous: [Coming from the stock MPC Sample](coming-from-the-stock-mpc-sample.md
 
 ## The panel
 
-![The MPC Sample's controls in Found OS](../images/guide/panel.png)
+![The MPC Sample's controls in Found OS](../images/guide/panel.svg)
+
+1. **MAIN VOLUME**: the output level.
+2. Bank light: the pad bank, **A** to **H**.
+3. **B1**, **B2**, **B3**: the page or action named under each key, on the screen. A lit key pressed again goes to its next page.
+4. Screen: the open page: the keys' labels on top, the cards for **K1**–**K3** at the foot.
+5. Level meters: the mix, left and right, before **MAIN VOLUME**; the input on Record and Input Config, and while a recording waits or runs.
+6. **K1**, **K2**, **K3**: set the card above each knob. **SHIFT**: a card's second value. **K1** jumps through any list.
+7. **SAMPLE**: Stage, the track's sound pages. Hold: Pads or Keys. **SHIFT**: Input Config.
+8. **SEQ**: Sequences, Roll or Motion. Hold: the pads pick the sequence that plays next. **SHIFT**: Step Edit.
+9. **PAD FX**: Pad FX. With **KNOB FX**: the mixer. **SHIFT**: Flex Beat.
+10. **KNOB FX**: Knob FX on or off. **SHIFT**: effect chains.
+11. **SHIFT**: hold for the jobs printed under the buttons and pads.
+12. **PAD BANK**: the next bank. Hold + pad: select a track. **SHIFT**: the previous bank.
+13. Fader: controls the last knob you turned on the selected track. Its light shows the value.
+14. **ERASE**: erase the selection. Hold + pad, knob or step: erase it. **SHIFT**: copy.
+15. **NOTE REPEAT**: Note Repeat. Tap to latch, hold for momentary.
+16. Pads: play the selected track. **SHIFT** + pad: the job printed under it (pad 8 opens Settings).
+17. **CHOP**: chop the last pad. **SHIFT**: Note On or One Shot.
+18. **MUTE**: mute mode. Tap to latch, hold for momentary. **SHIFT**: unmute all.
+19. **LOOP**: loop the last pad. With **16 LEVELS**: the Looper. **SHIFT**: Reverse.
+20. **16 LEVELS**: 16 Levels on or off. Hold: its settings on **K1**–**K3**. **SHIFT**: its type.
+21. **SAMPLE SELECT**: the sample browser, or the plug-in picker. **SHIFT**: Save Sample.
+22. **TAP TEMPO**: tap the tempo. Hold: the Tempo page. **SHIFT**: the metronome.
+23. Encoder: turn to move or fine-tune, push to open or go to the next card, hold for the Menu. **SHIFT** + push: back.
+24. **−** / **+**: the octave, bank or list. **SHIFT**: undo, redo.
+25. **SAMPLE RECORD**, **SEQ RECORD**: on a kit, **SAMPLE RECORD** records onto a pad. **SEQ RECORD** arms or stops recording. With **SHIFT**: Audio Recall and Recall.
+26. **STOP**, **PLAY**: stop; play from the start. **SHIFT** + **PLAY**: continue.
 
 The level meters right of the screen show the mix, left and right, before
 **MAIN VOLUME**. On Record and Input Config, and while a recording waits or
@@ -19,7 +46,13 @@ name, and the sequences it has something in. It does so when it starts,
 when you open a project and after a new project's **START** (see
 [Overview](mixer-and-effects.md#overview)).
 
-![The parts of a Found OS page](../images/guide/screen.png)
+![The parts of a Found OS page](../images/guide/screen.svg)
+
+1. Soft keys: the labels of **B1**, **B2** and **B3**, which sit over the screen. The open page's label is lit, with a tab over it. A key with several pages has a dot under its label for each, the page in view lit.
+2. Place bar: where playback is.
+3. Header: the play state and the tempo, then the page's own facts (here the pad and its sample). On the right, the selected track: its number, its type and its name.
+4. Picture: what the page edits: here, the pad's sample, with its start, end and loop.
+5. Cards: what **K1**, **K2** and **K3** set, a card over each knob. The outlined card is the one the encoder fine-tunes. A card with an arrow has a second value on **SHIFT** + knob.
 
 The header shows a state with a symbol and a short word: a play triangle, a
 stop square, a red dot while recording, a red ring while recording is
@@ -27,7 +60,7 @@ armed. The **place bar** under the soft keys shows where playback is: green
 while playing, red while recording, amber while waiting for a bar to start.
 
 When the pads do not play the selected track, the first chip in the header
-says what they do: **TRACKS**, **SEQUENCES**, **PATTERNS** (freezing them with **SEQ** held), **STEPS**,
+says what they do: **TRACKS**, **SEQUENCES**, **STEPS**,
 **PAD FX**, **LOOPS**, **LEVELS** or **ARP** (the arpeggiator is on). The button of that job is bright; on
 the mixer and its overview, where the pads select tracks and channels, that is **PAD BANK**. Press **SAMPLE** to
 open the sound's page, where the pads play again (on the overview, pushing the encoder does the same).
@@ -40,7 +73,7 @@ the right edge. **K1** jumps through any list.
 
 | Control | Action |
 | --- | --- |
-| **B1**, **B2**, **B3** | Select the page or action named above each key. A lit key pressed again goes to its next page. A key with several pages lists them by name for a moment after each press. |
+| **B1**, **B2**, **B3** | Select the page or action named under each key. A lit key pressed again goes to its next page. A key with several pages lists them by name for a moment after each press. |
 | **K1**, **K2**, **K3** | Set the value on the card above each knob. |
 | **SHIFT** + **K1**–**K3** | Set the second value of a card with an arrow. |
 | Encoder (turn) | Move through a list, or fine-tune the outlined card. |
@@ -114,7 +147,7 @@ finished lesson keeps a check.
 
 | Lesson | What it covers |
 | --- | --- |
-| First beat | Play two pads and record them into a pattern. |
+| First beat | Play two pads and record them into a sequence. |
 | Sequences | Pick sequences from the Sequences page, then one with **SEQ** held on another page. |
 | Mix a track | Open the mixer, set a track's level and pan, open its effects. |
 | Shape a pad | Set a pad's end on Trim, then its tune. |
@@ -178,7 +211,8 @@ creating a project clears the undo history.
 - **ERASE** + **CHOP** on Chop: take every cut out, so the region is one
   slice again. One undo.
 - **ERASE** + **SEQ RECORD** on a kit: erase all notes of the selected pad
-  from the pattern (asks first). With 16 Levels on, this is the 16 Levels
+  from the sequence in hand (asks first). With 16 Levels on, this is the 16
+  Levels
   pad, so every level goes.
 - **ERASE** + knob: set the value back to its default.
 - **ERASE** + fader: clear the fader's Motion lane (asks first).
@@ -245,7 +279,7 @@ sets each track's mute as it keeps it. See
 - **Notes**: the track or pad plays no new notes. What it plays rings out.
   A MIDI track sends each note's Note Off when it is due.
 
-With **SEQ RECORD** on, kit pad mutes are recorded in the pattern. See
+With **SEQ RECORD** on, kit pad mutes are recorded in the sequence. See
 [Sequencing](sequencing.md) (**Motion**).
 
 ## Pad lights
@@ -257,9 +291,10 @@ The pads show what a press does on the page:
 - White: the selected pad, or a panel job (for example while **SHIFT** is
   held).
 - Red: muted, about to be erased, or recording.
-- Brighter means more important: the selected pad, a note's velocity, a
-  playing pattern.
-- A blink means the pad waits for the next bar.
+- Brighter means more important: the selected pad, a note's velocity, the
+  sequence playing.
+- A blink means the pad waits: for the next bar, or for the sequence playing
+  to end.
 
 Change the pad lights to white or off, and how fast a pad fades after its
 sound stops, in [Settings](settings.md) (**PADS**).

@@ -35,7 +35,7 @@ void Context::print(const PrintAsk& ask) {
     bool none = !ask.all;
     for (auto bits : ask.patterns) none &= bits == 0;
     if (none) job.patterns.push_back(project.tracks[t].pattern); // the one it plays
-    if (job.patterns.empty()) { printer->note("track " + std::to_string(t + 1) + " has no pattern with notes"); return; }
+    if (job.patterns.empty()) { printer->note("track " + std::to_string(t + 1) + " has no sequence with notes"); return; }
     job.project = std::make_unique<Project>(project);
     if (ui.chop_sample < sample_slots && ui.slices.count) job.project->chops.edit(ui.chop_sample).slices = ui.slices; // slice hits as Chop has them (issue 24)
     job.bank = std::make_unique<PatternBank>(patterns);
@@ -66,7 +66,7 @@ void Context::freeze(const PrintAsk& ask) {
         if (!patterns.at[t][p].empty() && (none || ask.all || ask.deep || ((ask.patterns[p / 64] >> (p % 64)) & 1))) f.set(p, true);
     bool any = false;
     for (auto bits : f.patterns) any |= bits != 0;
-    if (!any) { printer->note("track " + std::to_string(t + 1) + " has no pattern with notes to freeze"); return; }
+    if (!any) { printer->note("track " + std::to_string(t + 1) + " has no sequence with notes to freeze"); return; }
     const uint32_t bit = 1u << t;
     if (ask.deep && !deep(t)) { deep_hold |= bit; deep_sent[t] = 0; } // its plug-ins stay until the print plays
     thawing &= ~bit;

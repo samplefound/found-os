@@ -14,7 +14,7 @@ as MIDI passes.
 | --- | --- |
 | MIDI port | External (the MIDI jacks) or USB |
 | MIDI in channel | All or 1–16. Notes on this channel play the selected track. |
-| MIDI out channel | The channel for pads and patterns |
+| MIDI out channel | The channel for pads and recorded notes |
 | Track channel | Off or 1–16: the selected track's own channel. It plays that track whichever track is selected, and the track's notes go out on it. |
 | Track MIDI in | Where the track's own channel is heard: Any, External or USB |
 | Pad MIDI in | On or off: whether notes and pressure in play the tracks |
@@ -25,7 +25,6 @@ as MIDI passes.
 | Receive program change | Off or Sequence: a program change launches that sequence, as a pad on Sequences does |
 | Remote channel | Off or 1–16: the channel of the Remote CCs |
 | Remote track CC | Selects a track. Value 0 is track 1. Default CC 102. |
-| Remote pattern CC | Launches a pattern on the selected track. Value 0 is A01. Default CC 103. |
 | Remote sequence CC | Launches a sequence. Value 0 is the first sequence. Default CC 104. |
 | CV/sync out | On or off: clock pulses on the sync output. **CV/sync base** (1–8) and **CV/sync division** (1–24) set how many a quarter note. |
 | Parameter, Knob FX and Fader takeover | As in Settings, **KNOBS**: Pickup, Scaled or Instant |
@@ -46,7 +45,7 @@ as MIDI passes.
     uses its Track MIDI in. Seq Record records every track that a channel
     plays, at once.
   - Remote CCs are heard from any port and are not passed on to the tracks.
-    A value past the last track, pattern or sequence does nothing.
+    A value past the last track or sequence does nothing.
   - On **Step Edit** and **Roll**, keys write notes as the pads do. Step Edit
     writes at the caret and moves on when every key is let go. With a step
     held on Step Edit's pads, the keys played go into that step.
@@ -58,10 +57,10 @@ as MIDI passes.
 - **MTC in** (24, 25, 29.97 drop-frame and 30 fps): Found OS follows the
   timecode: the song on Song, else the sequence. The header shows **EXT
   MTC**. A cue while stopped moves the playhead there, counted the same way.
-- **MIDI out**: pads, patterns, the arpeggiator, MIDI clock (with Start,
+- **MIDI out**: pads, recorded notes, the arpeggiator, MIDI clock (with Start,
   Continue, Stop and Song Position), MTC and the CV clock. What you play
-  (pads, keys, MIDI in, the fader, knobs) goes out at once. Patterns, the
-  arpeggiator and the clocks go out as their sound is heard, so outside
+  (pads, keys, MIDI in, the fader, knobs) goes out at once. Recorded notes,
+  the arpeggiator and the clocks go out as their sound is heard, so outside
   gear plays in time with Found OS's own tracks.
 
 ## Using a MIDI controller
@@ -148,7 +147,7 @@ track set to **External** does not hear notes on its channel from the
 computer, and a track set to **USB** does not hear the jack. The selected
 track, sync, Thru and program change listen on **MIDI port** only.
 
-### Example 4: change tracks, patterns and sequences from the MiniLab 3
+### Example 4: change tracks and sequences from the MiniLab 3
 
 Make a User program in Arturia's MIDI Control Center and send it to the
 MiniLab 3. To select it, hold the MiniLab 3's Shift and press its pad 3: each
@@ -158,15 +157,12 @@ screen. Option names can differ between versions of MIDI Control Center.
 | MiniLab 3 control | Set it to send | In Found OS |
 | --- | --- | --- |
 | Fader 1 | CC 102, channel 16, range 0–15 | Selects tracks 1–16 |
-| Pads 1–8, bank A | CC 103, channel 16, values 0–7 | Launches patterns A01–A08 on the selected track |
 | Pads 1–8, bank B | CC 104, channel 16, values 0–7 | Launches sequences 1–8 |
 
-1. In Found OS, set **Remote channel** to **16**. **Remote track CC**,
-   **Remote pattern CC** and **Remote sequence CC** are 102, 103 and 104
-   already.
-2. Move fader 1 to pick a track. Press a bank A pad to launch that track's
-   pattern, or a bank B pad to launch a sequence. Both start at the next bar
-   (at once when stopped).
+1. In Found OS, set **Remote channel** to **16**. **Remote track CC** and
+   **Remote sequence CC** are 102 and 104 already.
+2. Move fader 1 to pick a track. Press a bank B pad to pick a sequence. It
+   plays when the one playing ends (at once when stopped).
 
 Use a channel for Remote that no track plays on. Remote CCs do not reach the
 tracks. With **Receive program change** on, a pad set to send Program Change

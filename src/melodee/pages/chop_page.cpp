@@ -304,7 +304,7 @@ void draw(Paint& p, const Snapshot& s) {
         const size_t sounds = kit_sounds(slices, frames, s.sample.hits, s.sample.hit_count, s.sample.autos).size();
         m.items[3] = card_item(Icon::Pads, slice_play_name(SlicePlay::Kit), juce::String(sounds) + (sounds == 1 ? " sound" : " sounds"));
         const bool pattern = s.ui.settings.slice_pattern; // Push turns it on or off; the cards stay
-        m.items[to_pads_pattern] = card_item(Icon::Pattern, "PATTERN", pattern ? "ON" : "OFF", pattern);
+        m.items[to_pads_pattern] = card_item(Icon::Pattern, "NOTES", pattern ? "ON" : "OFF", pattern); // Found OS 0.10.7: NOTES, was PATTERN
         m.count = to_pads_rows; m.current = s.ui.sheet_row % m.count;
         card_sheet(p, m);
     }

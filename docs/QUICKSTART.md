@@ -58,20 +58,22 @@ To update Found OS, copy the new version to the card by hand.
 ## 2. Learn the controls
 
 The printed buttons keep their MPC meaning. The jobs printed under the pads
-are **SHIFT** + pad, as on the stock app. The map below shows what each
-button does in Found OS.
+are **SHIFT** + pad, as on the stock app. The map below numbers each control.
+[The panel](guide/basics.md#the-panel), in Basics, says what each one does in
+Found OS.
 
-![The MPC Sample's controls in Found OS](images/guide/panel.png)
+![The MPC Sample's controls in Found OS](images/guide/panel.svg)
 
-Every page uses the same layout:
+Every page uses the same layout. The picture below numbers its parts.
+[The screen](guide/basics.md#the-screen), in Basics, says what each one is.
 
-![The parts of a Found OS page](images/guide/screen.png)
+![The parts of a Found OS page](images/guide/screen.svg)
 
 These controls work the same on every page:
 
 | Control | Action |
 | --- | --- |
-| **B1**, **B2**, **B3** | Select the page or action named above each key. |
+| **B1**, **B2**, **B3** | Select the page or action named under each key. |
 | **K1**, **K2**, **K3** | Set the value on the card above each knob. |
 | Encoder (turn) | Move through a list, or fine-tune the outlined card. |
 | Encoder (push) | Open the item under the cursor, or move to the next card. |
@@ -327,8 +329,9 @@ Press **POWER** briefly. The Exit screen opens:
 
 To start another project, press **B3** (**NEW**) on **Project**. After its
 question, the **NEW PROJECT** sheet asks the project's tempo (**K1**), key
-(**K2**) and scale (**K3**); **B3** (**START**) makes it and opens it on
-the overview. Every sequence starts on them.
+(**K2**) and scale (**K3**), and **B2** (**NAME**) names it; **B3**
+(**START**) makes it and opens it on the overview. Every sequence starts on
+its tempo, key and scale.
 
 ![NEW PROJECT](images/screens/newprojectsheet.png)
 
@@ -345,7 +348,7 @@ overview.
   project.
 - [Keygroup tracks](guide/instrument-and-midi-tracks.md#keygroup-tracks) and
   the auto sampler, which samples a plug-in or an external instrument.
-- [Audio tracks](guide/audio-tracks.md): record the input into a pattern.
+- [Audio tracks](guide/audio-tracks.md): record the input into a sequence.
 - [Chords](guide/instrument-and-midi-tracks.md#chords): Render's chords on
   a keygroup or plug-in track's pads.
 - [Looper](guide/looper.md): press **LOOP** and **16 LEVELS** together (in

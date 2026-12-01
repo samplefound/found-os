@@ -115,7 +115,7 @@ void soft(Context& c, int key) {
         c.edit_pattern(t, n, "Feel", [&] { c.patterns.at[t][n].feel = feel; c.sync_pattern(t, n); });
         ++laid;
     }
-    c.notice(laid ? "Feel on all patterns" : "Every pattern has this feel");
+    c.notice(laid ? "Feel on all sequences" : "Every sequence has this feel");
 }
 } // namespace
 

@@ -20,7 +20,7 @@ inline const char* pad_job(const Project& project, const UiState& ui) {
     if (ui.copying != UiState::Copying::Off) return ""; // a copy or a move: its prompt says what to pick (Sequences' COPY: the page's own)
     if (ui.pad_bank) return "TRACKS";                                           // Pad Bank held
     if (loop_grid_held(ui)) return "LOOPS";                                     // Loop held: the loop grid
-    if (ui.seq_held) return sequences_lit(ui) ? "SEQUENCES" : "PATTERNS";       // Found OS 0.10: Seq held, the sequences (freezing: the track's patterns)
+    if (ui.seq_held) return "SEQUENCES";                                         // Found OS 0.10: Seq held, the sequences (0.10.7: freezing them too, the FREEZE pill beside it)
     if (ui.mute_mode()) return "";
     // Found OS 0.9: Pad FX held on a Generate kit, the pads its punch-ins (shell/pad_context.h generate_punch_held()).
     if (const auto& t = project.tracks[ui.track % track_count]; ui.pad_fx_down && !ui.knob_fx_down && !ui.shift && generate_pads(t)) return "PAD FX";

@@ -167,7 +167,8 @@ class FoundTests(unittest.TestCase):
         cut = ["patterns", "patternsbank", "patternsbankh", "seqchain", "seqbpm", "patterncopy", "patternsvary",
                "patternsscene", "patternsfollow", "patternsshift", "scenescapture"]
         new = ["scenes", "seqsheet", "seqblank", "seqcopy", "seqcopyheld", "seqownkey", "scenesplaying", "scenesshift", "seqlong",
-               "seqclear", "askcopyseq", "newprojectsheet", "newprojectchromatic", "newprojectsharp"]
+               "seqclear", "askcopyseq", "newprojectsheet", "newprojectchromatic", "newprojectsharp",
+               "newprojectnamesheet", "newprojectlong"]
         with tempfile.TemporaryDirectory() as temp:
             for name in cut:
                 done = subprocess.run([str(binary), "--melodee-preview", temp, name], capture_output=True, text=True, timeout=120)

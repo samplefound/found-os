@@ -20,9 +20,8 @@ A Found OS **project** has:
   - **Audio**: a recording of the input in each sequence.
 - **128 sequences**, in 8 banks (A–H) of 16. A sequence holds the notes and
   knob movements (Motion) of all 16 tracks, up to 128 bars long, with one
-  length and one tempo for all of them and a key and scale of its own. Each
-  track's part of sequence 3 is its pattern 3. Pick a sequence and every
-  track changes when the one playing ends.
+  length and one tempo for all of them and a key and scale of its own. Pick a
+  sequence and every track changes when the one playing ends.
 - **A song**: an arrangement of pattern clips on a timeline, one lane per
   track.
 - **A mixer**: a level, pan and four sends per track, four buses (A–D) and
@@ -30,8 +29,8 @@ A Found OS **project** has:
 - **Effects**: a six-slot chain on every track, bus and the master. A slot
   holds a built-in effect or a plug-in effect.
 - **The Looper**: four audio loops (L1–L4) that follow the tempo.
-- **Prints**: a track can be frozen. Its patterns are rendered to audio on
-  the card and play from there, which saves CPU (see
+- **Prints**: a track can be frozen. Its part of each sequence is rendered to
+  audio on the card and plays from there, which saves CPU (see
   [Freeze a track](tracks.md#freeze-a-track)).
 
 Around the project:

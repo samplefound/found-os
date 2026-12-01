@@ -205,7 +205,7 @@ bool grow_to_step(Context& c, unsigned step) {
     ui.step_cursor = int16_t(std::min(step, 0x7fffu));
     ui.steps_bar = uint8_t(std::min(step / bar_steps, 255u));
     unsigned bars = pattern_bars(c.project, p);
-    c.notice("P" + std::to_string(c.track().pattern % pattern_count + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
+    c.notice("SEQ " + std::to_string(c.track().pattern % pattern_count + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
     return true;
 }
 
@@ -273,7 +273,7 @@ void held_step_key(Context& c, int key, uint8_t velocity) {
         if (key < 0 || key > 255) return;
         if (!step_velocity(pattern, st, key)) {
             if (add_lane_note(pattern, st, uint8_t(key), v)) c.sync_pattern(ui.track, t.pattern);
-            else c.notice("The pattern is full");
+            else c.notice("No room for more notes");
         }
     } else {
         Step step = pattern.step(st);

@@ -23,13 +23,14 @@ void draw_name_sheet(Paint& p, const Snapshot& s) {
     bool sound = e.target == NameTarget::Sound || e.target == NameTarget::Sample || e.target == NameTarget::Bank;
     auto accent = sound ? colour_of(s) : colour::text;
     p.fill(0, 0, zone::width, zone::knobs_y, colour::bg);
-    soft_keys(p, {{"CANCEL", e.caps_only ? "" : "Aa", "SAVE"}, e.lower ? 1 : 2, accent, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}});
+    soft_keys(p, {{"CANCEL", e.caps_only ? "" : "Aa", e.target == NameTarget::NewProject ? "KEEP" : "SAVE"}, e.lower ? 1 : 2, accent, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}});
 
     juce::String what;
     switch (e.target) {
     case NameTarget::ProjectSave: what = "SAVE PROJECT AS"; break;
     case NameTarget::ProjectSaveAs: what = "SAVE AS NEW"; break;
     case NameTarget::ProjectRename: what = "RENAME PROJECT"; break;
+    case NameTarget::NewProject: what = "NAME NEW PROJECT"; break; // New project's B2 (Found OS 0.10.7)
     case NameTarget::Marker: what = "MARKER " + juce::String::fromUTF8("\xc2\xb7 BAR ") + juce::String(s.ui.song_cursor + 1); break;
     case NameTarget::Sound: what = "SAVE SOUND " + juce::String::fromUTF8("\xc2\xb7 ") + engine_info(s.track().engine).name; break;
     case NameTarget::Sample: what = "SAVE SAMPLE"; break;
@@ -46,6 +47,10 @@ void draw_name_sheet(Paint& p, const Snapshot& s) {
     }
     Header h = header_of(s);
     h.left.clear(); h.right.clear();
+    if (e.target == NameTarget::NewProject) { // the new project's tempo, as its sheet shows it, not the open one's
+        const unsigned t = s.ui.new_sheet.tempo;
+        h.bpm = juce::String(t / 10) + (t % 10 ? "." + juce::String(t % 10) : juce::String());
+    }
     h.left.push_back(pill(what, accent));
     header(p, h);
 

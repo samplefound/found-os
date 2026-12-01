@@ -1,26 +1,26 @@
-<div class="files" id="files">
-  <div class="files-bar">
-    <nav class="crumbs" id="crumbs" aria-label="Folder"></nav>
-    <span class="readonly" id="readonly" hidden>Read-only</span>
-    <div class="files-tools" id="tools">
-      <button type="button" class="quiet" id="new-folder">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5h5l1.5 2h8.5v8h-15z M10 10v4 M8 12h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
-        Folder
-      </button>
-      <label class="button">
-        <input type="file" id="upload-input" multiple hidden>
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 14V4 M6 8l4-4 4 4 M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Upload
-      </label>
+<!-- 02 Files: the card's folders as hairline rows on the wide cell; the notes roll up under the number, in the
+     guide's words (docs/guide/projects-and-files.md, The web page), trimmed. -->
+<section class="wel g" id="files">
+  <div class="whats">
+    <details class="roll"><summary>Uploads</summary><div class="in"><p>Drop files on the list, or press Upload. They go into the folder that is open, one at a time. An upload never replaces a file of the same name.</p><p>While the card is on a computer with SD card access, this page can't reach it: eject it on the computer, then press <span class="ui">B1</span> (<span class="ui">EJECT</span>) on the MPC.</p></div></details>
+    <details class="roll"><summary>Playing a sample</summary><div class="in"><p>Press a sound's row to play it in the browser; press it again to stop.</p></div></details>
+    <details class="roll"><summary>Deleting</summary><div class="in"><p>The browser asks before it deletes a file or a folder, and it can't be undone.</p></div></details>
+    <details class="roll"><summary>What isn't here</summary><div class="in"><p>The <code>autorun</code> folder is not shown, and the <code>FoundOS</code> folder itself can't be deleted.</p></div></details>
+  </div>
+  <div class="shot">
+    <div class="fhead">
+    <div class="fbar">
+      <nav class="crumbs" id="crumbs" aria-label="Folder"></nav>
+      <span class="ro" id="readonly" hidden>Read-only</span>
+      <div class="ftools" id="tools" hidden>
+        <button class="btn sm line" type="button" id="new-folder"><span>Folder</span><i>+</i></button>
+        <label class="btn sm" tabindex="0" role="button" id="upload"><input type="file" id="upload-input" multiple hidden><span>Upload</span><i>&uarr;</i></label>
+      </div>
     </div>
-  </div>
-  <div class="queue" id="queue" hidden>
-    <span class="queue-words" id="queue-words"></span>
-    <span class="gauge wide"><i id="queue-bar"></i></span>
-  </div>
-  <div class="file-list" id="file-list" data-drop-target>
-    <div class="drop-veil"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 22V8 M10 14l6-6 6 6 M7 26h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Drop to upload here</span></div>
-    <ul class="lanes" id="entries" aria-label="Files"></ul>
+    <div class="queue" id="queue" hidden><span id="queue-words"></span><span class="gauge"><i id="queue-bar"></i></span></div>
+    </div>
+    <div class="flist" id="file-list"><div id="entries" aria-label="Files"></div><div class="veil" id="veil">Drop to upload here</div></div>
+    <p class="cap"><span class="lbl" id="files-cap"></span></p>
   </div>
   <audio id="player" preload="none"></audio>
-</div>
+</section>

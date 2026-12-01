@@ -14,7 +14,7 @@ namespace melodee {
 
 namespace {
 std::string track_word(unsigned t) { return "Track " + std::to_string(t % track_count + 1); }
-std::string pattern_word(unsigned p) { return "P" + std::to_string(p % pattern_count + 1); } // as the Seq layer names them
+std::string pattern_word(unsigned p) { return "SEQ " + std::to_string(p % pattern_count + 1); } // Found OS 0.10.7: as the sequences are named
 
 // Every pattern of track `t` holding notes, a bit each.
 std::array<uint64_t, (pattern_count + 63) / 64> with_notes(const PatternBank& bank, unsigned t) {
@@ -140,7 +140,7 @@ void Context::print_sheet_go(bool deep_freeze) {
     // Nothing lit on a frozen track: it plays live again, as Seq held + Sample Record does with no pattern left.
     if (!deep_freeze && frozen(t) && none_of(sheet.picks)) { print_sheet_unfreeze(); return; }
     // Freeze plan F2d: a deep freeze takes every pattern with notes, lit or not, at Post FX.
-    if (none_of(deep_freeze ? with_notes(patterns, t) : sheet.picks)) { notice(deep_freeze ? "No pattern with notes" : "No pattern lit"); return; }
+    if (none_of(deep_freeze ? with_notes(patterns, t) : sheet.picks)) { notice(deep_freeze ? "No sequence with notes" : "No sequence lit"); return; }
     print_was = prints.freeze[t];
     PrintAsk ask;
     ask.track = uint8_t(t);
@@ -242,7 +242,7 @@ void Context::deep_freeze(unsigned track) {
     if (!tr.used() || tr.engine == EngineKind::Midi) { notice(tr.used() ? "MIDI tracks: later" : "Empty track"); return; }
     if (project_path.empty()) { notice("Save the project first"); return; }
     if (deep(t)) { notice(track_word(t) + " is deep frozen"); return; }
-    if (none_of(with_notes(patterns, t))) { notice("No pattern with notes"); return; }
+    if (none_of(with_notes(patterns, t))) { notice("No sequence with notes"); return; }
     const auto& f = frozen(t) ? prints.freeze[t] : freeze_last[t];
     PrintAsk ask;
     ask.track = uint8_t(t);

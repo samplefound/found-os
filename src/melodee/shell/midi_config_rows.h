@@ -11,18 +11,21 @@
 // Receive program change and the three takeover rows the
 // MPC keeps here (they are Settings' rows too), then Melodee's MIDI Panic
 // (docs/MIDI_TRACKS.md) and Reset Factory Settings.
+// Found OS 0.10.7: Remote pattern CC is off the list (Worn PK, 2026-12-01: "All picks"). A track's pattern n is sequence
+// n, so it did what Remote sequence CC does; its saved value (remote_pattern_cc) still loads and is not used
+// (shell/midi_io.cpp).
 namespace melodee {
 
 enum MidiRow : uint8_t {
     MidiPortRow, InChannelRow, OutChannelRow, TrackChannelRow, TrackInRow, PadInRow, ScaleKeysRow, PadOutRow, SyncInRow, SyncOutRow, ThruRow,
-    ProgramChangeRow, RemoteChannelRow, TrackCcRow, PatternCcRow, SceneCcRow, CvOutRow, CvBaseRow, CvDivisionRow, KnobTakeoverRow, KnobFxTakeoverRow, FaderTakeoverRow, PanicRow, ResetRow,
+    ProgramChangeRow, RemoteChannelRow, TrackCcRow, SceneCcRow, CvOutRow, CvBaseRow, CvDivisionRow, KnobTakeoverRow, KnobFxTakeoverRow, FaderTakeoverRow, PanicRow, ResetRow,
     MidiRows
 };
 
 inline const char* midi_row_name(unsigned row) {
     static const char* const names[] {"MIDI port", "MIDI in channel", "MIDI out channel", "Track channel", "Track MIDI in",
                                       "Pad MIDI in", "Scale on white keys", "Pad MIDI out", "MIDI sync in", "MIDI sync out", "MIDI thru",
-                                      "Receive program change", "Remote channel", "Remote track CC", "Remote pattern CC",
+                                      "Receive program change", "Remote channel", "Remote track CC",
                                       "Remote sequence CC", "CV/sync out", "CV/sync base", "CV/sync division", "Parameter takeover",
                                       "Knob FX takeover", "Fader takeover", "MIDI panic", "Reset factory settings"};
     return names[row % MidiRows];
@@ -45,7 +48,6 @@ inline std::string midi_row_value(const Settings& s, const Track& track, unsigne
     case ProgramChangeRow: return m.program_change ? "Sequence" : "Off";
     case RemoteChannelRow: return midi_channel_text(m.remote_channel, "Off");
     case TrackCcRow: return midi_channel_text(m.track_cc, "Off");
-    case PatternCcRow: return midi_channel_text(m.pattern_cc, "Off");
     case SceneCcRow: return midi_channel_text(m.scene_cc, "Off");
     case CvOutRow: return m.cv_out ? "On" : "Off";
     case CvBaseRow: return std::to_string(m.cv_base);
@@ -79,7 +81,6 @@ inline void midi_row_step(Settings& s, Track& track, unsigned row, int way) {
     case ProgramChangeRow: m.program_change = !m.program_change; break;
     case RemoteChannelRow: m.remote_channel = uint8_t(stop(m.remote_channel, 0, 16)); break;
     case TrackCcRow: m.track_cc = uint8_t(stop(m.track_cc, 0, 127)); break;
-    case PatternCcRow: m.pattern_cc = uint8_t(stop(m.pattern_cc, 0, 127)); break;
     case SceneCcRow: m.scene_cc = uint8_t(stop(m.scene_cc, 0, 127)); break;
     case CvOutRow: m.cv_out = !m.cv_out; break;
     case CvBaseRow: m.cv_base = uint8_t(stop(m.cv_base, 1, 8)); break;
@@ -101,7 +102,7 @@ inline unsigned midi_row_choices(unsigned row) {
     case TrackInRow: return unsigned(TrackMidiIn::Count);
     case PadOutRow: return unsigned(PadMidiOut::Count);
     case SyncInRow: case SyncOutRow: return unsigned(MidiSync::Count);
-    case TrackCcRow: case PatternCcRow: case SceneCcRow: return 128;
+    case TrackCcRow: case SceneCcRow: return 128;
     case CvBaseRow: return 8;
     case CvDivisionRow: return 24;
     case KnobTakeoverRow: case KnobFxTakeoverRow: case FaderTakeoverRow: return unsigned(Takeover::Count);
@@ -127,7 +128,6 @@ inline unsigned midi_row_choice(const Settings& s, const Track& track, unsigned 
     case ProgramChangeRow: return m.program_change;
     case RemoteChannelRow: return m.remote_channel;
     case TrackCcRow: return m.track_cc;
-    case PatternCcRow: return m.pattern_cc;
     case SceneCcRow: return m.scene_cc;
     case CvOutRow: return m.cv_out;
     case CvBaseRow: return m.cv_base ? m.cv_base - 1u : 0u;
@@ -158,7 +158,6 @@ inline void midi_row_set(Settings& s, unsigned row, unsigned n) {
     case ProgramChangeRow: m.program_change = n; break;
     case RemoteChannelRow: m.remote_channel = uint8_t(n); break;
     case TrackCcRow: m.track_cc = uint8_t(n); break;
-    case PatternCcRow: m.pattern_cc = uint8_t(n); break;
     case SceneCcRow: m.scene_cc = uint8_t(n); break;
     case CvOutRow: m.cv_out = n; break;
     case CvBaseRow: m.cv_base = uint8_t(n + 1); break;

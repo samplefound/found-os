@@ -8,6 +8,7 @@
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/model/slice_banks.h"
+#include "melodee/model/sequence_columns.h"
 #include <algorithm>
 
 namespace melodee {
@@ -17,16 +18,19 @@ void say_bank(Context& c) {
     c.notice(std::string("Bank ") + char('A' + t.bank % sampler_banks));
 }
 
-// Seq held: the bank of patterns in view, A-H round, and what it holds.
+// Seq held, or Sequences: the bank of sequences in view, A-H round, and what it holds. Found OS 0.10.7: named as the
+// sequences they are ("Bank B: SEQ 17-32"), empty when no sequence there is made; freezing, when the selected track has
+// nothing there (Worn PK, 2026-12-01: the unit's pattern leftovers go).
 void step_pattern_bank(Context& c, int way) {
     auto& ui = c.ui;
     ui.seq_used = true; // letting go of Seq then opens nothing
     int banks = int(pattern_banks);
     ui.pattern_bank = uint8_t((int(ui.pattern_bank % banks) + way % banks + banks) % banks);
     unsigned t = ui.track % track_count, with = 0;
-    for (unsigned n = 0; n < pattern_pads; ++n) with += !c.patterns.at[t][ui.pad_pattern(n)].empty();
+    for (unsigned n = 0; n < pattern_pads; ++n)
+        with += ui.seq_print ? !c.patterns.at[t][ui.pad_pattern(n)].empty() : !sequence_blank(c.project, c.patterns, ui.pad_pattern(n));
     unsigned first = ui.pattern_bank * pattern_pads + 1;
-    c.notice(std::string("Patterns ") + char('A' + ui.pattern_bank) + ": P" + std::to_string(first) + "-" + std::to_string(first + 15) +
+    c.notice(std::string("Bank ") + char('A' + ui.pattern_bank) + ": SEQ " + std::to_string(first) + "-" + std::to_string(first + 15) +
              (with ? "" : ", empty"));
 }
 

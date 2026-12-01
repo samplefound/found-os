@@ -46,16 +46,37 @@ void Context::open_new_project_sheet(bool kit) {
     ui.new_sheet.root = uint8_t(ui.settings.new_root % 12);
     ui.new_sheet.scale = uint8_t(ui.settings.new_scale < scales().size() ? ui.settings.new_scale : chromatic_scale);
     ui.new_sheet.kit = kit;
+    // Found OS 0.10.7: the name it would get today, the next free Project N (a name is not kept for the next sheet).
+    const std::string free_name = store ? std::filesystem::path(store->free_path("")).stem().string() : std::string();
+    std::snprintf(ui.new_sheet.name, sizeof(ui.new_sheet.name), "%s", free_name.empty() ? "Untitled" : free_name.c_str());
     open(PageId::NewProject);
 }
 
+// B2 NAME: the Name sheet on the sheet's name; K1 SUGGEST starts on the next free Project N, as SAVE AS's does.
+void Context::name_new_project() {
+    open_name(NameTarget::NewProject, ui.new_sheet.name, sizeof(project.name) - 1, false);
+    const std::string free_name = store ? std::filesystem::path(store->free_path("")).stem().string() : std::string();
+    if (!free_name.empty()) std::snprintf(ui.name.first_suggestion, sizeof(ui.name.first_suggestion), "%s", free_name.c_str());
+}
+
+// What a new project named `wanted` saves as: the name, or with " 2" (and on) when a project of that name is on the
+// card, as SAVE AS does (ProjectStore::named_path). No card: the name as it is.
+std::string Context::new_project_name(const std::string& wanted) const {
+    if (!store || wanted.empty()) return wanted;
+    const std::string path = store->named_path(wanted);
+    return path.empty() ? wanted : std::filesystem::path(path).stem().string();
+}
+
 // The sheet's answers kept for the next one's start (Settings), then the new project at them.
-void Context::start_new_project_at(bool kit, unsigned tempo, unsigned root, unsigned scale) {
+void Context::start_new_project_at(bool kit, unsigned tempo, unsigned root, unsigned scale, const std::string& name) {
     ui.settings.new_tempo = uint16_t(std::clamp(tempo, 300u, 3000u));
     ui.settings.new_root = uint8_t(root % 12);
     ui.settings.new_scale = uint8_t(scale < scales().size() ? scale : chromatic_scale);
     if (store) store->save_settings(ui.settings.text());
     start_new_project(kit);
+    // Found OS 0.10.7: the sheet's name. Autosave writes a project once it changes and names its first file after a
+    // named one (Context::autosave()), so no Project N file comes first.
+    if (!name.empty()) std::snprintf(project.name, sizeof(project.name), "%s", name.c_str());
 }
 
 void Context::load_kit_file(const std::string& path, const std::string& name) {

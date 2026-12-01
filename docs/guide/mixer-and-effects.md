@@ -233,7 +233,7 @@ pad solos a submix. A submix's solo solos the tracks that go to it.
 
 With **SEQ RECORD** on, the selected track's level, pan, sends and strip
 (trim, width, the nine bands and the compressor's values) are recorded as
-Motion lanes in the pattern. Edit or erase them on the Motion page. Submix,
+Motion lanes in the sequence. Edit or erase them on the Motion page. Submix,
 bus, input and master moves are not recorded.
 
 ## Pad sends
@@ -279,8 +279,8 @@ the same bus and add up.
 
 ### Record send moves
 
-With **SEQ RECORD** on, turning a pad's send writes a lane of that pad in
-the pattern, as the pad's volume and pan do. Edit or erase it on the
+With **SEQ RECORD** on, turning a pad's send writes a lane of that pad in the
+sequence, as the pad's volume and pan do. Edit or erase it on the
 Motion page.
 
 ### Freeze
@@ -302,7 +302,7 @@ On the kit's Stage **SENDS** page, hit the pad, hold **SHIFT** and turn
 **K2** (**OUTPUT**): **KIT** (the default) or **SUB 1** to **SUB 8**. The
 page shows the submix under the pad's name, in the submix's color.
 
-![A pad sent to submix 3](../images/screens/stagekitsends.png)
+![A pad sent to submix 3](../images/screens/stagekitsendssub.png)
 
 - The pad goes to the submix after its own effects, volume and pan, at the
   kit track's level, pan and mute, where its pad sends are taken. The kit
@@ -324,7 +324,9 @@ mixer press **B1** again for the selected channel's chain in the card (see
 On the FX page, **B1** (**MIXER**) goes back to the mixer on that channel.
 **B3** (**FX**) goes to the next chain: the track's, a bus's (the one last
 in view), the master's and, on a kit, the last pad's own chain (four slots). The header
-names the chain in view, and the dots under **FX** show where you are.
+names the chain in view, and the dots under **FX** show where you are. A
+submix's chain is not in that cycle: **B1** goes back to the mixer, **B2**
+names the submix (**S2**) and **B3** does nothing.
 
 ![A track's effect chain](../images/screens/rack.png)
 
@@ -387,7 +389,7 @@ performance effect on any page until you press **KNOB FX** again.
 ## Pad FX
 
 Press **PAD FX**. Hold pads to play punch-ins: up to four at once. Over the
-pads, the screen draws the bar the pattern is in: a row for each punch-in,
+pads, the screen draws the bar the sequence is in: a row for each punch-in,
 where it sounds.
 
 ![Pad FX](../images/screens/punch.png)
@@ -411,9 +413,9 @@ where it sounds.
 - The project keeps every punch-in's settings.
 - **B1** (**LATCH**) keeps the last punch-in on.
 - **B2** switches between the master and the selected track.
-- **B3** (**KEEP**) records the punch-ins of the last pass into the
-  pattern, each with the settings it played with. They play back with it
-  and end where the pattern ends. **ERASE** + pad removes a pad's kept
+- **B3** (**KEEP**) records the punch-ins of the last pass into the sequence,
+  each with the settings it played with. They play back with it and end where
+  the sequence ends. **ERASE** + pad removes a pad's kept
   punch-ins.
   **ERASE** + **B3** removes them all (asks first). Punch-ins kept on a track
   go with it when you move the track (see

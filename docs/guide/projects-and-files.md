@@ -22,19 +22,28 @@ Press **SHIFT** + **Pad 16**.
 
 Or turn the encoder to pick one and push it.
 
-Either way, the **NEW PROJECT** sheet comes next: the new project's tempo,
-key and scale. Every sequence starts on them and can change its own (see
+Either way, the **NEW PROJECT** sheet comes next: the new project's name,
+tempo, key and scale. Every sequence starts on its tempo, key and scale and
+can change its own (see
 [A sequence's tempo and key](sequencing.md#a-sequences-tempo-and-key)).
 
 ![NEW PROJECT](../images/screens/newprojectsheet.png)
 
+- The title is the project's name: the next free **Project 1**, **Project 2**
+  and so on, until you give it one. **B2** (**NAME**) opens the Name sheet
+  (**NAME NEW PROJECT**): type the name and press **B3** (**KEEP**), or
+  **B1** (**CANCEL**) to leave the name as it was. **K1** (**SUGGEST**)
+  brings back the free one. A name a project on the card already has shows
+  with **2** after it, the name it saves as; nothing on the card is replaced.
 - **K1** (**TEMPO**) by a whole BPM, the encoder by 0.1 BPM.
 - **K2** (**KEY**) and **K3** (**SCALE**). The keys show two octaves from C:
-  the scale's notes tinted and named, the root filled. Under them, **The
-  pads play** names the scale's notes from the root.
-- **B3** (**START**) makes the project. **B1** (**CANCEL**) goes back, and
-  nothing is made.
-- The sheet starts on the last new project's answers.
+  the scale's keys solid in the track's color, the white ones named, and every
+  black key hatched. Under them, **The pads play** names the scale's notes
+  from the root.
+- **B3** (**START**) makes the project with that name. **B1** (**CANCEL**)
+  goes back, and nothing is made.
+- The sheet starts on the last new project's tempo, key and scale. A name is
+  not kept for the next one.
 
 The project's own tempo, key and scale stay on the Tempo page's **SHIFT** +
 **K1**–**K3**, for sequences made later.
@@ -49,7 +58,8 @@ file as it was beside it, as "*name* before 0.10".
 Found OS saves the project in the background, as the stock app does. Three
 seconds after you last used a control it writes the project to its file, as
 long as nothing plays, records or prints. A new project gets a file of its
-own the first time: **Project 1**, **Project 2** and so on.
+own the first time, under the name its **NEW PROJECT** sheet gave it:
+**Project 1**, **Project 2** and so on, unless you typed one there.
 
 - The Project page shows **SAVED**, or **UNSAVED** until the next save.
   **B1** (**SAVE**) saves at once, without waiting.
@@ -98,7 +108,7 @@ In the list:
 - Push the encoder or press **B3** on a project to open its sheet. Its jobs
   are cards. The open project has Save, Save as new, Rename, Duplicate,
   Move to folder, New folder here, Open at start and Delete. Another
-  project has Load and **Load kit** (no patterns) first, which loads its
+  project has Load and **Load kit** (no sequences) first, which loads its
   first kit onto the selected track.
 - Save (or Load) is picked when the sheet opens. Turn the encoder to pick
   another card and push it. **B1** closes the sheet. Delete says **PRESS
@@ -138,8 +148,8 @@ Their sheet has Load and Load kit. Load opens a copy. The stock project is
 not changed. **SAVE AS** on the Project page makes a Found OS project
 (`.mldp`) that plays the samples from where they are.
 
-- Each Drum track becomes a kit track. Each sequence becomes that numbered
-  pattern, with its tempo. A sequence's name becomes its name on
+- Each Drum track becomes a kit track. Each sequence becomes the sequence of
+  the same number, with its tempo. A sequence's name becomes its name on
   **Sequences** (a default name, such as *Sequence 01*, stays blank).
 - The song becomes **Song** (see [Song](song.md)):
   - Each step becomes a clip on each track that has notes in its sequence.
@@ -224,8 +234,10 @@ four tabs:
 - **Quickstart** and **Manual**: the quickstart and this guide. They work
   without an internet connection.
 
-Uploads wait while the card is on a computer with SD card access. When
-Found OS stops, the MPC's own web page comes back.
+While the card is on a computer with SD card access, the page can't reach
+it: eject it on the computer, then press **B1** (**EJECT**) on the MPC (see
+[SD card access](#sd-card-access)). When Found OS stops, the MPC's own web
+page comes back.
 
 ## Updating Found OS
 

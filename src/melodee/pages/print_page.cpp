@@ -123,14 +123,14 @@ void draw(Paint& p, const Snapshot& s) {
             block(p, x, y, w, "SPEED", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
             block(p, x, y + 44, w, "LEFT", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
         }
-        juce::String now = ours && job.pattern >= 0 ? "P" + juce::String(job.pattern + 1) : juce::String(ours ? "MAPPING" : "WAITING");
+        juce::String now = ours && job.pattern >= 0 ? "SEQ " + juce::String(job.pattern + 1) : juce::String(ours ? "MAPPING" : "WAITING");
         p.text(now, x, y + 92, w, 12, caps_text(colour::mid));
         float by = y + 108, bw = w;
         p.fill(x, by, bw, 6, colour::quiet, 3);
         float done = ours && job.count ? (float(job.through) + (job.pattern >= 0 ? job.fraction : 0)) / float(job.count) : 0;
         if (done > 0) p.fill(x, by, bw * std::clamp(done, 0.0f, 1.0f), 6, colour::ice, 3);
     } else {
-        block(p, x, y, w, "PATTERNS", juce::String(picked), "of " + juce::String(notes), colour::text);
+        block(p, x, y, w, "SEQUENCES", juce::String(picked), "of " + juce::String(notes), colour::text);
         if (midi) {
             block(p, x, y + 44, w, "MIDI TRACKS", "Later", "", colour::amber);
         } else {

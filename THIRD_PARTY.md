@@ -132,6 +132,19 @@ Manrope Project Authors), VT323 (The VT323 Project Authors).
 each `OFL.txt`. Melodee Pixel is Melodee's own (`src/melodee/ui/fonts/`,
 `tools/gen_pixel_font.py`).
 
+## Web page fonts
+
+The web page the MPC serves while Found OS runs (`src/melodee/web`,
+`tools/web_bundle.py`) sets its headlines in Oswald (Copyright 2016 The Oswald
+Project Authors) and its labels in IBM Plex Mono (Copyright 2017 IBM Corp.,
+Reserved Font Name "Plex"), each under the SIL Open Font License 1.1: the
+Latin subsets Google Fonts serves, unchanged, kept with their `OFL.txt` in
+`assets/fonts/oswald` and `assets/fonts/ibm-plex-mono` and carried in the
+program. Its FOUND OS is an outline of Bricolage Grotesque (see Boot art),
+written by `tools/web_wordmark.swift` into
+`src/melodee/web/static/wordmark.svg`; the font file is not included.
+Release zips include each `OFL.txt`.
+
 ## Generate and Render
 
 Found OS's Generate layout (0.9) plays drum grooves from Generate for MPC's own

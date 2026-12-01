@@ -1336,7 +1336,7 @@ void button_remap() {
         j.page = PageId::Roll; j.seq_held = true; CHECK(job() == "SEQUENCES"); // Seq held: the sequences
         j.shift = true; CHECK(job() == "SEQUENCES");                           // + Shift: the same
         j.erase = true; CHECK(job() == "SEQUENCES"); j.erase = false;          // Erase + pad clears a sequence
-        j.seq_print = true; CHECK(job() == "PATTERNS"); j.seq_print = false;   // freezing: the track's patterns
+        j.seq_print = true; CHECK(job() == "SEQUENCES"); j.seq_print = false;  // freezing the sequences: the FREEZE pill says so (0.10.7)
         j.shift = false; CHECK(job() == "SEQUENCES");
         j.copying = UiState::Copying::Scenes; CHECK(job().empty()); j.copying = UiState::Copying::Off; // COPY: the page says SEQUENCES itself
         j.page = PageId::Roll;
@@ -4572,7 +4572,7 @@ void projects_and_polish() {
     CHECK(scope(K::StepVelocity) == (UndoScope {S::Pattern, 2, 3}) && scope(K::StepLength).kind == S::Pattern);
     CHECK(scope(K::StepChance).kind == S::Pattern && scope(K::EventVelocity).kind == S::Pattern && scope(K::EventLength).kind == S::Pattern);
     CHECK(scope(K::Division).none()); // the grid moves no note
-    CHECK(scope_name(project, ui, pattern_scope(project, ui)) == "T3 P4");
+    CHECK(scope_name(project, ui, pattern_scope(project, ui)) == "T3 SEQ 4");
     ui.page = PageId::Scenes; CHECK(press_scope(project, ui, B::Count, true).none()); // a pad there picks a sequence, it writes nothing
     ui.page = PageId::Roll; ui.seq_held = true; // Seq held: a pad launches, B1-B3 open editors; nothing is written
     CHECK(press_scope(project, ui, B::Count, true).none() && press_scope(project, ui, B::TopMiddle, false).none());

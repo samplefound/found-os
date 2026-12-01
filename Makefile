@@ -42,7 +42,8 @@ FORCE:
 # quickstart and the user guide as HTML, and the images they show, in one
 # file the binary carries.
 WEB_INPUTS := tools/web_bundle.py $(wildcard src/melodee/web/static/*) docs/QUICKSTART.md docs/GUIDE.md \
-	$(wildcard docs/guide/*.md) $(wildcard docs/images/*/*.png docs/images/*.png)
+	$(wildcard docs/guide/*.md) $(wildcard docs/images/*/*.png docs/images/*.png) \
+	$(wildcard assets/fonts/oswald/*.woff2 assets/fonts/ibm-plex-mono/*.woff2)
 build/gen/web_bundle.bin: $(WEB_INPUTS)
 	@mkdir -p build/gen
 	python3 tools/web_bundle.py $@

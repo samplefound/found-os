@@ -190,7 +190,7 @@ bool samples_shift_pad(Context& c) {
     if (file.bank) { c.notice("Push loads a bank"); return true; }
     if (file.kit) { c.notice("Push loads a kit"); return true; }
     if (file.expansion) { c.notice("Push installs it"); return true; }
-    if (file.midi) { c.notice("Push lays it on the pattern"); return true; }
+    if (file.midi) { c.notice("Push lays it in the sequence"); return true; }
     c.load_file(file.path, file.name, true);
     c.library->used(file.path); // first on RECENT
     return true;

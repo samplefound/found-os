@@ -148,7 +148,7 @@ void Context::generate_print() {
     sync_pattern(t, p);
     commit_edit(std::move(edit));
     generate_tick();
-    notice(full ? std::string("Pattern full") : "Printed SEQ " + std::to_string(p + 1));
+    notice(full ? std::string("No room for more notes") : "Printed SEQ " + std::to_string(p + 1));
 }
 
 // B1 GROOVE (Found OS 0.10.3, Worn PK, 2026-11-30: "Yes, build it"): Generate on or off in the sequence in hand, one undo
@@ -295,7 +295,7 @@ void Context::generate_take_end(bool whole) {
         if (k.edit) commit_edit(std::move(*k.edit));
         dirty = true;
         ++heavy_serial;
-        notice(full ? std::string("Pattern full") : "Take printed: SEQ " + std::to_string(p + 1));
+        notice(full ? std::string("No room for more notes") : "Take printed: SEQ " + std::to_string(p + 1));
     } else if (k.lengthened && k.edit && k.edit->pattern_before) {
         restore_pattern(t, p, *k.edit->pattern_before);
         even_sequence(p, t); // Found OS 0.10: Free again on every track

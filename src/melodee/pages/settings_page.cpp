@@ -360,7 +360,7 @@ void credits_draw(Paint& p) {
     const std::pair<const char*, juce::String> rows[] {
         {"ENGINES", "Sampler, plug-ins, MIDI"},
         {"EFFECTS", juce::String(effects) + " effects, " + juce::String(punch_count) + " punches"},
-        {"TRACKS", juce::String(track_count) + " tracks, " + juce::String(pattern_count) + " patterns each"},
+        {"TRACKS", juce::String(track_count) + " tracks, " + juce::String(pattern_count) + " sequences"},
         {"BUILT ON", "Melodee, sample-base, JUCE " + juce_version},
         {"TYPE", "IBM Plex Sans, SIL OFL"},
         {"LICENSE", "AGPL-3.0"},

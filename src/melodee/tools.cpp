@@ -488,8 +488,14 @@ void place_scene(Shell& shell, Snapshot& s) {
     shell.patterns().at[3][7].length = 4 * 16 * sixteenth_ticks;
 }
 
+// Found OS 0.10.7: one sequence plays at a time, so the demo plays the sequence in hand on every track (its chip in
+// the track's color, not amber as when another plays).
+void play_in_hand(Snapshot& s) {
+    const auto n = uint8_t(s.project.tracks[s.ui.track % track_count].pattern % pattern_count);
+    for (unsigned t = 0; t < track_count; ++t) s.playing_patterns[t] = n;
+}
 void roll_bass(Shell& shell, Snapshot& s, unsigned step, uint8_t key) {
-    s.ui.page = PageId::Roll; s.ui.track = 0;
+    s.ui.page = PageId::Roll; s.ui.track = 0; play_in_hand(s);
     auto& pattern = shell.patterns().at[0][s.project.tracks[0].pattern % pattern_count];
     pattern = Pattern {};
     pattern.length = 4 * 4 * ticks_per_quarter;
@@ -1019,7 +1025,11 @@ void browser_kinds(Snapshot& s, BrowseFilter filter) {
     s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
 }
 // Found OS 0.9.1: track 4's kit as a Sample track (Track::kit_kind): FOLLOW on its Stage, its browser lists no kits.
-void sample_kind(Snapshot& s) { s.project.tracks[3].kit_kind = KitType::Sample; }
+// Named SAMPLE (0.10.7), so its header doesn't say DRUM KIT, the demo kit's name.
+void sample_kind(Snapshot& s) { s.project.tracks[3].kit_kind = KitType::Sample; s.project.tracks[3].set_name("SAMPLE"); }
+// Found OS 0.10.7: the plug-in of the track in hand open, so a page drawn over its Stage (PAD BANK held, Exit) doesn't
+// show its INFO page's OPENING in the knob row.
+void plugin_open(Snapshot& s) { plugin_panel(s, s.project.tracks[s.ui.track % track_count].plugin, "Melodee Poly", "VST3", true, PluginStatus::Ready); }
 void on_stage(Snapshot& s, unsigned track, StageKind kind) {
     const auto& t = s.project.tracks[track];
     auto f = stage_find(t, kind); // a kit's by its kind (Found OS 0.9.1)
@@ -1219,10 +1229,10 @@ const Preview previews[] {
     {"stagepluginpresets", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, true); }}, // B2: Melodee Poly's presets
     {"stagepluginface", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, false); }}, // B2, a plug-in with none
     {"stagepluginedit", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginEdit, true); }},   // B2 again: its parameters
-    {"keylist", [](Shell&, Snapshot& s) { // B3 just pressed on a kit's Stage: its pages by name, FILTER open
+    {"keylist", [](Shell&, Snapshot& s) { // B2 just pressed on a kit's Stage: its pages by name, FILTER open (B2's since 0.9.1)
          on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;
-         s.ui.key_list_key = 2; s.ui.key_list_at = s.now;
+         s.ui.key_list_key = 1; s.ui.key_list_at = s.now;
      }},
     {"menuhere", [](Shell&, Snapshot& s) { // the encoder held on Sequences: HERE, the page's jobs as cards
          sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.track = 2;
@@ -1238,7 +1248,9 @@ const Preview previews[] {
          s.ui.menu = menu_here_view; s.ui.menu_row = 0;
      }},
     {"padbankheld", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Arp); s.playing = true; s.ui.pad_bank = true; }}, // Pad Bank held: TRACKS / MOVE / COPY over the page
-    {"stagearp", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Arp); s.playing = true; s.project.tracks[0].arp_octaves = 2; }}, // Found OS: B3
+    {"stagearp", [](Shell&, Snapshot& s) { // Found OS: B3; on, so the header says ARP (0.10.7)
+         on_stage(s, 0, StageKind::Arp); s.playing = true; s.project.tracks[0].arp_octaves = 2; s.project.tracks[0].arp = true;
+     }},
     {"stagearpheld", [](Shell&, Snapshot& s) { // keys held: the notes it plays from them, up and down
          on_stage(s, 0, StageKind::Arp); s.playing = true; auto& t = s.project.tracks[0]; t.arp = true; t.arp_mode = 2;
          s.held_keys.fill(-1); s.held_keys[0] = 50; s.held_keys[4] = 53; s.held_keys[9] = 57;
@@ -1259,6 +1271,11 @@ const Preview previews[] {
     {"stagekitsendsshift", [](Shell&, Snapshot& s) { // Shift held: the whole kit's (KIT SEND)
          on_stage(s, 3, StageKind::Sends); s.sample = break_sample(); s.playing = true;
          s.project.tracks[3].pads[8].sends = {30, 0, 0, 0}; s.project.tracks[3].mix.sends = {20, 0, 0, 0}; s.ui.shift = true;
+     }},
+    {"stagekitsendssub", [](Shell&, Snapshot& s) { // Shift + K2 (OUTPUT): the last pad into submix 3, named under it (0.10.7)
+         on_stage(s, 3, StageKind::Sends); s.sample = break_sample(); s.playing = true;
+         s.project.tracks[3].pads[8].sends = {30, 0, 0, 0}; s.project.tracks[3].pads[8].out = 3; s.ui.shift = true;
+         s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
     {"stagekitampenv", [](Shell&, Snapshot& s) {
          on_stage(s, 3, StageKind::AmpEnv); s.sample = break_sample(); s.playing = true;
@@ -1461,10 +1478,10 @@ const Preview previews[] {
      }},
     {"stepeditsteps", [](Shell&, Snapshot& s) { // Step Edit's pads on the steps (Shift + B1 PADS), step 7 held: its locks
          s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.ui.step_cursor = 6; s.ui.held_step = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
-         s.ui.turning = 0; s.ui.turned_at = s.now;
+         s.ui.turning = 0; s.ui.turned_at = s.now; play_in_hand(s);
      }},
     {"motion", [](Shell&, Snapshot& s) { // the kit's FILTER and RESO over its pattern 2
-         s.ui.page = PageId::Motion; s.ui.track = 3; s.project.tracks[3].pattern = 1; s.playing = true;
+         s.ui.page = PageId::Motion; s.ui.track = 3; s.project.tracks[3].pattern = 1; s.playing = true; play_in_hand(s);
          s.position = 40 * sixteenth_ticks; s.ui.recording = true; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"plugins", [](Shell&, Snapshot& s) { // the picker for track 3's instrument: folders, plug-ins, one for Windows only
@@ -1930,7 +1947,7 @@ const Preview previews[] {
          s.ui.copying = UiState::Copying::Tracks; s.ui.copy_from = 1;
      }},
     {"movetrack", [](Shell&, Snapshot& s) { // Pad Bank held, B2 MOVE, track 2 picked: where does it go (B1 back)
-         s.ui.page = PageId::Stage; s.ui.track = 1; s.ui.pad_bank = true;
+         s.ui.page = PageId::Stage; s.ui.track = 1; s.ui.pad_bank = true; plugin_open(s);
          s.ui.copying = UiState::Copying::Tracks; s.ui.moving = true; s.ui.copy_from = 1;
      }},
     {"cleartrack", [](Shell&, Snapshot& s) { // Pad Bank held + Erase + pad 1: B1 Cancel, B3 Clear
@@ -2015,7 +2032,8 @@ const Preview previews[] {
          s.ui.ask = UiState::Ask::DeleteFile; s.ui.ask_target = int(DeleteWhat::Folder);
          std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "Edits");
      }},
-    {"samplesinstruments", [](Shell&, Snapshot& s) { // a folder of instruments: each tagged by its kind, a kit, an expansion
+    {"samplesinstruments", [](Shell&, Snapshot& s) { // a folder of instruments on a Sample track: each tagged by its kind, an expansion
+         sample_kind(s); // 0.10.7: a Sample track's browser, which lists no kits (so no drum program row)
          s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 0; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root + "/Instruments"; s.files_top = false;
          struct Row { const char* name; const char* file; bool instrument, kit, expansion; };
@@ -2023,7 +2041,6 @@ const Preview previews[] {
                            {"PIANO", "Piano.sfz", true, false, false},
                            {"ELECTRIC PIANO", "Electric Piano.xpm", true, false, false},
                            {"ORGAN", "Organ.xty", true, false, false},
-                           {"DRUM KIT", "Drum Kit.xpm", false, true, false},
                            {"EXPANSION", "Expansion.xpn", false, false, true}};
          for (const auto& r : rows) {
              SampleFile f;
@@ -2939,9 +2956,9 @@ const Preview previews[] {
          s.ui.loading_files = 108; s.ui.loading_files_in = 61; s.ui.loading_total = 132; s.ui.loading_left = 47; s.ui.loading_bar = 643;
          s.ui.loading_slot = 5; std::strncpy(s.project.samples.edit(5).name, "GRAND PIANO", sizeof(SampleRef::name) - 1);
          std::strncpy(s.project.name, "PROJECT 1", sizeof s.project.name - 1); }},
-    {"exitcard", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = true; s.projects.root = "/media/card/FoundOS/Projects"; s.project_path = "/media/card/FoundOS/Projects/Song.mldp"; }},
-    {"exitoff", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = s.ui.exit_off = true; s.projects.root = "/media/card/FoundOS/Projects"; }},
-    {"exitsaved", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.exit_open = s.ui.exit_off = s.ui.exit_saved = true; s.projects.root = "/media/card/FoundOS/Projects"; }},
+    {"exitcard", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; plugin_open(s); s.ui.exit_open = true; s.projects.root = "/media/card/FoundOS/Projects"; s.project_path = "/media/card/FoundOS/Projects/Song.mldp"; }},
+    {"exitoff", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; plugin_open(s); s.ui.exit_open = s.ui.exit_off = true; s.projects.root = "/media/card/FoundOS/Projects"; }},
+    {"exitsaved", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; plugin_open(s); s.ui.exit_open = s.ui.exit_off = s.ui.exit_saved = true; s.projects.root = "/media/card/FoundOS/Projects"; }},
     {"name", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Song; s.ui.song_cursor = 16; s.playing = true;
          s.ui.name.start(NameTarget::Marker, "CHORUS", 11, true);
@@ -3042,12 +3059,12 @@ const Preview previews[] {
              s.ui.roll_marks[s.ui.roll_marked++] = {e.tick, e.key, e.pitch};
          }
      }},
-    {"stepsratchet", [](Shell& shell, Snapshot& s) { // Steps' TRIG row on the kit, the hat's lane: step 5 a ratchet of three rising, Shift held
+    {"stepsratchet", [](Shell& shell, Snapshot& s) { // Steps' TRIG row on the kit, the hat's lane: step 5 a ratchet of three rising
          step_edit_kit(shell, s);
          s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 96 && e.key == sampler_first_note + 2) { e.ratchet = 3; e.ramp = 40; e.pitch_ramp = 5; }
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 144) { e.ratchet = 2; }
-         s.ui.step_cards = 2; s.ui.shift = true;
+         s.ui.step_cards = 2; // Shift up (0.10.7), so B1 reads TRIG and K2 RAMP, as the guide names them
      }},
     {"stepstrig", [](Shell& shell, Snapshot& s) { // Steps' TRIG row: K3 turning a trig condition, the hat at step 5 on 3:4, step 3 FILL
          step_edit_kit(shell, s);
@@ -3149,12 +3166,28 @@ const Preview previews[] {
     {"newprojectsheet", [](Shell&, Snapshot& s) { // the mockup's screen 7: after New project's question, on the last answers
          s.ui.page = PageId::NewProject; s.ui.track = 0;
          s.ui.new_sheet.tempo = 900; s.ui.new_sheet.root = 9; s.ui.new_sheet.scale = 1;
+         std::snprintf(s.ui.new_sheet.name, sizeof(s.ui.new_sheet.name), "Project 4"); // 0.10.7: the next free name
+     }},
+    // Found OS 0.10.7, naming on New project (mockups/new-project-name): B2 NAME's Name sheet, and the longest name.
+    {"newprojectnamesheet", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::NewProject; s.ui.track = 0;
+         s.ui.new_sheet.tempo = 900; s.ui.new_sheet.root = 9; s.ui.new_sheet.scale = 1;
+         std::snprintf(s.ui.new_sheet.name, sizeof(s.ui.new_sheet.name), "Project 4");
+         s.ui.name.start(NameTarget::NewProject, "Project 4", sizeof(s.project.name) - 1, false);
+         s.ui.name.set("Night Drive");
+     }},
+    {"newprojectlong", [](Shell&, Snapshot& s) { // 31 characters, the most the Name sheet takes
+         s.ui.page = PageId::NewProject; s.ui.track = 0;
+         s.ui.new_sheet.tempo = 900; s.ui.new_sheet.root = 9; s.ui.new_sheet.scale = 1;
+         std::snprintf(s.ui.new_sheet.name, sizeof(s.ui.new_sheet.name), "Midnight Drive Through The City");
      }},
     {"newprojectchromatic", [](Shell&, Snapshot& s) { // the sheet as a first one opens: 120 BPM, C Chromatic, the wheel turning the tempo
          s.ui.page = PageId::NewProject; s.ui.track = 0; s.ui.new_sheet.scale = chromatic_scale; s.ui.turning = 0; s.ui.turned_at = s.now;
+         std::snprintf(s.ui.new_sheet.name, sizeof(s.ui.new_sheet.name), "Project 4");
      }},
     {"newprojectsharp", [](Shell&, Snapshot& s) { // a black key as the root: F# Mixolydian
          s.ui.page = PageId::NewProject; s.ui.track = 0; s.ui.new_sheet.tempo = 1365; s.ui.new_sheet.root = 6; s.ui.new_sheet.scale = 5;
+         std::snprintf(s.ui.new_sheet.name, sizeof(s.ui.new_sheet.name), "Night Drive 2");
      }},
     {"stepeditshift", [](Shell& shell, Snapshot& s) { // Shift held on Step Edit: PADS, TIE, INSERT; the pattern's length, Q, time signature
          step_edit_kit(shell, s);

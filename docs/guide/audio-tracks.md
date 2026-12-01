@@ -46,7 +46,7 @@ not record.
 
 1. Select the sequence to record into. Its length is the length of the
    take: set it with **K1** (**BARS**) on Sequences or with **SEQ** held.
-2. Press **SEQ RECORD**. The sequence's chip (**SEQ 2 · 4 BARS**) turns
+2. Press **SEQ RECORD**. The sequence's chip (**SEQ 1 · 2 BARS**) turns
    red: the track is armed.
 3. Press **PLAY**. After the count-in (when Count-In is on), one pass of the
    sequence is recorded from its top. At the end of the pass recording
@@ -82,7 +82,7 @@ the recording it plays. Turn the encoder for fine steps.
 
 ## Patterns and the Song
 
-A take belongs to the track's part of its sequence, its pattern. Copy the
+A take belongs to the track's part of its sequence. Copy the
 sequence, or the whole track, and the take comes with it. On the Song, place the pattern on the track's lane like
 any other pattern: each clip shows the take's wave, and plays it each time
 the pattern starts.
@@ -110,15 +110,16 @@ Each take is a 24-bit WAV file at the sample rate Found OS runs at, named
 project. A `.peaks` file beside each take holds its overview for the screen.
 **Save As** copies the folder with the project.
 
-When a project opens, take files that no pattern plays any more (takes you
+When a project opens, take files that no sequence plays any more (takes you
 undid or recorded over) are deleted.
 
 When you [export to MPC 3](song.md#export), each audio track becomes an MPC 3
-Audio track, and each pattern's take an audio region in its sequence.
+Audio track, and its take in each sequence an audio region in that sequence.
 
 When you open an MPC 3 project, each of its Audio tracks becomes an audio
-track: the region at the start of each sequence becomes that pattern's take,
-with its level, fades, warp and tune. A pattern plays one take from its top,
+track: the region at the start of each sequence becomes the track's take in
+that sequence, with its level, fades, warp and tune. A track plays one take a
+sequence, from its top,
 so other regions are left out (the note after opening says so). Until you
 save the project, its takes wait in a hidden folder beside the projects;
 the first save copies them into the project's own Audio folder.

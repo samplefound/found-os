@@ -67,7 +67,7 @@ way: copy their `-mpc-sdk.zip` into `FoundOS/Plugins`.
 To install a plug-in without moving the card, connect the MPC to a computer
 with USB-C and open **http://foundos.local** (or **http://192.168.155.1**) while Found OS runs. On
 **Device**, drop the `-mpc-sample.zip` on **Plug-ins** and press **Install**. Found OS
-unzips it into `FoundOS/Plugins` and the header shows **Plug-in installed**.
+unzips it into `FoundOS/Plugins` and the MPC's header shows **Plug-in installed**.
 An open plug-in picker lists it at once.
 To remove one, press the delete button on its row under **Installed**.
 Found OS has no updater: copy a new version to the card by hand. The
@@ -101,7 +101,7 @@ On Stage's **PRESETS** page, **K1**–**K3** are **FILTER**, **ECHO** and
 **SPACE** on every plug-in (see
 [Stage on a plug-in track](instrument-and-midi-tracks.md#stage-on-a-plug-in-track)).
 
-**EDIT**: once you pick a plug-in, Stage opens on **EDIT**, the third page
+**EDIT**: once you pick a plug-in, Stage opens on **EDIT**, the last page
 under **B2**. A plug-in that draws its own screen shows it on **PANEL**, the
 page before (see [A plug-in's own screen](#a-plug-ins-own-screen)).
 

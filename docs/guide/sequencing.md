@@ -10,8 +10,8 @@ its own track mutes. No sequence shares notes with another: an edit in one
 sequence never changes another. To build on a sequence, copy it and edit the
 copy, or start a blank one.
 
-Each track's part of a sequence is its pattern of the same number: sequence
-3 is pattern 3 of every track.
+Some screens, and some pictures in this guide, still say pattern or **P3**:
+that is a track's part of sequence 3.
 
 Press **SEQ** to open the sequence pages. **B1**–**B3** are **SEQUENCES**,
 **ROLL** and **MOTION**. **SEQ** opens the page last open on the selected
@@ -204,8 +204,8 @@ picture over the page, and the pads are the sequences, as on Sequences:
   tenths.
 - **B1**–**B3** open Sequences, Roll and Motion.
 - **PAD BANK** steps the bank A–H (**SHIFT**: back).
-- **SAMPLE RECORD** freezes or thaws the selected track's patterns, a pad
-  each, until you let go of **SEQ**. See
+- **SAMPLE RECORD** freezes or thaws the selected track, a sequence a pad,
+  until you let go of **SEQ**. See
   [Freeze a track](tracks.md#freeze-a-track).
 
 Let go of **SEQ** and the page you were on is back.
@@ -314,8 +314,7 @@ Roll is a piano roll. On a kit, each row is a pad.
   pitch. The rows are named from the sample's own note when it has one.
 
 **Marked notes**: hold **SHIFT** and turn the encoder to mark notes one by
-one. The header shows how many (**4 SEL**). Let go of **SHIFT**, and the
-controls act on all the marked notes:
+one. Let go of **SHIFT**, and the controls act on all the marked notes:
 
 ![Marked notes on Roll](../images/screens/rollmarks.png)
 
@@ -407,8 +406,7 @@ STEPS mode:
 
 - The pads are the 16 steps of the caret's bar for one sound. On a kit or
   Drums track this is the last pad you hit; hold **SAMPLE** and press a pad
-  to pick another. On a synth it is the last note. The header shows
-  **STEPS** and the sound's name.
+  to pick another. On a synth it is the last note.
 - Press a pad to set or clear a step. The pads light the bar's steps.
 - **Hold a step** and turn **K1**–**K3** to lock Motion lanes on it (a
   parameter lock). Turn the encoder to change its pitch; on a kit this moves
@@ -521,8 +519,8 @@ own against the other pads.
 4. Hold **SHIFT** and turn **K1** (**LANE**) to set the lane's length in
    steps. **All** is the sequence's length.
 
-The header shows the lane's length (**LANE 6**). The steps past its end are
-dark, and the playhead goes round with the lane.
+The steps past the lane's end are dark, and the playhead goes round with the
+lane.
 
 | Control | Action |
 | --- | --- |
@@ -578,7 +576,7 @@ and keep it open. Hold **TAP TEMPO** again there to close it.
 
 ![Tempo](../images/screens/tempo.png)
 
-- The header names the sequence whose tempo the page sets (**SEQ 2**): the
+- The header names the sequence whose tempo the page sets (**SEQ 1**): the
   sequence in hand.
 - **K1** its tempo, **K2** swing (the project's), **K3** click level.
 - **SHIFT** + **K1** (**PROJ KEY**), **SHIFT** + **K2** (**PROJ SCALE**) and

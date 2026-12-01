@@ -616,7 +616,7 @@ void Context::record(int key, int velocity, int cutoff) {
     e.tick = at; e.length = uint16_t(p.q()); e.key = uint8_t(key); e.pitch = int8_t(key >> 8); e.velocity = uint8_t(std::clamp(velocity, 1, 127));
     if (cutoff >= 0 && track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, 100) + 1); // roadmap P3
     if (note_slice(key) >= 0 && track().engine == EngineKind::Sampler) e.slice = uint8_t(note_slice(key) + 1); // issue 24: a slice hit
-    if (!p.add(e)) { notice("Pattern full"); return; }
+    if (!p.add(e)) { notice("No room for more notes"); return; }
     sync_pattern(ui.track, track().pattern);
     if (ahead) { Command c {Type::Recorded, ui.track, track().pattern, uint16_t(key)}; c.position = at; send(c); }
     for (auto& h : held_notes)
@@ -1333,6 +1333,9 @@ void Context::finish_name() {
     case NameTarget::ProjectSave: case NameTarget::ProjectSaveAs:
         if (store) { save_project_to(store->named_path(text)); store->list(project_folder); }
         break;
+    case NameTarget::NewProject: // New project's B2 NAME: the name it saves as, on the sheet until START
+        std::snprintf(ui.new_sheet.name, sizeof(ui.new_sheet.name), "%s", new_project_name(text).c_str());
+        break;
     case NameTarget::ProjectRename:
         if (name_path.empty() || name_path == project_path) std::snprintf(project.name, sizeof(project.name), "%s", text.c_str());
         if (!name_path.empty() && store) {
@@ -1569,7 +1572,7 @@ void Context::take_arp_notes() {
         e.tick = w.tick % std::max<uint32_t>(p.length, 1); e.length = std::max<uint16_t>(w.length, 1);
         e.key = uint8_t(w.key & 0xff); e.pitch = int8_t(w.key >> 8); e.velocity = uint8_t(std::clamp<int>(w.velocity, 1, 127));
         e.cutoff = w.cutoff; // a 16 Levels Filter repeat's cutoff + 1 (roadmap P3)
-        if (!p.add(e)) { notice("Pattern full"); continue; }
+        if (!p.add(e)) { notice("No room for more notes"); continue; }
         int which = int(w.track % track_count) << 8 | int(w.pattern % pattern_count);
         if (synced >= 0 && synced != which) sync_pattern(unsigned(synced) >> 8, unsigned(synced) & 0xff);
         synced = which;
@@ -2306,7 +2309,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
             const unsigned bars = seq_ticks(target) / std::max(1u, project.bar_ticks());
             part = "SEQ " + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
                    (made.events.size() == 1 ? " note, " : " notes, ") + std::to_string(bars) + (bars == 1 ? " bar" : " bars");
-        } else part = "No pattern: SEQ " + std::to_string(target + 1) + " in use";
+        } else part = "No notes: SEQ " + std::to_string(target + 1) + " in use";
         // The notice holds 31 characters: the pads' part and the pattern's together when they fit, else the pattern's.
         said = said.empty() || said.size() + 2 + part.size() > 31 ? part : said + "; " + part;
     }

@@ -200,7 +200,7 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Tempo: return "Tempo";
     case S::Render: return "T" + std::to_string(s.track + 1) + " Render";
     case S::Generate: return "T" + std::to_string(s.track + 1) + " Generate";
-    case S::Pattern: return "T" + std::to_string(s.track + 1) + " P" + std::to_string(s.index + 1);
+    case S::Pattern: return "T" + std::to_string(s.track + 1) + " SEQ " + std::to_string(s.index + 1);
     default: (void)project; return {};
     }
 }

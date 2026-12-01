@@ -26,7 +26,7 @@ void Context::set_feel(Binding::Kind kind, int value) {
         if (!from) { f.groove_offsets.clear(); f.groove_levels.clear(); break; }
         const auto& source = patterns.at[unsigned(from - 1) / pattern_count][unsigned(from - 1) % pattern_count];
         groove_of(source, f);
-        if (f.groove_offsets.empty()) notice("Groove: no notes in T" + std::to_string((from - 1) / int(pattern_count) + 1) + " P" +
+        if (f.groove_offsets.empty()) notice("Groove: no notes in T" + std::to_string((from - 1) / int(pattern_count) + 1) + " SEQ " +
                                              std::to_string((from - 1) % int(pattern_count) + 1));
         break;
     }

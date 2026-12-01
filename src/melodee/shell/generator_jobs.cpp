@@ -26,7 +26,7 @@ void Context::set_euclid(Binding::Kind kind, int value) {
     else return;
     hits = std::min(hits, steps); rotate %= steps;
     if (now && now->hits == hits && now->steps == steps && now->rotate == rotate) return;
-    if (!lay_euclid(p, uint8_t(lane), hits, steps, rotate)) notice("The pattern is full");
+    if (!lay_euclid(p, uint8_t(lane), hits, steps, rotate)) notice("No room for more notes");
     sync_pattern(ui.track, t.pattern);
     ui.held_edited = true;
 }

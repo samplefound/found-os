@@ -584,8 +584,12 @@ public:
     // Found OS 0.10: the new project sheet (pages/new_project_page.cpp), after the question's B3 (kit: its B2 KIT), on the
     // last answers (Settings); its B3 START: a new project at this home tempo (tenths), key and scale, every sequence
     // starting on them; the answers kept in Settings, where the next sheet starts.
+    // Found OS 0.10.7 (Worn PK, 2026-12-01: "On New project"): the sheet's name, the next free Project N until its B2
+    // NAME gives another; a name on the card already shows as the one it saves as ("Night Drive 2"), nothing replaced.
     void open_new_project_sheet(bool kit);
-    void start_new_project_at(bool kit, unsigned tempo, unsigned root, unsigned scale);
+    void name_new_project();                                 // B2 NAME: the Name sheet, on the sheet's name
+    std::string new_project_name(const std::string& wanted) const; // the name a new project saves as
+    void start_new_project_at(bool kit, unsigned tempo, unsigned root, unsigned scale, const std::string& name = {});
     std::string lesson_return;                // a lesson runs (shell/lesson_jobs.h): the file of the project open before it, "" none
     // A project's kit, or an MPC drum program (Push on one in a Drum track's browser), onto the selected track once
     // loaded, whole: every pad, its pad note map, its colors and sends, one undo. Found OS 0.9.1: Melodee's LOAD KIT

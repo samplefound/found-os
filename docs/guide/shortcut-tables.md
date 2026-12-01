@@ -21,8 +21,8 @@ Previous: [Exit and troubleshooting](exit-and-troubleshooting.md) · [Contents](
 | **TAP TEMPO** | Tap tempo. Held + encoder: the tempo. Held alone: Tempo page; held again there: closes it. | Metronome Off, On, Rec |
 | Encoder push | Open, or next card (acts when let go). Held: the Menu. | Back |
 | **−** / **+** | Octave (a MIDI track's; nothing on a keygroup or plug-in track), bank, or list. On the mixer: held, from the overview the strips (**+**), then the card (**+**); back, the strips, then the overview (**−**). On **GENERATE**: held + encoder, the Ghosts take (**−**) or Feel (**+**). | Undo / redo. Hold **SHIFT** + **−**: the undo list. |
-| **SAMPLE RECORD** | On a kit: record onto a pad. On a keygroup, plug-in or MIDI track: the FREEZE sheet. On an audio track: its **INPUT**. With **SEQ** held: freeze patterns. | Audio Recall |
-| **SEQ RECORD** | Arm or stop recording. On a pattern Generate plays live: arm a take of one pass, or call it off. | Recall |
+| **SAMPLE RECORD** | On a kit: record onto a pad. On a keygroup, plug-in or MIDI track: the FREEZE sheet. On an audio track: its **INPUT**. With **SEQ** held: freeze the track a sequence at a time. | Audio Recall |
+| **SEQ RECORD** | Arm or stop recording. Where Generate plays live: arm a take of one pass, or call it off. | Recall |
 | **STOP** | Stop. Again while stopped: all notes off. | All notes off |
 | **PLAY** | Play from the start (on Song, from the cursor). Held while playing: Fill. | Continue |
 
