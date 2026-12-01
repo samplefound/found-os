@@ -176,7 +176,7 @@ void scene_copy_pad(Context& c, unsigned pad) {
     const unsigned n = ui.pad_pattern(pad); // in the bank in view: Pad Bank between the two takes it to another
     const unsigned from = c.project.scene % pattern_count;
     ui.stop_copying();
-    if (n == from) { c.notice("Pick another sequence to copy into"); return; }
+    if (n == from) { c.notice("Copy: pick another sequence"); return; } // Found OS 0.10.4: within the header's 31
     c.copy_scene(from, n);
 }
 

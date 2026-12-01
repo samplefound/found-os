@@ -11,6 +11,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/engine/engine_host.h"
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace melodee {
@@ -37,7 +38,8 @@ void Context::keep_played(unsigned t, int k, int velocity, bool down) {
 
 // Found OS 0.10 (Claude's reading, settled with "Cut VARY, keep Recall", 2026-11-29): Recall writes onto the tracks
 // that were played, in the sequence in hand, added to what is there as if it had been recorded: each note where it fell
-// in the sequence's passes (played stopped: from its top), on its length; one undo for all.
+// in the sequence's passes (played stopped: from its top), on its length; one undo for all. Found OS 0.10.4: the newest
+// pass alone (below).
 void Context::capture() {
     const auto& set = ui.settings;
     CaptureAsk ask;
@@ -53,6 +55,14 @@ void Context::capture() {
     if (!window.any) { notice("Nothing played to recall"); return; }
     const unsigned n = project.scene % pattern_count;
     const uint32_t length = std::max<uint32_t>(seq_ticks(n), 1);
+    // Found OS 0.10.4 (Worn PK on the unit, 2026-11-30: Recall "saved 2 chords on top of each other" over a 4-bar loop):
+    // the newest pass only, at most the sequence's length counted back from the window's end (the bar after the last
+    // note), so passes never fold onto the same bars. A Free sequence takes the window as long as it is.
+    if (!patterns.at[ui.track % track_count][n].is_free() && window.length > length) {
+        const uint32_t drop = window.length - length;
+        window.start += window.run ? drop : uint32_t(std::lround(drop * ask.tick_ms)); // played stopped: ms
+        window.length = length;
+    }
     // Where the window's top falls in the sequence's passes: on the transport, from where its patterns began.
     int64_t top = 0;
     if (window.run) {

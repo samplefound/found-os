@@ -8,7 +8,8 @@
 // sequence playing to END (not the next bar), its tempo and its own key going live on the bar it takes over, the
 // project's key back with the next; picking the playing one taking a wait back; SEQ held making the pads the
 // sequences; a whole sequence copied (an empty one at once, one in use asked), one undo; Recall written into the
-// sequence in hand as if recorded, one undo; the Tempo page's SHIFT row the project's home values. The screens' side
+// sequence in hand as if recorded, one undo (Found OS 0.10.4: over two passes, the newest alone); START (Shift + K1)
+// making a bar the top on every track, once the turning stops, one undo, refused while playing and with an audio take; the Tempo page's SHIFT row the project's home values. The screens' side
 // (the mockup's screens 1 to 4 and 7): Patterns gone, Sequences in its place; SEQ held's cards Sequences' (K1 BARS, K2
 // TEMPO, K3 none, the Shift row SPEED alone); COPY under SEQ held on another page waiting for its pad, B1 CANCEL and
 // letting go of SEQ stopping it, a pad copying; BPM per pattern gone from the Tempo page's Push; the new project
@@ -192,6 +193,85 @@ public:
         c.undo();
         expect(c.patterns.at[1][0].events.size() == before, "one undo: Recall taken back");
 
+        // Found OS 0.10.4 (Worn PK on the unit, 2026-11-30: Recall "saved 2 chords on top of each other"): eight bars
+        // played over SEQ 1's four, a note at the top of each bar (key 50 + its bar), Recall at the end: the newest pass
+        // alone, each note on its own bar, none of the first pass.
+        {
+            c.play();
+            blocks(8);
+            const uint32_t from = host.ticks();
+            for (unsigned k = 0; k < 8; ++k) {
+                until_tick(from + k * bar + 12);
+                c.keep_played(1, 50 + k, 100, true);
+                until_tick(from + k * bar + 36);
+                c.keep_played(1, 50 + k, 0, false);
+            }
+            until_tick(from + 8 * bar - 24);
+            c.capture();
+            unsigned newest = 0, oldest = 0, placed = 0;
+            for (const auto& e : c.patterns.at[1][0].events) {
+                if (e.key >= 54 && e.key <= 57) { ++newest; placed += e.tick / bar == unsigned(e.key - 54); }
+                if (e.key >= 50 && e.key <= 53) ++oldest;
+            }
+            expect(newest == 4 && placed == 4 && oldest == 0 && all_tracks(0, 4 * bar),
+                   "Recall over two passes: the newest pass alone, a note a bar (" + std::to_string(newest) + " newest, " + std::to_string(placed) +
+                       " on their bars, " + std::to_string(oldest) + " of the first pass; " + std::string(ui.notice) + ")");
+            c.stop();
+            blocks(8);
+            c.undo();
+            expect(c.patterns.at[1][0].events.size() == before, "one undo: that Recall taken back");
+        }
+
+        // Found OS 0.10.4, START (Sequences' Shift + K1): bar 3 of SEQ 1 made its bar 1 on every track together, one undo.
+        // Track 1 has notes on bars 1 and 3 (36, 37), track 2 one on bar 2 (38).
+        {
+            c.open(PageId::Scenes);
+            const auto shifted = page_bindings(c.project, ui, c.pattern(), true);
+            expect(shifted[0].kind == Binding::Kind::SeqStart && shifted[0].min == 1 && shifted[0].max == 4 && shifted[0].value == 1,
+                   "Sequences, Shift + K1: START, BAR 1 of 4");
+            auto at = [&](unsigned t, unsigned key) { for (const auto& e : c.patterns.at[t][0].events) if (e.key == key) return int(e.tick); return -1; };
+            const int t36 = at(0, 36), t37 = at(0, 37), t38 = at(1, 38);
+            ui.last_pot = 0;
+            ui.pots[0].engaged = true;
+            c.apply(shifted[0], 3);
+            expect(at(0, 36) == t36 && page_bindings(c.project, ui, c.pattern(), true)[0].value == 3, "turned to BAR 3: shown, nothing moved while it turns");
+            c.now += 500;
+            c.start_tick();
+            expect(at(0, 37) == 0 && at(0, 36) == int(2 * bar) && at(1, 38) == t38 + int(2 * bar) && all_tracks(0, 4 * bar) &&
+                       std::string(ui.notice) == "Bar 3 is bar 1 now" && !ui.pots[0].engaged,
+                   "the turning stopped: bar 3 is bar 1 on every track, the pot to pick up again (" + std::string(ui.notice) + ")");
+            expect(page_bindings(c.project, ui, c.pattern(), true)[0].value == 1, "the card back at BAR 1");
+            c.undo();
+            expect(at(0, 36) == t36 && at(0, 37) == t37 && at(1, 38) == t38, "one undo: the bars where they were");
+            c.play();
+            blocks(8);
+            expect(!c.start_from(0, 3) && std::string(ui.notice) == "START: stop first" && at(0, 36) == t36, "playing: START refused");
+            c.stop();
+            blocks(8);
+            c.patterns.at[5][0].audio.take = 1;
+            c.patterns.at[5][0].audio.frames = 100;
+            expect(!c.start_from(0, 3) && std::string(ui.notice) == "START: not with an audio take" && at(0, 36) == t36, "an audio take: START refused");
+            c.patterns.at[5][0].audio = {};
+            // Through the knob itself, with Settings' takeover on Scaled (its default): SHIFT + K1 from the left end to
+            // bar 3 moves it; then the pot sits at bar 3 with the card back at BAR 1, and a small touch moves nothing
+            // (START always picks up).
+            ui.settings.knob_takeover = Takeover::Scaled;
+            button(SurfaceButton::Shift, true);
+            knob(0, 0);
+            knob(0, 96);
+            c.now += 500;
+            c.start_tick();
+            expect(at(0, 37) == 0 && at(0, 36) == int(2 * bar), "SHIFT + K1 from its left end to BAR 3, let go: bar 3 is bar 1");
+            knob(0, 104);
+            expect(ui.start_pending == 0, "a small touch after: nothing waits to move (START picks up)");
+            c.now += 500;
+            c.start_tick();
+            expect(at(0, 37) == 0 && at(0, 36) == int(2 * bar), "and nothing moved");
+            button(SurfaceButton::Shift, false);
+            c.undo();
+            expect(at(0, 36) == t36 && at(0, 37) == t37, "one undo: back");
+        }
+
         // The screens (the Sequences and Song mockup, settled 2026-11-29): Patterns is gone; Sequences opens in its place,
         // and its B1 stays there.
         c.open(PageId::Patterns);
@@ -205,8 +285,8 @@ public:
         expect(held[0].kind == Binding::Kind::PatternLength && held[1].kind == Binding::Kind::SceneTempo && held[1].id == int(c.project.scene) &&
                    !held[2].bound(), "SEQ held over Roll: K1 BARS, K2 TEMPO, K3 none");
         const auto held_shift = page_bindings(c.project, ui, c.pattern(), true);
-        expect(held_shift[0].kind == Binding::Kind::PatternLength && held_shift[1].kind == Binding::Kind::SceneTempo &&
-                   held_shift[2].kind == Binding::Kind::TrackSpeed, "SEQ held + Shift: SPEED on K3 alone");
+        expect(held_shift[0].kind == Binding::Kind::SeqStart && held_shift[1].kind == Binding::Kind::SceneTempo &&
+                   held_shift[2].kind == Binding::Kind::TrackSpeed, "SEQ held + Shift: START on K1, SPEED on K3 (Found OS 0.10.4)");
         // COPY under SEQ held: waits for its pad (the knobs with it); B1 CANCEL stops it, still on Roll.
         copy_press_held();
         expect(ui.copying == UiState::Copying::Scenes, "SEQ held + SHIFT + ERASE over Roll: COPY waits for its pad");
@@ -295,6 +375,15 @@ private:
         }
     }
     void until(uint64_t f) { while (frame < f) blocks(1); }
+    void until_tick(uint32_t t) { for (unsigned n = 0; n < 200000 && host.ticks() < t; ++n) blocks(1); }
+    void knob(unsigned n, uint8_t value) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(n == 0 ? SurfaceControl::K1 : n == 1 ? SurfaceControl::K2 : SurfaceControl::K3);
+        e.input.value = value;
+        shell->context().now += 20;
+        shell->surface(e, shell->context().now);
+    }
     void note(unsigned t, unsigned n, uint32_t tick, uint8_t key) {
         auto& c = shell->context();
         Event e;

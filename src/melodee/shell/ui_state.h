@@ -334,6 +334,10 @@ struct UiState {
     // Found OS 0.10 (Context::sequence_tick): the sequence playing now (stopped: the one in hand), and the one that plays
     // when it ends, picked and waiting (or launched for the bar line it takes over on); -1 none. NOW and NEXT.
     int16_t seq_now = 0, seq_next = -1;
+    // Found OS 0.10.4, START (Sequences' Shift + K1): the bar turned to (0 none) in sequence start_scene, and when the
+    // turning has stopped long enough for it to move (ms, 0 none: Context::start_tick()).
+    uint8_t start_pending = 0, start_scene = 0;
+    uint32_t start_due = 0;
     uint16_t seq_pads = 0; // pads pressed with SEQ held (a bit each): their releases are the layer's
     std::array<uint8_t, track_count> seq_editor {};
     uint8_t warp_stretch = 0;   // Shift + Pad 15: the Follow how (Beats or Tones) Time stretch goes back to

@@ -760,14 +760,20 @@ std::array<Binding, 3> sequence_cards(const Project& project, const UiState& ui,
     const unsigned scene = project.scene % pattern_count;
     return {length_card(project, ui, pattern), Binding {Kind::SceneTempo, int32_t(scene), 30, 300, int((project.scene_tempo(scene) + 5) / 10)}, Binding {}};
 }
-// Their Shift row: Shift + K3 the selected track's playback speed (Found OS 0.10, Claude's call: Patterns' Shift + K3,
-// kept here now that Patterns is gone). Patterns' Shift + K1 (a length in sixteenths) can't be had now that a
-// sequence is whole bars (Context::set_length), and its Shift + K2 TIME SIG is Step Edit's Shift + K3 too; so K1 and K2
-// carry no Shift mark, as the mockup draws them.
-std::array<Binding, 3> sequence_shift_cards(const Project& project, const UiState& ui, const Pattern&) {
+// Their Shift row: Shift + K1 START (Found OS 0.10.4, Worn PK, 2026-11-30: the bar that becomes bar 1, every track; a
+// sequence of two bars or more, not Free), Shift + K3 the selected track's playback speed (Found OS 0.10, Claude's call:
+// Patterns' Shift + K3, kept here now that Patterns is gone). Patterns' Shift + K2 TIME SIG is Step Edit's Shift + K3
+// too, so K2 carries no Shift mark.
+std::array<Binding, 3> sequence_shift_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
     const auto& track = project.tracks[ui.track % track_count];
-    if (ui.copying == UiState::Copying::Scenes || !track.used()) return {};
-    return {Binding {}, Binding {}, Binding {Kind::TrackSpeed, int(ui.track % track_count), 0, int(speed_count) - 1, track.speed % int(speed_count)}};
+    if (ui.copying == UiState::Copying::Scenes) return {};
+    const unsigned scene = project.scene % pattern_count, bars = pattern.length / std::max(1u, project.bar_ticks());
+    const Binding start = bars >= 2 && !pattern.is_free()
+                              ? Binding {Kind::SeqStart, int32_t(scene), 1, int(std::min(bars, 255u)), ui.start_pending ? int(ui.start_pending) : 1}
+                              : Binding {};
+    const Binding speed = track.used() ? Binding {Kind::TrackSpeed, int(ui.track % track_count), 0, int(speed_count) - 1, track.speed % int(speed_count)}
+                                       : Binding {};
+    return {start, Binding {}, speed};
 }
 } // namespace
 

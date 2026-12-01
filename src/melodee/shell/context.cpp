@@ -94,7 +94,7 @@ void Context::save_project_to(const std::string& path) {
     if (!store || path.empty()) return;
     if (!keep_original.empty() && path == keep_original) { // Found OS 0.10: the older file kept before it is written over
         store->keep_original(path);
-        notice("Original kept as " + std::filesystem::path(path).stem().string() + " before 0.10");
+        notice("Original kept (before 0.10)"); // Found OS 0.10.4: the header holds 31 characters; the list names the copy
     }
     keep_original.clear(); // once: a first save elsewhere (Save As) leaves the original as it was for good
     auto name = std::filesystem::path(path).stem().string();
@@ -1122,6 +1122,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::VaryAmount: case Kind::FollowAction: case Kind::FollowOther: case Kind::FollowAfter: case Kind::FollowChance:
         break; // Found OS 0.10: VARY and follow actions are cut; never bound now
     case Kind::SceneTempo: set_scene_tempo(unsigned(b.id), value * 10); break; // Sequences' K2 TEMPO, SEQ held's too
+    case Kind::SeqStart: start_turn(unsigned(b.id), value); break; // Found OS 0.10.4: Sequences' Shift + K1 START
     // Found OS 0.10, the new project sheet: its answers, kept on the sheet until B3 START (pages/new_project_page.cpp)
     case Kind::NewTempo: ui.new_sheet.tempo = uint16_t(std::clamp(value, 30, 300) * 10); break;
     case Kind::NewRoot: ui.new_sheet.root = uint8_t(std::clamp(value, 0, 11)); break;

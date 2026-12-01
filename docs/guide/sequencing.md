@@ -65,7 +65,8 @@ you pick it: 4 bars, at the project's tempo, key and scale. **NOW** says
 | **SHIFT** + pad | The printed **SHIFT** jobs (**SHIFT** + **Pad 2** / **Pad 3**: Half and Double Seq). |
 | **K1** (**BARS**) | The sequence's length in bars, on every track. Longer adds empty bars at the end. Shorter cuts the bars past the new end on every track, and the notice names them (**Bars 5-8 cut**). One turn is one undo step. On an empty sequence, below 1 bar is **Free** (see [Free length](#free-length)). |
 | **K2** (**TEMPO**) | The sequence's own tempo. |
-| **SHIFT** + **K3** (**SPEED**) | The selected track's playback speed (see [Track speed](tracks.md#track-speed)). **K1** and **K2** have no **SHIFT** job. |
+| **SHIFT** + **K1** (**START**) | Make another bar the sequence's first, on every track together (see [Move the start](#move-the-start)). |
+| **SHIFT** + **K3** (**SPEED**) | The selected track's playback speed (see [Track speed](tracks.md#track-speed)). **K2** has no **SHIFT** job. |
 | Encoder | The tempo of the sequence in hand, by a whole BPM. |
 | **SHIFT** + encoder | Its color: none or one of the 16 track colors. Its cell and its pad light in it. While **SHIFT** is held, its color shows in place of its bars. |
 | Encoder push | Name the sequence in hand. |
@@ -75,6 +76,23 @@ you pick it: 4 bars, at the project's tempo, key and scale. **NOW** says
 **K3** has no job here but **SHIFT** + **K3**. While **SHIFT** is held,
 **B1**–**B3** are blank: they have no **SHIFT** jobs on Sequences. The time
 signature is on Step Edit (**SHIFT** + **K3**).
+
+### Move the start
+
+When the part you want to start the loop on is bar 3, make bar 3 the
+sequence's bar 1. Stop playback and hold **SHIFT** on Sequences. Turn **K1**
+(**START**) all the way left, where it picks up the card at **BAR 1**, then
+right to **BAR 3**, and let go. A moment after the knob stops, bar 3 is bar 1
+and the bars before it follow at the end, on every track together, so your
+parts stay lined up as you played them. The notice says **Bar 3 is bar 1
+now**. One move is one undo step. The card then reads **BAR 1** again, dim
+with a tick where the knob sits, and nothing moves until you turn **K1** to
+its left end once more: **START** always waits for the knob that way,
+whatever **Knob takeover** is set to.
+
+**START** works while stopped. It does not move a sequence that holds an
+audio take, or a Free one. Notes, Motion and kept punch-ins move with the
+bars.
 
 A track mute is kept in the sequence in hand: mute a track (**MUTE** + pad)
 and that sequence keeps it muted. From one sequence to the next you can
@@ -144,8 +162,8 @@ picture over the page, and the pads are the sequences, as on Sequences:
   of **SEQ** away from Sequences and the copy is off.
 - **−** / **+** pick the sequence before / after the one in hand.
 - **K1** (**BARS**) and **K2** (**TEMPO**) set the sequence in hand, as on
-  Sequences. **SHIFT** + **K3** (**SPEED**) sets the selected track's
-  playback speed.
+  Sequences. **SHIFT** + **K1** (**START**) moves its start, and **SHIFT** +
+  **K3** (**SPEED**) sets the selected track's playback speed.
 - The encoder sets the tempo. Push it to switch between whole BPM and
   tenths.
 - **B1**–**B3** open Sequences, Roll and Motion.
@@ -207,11 +225,15 @@ track has notes in the sequence.
 **Recall** (**SHIFT** + **SEQ RECORD**): Melodee always keeps the notes you
 play, recording or not. Recall puts the last phrase into the sequence in
 hand: on each track that played, added to its notes as if it had been
-recorded. This is one undo step. A chip in the header shows the sequence it
+recorded. Played over more than one pass of the sequence, it keeps only your
+newest pass, so the passes never land on top of each other: play until a
+take feels right, then press Recall. To make the bar you started on the
+first bar, see [Move the start](#move-the-start). This is one undo step. A chip in the header shows the sequence it
 went into, with how many tracks when more than one: **SEQ 2**, or **SEQ 2 ·
 3 TRACKS**. In
 [Settings](settings.md) (**SEQ**), **Capture bars** sets how many bars Recall
-takes and **Capture quantize** how it places the notes.
+takes, never more than the sequence's own, and **Capture quantize** how it
+places the notes.
 
 ![Recall](../images/screens/captured.png)
 

@@ -16,8 +16,8 @@ Press **SHIFT** + **Pad 16**.
 - **B2** (**OPEN**): the list of projects.
 - **B3** (**NEW**): start a new project (asks first). The question says
   whether the open project is saved first or its changes are lost.
-  **B3** (**NEW**) is for a project with no tracks: the track types open on
-  track 1. **B2** (**KIT**) is for one with one of the MPC's factory kits on
+  **B3** (**NEW**) is for a project with no tracks: it opens on the mixer's
+  overview, where a pad gives a track its type. **B2** (**KIT**) is for one with one of the MPC's factory kits on
   track 1, so the pads play at once. **B1** cancels.
 
 Or turn the encoder to pick one and push it.

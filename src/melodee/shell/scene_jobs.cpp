@@ -106,6 +106,58 @@ void Context::pick_sequence(unsigned n) {
     sequence_tick(); // already in the last bar: launched now, for the bar line
 }
 
+// Found OS 0.10.4, START (Worn PK, 2026-11-30: "I like your plan for MIDI capture with Recall. Let's exclude audio from
+// Recall for now"): Sequences' Shift + K1, SEQ held's too. The card shows the bar turned to; once the turning has stopped
+// start_quiet_ms, that bar is the sequence's top on every track together (notes, Motion, kept punch-ins), one undo
+// step, and the pot picks the card up again at BAR 1, so a touch after can't move it twice (a pot keeps its place; the
+// card's bar goes back to 1). Every track together, as Double and Half Seq go (settled 2026-11-29). Stopped only:
+// moving the top under the playhead would mean moving the player's clock (Claude's call, open to his review). Not on a
+// sequence holding an audio take (Claude's reading of "exclude audio"), nor on a Free one.
+constexpr uint32_t start_quiet_ms = 400;
+
+void Context::start_turn(unsigned scene, int bar) {
+    ui.start_pending = uint8_t(std::clamp(bar, 1, 255));
+    ui.start_scene = uint8_t(scene % pattern_count);
+    ui.start_due = std::max<uint32_t>(now + start_quiet_ms, 1);
+}
+
+void Context::start_tick() {
+    if (!ui.start_due || now < ui.start_due) return;
+    const unsigned bar = ui.start_pending, scene = ui.start_scene;
+    ui.start_due = 0;
+    ui.start_pending = 0;
+    if (ui.last_pot >= 0) { auto& pot = ui.pots[size_t(ui.last_pot) % ui.pots.size()]; pot.engaged = false; pot.bound = 0; } // picked up again at BAR 1
+    if (bar > 1 && scene == project.scene % pattern_count) start_from(scene, bar);
+}
+
+bool Context::start_from(unsigned n, unsigned bar) {
+    n %= pattern_count;
+    if (host.playing()) { notice("START: stop first"); return false; }
+    const uint32_t bar_ticks = std::max(1u, project.bar_ticks()), length = seq_ticks(n);
+    if (patterns.at[ui.track % track_count][n].is_free() || length < 2 * bar_ticks) { notice("START: not on this sequence"); return false; }
+    for (unsigned t = 0; t < track_count; ++t)
+        if (patterns.at[t][n].audio.used()) { notice("START: not with an audio take"); return false; }
+    const unsigned bars = length / bar_ticks, by = (bar - 1) % bars;
+    if (!by) return false;
+    close_gesture();
+    Edit edit;
+    edit.what = "Start at bar " + std::to_string(by + 1);
+    edit.track = ui.track;
+    edit.column = int16_t(n);
+    for (unsigned t = 0; t < track_count; ++t) {
+        Pattern turned = patterns.at[t][n];
+        if (!rotate_pattern(turned, by * bar_ticks)) continue;
+        edit.column_before.push_back({uint8_t(t), patterns.at[t][n]});
+        edit.column_after.push_back({uint8_t(t), std::move(turned)});
+    }
+    if (edit.column_after.empty()) { notice("Nothing to move"); return false; }
+    for (const auto& [t, value] : edit.column_after) restore_pattern(t, n, value);
+    edits.push(std::move(edit));
+    dirty = true;
+    notice("Bar " + std::to_string(by + 1) + " is bar 1 now");
+    return true;
+}
+
 // Its own tempo: the one in hand's is the live tempo too (set_tempo()).
 void Context::set_scene_tempo(unsigned scene, int tenths) {
     scene %= pattern_count;

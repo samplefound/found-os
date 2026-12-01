@@ -342,6 +342,12 @@ public:
     // end instead. Its edit is the caller's.
     void place_pattern(unsigned t, unsigned n, Pattern made, bool cut = false);
     void set_scene_tempo(unsigned scene, int tenths); // its own tempo (the one in hand's: the live one too)
+    // Found OS 0.10.4, START (shell/scene_jobs.cpp): Shift + K1 turned to a bar of sequence `scene`; start_tick() moves
+    // it to the top once the turning stops; start_from() makes bar `bar` (from 1) the top of sequence n on every track,
+    // one undo step (false, with a notice, where it can't: playing, Free, an audio take).
+    void start_turn(unsigned scene, int bar);
+    void start_tick();
+    bool start_from(unsigned n, unsigned bar);
     void set_scene_colour(unsigned scene, int colour); // 0 none, 1-16 a track colour (issue 19)
     void name_scene(unsigned scene);                  // the Name sheet
     void name_track(unsigned t);                      // the Name sheet: a name of its own, kept when its sound changes

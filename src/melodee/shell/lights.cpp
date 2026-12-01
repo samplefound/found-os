@@ -284,6 +284,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.stage_tick(now); // Stage's PRESET: the sound turned to, once the turning stops
     context_.live_erase_tick(); // Erase + pad while playing: the notes the playhead passed
     context_.sequence_tick(); // Found OS 0.10: a sequence picked plays when the one playing ends; its key on that bar
+    context_.start_tick();    // Found OS 0.10.4: START's bar, once the turning stops
     context_.follow_tick();   // the bank in view follows the sequence playing
     context_.capture_tick();  // roadmap P5: the transport's runs, for what Capture keeps
     seq_follow(context_);     // Settings > SEQ > Follow: Step Edit and Roll with the playhead

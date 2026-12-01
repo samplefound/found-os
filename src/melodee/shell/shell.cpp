@@ -626,6 +626,9 @@ void Shell::press(Button b, bool pressed) {
 // then the card shows the value dim with a tick where the pot sits. Knob FX's
 // cards follow their own mode (Settings), the rest the knobs'.
 Takeover Shell::pot_takeover(const Binding& binding) const {
+    // Found OS 0.10.4: START always picks up (Context::start_tick()). After a move its card is back at BAR 1 while the pot
+    // stays where it was, so Scaled or Instant would let a small touch move the bars again.
+    if (binding.kind == Binding::Kind::SeqStart) return Takeover::Pickup;
     return binding.kind == Binding::Kind::KnobParam ? ui_.settings.knob_fx_takeover : ui_.settings.knob_takeover;
 }
 

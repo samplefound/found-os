@@ -1303,8 +1303,9 @@ void button_remap() {
     ui.page = PageId::Mixer; ui.seq_held = true;
     cards = page_bindings(*project, ui, pattern);
     CHECK(cards[0].kind == Binding::Kind::PatternLength && cards[1].kind == Binding::Kind::SceneTempo && !cards[2].bound());
-    cards = page_bindings(*project, ui, pattern, true);
-    CHECK(cards[0].kind == Binding::Kind::PatternLength && cards[1].kind == Binding::Kind::SceneTempo && cards[2].kind == Binding::Kind::TrackSpeed);
+    cards = page_bindings(*project, ui, pattern, true); // Found OS 0.10.4: Shift + K1 START (3 bars), K2 TEMPO, Shift + K3 SPEED
+    CHECK(cards[0].kind == Binding::Kind::SeqStart && cards[0].max == 3 && cards[1].kind == Binding::Kind::SceneTempo &&
+          cards[2].kind == Binding::Kind::TrackSpeed);
     project->knob_fx.on = true; project->knob_fx.kind = 1;
     CHECK(page_bindings(*project, ui, pattern)[0].kind == Binding::Kind::PatternLength);
     ui.seq_held = false;
@@ -2242,9 +2243,11 @@ void timing() {
         Pattern five; five.length = 5 * 384; five.free = false; // a length set by hand (Free: shell/free_length.h)
         auto base = page_bindings(project, ui, five, false);
         CHECK(base[0].kind == Binding::Kind::PatternLength && base[0].max == 7 && pattern_lengths[base[0].value] == 4);
-        auto shifted = page_bindings(project, ui, five, true); // no length in sixteenths (a sequence is whole bars), no TIME SIG
-        CHECK(shifted[0].kind == Binding::Kind::PatternLength && shifted[1].kind == Binding::Kind::SceneTempo && !shifted[2].bound());
-        CHECK(!shift_bindings(project, ui, five)[0].bound() && !shift_bindings(project, ui, five)[1].bound());
+        // No length in sixteenths (a sequence is whole bars), no TIME SIG; Found OS 0.10.4: Shift + K1 START, BAR 1 of 5.
+        auto shifted = page_bindings(project, ui, five, true);
+        CHECK(shifted[0].kind == Binding::Kind::SeqStart && shifted[0].max == 5 && shifted[0].value == 1 &&
+              shifted[1].kind == Binding::Kind::SceneTempo && !shifted[2].bound());
+        CHECK(shift_bindings(project, ui, five)[0].kind == Binding::Kind::SeqStart && !shift_bindings(project, ui, five)[1].bound());
         project.tracks[0].engine = EngineKind::Sampler; // a used track: its speed on Shift + K3 since the mixer (the click level is on Tempo)
         CHECK(page_bindings(project, ui, five, true)[2].kind == Binding::Kind::TrackSpeed);
         ui.page = PageId::StepEdit; // the time signature: Step Edit's Shift + K3
@@ -11039,7 +11042,9 @@ void scenes_p5() {
         CHECK(cards[0].kind == Binding::Kind::PatternLength && pattern_lengths[cards[0].value] == 8);
         CHECK(cards[1].kind == Binding::Kind::SceneTempo && cards[1].id == 19 && cards[1].value == 128 && !cards[2].bound());
         auto shifted = shift_bindings(*project, ui, p);
-        CHECK(!shifted[0].bound() && !shifted[1].bound() && shifted[2].kind == Binding::Kind::TrackSpeed);
+        // Found OS 0.10.4: Shift + K1 START, the bar of sequence 20's eight that becomes its bar 1 (BAR 1 at rest).
+        CHECK(shifted[0].kind == Binding::Kind::SeqStart && shifted[0].id == 19 && shifted[0].min == 1 && shifted[0].max == 8 &&
+              shifted[0].value == 1 && !shifted[1].bound() && shifted[2].kind == Binding::Kind::TrackSpeed);
         UiState held = ui; held.page = PageId::Mixer; held.seq_held = true; // SEQ held on any page: the same
         auto on_held = base_bindings(*project, held, p);
         CHECK(on_held[0].kind == Binding::Kind::PatternLength && on_held[1].kind == Binding::Kind::SceneTempo && !on_held[2].bound());

@@ -148,6 +148,9 @@ struct Binding {
         HomeRoot, HomeScale, HomeTempo,
         // Found OS 0.10, the new project sheet (UiState::new_sheet): its tempo (whole BPM), key (0..11) and scale.
         NewTempo, NewRoot, NewScale,
+        // Found OS 0.10.4, Sequences' Shift + K1 START (SEQ held's too), id the sequence in hand: the bar that becomes its
+        // bar 1 (1 at rest); the move waits for the turning to stop (Context::start_tick()).
+        SeqStart,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
