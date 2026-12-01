@@ -78,7 +78,7 @@ void Context::load_kit(const Project& from, const std::string& name) {
     restore_track(*this, ui.track, *next);
     edit.track_after = std::move(next);
     edits.push(std::move(edit));
-    notice(result.missing ? what + ": " + std::to_string(result.missing) + " pads without a slot" : what);
+    notice(result.missing ? "Kit: " + std::to_string(result.missing) + " pads had no slot" : what);
     if (ui.page == PageId::Project) open(PageId::Stage); // the kit's sound (Sample held shows its pads)
     if (ui.page == PageId::Samples) browse_for_track(); // a Drum track now (import_kit()): its browser lists kits
     new_track_landed(*this); // a Drum track made for its kit: back to the page it was picked on

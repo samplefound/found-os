@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Make a Melodee release zip: one autorun folder and an autorun.sh beside
+"""Make a Found OS release zip: one autorun folder and an autorun.sh beside
 it, to unzip or copy to the top of the MPC Sample's microSD card. The
-README, licences and source note ride inside it, in autorun/melodee/.
+README, licenses and source note ride inside it, in autorun/melodee/. The
+folder and the app name in its "app" file keep Melodee's name: src/main.cpp
+starts only the app named "melodee".
 
 At boot the stock app runs autorun/autorun.sh: firmware 1.3.0.12 by itself
 (signed in autorun.check, the firmware's salted digest), firmware 1.4 once
 asked, through the autorun.sh at the card's top (base/install/top-autorun.sh;
 it needs Developer Mode). It hands autorun/melodee/ to the base's SD boot
 scripts (base/install/sd-boot.sh, sd-worker.sh): they check the stock
-firmware and the files, copy Melodee into RAM, run its self-test and start
+firmware and the files, copy Found OS into RAM, run its self-test and start
 it in place of the stock app, which comes back on exit or any failure.
 
-The zip is also an update file (base/docs/APPS.md, "Updates from the
-card"): autorun/melodee/RELEASE.sha256 lists the SHA-256 of every other
-file, and RELEASE.sha256.sig is its Ed25519 signature, made with the key at
-$MELODEE_SIGNING_KEY (default ~/.config/melodee/release-signing.pem). The
-signature is checked against the public key in src/melodee/shell/update.h,
-which Melodee uses to verify updates.
+The zip's file list is signed, as Melodee's update files were
+(base/docs/APPS.md, "Updates from the card"): autorun/melodee/RELEASE.sha256
+lists the SHA-256 of every other file, and RELEASE.sha256.sig is its Ed25519
+signature, made with the key at $MELODEE_SIGNING_KEY (default
+~/.config/melodee/release-signing.pem). The signature is checked against
+the public key in src/melodee/shell/update.h. Found OS has no updater, so
+nothing on the MPC reads the signature.
 
 Run ./release.sh VERSION, which builds, strips and then calls this.
 """
@@ -38,7 +41,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "base"
 PACKAGE = "autorun/melodee"
 SETUP_LOG = "/run/melodee-sd.log"
-SOURCE_URL = "https://github.com/keremimo/melodee-sample"
+SOURCE_URL = "https://github.com/samplefound/found-os"
 SIGNING_KEY = Path(os.environ.get("MELODEE_SIGNING_KEY", Path.home() / ".config/melodee/release-signing.pem"))
 LIST = f"{PACKAGE}/RELEASE.sha256"
 # Firmware 1.4's autorun, at the card's top. Out of the signed list: the update installer of releases before it
@@ -63,14 +66,14 @@ def base_device():
 
 def autorun_script(version):
     return ("#!/bin/sh\n"
-            f"# Melodee {version} for the MPC Sample: starts Melodee from autorun/melodee\n"
+            f"# Found OS {version} for the MPC Sample: starts Found OS from autorun/melodee\n"
             "# once the stock app is up. Delete this autorun folder to uninstall.\n"
             'D=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
             f'/bin/sh "$D/melodee/sd-boot.sh" "$D/melodee" > {SETUP_LOG} 2>&1 || true\n')
 
 
 def autorun_manifest():
-    script = {"path": "autorun.sh", "askQuestion": False, "message": "Start Melodee?",
+    script = {"path": "autorun.sh", "askQuestion": False, "message": "Start Found OS?",
               "yesButtonText": "Start", "noButtonText": "Cancel"}
     return json.dumps({"value0": {"scripts": [script], "files": []}}, indent=2) + "\n"
 
@@ -78,6 +81,10 @@ def autorun_manifest():
 def sums(files, prefix):
     return "".join(hashlib.sha256(data).hexdigest() + "  " + name[len(prefix):] + "\n"
                    for name, data in sorted(files.items()) if name.startswith(prefix) and name.count("/") == prefix.count("/"))
+
+
+def zip_name(version):
+    return f"Found-OS-MPC-Sample-{version}.zip"
 
 
 def readme(version, commit):
@@ -154,13 +161,12 @@ def openssl():
 
 def sign(files, key=SIGNING_KEY):
     """Adds RELEASE.sha256 and its signature to `files`. Fails if the
-    signature does not verify with the public key in update.h, because
-    Melodee would reject that release as an update."""
+    signature does not verify with the public key in update.h."""
     if not Path(key).is_file():
         raise RuntimeError(f"No signing key at {key}. Create one with\n"
                            f"  openssl genpkey -algorithm ed25519 -out {key}\n"
                            "and put its public key (openssl pkey -in KEY -pubout) in src/melodee/shell/update.h.\n"
-                           "Back up the key: installed versions of Melodee only accept updates signed with it.")
+                           "Back up the key: every release's file list is signed with it.")
     tool = openssl()
     listing = release_list(files)
     with tempfile.TemporaryDirectory() as temp:
@@ -205,7 +211,7 @@ def git(*args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("version", help="release version, such as v0.1.0-alpha.1")
-    parser.add_argument("--binary", default=str(ROOT / "build/melodee.release"), help="stripped build to ship")
+    parser.add_argument("--binary", default=str(ROOT / "build/foundos.release"), help="stripped build to ship")
     parser.add_argument("--allow-dirty", action="store_true", help="package uncommitted changes (not for sending)")
     arguments = parser.parse_args()
     if not VERSION.fullmatch(arguments.version):
@@ -217,7 +223,7 @@ def main():
     for name, data in files.items():
         scan(name, data)
     sign(files)
-    output = ROOT / "dist" / f"Melodee-MPC-Sample-{arguments.version}.zip"
+    output = ROOT / "dist" / zip_name(arguments.version)
     write_zip(files, output, int(git("log", "-1", "--format=%ct")))
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
     output.with_name(output.name + ".sha256").write_text(f"{digest}  {output.name}\n")

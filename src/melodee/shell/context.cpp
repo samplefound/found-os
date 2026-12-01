@@ -355,6 +355,7 @@ void Context::browse_for_track() {
 }
 
 void Context::open(PageId page) {
+    ui.track_copy.open = false; // Found OS 0.10.5: Copy Tracks is Sequences' alone, and closes when a page opens
     if (page == PageId::Patterns) page = PageId::Scenes; // Found OS 0.10: Patterns is gone (a sequence owns its notes); Sequences in its place
     if (page == PageId::Samples) browse_for_track();
     // A PLUGIN track's sounds are the plug-ins on the card (Sample Select, or Sounds from anywhere).
@@ -1123,6 +1124,9 @@ void Context::apply(const Binding& b, int value) {
         break; // Found OS 0.10: VARY and follow actions are cut; never bound now
     case Kind::SceneTempo: set_scene_tempo(unsigned(b.id), value * 10); break; // Sequences' K2 TEMPO, SEQ held's too
     case Kind::SeqStart: start_turn(unsigned(b.id), value); break; // Found OS 0.10.4: Sequences' Shift + K1 START
+    // Found OS 0.10.5, Copy Tracks: kept on the sheet until B3 COPY (pages/scenes_page.cpp)
+    case Kind::CopyFrom: ui.track_copy.from = uint8_t(std::clamp(value, b.min, b.max) % int(pattern_count)); break;
+    case Kind::CopyInto: ui.track_copy.into = uint8_t(std::clamp(value, b.min, b.max) % int(pattern_count)); break;
     // Found OS 0.10, the new project sheet: its answers, kept on the sheet until B3 START (pages/new_project_page.cpp)
     case Kind::NewTempo: ui.new_sheet.tempo = uint16_t(std::clamp(value, 30, 300) * 10); break;
     case Kind::NewRoot: ui.new_sheet.root = uint8_t(std::clamp(value, 0, 11)); break;
@@ -1290,7 +1294,7 @@ void Context::save_sound() {
 bool Context::refuse_instrument(const char* job) {
     const auto& sound = pad();
     if (track().engine != EngineKind::Sampler || !sound.used() || !project.samples[sound.sample % sample_slots].instrument()) return false;
-    notice(std::string(job) + ": not on an instrument");
+    notice(std::string(job) + ": not on instruments");
     return true;
 }
 
@@ -2198,7 +2202,7 @@ void Context::rechop() {
     uint32_t clear = 0; // Auto keeps an eighth note (or 150 ms) clear of a hand cut: no sliver beside one
     if (ui.chop_mode == ChopMode::Auto) { const auto read = library->slot(ui.chop_sample); clear = auto_keep_clear(read.autos, read.beats); }
     ui.slices = with_hand(type_chop(&capped), ui.chop_hand, frames, &full, clear); // the cuts made by hand stay
-    if (capped || full) notice("128 slices, the most: the last runs to the end");
+    if (capped || full) notice("128 slices max: last to the end");
     snap_slices();
     ui.chop_slice = uint8_t(std::min<unsigned>(ui.chop_slice, ui.slices.count ? ui.slices.count - 1 : 0));
     ui.chop_take_at = 0;
@@ -2270,7 +2274,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
         }
         for (unsigned n = 0; n < ui.slices.count && n < max_slices; ++n)
             if (sound_of[n] >= 0) keys[n] = note[size_t(sound_of[n])];
-        if (laid) said = "Kit: " + std::to_string(laid) + (laid == 1 ? " sound" : " sounds") + (hats ? ", hats in mute group " + std::to_string(group) : "");
+        if (laid) said = "Kit: " + std::to_string(laid) + (laid == 1 ? " sound" : " sounds") + (hats ? ", hat group " + std::to_string(group) : "");
     } else {
         for (unsigned n = 0; n < ui.slices.count && n < max_slices; ++n) {
             while (pad < sampler_pads && t.pads[pad].used()) ++pad; // from the first free pad on
@@ -2287,6 +2291,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
     if (with_pattern && laid) {
         const unsigned target = project.scene % pattern_count;
         const auto& here = patterns.at[ui.track % track_count][target];
+        std::string part;
         if (here.empty() && here.motion.empty() && here.punches.empty() && here.euclids.empty()) {
             const uint32_t region = ui.slices.end(ui.slices.count - 1, frames) - ui.slices.start[0];
             const double per_frame = slice_ticks_per_frame(parent, t.params[sampler::Follow] != 0, region, project.tempo);
@@ -2299,9 +2304,11 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
             place_pattern(ui.track, target, std::move(into));
             for (unsigned k = 0; k < track_count; ++k) edit.column_after.push_back({uint8_t(k), patterns.at[k][target]});
             const unsigned bars = seq_ticks(target) / std::max(1u, project.bar_ticks());
-            said += (said.empty() ? "" : "; ") + std::string("SEQ ") + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
-                    (made.events.size() == 1 ? " note, " : " notes, ") + std::to_string(bars) + (bars == 1 ? " bar" : " bars");
-        } else said += (said.empty() ? "" : "; ") + std::string("No pattern: the track has notes in SEQ ") + std::to_string(target + 1);
+            part = "SEQ " + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
+                   (made.events.size() == 1 ? " note, " : " notes, ") + std::to_string(bars) + (bars == 1 ? " bar" : " bars");
+        } else part = "No pattern: SEQ " + std::to_string(target + 1) + " in use";
+        // The notice holds 31 characters: the pads' part and the pattern's together when they fit, else the pattern's.
+        said = said.empty() || said.size() + 2 + part.size() > 31 ? part : said + "; " + part;
     }
     if (laid) edits.push(std::move(edit));
     if (!said.empty()) notice(said);

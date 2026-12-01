@@ -151,6 +151,9 @@ struct Binding {
         // Found OS 0.10.4, Sequences' Shift + K1 START (SEQ held's too), id the sequence in hand: the bar that becomes its
         // bar 1 (1 at rest); the move waits for the turning to stop (Context::start_tick()).
         SeqStart,
+        // Found OS 0.10.5, Copy Tracks (UiState::track_copy): K1 the sequence the tracks come FROM, K2 the one they go
+        // INTO (0..127, shown + 1).
+        CopyFrom, CopyInto,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter

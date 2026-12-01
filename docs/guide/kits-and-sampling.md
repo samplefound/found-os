@@ -287,10 +287,10 @@ the rest each keep their own folder.
 | Encoder push | Open a folder, or load the file onto the last pad you hit. The pad keeps its settings. |
 | **B1** | Go back out of a folder. At the top, **CANCEL** closes the browser. |
 | **B2** | Switch between the card (**CARD**) and the MPC's factory samples (**INTERNAL**). The key names the other drive. Each drive keeps its folder and row. The internal drive is read only. |
-| **B3** | **PREVIEW**: play each file when you move to it. Melodee keeps this setting when you restart. |
+| **B3** | **PREVIEW**: play each file when you move to it. Found OS keeps this setting when you restart. |
 | **SHIFT** + **B3** | **STAR**: star the file under the cursor, or take its star off. The key's light shows whether it is starred. |
 | **SHIFT** + pad | Load the file onto the next empty pad. |
-| **ERASE** | Delete the file or folder under the cursor from the card. Melodee asks first: **B3 DELETE**, **B1 CANCEL**. In **STARRED** or **RECENT**: take the file off that list. The file stays on the card. |
+| **ERASE** | Delete the file or folder under the cursor from the card. Found OS asks first: **B3 DELETE**, **B1 CANCEL**. In **STARRED** or **RECENT**: take the file off that list. The file stays on the card. |
 
 In a folder, kits (on a Drum track) or instruments come first, then
 folders, then samples.
@@ -304,7 +304,7 @@ one like a folder; **B1** goes back.
 - **RECENT**: the last 16 files you loaded from the browser, newest first.
 
 Each row shows the folder its file is in. A file deleted or moved on the
-card is left out. Melodee keeps the two lists in `FoundOS/Starred.txt` and
+card is left out. Found OS keeps the two lists in `FoundOS/Starred.txt` and
 `FoundOS/Recent.txt`. Push on a MIDI file (a note icon, **MIDI**) puts its notes on the
 track's pattern in place of the notes there.
 
@@ -321,15 +321,15 @@ track's pattern in place of the notes there.
   Plug-ins are deleted in the plug-in picker, projects on the Project page.
 
 Put your samples in `FoundOS/Samples` on the card, or anywhere else on it.
-Melodee reads WAV (16, 24 or 32-bit), MP3, FLAC, Ogg Vorbis and AIFF files, any sample
+Found OS reads WAV (16, 24 or 32-bit), MP3, FLAC, Ogg Vorbis and AIFF files, any sample
 rate. A sample can be up to 6 hours long. One longer than 10 seconds plays
 from the card, not from memory: a WAV straight from its file, an MP3, FLAC,
-Ogg or AIFF from a WAV that Melodee makes of it in `FoundOS/Cache` on the
+Ogg or AIFF from a WAV that Found OS makes of it in `FoundOS/Cache` on the
 card. Making that WAV takes a moment the first time the sample loads; later
 loads use it again. Your own file is not changed. Without a card, or with no
 room on it, a long MP3, FLAC, Ogg or AIFF is read into memory whole. MP3, FLAC, Ogg and AIFF rows show their format at
-the right. A row with a pad chip is a sample this kit already plays. Melodee
-writes recordings and edits into `FoundOS/Samples` too. Melodee makes no
+the right. A row with a pad chip is a sample this kit already plays. Found OS
+writes recordings and edits into `FoundOS/Samples` too. Found OS makes no
 folders at the top of the card: everything it writes is in `FoundOS`.
 
 Older versions kept samples in a `Samples` folder at the top of the card.
@@ -337,7 +337,7 @@ Those still load. To tidy the card, move what is in it into
 `FoundOS/Samples`: projects then find their samples in the new place.
 
 To move samples without taking the card out, connect the MPC to a computer
-with USB-C and open **http://melodee.local** while Melodee runs. On
+with USB-C and open **http://foundos.local** while Found OS runs. On
 **Files**, open a folder, then drop files on the list or press **Upload**.
 Press a sample to hear it in the browser, the arrow to download it, the bin
 to delete it. **Folder** makes a new folder.
@@ -369,7 +369,7 @@ while for a large library. After that the instrument opens at once.
 On an instrument pad, Stage's **TRIM** page shows **ZONES**: the
 instrument's key and velocity zones over a keyboard. The key you play
 selects the zone. **K1** selects a zone, **K2** tunes it and **K3** sets its
-level, for this pad only. If the instrument asks for something Melodee does
+level, for this pad only. If the instrument asks for something Found OS does
 not play, it is named on this page.
 
 An instrument has its velocity layers in its zones, so an instrument pad has
@@ -464,7 +464,7 @@ cut lands just before the hit's attack.
 
 **Regions chop**: cuts the region into 2 to 64 equal slices.
 
-**Beats chop**: Melodee finds the sample's own tempo and where its beats
+**Beats chop**: Found OS finds the sample's own tempo and where its beats
 fall when it loads. Beats cuts a slice every division: 1/16, 1/8, 1/4 (one
 beat), 1/2, 1 bar, 2 bars or 4 bars (a bar follows the project's time
 signature). It counts from the beat nearest the region's start, so a
@@ -474,13 +474,13 @@ right. Each cut lands on the hit at that place, if there is one. To cut on
 the bar, set the region's start near the bar's first beat. A sample with no
 steady beat uses the project's tempo.
 
-**Auto chop**: Melodee works out what the sample is and cuts it to suit.
+**Auto chop**: Found OS works out what the sample is and cuts it to suit.
 What it found shows at the top right:
 
 - **DRUMS**: a steady beat led by drums.
 - **MUSIC**: a steady beat led by notes or chords.
 
-  Both are cut on the beats Melodee finds in the sample, each cut on the hit
+  Both are cut on the beats Found OS finds in the sample, each cut on the hit
   there: every beat, every 2, 4, 8 or 16 beats, or eighths (each beat, and
   its strongest hit halfway to the next), whichever comes nearest
   **SLICES**. The tempo shows too.
@@ -495,7 +495,7 @@ shorter than 80 % of an eighth note (150 ms where there is no beat), and Auto
 keeps its cuts that far from your hand cuts.
 
 A chop holds at most 128 slices: if a type needs more, the last slice runs to
-the end, and Melodee says so.
+the end, and Found OS says so.
 
 ### Manual chop
 
@@ -588,20 +588,20 @@ slice note on a slice the chop no longer has is silent.
 
 Changing the chop type or amount, **SPLIT**, **MERGE**, **ERASE** + pad and
 **ERASE** + **CHOP** change which part of the sample a slice number plays.
-When recorded slice notes use the slices that would change, Melodee asks
+When recorded slice notes use the slices that would change, Found OS asks
 first (**Rechop?**, with how many notes change sound). **B3** (**RECHOP**)
 goes ahead; it asks once a visit to Chop. Undo (**SHIFT** + **−**) takes the
 change back.
 
 An MPC 3 export puts each slice that is played on a free pad of the kit and
 moves its notes there, as TO PADS would. If the kit has no free pad left, the
-notes play the whole pad, and Melodee says how many.
+notes play the whole pad, and Found OS says how many.
 
 ### Slices in the WAV file
 
 As on the MPC, slices belong to the sample and are stored in its WAV file.
-Melodee also stores the chop type, its amount and your hand cuts there, so
-they are kept after a restart. When you change the slices, Melodee writes
+Found OS also stores the chop type, its amount and your hand cuts there, so
+they are kept after a restart. When you change the slices, Found OS writes
 them back into the WAV file, so the MPC and other projects using the file
 see the same slices. Slices made on an MPC load with the file, from an MPC
 project or from the sample browser. They open as a Manual chop, with every
@@ -657,7 +657,7 @@ inputs, Rear shows **IN USE** the same way.
 
 ![Input Config](../images/screens/inputconfig.png)
 
-To sample a Melodee track, choose **Track** as the source. During the take
+To sample a Found OS track, choose **Track** as the source. During the take
 the pads play that track.
 
 ## Audio Recall and Resample
@@ -712,7 +712,7 @@ Levels on or off.
 
 In Scale, a sample that holds one note, such as a bass note, a
 sung note or a synth note, plays from that note, so pad 1 plays the root of
-the key. A chord stab plays from its chord's root. Melodee finds the note
+the key. A chord stab plays from its chord's root. Found OS finds the note
 when the sample is loaded or recorded. A drum or a phrase plays as if it
 were a C, as do the samples of projects saved with older versions.
 

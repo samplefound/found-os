@@ -287,7 +287,7 @@ void AudioTracks::drain() {
     ring.release();
     std::error_code error;
     const std::string final_path = take_part.substr(0, take_part.size() - 5);
-    if (state == Bounce::State::Failed) done.error = "the card could not keep up";
+    if (state == Bounce::State::Failed) done.error = "the card fell behind";
     else if (!whole) done.error = "cannot write to the card";
     else if (!done.frames) done.error = "nothing recorded";
     if (done.error.empty()) {

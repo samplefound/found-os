@@ -98,14 +98,14 @@ turn **WARP** on (**B1** three times, **K1**), as with Warp on the MPC:
   **FINE** move its pitch without changing its length.
 - **Repitch** plays it faster or slower, and its pitch moves with it.
 
-**BPM** is the tempo the take was recorded at. Melodee sets it when you
+**BPM** is the tempo the take was recorded at. Found OS sets it when you
 record; change it if the take was played to another tempo.
 
 ![WARP](../images/screens/stageaudiowarp.png)
 
 ## Files
 
-Each take is a 24-bit WAV file at the sample rate Melodee runs at, named
+Each take is a 24-bit WAV file at the sample rate Found OS runs at, named
 `Take 001.wav`, `Take 002.wav` and so on, in `<project> Audio` beside the
 project. A `.peaks` file beside each take holds its overview for the screen.
 **Save As** copies the folder with the project.

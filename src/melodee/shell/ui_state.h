@@ -195,6 +195,12 @@ struct UiState {
     // question, its tempo (tenths), key (0 C .. 11 B) and scale (scales()'s index), starting on the last new project's
     // answers (Settings), and whether the question's B2 KIT asked for the factory kit on track 1. B3 START makes it.
     struct NewSheet { uint16_t tempo = 1200; uint8_t root = 0, scale = 12; bool kit = false; } new_sheet;
+    // Found OS 0.10.5, Copy Tracks (Sequences' SHIFT + B2; the mockup's screen 5, settled 2026-11-29): K1 the sequence
+    // the tracks come FROM, K2 the one they go INTO, the pads the 16 tracks (a bit each, lit ones copied), B3 COPY.
+    // Open only on Sequences (Context::open() closes it); while open it owns the pads, B1 to B3 and K1 and K2.
+    // K1 and K2 turn through `bank`, the sixteen the sequence in hand is among when it opens.
+    struct TrackCopy { bool open = false; uint8_t from = 0, into = 1, bank = 0; uint16_t picked = 0; } track_copy;
+    bool track_copy_open() const { return track_copy.open && page == PageId::Scenes && !seq_held; }
     // The fader (shell/fader.cpp): where it sits (-1 until it moves)
     // and whether it has met the value it drives (takeover), when it last moved (its card shows a moment).
     Pot fader;

@@ -36,6 +36,7 @@ enum class CopyHere : uint8_t { None, Pads, Tracks, Keys, Steps, Scenes, Clip, P
 
 // `kit_pads`: the pads play the selected kit (Shell::kit_pads); `key_pads`: they play a synth's keys (Shell::key_pads).
 inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pads, bool key_pads) {
+    if (ui.track_copy_open()) return CopyHere::None; // Found OS 0.10.5: Copy Tracks owns the pads
     if (ui.pad_bank) return CopyHere::Tracks;
     if (ui.seq_held) return CopyHere::Scenes; // Found OS 0.10: Seq held, the pads are the sequences
     const auto& t = project.tracks[ui.track % track_count];

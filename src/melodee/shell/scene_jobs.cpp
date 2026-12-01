@@ -279,6 +279,83 @@ void Context::copy_scene_now(unsigned from, unsigned to) {
     notice(a + " to " + b);
 }
 
+// Found OS 0.10.5, Copy Tracks (Sequences' SHIFT + B2, where CAPTURE was; the mockup's screen 5, settled by Worn PK,
+// 2026-11-29: "All picks are fine"): FROM starts on the sequence in hand, INTO on the next one (the one before, at the
+// end of a bank), no track lit.
+void Context::open_track_copy() {
+    if (ui.copying != UiState::Copying::Off) ui.stop_copying();
+    const unsigned hand = project.scene % pattern_count, bank = hand / pattern_pads;
+    ui.track_copy = {};
+    ui.track_copy.open = true;
+    ui.track_copy.bank = uint8_t(bank);
+    ui.track_copy.from = uint8_t(hand);
+    ui.track_copy.into = uint8_t((hand + 1) / pattern_pads == bank ? hand + 1 : hand - 1);
+}
+
+// B3 COPY: each lit track's pattern FROM copied into INTO, in place of what it had there: repeated to fill a longer
+// sequence, cut at the end of a shorter one (settled 2026-11-29). A lit track with nothing in FROM is cleared in INTO.
+// Generate's on or off in FROM comes with the track (Worn PK, 2026-11-30: "I could copy a Generate track between
+// Sequences and use Generate to make slight edits to the main rhythm"); INTO's mutes, name, tempo, key and scale stay
+// its own (Worn PK, 2026-11-30: mutes "no", and notes are never moved to INTO's key). INTO never made (blank, or Free
+// with nothing in it) is made at FROM's length on the project's tempo, key and scale (Claude's call). One undo.
+bool Context::copy_tracks() {
+    auto& sheet = ui.track_copy;
+    const unsigned from = sheet.from % pattern_count, into = sheet.into % pattern_count;
+    uint16_t picked = 0;
+    unsigned count = 0, first = 0;
+    for (unsigned t = track_count; t-- > 0;)
+        if ((sheet.picked >> t & 1u) && project.tracks[t].used()) { picked |= uint16_t(1u << t); ++count; first = t; }
+    if (ui.recording) { notice("Copy: not in a take"); return false; }
+    if (from == into) { notice("Copy: pick another sequence"); return false; }
+    if (!count) { notice("Pick the tracks to copy"); return false; }
+    close_gesture();
+    const std::string to = "SEQ " + std::to_string(into + 1);
+    const std::string what = count == 1 ? "Track " + std::to_string(first + 1) + " to " + to : std::to_string(count) + " tracks to " + to;
+    Edit edit;
+    edit.what = "Copy " + what;
+    edit.track = ui.track;
+    edit.column = int16_t(into);
+    edit.scene_before = std::make_unique<SceneState>(scene_state(project, into));
+    std::array<GenerateSettings, track_count> generate_was;
+    for (unsigned t = 0; t < track_count; ++t) {
+        edit.column_before.push_back({uint8_t(t), patterns.at[t][into]}); // every track: making INTO sets every length
+        generate_was[t] = project.tracks[t].generate;
+    }
+    const uint32_t bar = std::max(1u, project.bar_ticks());
+    const uint32_t from_ticks = whole_bars(seq_ticks(from), bar, project.max_length());
+    if (sequence_blank(project, patterns, into)) {
+        make_blank(project, patterns, into, from_ticks / bar);
+        for (unsigned t = 0; t < track_count; ++t) sync_pattern(t, into);
+    } else if (!sequence_holds(patterns, into) && patterns.at[0][into].free) {
+        sequence_to(into, from_ticks);
+    }
+    const uint32_t length = seq_ticks(into);
+    for (unsigned t = 0; t < track_count; ++t) {
+        if (!(picked >> t & 1u)) continue;
+        Pattern p = patterns.at[t][from];
+        if (p.length > length) { p.cut(length); p.length = length; p.fit_lanes(); }
+        else if (p.length < length) write_out(p, length);
+        p.free = false;
+        restore_pattern(t, into, p);
+        auto& generate = project.tracks[t].generate;
+        generate.printed.set(into, generate.printed.test(from));
+    }
+    for (unsigned t = 0; t < track_count; ++t) {
+        edit.column_after.push_back({uint8_t(t), patterns.at[t][into]});
+        if (generate_was[t].printed != project.tracks[t].generate.printed) {
+            edit.generates_before.push_back({uint8_t(t), generate_was[t]});
+            edit.generates_after.push_back({uint8_t(t), project.tracks[t].generate});
+        }
+    }
+    if (!edit.generates_after.empty()) generate_tick(); // the engine told what is printed
+    edit.scene_after = std::make_unique<SceneState>(scene_state(project, into));
+    edits.push(std::move(edit));
+    dirty = true;
+    sheet.open = false;
+    notice(what);
+    return true;
+}
+
 void Context::keep_mute(unsigned t, bool on) {
     t %= track_count;
     if (host.song_playing() || !project.tracks[t].used()) return; // the song plays the tracks: nothing is kept

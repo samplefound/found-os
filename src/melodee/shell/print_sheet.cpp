@@ -196,7 +196,7 @@ void Context::seq_print_start() {
     ui.seq_used = true;
     if (!tr.used() || tr.engine == EngineKind::Midi) { notice(tr.used() ? "MIDI tracks: later" : "Empty track"); return; }
     if (project_path.empty()) { notice("Save the project first"); return; }
-    if (deep(t)) { notice(track_word(t) + " is deep frozen: whole track"); return; } // freeze plan F2d: no pattern alone
+    if (deep(t)) { notice("Deep frozen: whole track only"); return; } // freeze plan F2d: no pattern alone
 
     ui.seq_print = true;
     ui.seq_frozen = frozen(t) ? prints.freeze[t].patterns : decltype(ui.seq_frozen) {};

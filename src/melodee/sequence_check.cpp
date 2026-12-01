@@ -14,16 +14,21 @@
 // TEMPO, K3 none, the Shift row SPEED alone); COPY under SEQ held on another page waiting for its pad, B1 CANCEL and
 // letting go of SEQ stopping it, a pad copying; BPM per pattern gone from the Tempo page's Push; the new project
 // sheet after New project's question, on the last answers, CANCEL leaving the project as it was, START making it.
+// Found OS 0.10.5, Copy Tracks (SHIFT + B2): lit tracks FROM one sequence INTO another, repeated to fill a longer one
+// and cut at a shorter one's end, Generate's on or off with them, INTO's mutes, key and tempo its own; a blank INTO made
+// at FROM's length; one undo each; no track or the same sequence refused; another page closing it.
 // Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/engine_info.h"
+#include "melodee/model/scene_links.h"
 #include "melodee/model/sequence_columns.h"
 #include "melodee/pages/page.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/shell.h"
 #include "surface/controls.h"
+#include <array>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -179,6 +184,94 @@ public:
         expect(same_column(0, 1) && c.project.scenes[1].root == 5, "Do it: SEQ 2 a copy of SEQ 1");
         c.undo();
         expect(!same_column(0, 1) && c.project.scenes[1].root == 7, "one undo: SEQ 2 as it was");
+
+        // Found OS 0.10.5, Copy Tracks (SHIFT + B2 on Sequences, the mockup's screen 5).
+        {
+            // SEQ 2 made 8 bars, a note of its own on tracks 1 and 2; track 1 muted there; Generate live in SEQ 1 and off
+            // in SEQ 2. None of it is an edit, so it is put back by hand at the end.
+            std::array<Pattern, track_count> seq2;
+            for (unsigned t = 0; t < track_count; ++t) seq2[t] = c.patterns.at[t][1];
+            const auto mutes = c.project.tracks[0].scene_mutes;
+            const auto generate = c.project.tracks[0].generate;
+            c.pick_sequence(1);
+            pump();
+            c.set_length(8 * bar);
+            note(0, 1, 5 * bar, 40); note(1, 1, 6 * bar, 41); note(1, 1, bar, 42);
+            set_scene_muted(c.project.tracks[0], 1, true);
+            c.project.tracks[0].generate.printed.set(0, false);
+            c.project.tracks[0].generate.printed.set(1, true);
+            c.pick_sequence(0);
+            pump();
+            ui.page = PageId::Scenes;
+            button(SurfaceButton::Shift, true); button(SurfaceButton::TopMiddle, true); button(SurfaceButton::TopMiddle, false); button(SurfaceButton::Shift, false);
+            expect(ui.track_copy_open() && ui.track_copy.from == 0 && ui.track_copy.into == 1 && ui.track_copy.picked == 0,
+                   "SHIFT + B2: Copy Tracks, FROM the sequence in hand, INTO the next, no track lit");
+            const Pattern any;
+            const auto cards = page_bindings(c.project, ui, any, false);
+            expect(cards[0].kind == Binding::Kind::CopyFrom && cards[1].kind == Binding::Kind::CopyInto && cards[0].min == 0 &&
+                       cards[0].max == 15 && cards[0].value == 0 && cards[1].value == 1 && cards[2].kind == Binding::Kind::None,
+                   "K1 FROM, K2 INTO through the bank's sixteen, K3 none");
+            expect(page_bindings(c.project, ui, any, true)[0].kind == Binding::Kind::CopyFrom, "SHIFT held: K1 stays FROM (no START while it is open)");
+            button(SurfaceButton::TopRight, true); button(SurfaceButton::TopRight, false);
+            expect(ui.track_copy_open() && std::string(ui.notice) == "Pick the tracks to copy", "B3 COPY with no track lit: refused, still open");
+            pad(14, true); pad(14, false);
+            expect(ui.track_copy.picked == 0, "a track with no sound stays dark (" + std::string(ui.notice) + ")");
+            copy_press_held();
+            expect(ui.copying == UiState::Copying::Off && ui.track_copy_open(), "SHIFT + ERASE arms nothing while it is open");
+            pad(0, true); pad(0, false);
+            expect(ui.track_copy.picked == 1, "pad 1 lights track 1");
+            const size_t depth = c.edits.size();
+            button(SurfaceButton::TopRight, true); button(SurfaceButton::TopRight, false);
+            const auto& in2 = c.patterns.at[0][1];
+            expect(!ui.track_copy.open && c.edits.size() == depth + 1 && std::string(ui.notice) == "Track 1 to SEQ 2",
+                   "B3 COPY: one edit, the sheet closed (" + std::string(ui.notice) + ")");
+            expect(in2.length == 8 * bar && in2.events.size() == 4 && has(0, 1, 0) && has(0, 1, 2 * bar) && has(0, 1, 4 * bar) && has(0, 1, 6 * bar) &&
+                       !has(0, 1, 5 * bar), "track 1 into the longer SEQ 2: SEQ 1's notes repeated to fill 8 bars, its own gone");
+            expect(all_tracks(1, 8 * bar) && c.patterns.at[1][1].events.size() == 2 && has(1, 1, 6 * bar),
+                   "SEQ 2 still 8 bars on every track; track 2, not lit, as it was");
+            expect(!c.project.tracks[0].generate.printed.test(1), "Generate's on in SEQ 1 comes with the track");
+            expect(scene_muted(c.project.tracks[0], 1) && c.project.scenes[1].root == 7 && c.project.scenes[1].tempo == 1200 && in2.events.front().key == 36,
+                   "SEQ 2's mute, key and tempo stay its own; no note moved to its key");
+            c.undo();
+            expect(c.patterns.at[0][1].events.size() == 1 && has(0, 1, 5 * bar) && c.project.tracks[0].generate.printed.test(1),
+                   "one undo: track 1's own SEQ 2 back, Generate off there again");
+
+            // FROM SEQ 2 (8 bars) INTO SEQ 1 (4): track 2's notes past bar 4 cut; K1 and K2 set the sheet.
+            c.open_track_copy();
+            c.apply(cards[0], 1); c.apply(cards[1], 0);
+            ui.track_copy.picked = 1u << 1;
+            expect(c.copy_tracks() && c.patterns.at[1][0].length == 4 * bar && c.patterns.at[1][0].events.size() == 1 && has(1, 0, bar) &&
+                       all_tracks(0, 4 * bar), "track 2 into the shorter SEQ 1: cut at its end, SEQ 1 still 4 bars");
+            c.undo();
+            expect(c.patterns.at[1][0].events.size() == 1 && has(1, 0, bar + 96), "one undo: SEQ 1's track 2 as it was");
+
+            // A lit track with nothing in FROM clears it in INTO: track 2 from SEQ 3 (empty) into SEQ 1.
+            c.open_track_copy();
+            ui.track_copy.from = 2; ui.track_copy.into = 0; ui.track_copy.picked = 1u << 1;
+            expect(c.copy_tracks() && c.patterns.at[1][0].empty() && c.patterns.at[1][0].length == 4 * bar, "nothing in FROM: track 2 cleared in SEQ 1");
+            c.undo();
+            expect(has(1, 0, bar + 96), "one undo: its note back");
+
+            // INTO never made (SEQ 9): made at FROM's length, on the project's tempo; one undo leaves it blank again.
+            c.open_track_copy();
+            ui.track_copy.from = 1; ui.track_copy.into = 8; ui.track_copy.picked = 1u << 1;
+            expect(c.copy_tracks() && all_tracks(8, 8 * bar) && c.patterns.at[1][8] == c.patterns.at[1][1] &&
+                       c.project.scenes[8].tempo == c.project.home_tempo, "into a blank SEQ 9: made at SEQ 2's 8 bars, the home tempo");
+            c.undo();
+            expect(sequence_blank(c.project, c.patterns, 8), "one undo: SEQ 9 blank again");
+
+            // FROM and INTO the same: refused; another page closes the sheet.
+            c.open_track_copy();
+            ui.track_copy.into = ui.track_copy.from; ui.track_copy.picked = 1;
+            expect(!c.copy_tracks() && std::string(ui.notice) == "Copy: pick another sequence" && ui.track_copy_open(), "FROM and INTO the same: refused");
+            c.open(PageId::Stage);
+            expect(!ui.track_copy.open, "another page closes it");
+            ui.page = PageId::Stage;
+            for (unsigned t = 0; t < track_count; ++t) c.restore_pattern(t, 1, seq2[t]); // the setup put back
+            c.project.tracks[0].scene_mutes = mutes;
+            c.project.tracks[0].generate = generate;
+            c.generate_tick();
+        }
 
         // Recall: what was played onto the tracks played, in the sequence in hand, added as if recorded; one undo.
         const size_t before = c.patterns.at[1][0].events.size();

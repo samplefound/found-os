@@ -98,7 +98,7 @@ bool pad_bank_move(Context& c, int way) {
     else if (ui.page == PageId::Chop) step_slice_bank(c, way);
     else if (c.track().engine == EngineKind::Sampler || drum_pads(c.track())) { step_bank(c, way); say_bank(c); }
     else if (octave_banks(c.track())) step_octave_bank(c, way); // Found OS: an instrument's octave
-    else c.notice("Banks: kit, Drums and instrument tracks");
+    else c.notice("Banks: kit, Drums, instruments");
     return true;
 }
 

@@ -55,14 +55,14 @@ as MIDI passes.
   counted at the selected track's speed (see
   [Track speed](tracks.md#track-speed)), as **SHIFT** + **PLAY**
   counts it.
-- **MTC in** (24, 25, 29.97 drop-frame and 30 fps): Melodee follows the
+- **MTC in** (24, 25, 29.97 drop-frame and 30 fps): Found OS follows the
   timecode: the song on Song, else the sequence. The header shows **EXT
   MTC**. A cue while stopped moves the playhead there, counted the same way.
 - **MIDI out**: pads, patterns, the arpeggiator, MIDI clock (with Start,
   Continue, Stop and Song Position), MTC and the CV clock. What you play
   (pads, keys, MIDI in, the fader, knobs) goes out at once. Patterns, the
   arpeggiator and the clocks go out as their sound is heard, so outside
-  gear plays in time with Melodee's own tracks.
+  gear plays in time with Found OS's own tracks.
 
 ## Using a MIDI controller
 
@@ -126,12 +126,12 @@ Bank A plays A01–A08 and bank B plays A09–A16.
 1. Select the kit track. Set **Track channel** to **10**.
 2. Select the synth or plug-in track. Set **Track channel** to **1**.
 3. Play the pads and the keys. Both tracks play, whichever track is selected.
-4. Press **SEQ RECORD** and **PLAY**. Melodee records both tracks in one pass.
+4. Press **SEQ RECORD** and **PLAY**. Found OS records both tracks in one pass.
 
 ### Example 3: two controllers on one MIDI In jack
 
 The MPC has one MIDI In jack. To play two controllers, join them with a MIDI
-merge box and connect its output to the MIDI In jack. Melodee tells the
+merge box and connect its output to the MIDI In jack. Found OS tells the
 controllers apart by channel, so each one needs its own channel.
 
 This builds on Example 2: the MiniLab 3 plays a synth (keys, channel 1) and a
@@ -155,13 +155,13 @@ MiniLab 3. To select it, hold the MiniLab 3's Shift and press its pad 3: each
 press steps through Arturia, DAW and the User programs on the MiniLab 3's
 screen. Option names can differ between versions of MIDI Control Center.
 
-| MiniLab 3 control | Set it to send | In Melodee |
+| MiniLab 3 control | Set it to send | In Found OS |
 | --- | --- | --- |
 | Fader 1 | CC 102, channel 16, range 0–15 | Selects tracks 1–16 |
 | Pads 1–8, bank A | CC 103, channel 16, values 0–7 | Launches patterns A01–A08 on the selected track |
 | Pads 1–8, bank B | CC 104, channel 16, values 0–7 | Launches sequences 1–8 |
 
-1. In Melodee, set **Remote channel** to **16**. **Remote track CC**,
+1. In Found OS, set **Remote channel** to **16**. **Remote track CC**,
    **Remote pattern CC** and **Remote sequence CC** are 102, 103 and 104
    already.
 2. Move fader 1 to pick a track. Press a bank A pad to launch that track's

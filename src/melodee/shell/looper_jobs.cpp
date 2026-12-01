@@ -68,7 +68,7 @@ void looper_do(Context& c, Do what, unsigned loop, int value, uint32_t position)
     case Do::Source:
         if (taking) { c.notice(loop_name(loop) + ": source between takes"); return; }
         if (value < 0 || value >= int(looper::source_count)) return;
-        if (loop_source_clashes(lp, loop, uint8_t(value))) { c.notice("Mic and Rear share one input: one at a time"); return; }
+        if (loop_source_clashes(lp, loop, uint8_t(value))) { c.notice("Mic and Rear: one at a time"); return; }
         lp.loops[loop].source = uint8_t(value);
         break;
     case Do::Quantize: lp.quantize = uint8_t(std::clamp(value, 0, int(looper::Quantize::Count) - 1)); break;

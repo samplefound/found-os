@@ -8,7 +8,7 @@ Press **POWER** briefly. The Exit screen opens.
 
 ![Exit](../images/screens/exitcard.png)
 
-- **B1** (**STAY**), or **POWER** again: go back to Melodee.
+- **B1** (**STAY**), or **POWER** again: go back to Found OS.
 - **B2** (**POWER OFF**): save the project and switch the MPC off.
 - **B3** (**MPC APP**): save the project and run the stock app until the
   next time the MPC is switched on.
@@ -19,26 +19,26 @@ and **SAVED** once they are kept. With **Autosave** off in Settings,
 **POWER OFF** and **MPC APP** don't save: they say **DISCARDS** while
 the project has changes.
 
-The next time Melodee starts, it opens the project set to open at start,
+The next time Found OS starts, it opens the project set to open at start,
 or else the last project you opened or saved.
 
 ## Troubleshooting
 
-**Melodee does not start.** Check that the MPC has firmware 1.3.0.12,
+**Found OS does not start.** Check that the MPC has firmware 1.3.0.12,
 1.4.0.7 or 1.4.0.8, and that the `autorun` folder and `autorun.sh` are at the top
 level of the card, with their files unchanged. On firmware 1.4, Developer
 Mode must be on (stock app Settings, **DEV ENHANCEMENTS (BETA)**), and the
 stock app asks before it runs the card's autorun script: press Yes.
 
-**The stock app came back.** If Melodee crashes or fails to start, the
-stock app starts instead. Switch the MPC off and on to start Melodee again.
+**The stock app came back.** If Found OS crashes or fails to start, the
+stock app starts instead. Switch the MPC off and on to start Found OS again.
 On firmware 1.4 the stock app asks to run the card's autorun script each
-time it starts: press Yes to start Melodee again.
+time it starts: press Yes to start Found OS again.
 A crash writes a report to `FoundOS/Crashes` on the card, one file a crash,
 with the last buttons pressed and the pages they were on. Add it when you
 report the problem.
 
-**A page or key in this guide is not there.** Melodee is on Basic. Press
+**A page or key in this guide is not there.** Found OS is on Basic. Press
 **SHIFT** + **Pad 8** and turn **K1** (**FEATURES**) to **Full** (see
 [Basic and Full](settings.md#basic-and-full)).
 
@@ -51,7 +51,7 @@ track (the Menu's header shows the CPU and the selected track's load).
 ![About with dropouts and card read problems](../images/screens/abouttrouble.png)
 
 **A plug-in does not load.** The picker shows the reason, for example
-"Windows and Mac builds only". Melodee runs only Linux ARM builds. A
+"Windows and Mac builds only". Found OS runs only Linux ARM builds. A
 plug-in that loads but cannot open shows **WON'T OPEN** or **MISSING
 LIBRARY** on Stage's **EDIT** page. If a 32-bit plug-in crashes, its page says
 **STOPPED**: pick it again to reopen it.

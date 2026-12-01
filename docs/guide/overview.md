@@ -2,10 +2,10 @@
 
 [Contents](../GUIDE.md) · Next: [Coming from the stock MPC Sample](coming-from-the-stock-mpc-sample.md)
 
-Melodee is a groovebox app for the MPC Sample. It runs from the microSD card
+Found OS is a groovebox app for the MPC Sample. It runs from the microSD card
 in place of the stock app. It changes nothing on the MPC itself.
 
-A Melodee **project** has:
+A Found OS **project** has:
 
 - **16 tracks**, one for each pad. A new project has none: it opens on the
   mixer's [overview](mixer-and-effects.md#overview), where a pad gives a track
@@ -38,18 +38,18 @@ Around the project:
 
 - **The Menu**: hold the encoder on any page. It lists the page's jobs and
   the 16 places, and opens the lessons (see [The Menu](basics.md#the-menu)).
-- **Basic and Full**: Melodee starts on Full, which shows every page in this
+- **Basic and Full**: Found OS starts on Full, which shows every page in this
   guide. Basic shows the stock app's pages plus tracks, plug-ins, the mixer
   and Song (see [Basic and Full](settings.md#basic-and-full)).
 - **Plug-ins** go in `FoundOS/Plugins` on the card. The plug-in picker
   can also load one from any folder on the card (see
   [Plug-ins](plug-ins.md)).
-- **The card**: everything Melodee makes is in the `FoundOS` folder, such
+- **The card**: everything Found OS makes is in the `FoundOS` folder, such
   as projects in `FoundOS/Projects` and samples in `FoundOS/Samples`. The
-  only other folder Melodee needs at the card's top is `autorun` (see
+  only other folder Found OS needs at the card's top is `autorun` (see
   [Files on the card](projects-and-files.md#files-on-the-card)).
 - **The web page**: connect the MPC to a computer with USB-C and open
-  **http://melodee.local** while Melodee runs. Its tabs are **Device**
+  **http://foundos.local** while Found OS runs. Its tabs are **Device**
   (plug-in zips), **Files** (the card's files), **Quickstart**
   and **Manual** (this guide).
 - **Updates**: Found OS has no updater; copy a new version to the card by

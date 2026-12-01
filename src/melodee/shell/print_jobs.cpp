@@ -137,7 +137,7 @@ void Context::print_tick() {
         }
         if (!wanted || !ready.pack) {
             printer->discard(ready.pack);
-            if (wanted) notice("Track " + std::to_string(t + 1) + " not frozen: " + ready.error);
+            if (wanted) notice("T" + std::to_string(t + 1) + " not frozen: " + ready.error);
             continue;
         }
         print_peaks[t] = std::move(ready.peaks); // freeze plan F2c: Stage's picture of each print
@@ -228,7 +228,7 @@ void Context::thaw_tick() {
         const std::string name = "Track " + std::to_string(t + 1);
         if (failed || now - thaw_since[t] > 30000) {
             go_live(t);
-            notice(name + " live: a plug-in did not open");
+            notice(name + " live: plug-in failed");
             continue;
         }
         if (!ready) { thaw_ready[t] = 0; continue; }

@@ -757,6 +757,12 @@ std::array<Binding, 3> trig_cards(const Event& e, bool step) {
 // and K2 TEMPO of the sequence in hand, every track's, K3 none; nothing while a copy waits for its pad (screen 4).
 std::array<Binding, 3> sequence_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
     if (ui.copying == UiState::Copying::Scenes) return {};
+    if (ui.track_copy_open()) { // Found OS 0.10.5, Copy Tracks (the mockup's screen 5): K1 FROM, K2 INTO, through the
+        // sixteen the sequence in hand was among when it opened (Claude's call: 128 on a pot is under a degree each)
+        const int low = int(ui.track_copy.bank % pattern_banks) * int(pattern_pads), high = low + int(pattern_pads) - 1;
+        return {Binding {Kind::CopyFrom, 0, low, high, std::clamp(int(ui.track_copy.from), low, high)},
+                Binding {Kind::CopyInto, 0, low, high, std::clamp(int(ui.track_copy.into), low, high)}, Binding {}};
+    }
     const unsigned scene = project.scene % pattern_count;
     return {length_card(project, ui, pattern), Binding {Kind::SceneTempo, int32_t(scene), 30, 300, int((project.scene_tempo(scene) + 5) / 10)}, Binding {}};
 }
@@ -766,7 +772,7 @@ std::array<Binding, 3> sequence_cards(const Project& project, const UiState& ui,
 // too, so K2 carries no Shift mark.
 std::array<Binding, 3> sequence_shift_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
     const auto& track = project.tracks[ui.track % track_count];
-    if (ui.copying == UiState::Copying::Scenes) return {};
+    if (ui.copying == UiState::Copying::Scenes || ui.track_copy_open()) return {};
     const unsigned scene = project.scene % pattern_count, bars = pattern.length / std::max(1u, project.bar_ticks());
     const Binding start = bars >= 2 && !pattern.is_free()
                               ? Binding {Kind::SeqStart, int32_t(scene), 1, int(std::min(bars, 255u)), ui.start_pending ? int(ui.start_pending) : 1}

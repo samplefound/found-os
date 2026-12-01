@@ -46,7 +46,7 @@ file as it was beside it, as "*name* before 0.10".
 
 ### Saving
 
-Melodee saves the project in the background, as the stock app does. Three
+Found OS saves the project in the background, as the stock app does. Three
 seconds after you last used a control it writes the project to its file, as
 long as nothing plays, records or prints. A new project gets a file of its
 own the first time: **Project 1**, **Project 2** and so on.
@@ -128,14 +128,14 @@ marker, sequence or track.
 
 ## MPC Sample projects
 
-Melodee opens stock MPC Sample projects (`.xpj`), wherever they are on the
+Found OS opens stock MPC Sample projects (`.xpj`), wherever they are on the
 card. When the card has the stock app's `MPC-Sample/Projects` folder, the
 project list shows it as the **MPC Sample** folder. Press **B2**
 (**INTERNAL**) for the projects on the MPC's internal drive, with the
 factory demos and kits.
 
 Their sheet has Load and Load kit. Load opens a copy. The stock project is
-not changed. **SAVE AS** on the Project page makes a Melodee project
+not changed. **SAVE AS** on the Project page makes a Found OS project
 (`.mldp`) that plays the samples from where they are.
 
 - Each Drum track becomes a kit track. Each sequence becomes that numbered
@@ -151,7 +151,7 @@ not changed. **SAVE AS** on the Project page makes a Melodee project
   - When the sequences have their own tempos, the tempo lane changes the
     tempo where a step's tempo differs from the step before. With one
     global tempo, or **Ignore Tempo** on, the song has no tempo lane.
-  - Melodee has one song. When the project has more than one song with
+  - Found OS has one song. When the project has more than one song with
     steps, the first opens. The message after loading says when something
     was left out.
 - MPC 3 projects open the same way. Their Keygroup tracks become keygroup
@@ -171,7 +171,7 @@ taking it out.
    encoder on **SD card access** at the top.
 3. The card appears on the computer as a drive. Copy your files.
 4. Eject the drive on the computer.
-5. Press **B1** (**EJECT**). Melodee reads the card again.
+5. Press **B1** (**EJECT**). Found OS reads the card again.
 
 ![SD card access](../images/screens/cardaccess.png)
 
@@ -179,14 +179,14 @@ While the card is mounted on the computer, the pads still play the selected
 track, and **PLAY**, **STOP** and **MAIN VOLUME** still work. The other
 controls wait. USB audio and USB MIDI keep working. If you press **B1**
 before you eject the drive, the page shows **STILL MOUNTED**. Press **B1**
-again and Melodee asks whether to eject anyway.
+again and Found OS asks whether to eject anyway.
 
 ## Files on the card
 
 | Folder | Contents |
 | --- | --- |
-| `autorun/` | Melodee itself. Do not change it. |
-| `FoundOS/Samples/` | Your samples. Melodee writes `Recorded/`, `Edits/`, `Banks/`, `Looper/`, `Expansions/`, `Keygroups/` (auto sampled programs) and `Stems/` (a sample's stems) here. |
+| `autorun/` | Found OS itself. Do not change it. |
+| `FoundOS/Samples/` | Your samples. Found OS writes `Recorded/`, `Edits/`, `Banks/`, `Looper/`, `Expansions/`, `Keygroups/` (auto sampled programs) and `Stems/` (a sample's stems) here. |
 | `FoundOS/Projects/` | Projects (`.mldp`), and each project's `Loops`, `Prints` and `Audio` folders |
 | `FoundOS/Mixdowns/` | Song mixdowns |
 | `FoundOS/Stems/` | A song's stems |
@@ -195,22 +195,22 @@ again and Melodee asks whether to eject anyway.
 | `FoundOS/Ableton/` | Ableton Live Sets exported from Song, a folder each |
 | `FoundOS/Progressions/` | Chord progressions you make |
 | `FoundOS/Sounds/` | Sounds you save |
-| `FoundOS/Cache/` | Decoded instrument samples, and long MP3, FLAC, Ogg and AIFF samples as WAV. Safe to delete: Melodee makes them again. |
+| `FoundOS/Cache/` | Decoded instrument samples, and long MP3, FLAC, Ogg and AIFF samples as WAV. Safe to delete: Found OS makes them again. |
 | `FoundOS/Plugins/` | VST3, LV2, CLAP and VST2 plug-ins |
 | `FoundOS/Plugin Data/` | Plug-in settings and presets |
 | `FoundOS/Crashes/` | Crash reports, one file a crash (see [Troubleshooting](exit-and-troubleshooting.md#troubleshooting)) |
 | `FoundOS/SysEx/` | `.syx` files for MIDI tracks |
-| `FoundOS/settings` | Melodee's settings |
+| `FoundOS/settings` | Found OS's settings |
 
-Melodee makes no other folders at the top of the card. `Samples/` and
+Found OS makes no other folders at the top of the card. `Samples/` and
 `SysEx/` there, where older versions kept them, are still read. Move what
 is in `Samples/` into `FoundOS/Samples`, and projects find their samples in
 the new place.
 
 ## The web page
 
-While Melodee runs, connect the MPC to a computer with USB-C and open
-**http://melodee.local** (or **http://192.168.155.1**) in a browser. It has
+While Found OS runs, connect the MPC to a computer with USB-C and open
+**http://foundos.local** (or **http://192.168.155.1**) in a browser. It has
 four tabs:
 
 - **Device**: the version running, the card's free space and the plug-ins
@@ -225,7 +225,7 @@ four tabs:
   without an internet connection.
 
 Uploads wait while the card is on a computer with SD card access. When
-Melodee stops, the MPC's own web page comes back.
+Found OS stops, the MPC's own web page comes back.
 
 ## Updating Found OS
 

@@ -77,7 +77,7 @@ void Context::autosample(unsigned track, const AutoSampleSettings& settings, boo
     // A plug-in track's plug-in, or a MIDI track's instrument outside: played over its MIDI, heard at its INPUT.
     const bool outside = tr.engine == EngineKind::Midi;
     if (tr.engine != EngineKind::Plugin && !outside) {
-        notice("Auto sample: plug-in and MIDI tracks");
+        notice("Auto sample: plug-in or MIDI");
         printer->note("autosample: track " + std::to_string(t + 1) + " is not a plug-in or MIDI track");
         return;
     }
@@ -227,7 +227,7 @@ void Context::autosample_landed(const AutoSampleResult& r) {
     const unsigned from = r.track % track_count;
     const int target = first_empty_track();
     const std::string short_name = r.name; // Keygroups/<name>/
-    if (target < 0) { notice("Saved Keygroups/" + short_name + ", no empty track"); return; }
+    if (target < 0) { notice("No empty track: saved " + short_name); return; }
     const unsigned t = unsigned(target);
     const Track source = project.tracks[from];
     Edit edit = begin_edit("Auto sample", t, -1, true);
@@ -290,7 +290,7 @@ void Context::autosample_landed(const AutoSampleResult& r) {
 void Context::open_auto_sheet() {
     const unsigned t = ui.track % track_count;
     const EngineKind engine = project.tracks[t].engine;
-    if (engine != EngineKind::Plugin && engine != EngineKind::Midi) { notice("Auto sample: plug-in and MIDI tracks"); return; }
+    if (engine != EngineKind::Plugin && engine != EngineKind::Midi) { notice("Auto sample: plug-in or MIDI"); return; }
     auto& sheet = ui.auto_sheet;
     if (!(sheet.sampling && sheet.track == t)) { // one under way comes back as it is
         const uint8_t row = sheet.row;
@@ -315,8 +315,8 @@ void Context::auto_sheet_go() {
     auto& sheet = ui.auto_sheet;
     if (sheet.sampling || sheet.checking) return;
     const EngineKind engine = project.tracks[sheet.track % track_count].engine;
-    if (engine != EngineKind::Plugin && engine != EngineKind::Midi) { notice("Auto sample: plug-in and MIDI tracks"); return; }
-    if (first_empty_track() < 0) notice("No empty track: the program is only saved");
+    if (engine != EngineKind::Plugin && engine != EngineKind::Midi) { notice("Auto sample: plug-in or MIDI"); return; }
+    if (first_empty_track() < 0) notice("No empty track: will only save");
     sheet.error[0] = 0; sheet.error_key = -1;
     autosample(sheet.track, sheet.settings);
     sheet.sampling = autosample_track == int8_t(sheet.track);

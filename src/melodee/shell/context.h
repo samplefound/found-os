@@ -357,6 +357,11 @@ public:
     // track's pattern, its name, tempo, key, scale, color and mutes; an empty one at once, one in use asked first; one undo.
     void copy_scene(unsigned from, unsigned to);
     void copy_scene_now(unsigned from, unsigned to);
+    // Found OS 0.10.5, Copy Tracks (Sequences' SHIFT + B2, UiState::track_copy): open_track_copy() opens the sheet on
+    // the sequence in hand and the next; copy_tracks() copies the lit tracks FROM into INTO (B3 COPY), one undo, and
+    // closes it. False (a notice says why) when nothing was copied.
+    void open_track_copy();
+    bool copy_tracks();
     void keep_mute(unsigned track, bool on); // a mute by hand, kept in the sequence in hand (not while the song plays)
     void follow_tick(); // MIDI thread, often: the bank in view follows the sequence playing
     uint8_t name_scene_at = 0;

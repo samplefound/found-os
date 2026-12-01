@@ -337,6 +337,14 @@ Look tracks_look(const PadScene& s, unsigned pad) {
     float m = meter(s, pad);
     return t.mix.solo ? white(between(dim, mid, m)) : track(pad, between(dim, mid, m));
 }
+// Found OS 0.10.5, Copy Tracks (pages/scenes_page.cpp): a pad its track, full where lit, dim where it has notes in
+// FROM, faint where it has none, dark with no sound; as the sheet draws them.
+Look track_copy_look(const PadScene& s, unsigned pad) {
+    const auto& t = s.project.tracks[pad % track_count];
+    if (!t.used()) return {};
+    if (s.ui.track_copy.picked >> (pad % track_count) & 1u) return track(pad, full);
+    return track(pad, s.patterns.at[pad % track_count][s.ui.track_copy.from % pattern_count].empty() ? faint : dim);
+}
 // ---- the mixer's second row (shell/mixer_channels.h): a pad a submix, bus, the input or the master, in its colour
 // (submixes their own, buses the Looper's, the input ice, the master white) as bright as its meter; the one in hand
 // full; muted red. In mute mode the ones that mute only, as Mute + pad leaves them.
@@ -870,7 +878,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
             case PageId::Mixer: look = mixer_look(s, pad, false); break;
             case PageId::Overview: look = tracks_look(s, pad); break; // Found OS 0.10: the sixteen tracks, as the mixer's first row
             case PageId::Song: look = song_look(s, pad); break;
-            case PageId::Scenes: look = scenes_look(s, pad); break; // roadmap P5
+            case PageId::Scenes: look = s.ui.track_copy_open() ? track_copy_look(s, pad) : scenes_look(s, pad); break; // roadmap P5
             case PageId::StepEdit: look = s.ui.step_pads ? steps_look(s, pad) : step_edit_look(s, snd, pad); break; // the bar's steps, or the keys
             case PageId::Roll: look = roll_look(s, snd, roll, keys, pad); break;
             case PageId::TimeCorrect: look = time_correct_look(s, keys, pad); break;

@@ -140,24 +140,23 @@ void ProjectStore::start_export(Request& r) {
             const LiveColours colours = ui::track_live_colours; // each track in its colour on the MPC
             why = export_live_set(*project, *bank, folder.string(), name, report, prints.get(), prints_folder(from), audio_folder(from), &colours);
             if (!why.empty()) note(said + why);
-            else {
-                std::string text = "Ableton/" + name + " Project, " + std::to_string(report.tracks) + (report.tracks == 1 ? " track" : " tracks");
-                if (report.missing) text += ", " + std::to_string(report.missing) + " files missing";
-                if (report.skipped) text += ", " + std::to_string(report.skipped) + " sounds left out";
-                if (report.mixer) text += ", mixer settings left out"; // strips, submixes, bus mutes
+            else { // the notice holds 31 characters: where it went, else the first thing left out
+                std::string text = "Ableton/" + name + " Project";
+                if (report.missing) text = said + std::to_string(report.missing) + " files missing";
+                else if (report.skipped) text = said + std::to_string(report.skipped) + " sounds left out";
+                else if (report.mixer) text = "Mixer settings left out"; // strips, submixes, bus mutes
                 note(text);
             }
         } else {
             Mpc3Export report;
             why = export_mpc3_project(*project, *bank, folder.string(), name, report, prints.get(), prints_folder(from), audio_folder(from));
             if (!why.empty()) note(said + why);
-            else {
+            else { // as the Live Set's: where it went, else the first thing left out
                 std::string text = "MPC 3/" + name;
-                const unsigned left = report.skipped_tracks + (report.missing ? 1 : 0);
-                if (report.skipped_tracks) text += ", " + std::to_string(report.skipped_tracks) + (report.skipped_tracks == 1 ? " track left out" : " tracks left out");
-                if (report.missing) text += ", " + std::to_string(report.missing) + " files missing";
-                if (!left && report.skipped_pads) text += ", " + std::to_string(report.skipped_pads) + " sounds left out";
-                if (report.mixer) text += ", mixer settings left out"; // strips, submixes, bus mutes
+                if (report.skipped_tracks) text = said + std::to_string(report.skipped_tracks) + (report.skipped_tracks == 1 ? " track left out" : " tracks left out");
+                else if (report.missing) text = said + std::to_string(report.missing) + " files missing";
+                else if (report.skipped_pads) text = said + std::to_string(report.skipped_pads) + " sounds left out";
+                else if (report.mixer) text = "Mixer settings left out"; // strips, submixes, bus mutes
                 note(text);
             }
         }
@@ -380,7 +379,7 @@ void import_mpc(LoadedProject& l, const std::string& root) {
     l.imported = true;
     l.note = "Opened a copy of " + fs::path(l.path).stem().string();
     if (report.missing) l.note = std::to_string(report.missing) + " samples missing";
-    else if (report.over_limit || report.regions_left_out || report.steps_left_out || report.songs_left_out) l.note += ", some left out";
+    else if (report.over_limit || report.regions_left_out || report.steps_left_out || report.songs_left_out) l.note = "Opened a copy, some left out";
 }
 void carry_loops(const fs::path& from, const fs::path& to, bool copy) {
     for (const char* tail : project_folders) {

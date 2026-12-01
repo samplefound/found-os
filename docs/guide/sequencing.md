@@ -62,6 +62,7 @@ you pick it: 4 bars, at the project's tempo, key and scale. **NOW** says
 | **ERASE** + pad | Clear that sequence: every track's notes in it, its name, tempo, key and color (asks first when it holds notes). One undo. Picked again, it is made anew. |
 | **ERASE** alone | Clear the sequence in hand the same way. |
 | **SHIFT** + **ERASE** | **COPY** the sequence in hand: see [Copy a sequence](#copy-a-sequence). |
+| **SHIFT** + **B2** (**COPY TRACKS**) | Copy some of the tracks from one sequence into another: see [Copy tracks](#copy-tracks). |
 | **SHIFT** + pad | The printed **SHIFT** jobs (**SHIFT** + **Pad 2** / **Pad 3**: Half and Double Seq). |
 | **K1** (**BARS**) | The sequence's length in bars, on every track. Longer adds empty bars at the end. Shorter cuts the bars past the new end on every track, and the notice names them (**Bars 5-8 cut**). One turn is one undo step. On an empty sequence, below 1 bar is **Free** (see [Free length](#free-length)). |
 | **K2** (**TEMPO**) | The sequence's own tempo. |
@@ -74,7 +75,7 @@ you pick it: 4 bars, at the project's tempo, key and scale. **NOW** says
 | **−** / **+** | Select the previous / next track. |
 
 **K3** has no job here but **SHIFT** + **K3**. While **SHIFT** is held,
-**B1**–**B3** are blank: they have no **SHIFT** jobs on Sequences. The time
+**B2** shows **COPY TRACKS**, and **B1** and **B3** are blank. The time
 signature is on Step Edit (**SHIFT** + **K3**).
 
 ### Move the start
@@ -113,6 +114,41 @@ name, tempo, key, scale, color and mutes. The copy's notes are its own.
 - One undo step.
 
 ![Copying over a sequence in use](../images/screens/askcopyseq.png)
+
+### Copy tracks
+
+To bring some tracks from one sequence into another (say the drums and bass
+from Verse into Verse 2), press **SHIFT** + **B2** (**COPY TRACKS**) on
+Sequences.
+
+![COPY TRACKS](../images/screens/copytracks.png)
+
+- **K1** (**FROM**) is the sequence the tracks come from. It starts on the
+  sequence in hand.
+- **K2** (**INTO**) is the one they go into. It starts on the next one. Both
+  turn through the 16 sequences of the bank the sequence in hand is in.
+- The pads are the 16 tracks, pad 1 track 1 at the bottom left. Press a pad
+  to light its track, and again to put it out. A track's number is in its
+  color where it has notes in **FROM**. A track with no sound can't be lit.
+- **B3** (**COPY**) copies the lit tracks. Each one replaces what that track
+  had in **INTO**. One undo step.
+- **B1** (**CANCEL**) closes it without copying, and so does opening another
+  page.
+
+The line above the pads says what **COPY** will do: which tracks replace
+which sequence's, and how the two lengths meet.
+
+- **INTO** longer than **FROM**: the notes repeat to fill it (**repeated to
+  8 bars**).
+- **INTO** shorter: they are cut at its end (**cut at bar 4**).
+- **INTO** never made: it is made at **FROM**'s length, on the project's
+  tempo, key and scale.
+- A lit track with no notes in **FROM** is cleared in **INTO**.
+
+A copied track brings its notes, Motion and kept punch-ins, and whether
+Generate plays live in it. So you can copy a Generate track into another
+sequence and change its groove there. **INTO** keeps its own mutes, name,
+tempo, key and scale, and no note moves to its key.
 
 ### A sequence's tempo and key
 
@@ -222,7 +258,7 @@ track has notes in the sequence.
 - A sequence grows to 128 bars at most. While the song plays, takes do not
   grow.
 
-**Recall** (**SHIFT** + **SEQ RECORD**): Melodee always keeps the notes you
+**Recall** (**SHIFT** + **SEQ RECORD**): Found OS always keeps the notes you
 play, recording or not. Recall puts the last phrase into the sequence in
 hand: on each track that played, added to its notes as if it had been
 recorded. Played over more than one pass of the sequence, it keeps only your

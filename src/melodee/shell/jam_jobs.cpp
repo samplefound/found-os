@@ -124,7 +124,7 @@ void Context::take_jam() {
     ui.jam_sheet = false; // back on Song, at the jam
     sync_song();
     dirty = true;
-    notice("Jam " + std::to_string(picked.number) + " at bar " + std::to_string(took.at + 1) + (took.left_out ? ", some left out" : ""));
+    notice("Jam " + std::to_string(picked.number) + " at bar " + std::to_string(took.at + 1) + (took.left_out ? ", some dropped" : ""));
 }
 
 void Context::erase_jam() {

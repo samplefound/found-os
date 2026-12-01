@@ -1,7 +1,7 @@
-# Melodee user guide
+# Found OS user guide
 
-This guide explains every part of Melodee for the Akai MPC Sample. If you
-have not installed Melodee yet, start with the [quickstart](QUICKSTART.md).
+This guide explains every part of Found OS for the Akai MPC Sample. If you
+have not installed Found OS yet, start with the [quickstart](QUICKSTART.md).
 For the complete control reference, see [MELODEE.md](MELODEE.md).
 
 ## Contents

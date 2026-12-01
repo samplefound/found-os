@@ -57,7 +57,7 @@ written into the song. They end where the song ends.
 
 ## Jam capture
 
-Melodee keeps each jam. From **PLAY** to **STOP** outside Song, it notes
+Found OS keeps each jam. From **PLAY** to **STOP** outside Song, it notes
 for every bar the pattern each track plays, the tracks that are muted, the
 tempo and the sequences you pick. You do not have to arm anything. Each
 run from **PLAY** to **STOP** is a jam of its own. Song shows how many
@@ -96,7 +96,7 @@ is empty, and goes back to Song:
 - Tempo changes become steps in the tempo lane.
 
 **TAKE** and **ERASE** are one undo step each. A jam stays in the list after
-you take it. Melodee keeps the newest 8 jams and saves them with the
+you take it. Found OS keeps the newest 8 jams and saves them with the
 project. A run shorter than 2 bars is not kept. A jam fills Song up to 999
 bars and 256 clips; the message says when some was left out.
 
@@ -178,7 +178,7 @@ to a computer and open the `.als` in Ableton Live 12.1 or later.
 - The song is laid out in Arrangement View. Its markers become locators,
   its loop becomes Live's loop and its tempo changes become tempo
   automation.
-- Notes play as they do in Melodee: swing, ratchets, the pattern's speed
+- Notes play as they do in Found OS: swing, ratchets, the pattern's speed
   and each lane's own length are written out.
 - Each kit track becomes a Drum Rack with a Simpler on each pad. Pads keep
   their sample, trim, level, pan, tune, envelope, one shot or gate, loop,

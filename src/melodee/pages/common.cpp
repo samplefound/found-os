@@ -370,6 +370,13 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::FollowChance: c.label = "CHANCE"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::SceneColour: c.label = "COLOR"; c.value = b.value ? juce::String(ui::track_colour_names[size_t(b.value - 1) % 16]) : juce::String("None"); break;
     case Kind::SeqStart: c.label = "START"; c.value = "BAR " + juce::String(b.value); break; // Found OS 0.10.4
+    case Kind::CopyFrom: case Kind::CopyInto: { // Found OS 0.10.5, Copy Tracks (the mockup's screen 5): "FROM 2 Verse"
+        const unsigned n = unsigned(b.value) % pattern_count;
+        c.label = b.kind == Kind::CopyFrom ? "FROM" : "INTO";
+        c.value = juce::String(n + 1);
+        c.unit = s.project.scenes[n].name[0] ? juce::String(s.project.scenes[n].name) : juce::String();
+        break;
+    }
     case Kind::SceneTempo: { // Found OS 0.10: the sequence in hand's own tempo, to a tenth ("TEMPO 90.0 BPM", the mockup's screen 1)
         const unsigned tenths = s.project.scene_tempo(unsigned(b.id));
         c.label = "TEMPO"; c.value = juce::String(tenths / 10) + "." + juce::String(tenths % 10); c.unit = "BPM";

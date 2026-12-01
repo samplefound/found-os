@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The release zip's autorun is signed, its files are checked and its boot
 hands the melodee folder to the base's SD boot scripts. Its file list is
-signed with the key in src/melodee/shell/update.h."""
+signed with the key in src/melodee/shell/update.h. It is Found OS's: its
+name, its start question, its README and its source address, with Melodee
+by Kerem Kilic (Ellic Studio) credited as the origin (AGENTS.md, Credit)."""
 import hashlib
 from pathlib import Path
 import subprocess
@@ -29,6 +31,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(files["autorun/autorun.check"].decode(), make_release.base_device().autorun_check(manifest, script))
         self.assertIn('sd-boot.sh" "$D/melodee"', script)
         self.assertTrue(script.startswith("#!/bin/sh\n"))
+        self.assertIn('"message": "Start Found OS?"', manifest)
+        self.assertIn("# Found OS v0.1.0-alpha.1 for the MPC Sample", script)
+        self.assertNotIn("Melodee", manifest)
 
     def test_checksums_cover_what_sd_worker_copies(self):
         files = self.collect()
@@ -45,6 +50,23 @@ class ReleaseTests(unittest.TestCase):
         for name, data in self.collect().items():
             make_release.scan(name, data)
         self.assertIn(b"v0.1.0-alpha.1", self.collect()["autorun/melodee/README.txt"])
+
+    def test_named_and_credited_as_found_os(self):
+        self.assertEqual(make_release.zip_name("v0.1.0-alpha.1"), "Found-OS-MPC-Sample-v0.1.0-alpha.1.zip")
+        self.assertEqual(make_release.SOURCE_URL, "https://github.com/samplefound/found-os")
+        text = self.collect()["autorun/melodee/README.txt"].decode()
+        self.assertTrue(text.startswith("Found OS v0.1.0-alpha.1 for the Akai MPC Sample\n"))
+        self.assertIn("Source code: https://github.com/samplefound/found-os\n", text)
+        self.assertIn("source commit 0123456789ab", text)
+        self.assertNotIn("{", text)
+        # Melodee is named as the origin and in its files' copyright, never as this app.
+        self.assertIn("Found OS started from Melodee (https://github.com/keremimo/melodee-sample)\nby Kerem Kili", text)
+        self.assertIn("(Ellic Studio)", text)
+        named = [line for line in text.splitlines() if "Melodee" in line]
+        self.assertEqual(named, ["Melodee release zip on the card, or sent from the web page, is never",
+                                 "Found OS started from Melodee (https://github.com/keremimo/melodee-sample)",
+                                 "and has been changed by Sample Found from there. It is not Melodee, and is",
+                                 "- Melodee's files: Kerem Kili\u00e7's copyright, AGPL-3.0-only in src/ and"])
 
     def test_zip_is_the_autorun_folder_and_the_top_autorun(self):
         files = self.collect()

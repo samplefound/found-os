@@ -221,7 +221,7 @@ void Context::layer_load() {
     if (track().engine != EngineKind::Sampler) return;
     unsigned n = ui.pad_layer % pad_layers;
     if (n && !pad().used()) { notice("Layer 1 first"); return; }
-    if (n && project.samples[pad().sample % sample_slots].instrument()) { notice("An instrument has its own layers"); return; }
+    if (n && project.samples[pad().sample % sample_slots].instrument()) { notice("Layers: instrument has its own"); return; }
     open(PageId::Samples);
     ui.layer_load = n ? int8_t(n) : int8_t(-1);
     // Found OS 0.9.1: a Drum track's browser lists only kits, but LAYERS' LOAD is for a sample (kits keep every sampling

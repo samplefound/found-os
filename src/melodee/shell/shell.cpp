@@ -949,6 +949,7 @@ void sketch_of(const Pattern& pattern, PatternSketch& sketch) {
     sketch.program = pattern.program;
     sketch.audio = pattern.audio; // freeze plan F3: an audio track's take
     sketch.holds = pattern_holds(pattern); // Found OS 0.10: the OVERVIEW's cells
+    sketch.free = pattern.free;            // Found OS 0.10.5: Copy Tracks' line (a Free INTO takes FROM's length)
     for (const auto& e : pattern.events) { // the first note of each of the first 64 sixteenths
         unsigned k = e.tick / sixteenth_ticks;
         if (k >= sketch.keys.size() || e.tick >= pattern.length) break;

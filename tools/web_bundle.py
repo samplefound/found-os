@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 STATIC = ROOT / "src/melodee/web/static"
-REPO = "https://github.com/keremimo/melodee-sample/blob/main/"
+REPO = "https://github.com/samplefound/found-os/blob/main/"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml"}
 

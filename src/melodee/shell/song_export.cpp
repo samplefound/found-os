@@ -46,7 +46,7 @@ std::vector<uint8_t> Context::export_bytes(unsigned& left) {
 static std::string export_said(bool live) { return live ? "Live Set: " : "MPC 3: "; }
 
 static std::string exporting_note(bool live, unsigned left) {
-    return left ? export_said(live) + "exporting; " + std::to_string(left) + (left == 1 ? " slice hit plays" : " slice hits play") + " its whole pad, no pad free"
+    return left ? export_said(live) + std::to_string(left) + (left == 1 ? " hit, no free pad" : " hits, no free pad")
                 : export_said(live) + "exporting";
 }
 
@@ -76,13 +76,13 @@ void Context::export_project(const std::string& name, bool live) {
         for (const auto& pattern : patterns.at[t]) if (!pattern.empty()) { tracks |= 1u << t; break; }
     }
     if (tracks && printer) {
-        if (project_path.empty()) { notice(export_said(live) + "save first, prints go beside the project"); return; }
+        if (project_path.empty()) { notice(export_said(live) + "save project first"); return; }
         export_name = name;
         export_live = live;
         export_pending = tracks;
         export_printing = -1;
         export_waiting = true;
-        notice(export_said(live) + "printing plug-in tracks");
+        notice(export_said(live) + "printing plug-ins");
         return;
     }
     unsigned left = 0;

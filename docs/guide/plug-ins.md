@@ -2,7 +2,7 @@
 
 Previous: [Kits and sampling](kits-and-sampling.md) · [Contents](../GUIDE.md) · Next: [Instrument and MIDI tracks](instrument-and-midi-tracks.md)
 
-Melodee hosts VST3, LV2, CLAP and VST2 plug-ins, instruments and effects.
+Found OS hosts VST3, LV2, CLAP and VST2 plug-ins, instruments and effects.
 
 ## What runs
 
@@ -18,7 +18,7 @@ The plug-in picker opens on `FoundOS/Plugins` (the header says
 a plug-in kept anywhere else on the card. At the top of the card the header
 says **CARD** and **B1** reads **CANCEL**.
 
-Melodee loads plug-ins built for the MPC's ARM processor:
+Found OS loads plug-ins built for the MPC's ARM processor:
 
 - VST3 bundles with a `Contents/aarch64-linux/` build.
 - LV2 bundles (`.lv2` folders) built for 64-bit ARM Linux (aarch64).
@@ -29,7 +29,7 @@ Melodee loads plug-ins built for the MPC's ARM processor:
 - MPC plug-in folders, named `Maker - VST - Name`: the folder of a
   `-mpc-sdk.zip` (Akai's plug-in format, with a `plugin.json`), or an
   [Open MPC](https://open-mpc.github.io) folder (a VST2 `.so` with a
-  `plugin-meta.xml`). Melodee opens the 64-bit build when the folder has
+  `plugin-meta.xml`). Found OS opens the 64-bit build when the folder has
   one, else the 32-bit build. The plug-in's data (samples, skins, presets)
   is read from the card. Plug-ins kept in `VST2 Plugins` at the top of the
   card, where MPC Sample 1.4 reads them, load too: press **B1** (**BACK**)
@@ -41,7 +41,7 @@ Melodee loads plug-ins built for the MPC's ARM processor:
 Most commercial plug-ins have no Linux ARM build. The picker shows plug-ins
 that cannot run dimmed, with the reason.
 
-Melodee carries the libraries that plug-ins often need beside their own
+Found OS carries the libraries that plug-ins often need beside their own
 files: libsndfile, libsamplerate and FFTW. A plug-in that needs another
 library shows **MISSING LIBRARY** when it opens.
 
@@ -57,7 +57,7 @@ Each has factory presets, pad pressure and its own mod matrix. They are free
 downloads: [Melodee Poly](https://github.com/keremimo/mpc-vst-melodee-poly/releases/latest), [Melodee PD](https://github.com/keremimo/mpc-vst-melodee-pd/releases/latest) and
 [Melodee Chip](https://github.com/keremimo/mpc-vst-melodee-chip/releases/latest). From each release, download the
 `-mpc-sample.zip` and copy it into `FoundOS/Plugins`. The next time the plug-in
-picker opens, Melodee unzips it, deletes the zip and lists the plug-in folder
+picker opens, Found OS unzips it, deletes the zip and lists the plug-in folder
 (for example `Ellic Studio - VST - Melodee Poly`). A zip that cannot be
 unzipped stays, dimmed, with **Won't unzip** (or **Card full** when the
 card has no room for it). Zips in other folders on the
@@ -65,14 +65,13 @@ card are left as they are. Other MPC plug-in releases install the same
 way: copy their `-mpc-sdk.zip` into `FoundOS/Plugins`.
 
 To install a plug-in without moving the card, connect the MPC to a computer
-with USB-C and open **http://melodee.local** (or **http://192.168.155.1**) while Melodee runs. On
-**Device**, drop the `-mpc-sample.zip` on **Plug-ins** and press **Install**. Melodee
+with USB-C and open **http://foundos.local** (or **http://192.168.155.1**) while Found OS runs. On
+**Device**, drop the `-mpc-sample.zip` on **Plug-ins** and press **Install**. Found OS
 unzips it into `FoundOS/Plugins` and the header shows **Plug-in installed**.
 An open plug-in picker lists it at once.
 To remove one, press the delete button on its row under **Installed**.
-The same page updates Melodee: drop the release zip on **Update**, press
-**Send**, then press **INSTALL** on the MPC. Its **Quickstart** and
-**Manual** tabs hold this guide.
+Found OS has no updater: copy a new version to the card by hand. The
+page's **Quickstart** and **Manual** tabs hold this guide.
 
 ## Plug-in instruments
 
@@ -90,7 +89,7 @@ loaded. A bundle with many plug-ins shows as one row with a count; push to
 open it. **K1** jumps through the list.
 
 **ERASE** deletes the plug-in or the folder under the cursor from the card.
-Melodee asks first (**B3 DELETE**, **B1 CANCEL**) and undo does not bring it
+Found OS asks first (**B3 DELETE**, **B1 CANCEL**) and undo does not bring it
 back. A plug-in the open project uses is not deleted. To remove a plug-in
 with its data (Surge XT with its patches), delete its folder.
 
@@ -122,7 +121,7 @@ page before (see [A plug-in's own screen](#a-plug-ins-own-screen)).
   (cutoff and resonance) draws it above the row.
 - A page file sets the pages by hand: which parameters, their order, shorter
   names and a picture. Put it in `FoundOS/Plugin Pages/` on the card; some
-  plug-ins bring their own, and Melodee has one for Neural Amp Modeler. The
+  plug-ins bring their own, and Found OS has one for Neural Amp Modeler. The
   format is in [Plug-in page files](../PLUGIN_PAGES.md).
 - A page file can bring a skin: the maker's own art for the page, with its
   knobs and sliders turning with the values. On the controls **K1**–**K3**
@@ -139,8 +138,8 @@ page before (see [A plug-in's own screen](#a-plug-ins-own-screen)).
   "Replace Surge XT?" first. The old plug-in's sound and settings go;
   **SHIFT** + **−** (undo) brings it back with its settings. The same
   question comes on an effect slot.
-- Every plug-in hears Melodee's Play and Stop, the tempo and the place in
-  the song, so its own sequencer plays only while Melodee plays.
+- Every plug-in hears Found OS's Play and Stop, the tempo and the place in
+  the song, so its own sequencer plays only while Found OS plays.
   **SHIFT** + **B3** (**TRANSPORT**) sets whether the plug-in hears Play and
   Stop. Its light is on by default. Turn it off for a plug-in with its own sequencer
   or arpeggiator, so that only the track's notes play it. It still follows
@@ -167,7 +166,7 @@ programs of its own. A preset file with the same name as one of the
 plug-in's programs is not listed twice. A CLAP plug-in's presets, and an
 MPC plug-in's preset files, show a moment
 after it loads; until then the page says **LOOKING**. The first time,
-Melodee reads every preset file, which takes a while for a plug-in with
+Found OS reads every preset file, which takes a while for a plug-in with
 thousands. It keeps what it read in `FoundOS/Plugin Data/.cache`, so later
 it reads only new or changed files.
 
@@ -202,12 +201,12 @@ A plug-in effect that draws its own screen draws under the slots instead (see
 
 ## A plug-in's own screen
 
-Some plug-ins draw their own page on the MPC Sample. Melodee keeps **B1**–**B3**
+Some plug-ins draw their own page on the MPC Sample. Found OS keeps **B1**–**B3**
 and draws nothing over the plug-in's knobs: the plug-in shows where a pot sits
 until it reaches its value. **K1**–**K3** turn the three parameters it names.
 
 - **On a plug-in track**: on Stage, **B2** goes **PRESETS**, **PANEL** (its
-  page), **EDIT** (Melodee's pages of its parameters). On its page the
+  page), **EDIT** (Found OS's pages of its parameters). On its page the
   encoder, its push and **−** / **+** are the plug-in's. A page with a list of
   its own (an effect chain inside the plug-in) can take **MUTE** and
   **ERASE** taps too: **MUTE** switches the lit item off or on, **ERASE**
@@ -224,7 +223,7 @@ until it reaches its value. **K1**–**K3** turn the three parameters it names.
 
 ![Push: its full page](../images/screens/rackpluginpanel.png)
 
-- Settings > SCREEN > **Plug-in screens** off: Melodee's own pages for every
+- Settings > SCREEN > **Plug-in screens** off: Found OS's own pages for every
   plug-in.
 
 Plug-in makers: [Plug-in screens](../PLUGIN_SCREENS.md).
@@ -237,39 +236,39 @@ card; the plug-in stays in `FoundOS/Plugins/` as it is.
 
 - It shows on **PANEL** as a plug-in's own screen does, when the plug-in
   has none of its own.
-- Melodee checks that the screen is for that plug-in and that every
-  parameter it uses is where it expects. When one is not, Melodee shows its
+- Found OS checks that the screen is for that plug-in and that every
+  parameter it uses is where it expects. When one is not, Found OS shows its
   own pages and says why in `FoundOS/Plugin Screens/problems.txt`.
-- A screen that stops working is closed: Melodee's pages come back with a
+- A screen that stops working is closed: Found OS's pages come back with a
   notice, and the plug-in plays on.
-- Delete the screen's folder to go back to Melodee's pages. Projects never
+- Delete the screen's folder to go back to Found OS's pages. Projects never
   need the screen.
 
 Screen makers: [Companion screens](../PLUGIN_COMPANIONS.md).
 
 ## Neural Amp Modeler
 
-Melodee's own amp sim is the **Amp sim** effect in the Dirt family. For amp
+Found OS's own amp sim is the **Amp sim** effect in the Dirt family. For amp
 and pedal captures, the Neural Amp Modeler plug-in can be added on its own.
 It plays amp and pedal captures (`.nam` files) with a cab
 IR. Its MPC Sample build is a free download:
 [Neural Amp Modeler](https://github.com/keremimo/mpc-vst-neural-amp-modeler/releases/latest).
 From the release, download `NeuralAmpModeler-<version>-mpc-sample.zip` and
 copy it into `FoundOS/Plugins`. The next time the plug-in picker opens,
-Melodee unzips it into the `Neural Amp Modeler` folder. Put the files it plays in
+Found OS unzips it into the `Neural Amp Modeler` folder. Put the files it plays in
 `FoundOS/Plugin Data/Neural Amp Modeler`:
 
 - `Models`: `.nam` captures, in folders if you like.
 - `IRs`: cab impulse responses (`.wav`).
 
-Melodee makes both folders the first time the plug-in opens. Files added
+Found OS makes both folders the first time the plug-in opens. Files added
 later show the next time it opens.
 
 Load it as a plug-in effect on a track chain. Its first row is **Model**,
 **Cab** and **Output**; turn **K1** or **K2** to pick a file. The second row
 is **Bass**, **Middle** and **Treble**. **Slim** sets the size an A2 capture
 plays at: 0 (lite) runs in about a sixth of a block on the MPC, full costs
-about four times that. Melodee leaves it as you set it. A cab IR longer than
+about four times that. Found OS leaves it as you set it. A cab IR longer than
 8192 samples is cut there.
 
 The TONE3000 plug-in plays its amp captures at the size its preset or the
@@ -285,11 +284,11 @@ there. On a Mac, press Cmd-Shift-. in Finder to show it.
 
 ## Latency and sample rate
 
-Melodee compensates for plug-in latency: tracks, buses and sequenced MIDI
+Found OS compensates for plug-in latency: tracks, buses and sequenced MIDI
 out are delayed to line up with the slowest path. MIDI you play goes out at
 once. Settings' **AUDIO** page shows
 the compensation (**PDC**). Open MPC plug-ins run at 44.1 kHz. At 48 or 96
-kHz Melodee converts their audio, so they play in tune at any rate.
+kHz Found OS converts their audio, so they play in tune at any rate.
 
 ---
 

@@ -135,13 +135,13 @@ bool Context::record_audio(unsigned track) {
     if (takes_folder().empty()) { notice("Audio: save the project first"); return false; }
     if (!input_free(project.tracks[t].audio.source)) return false;
     sync_audio();
-    if (audio_take_track >= 0 || audio_tracks->writing()) { notice("Audio: the last take is still being written"); return false; }
+    if (audio_take_track >= 0 || audio_tracks->writing()) { notice("Audio: still writing last take"); return false; }
     AudioTakeJob job;
     job.folder = takes_folder();
     job.take = last_take(patterns) + 1; // at least; the thread takes the next free number in the folder
     job.track = t;
     job.tempo = uint16_t(tempo_now());
-    if (!audio_tracks->record(job)) { notice("Audio: the last take is still being written"); return false; }
+    if (!audio_tracks->record(job)) { notice("Audio: still writing last take"); return false; }
     if (!host.send({Type::AudioRecord, uint8_t(t), 0, 0, 0})) { notice("Audio: try again"); return false; }
     audio_take_track = int(t);
     audio_began = false;

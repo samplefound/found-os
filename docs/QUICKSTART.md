@@ -1,4 +1,4 @@
-# Melodee quickstart
+# Found OS quickstart
 
 This guide takes you from the release zip to a saved beat with a kit and a
 plug-in instrument. For every page and control, read the
@@ -12,26 +12,26 @@ plug-in instrument. For every page and control, read the
 6. [Record a beat](#6-record-a-beat)
 7. [Add a plug-in instrument](#7-add-a-plug-in-instrument)
 8. [Save the project](#8-save-the-project)
-9. [Exit Melodee](#9-exit-melodee)
+9. [Exit Found OS](#9-exit-found-os)
 
 ## 1. Install
 
 You need:
 
 - An Akai MPC Sample with firmware **1.3.0.12**, **1.4.0.7** or
-  **1.4.0.8**. On any other firmware Melodee does not start and the stock app keeps running.
+  **1.4.0.8**. On any other firmware Found OS does not start and the stock app keeps running.
 - On firmware 1.4: **Developer Mode** on, in the stock app's Settings on
   the **DEV ENHANCEMENTS (BETA)** page.
 - A microSD card.
-- The release zip, `Melodee-MPC-Sample-<version>.zip`.
+- The release zip, `Found-OS-MPC-Sample-<version>.zip`.
 
 The zip holds the `autorun` folder and an `autorun.sh` file. The
 `README.txt` and the licenses are in `autorun/melodee/`.
 
-To install Melodee:
+To install Found OS:
 
 1. Back up the card. If it has an `autorun` folder at its top level, move
-   that folder somewhere safe. Melodee's `autorun` folder replaces it.
+   that folder somewhere safe. Found OS's `autorun` folder replaces it.
 2. Unzip the release and copy the `autorun` folder and `autorun.sh` to
    the top level of the card. The card now has `autorun.sh`,
    `autorun/autorun.sh` and `autorun/melodee/`. Do not edit or rename
@@ -39,19 +39,19 @@ To install Melodee:
    have changed.
 3. Optional: to use plug-ins, make a folder named `Plugins` inside the
    `FoundOS` folder on the card (`FoundOS/Plugins`) and copy your plug-ins
-   into it. A plug-in's release zip can go in as it is: Melodee unzips it
+   into it. A plug-in's release zip can go in as it is: Found OS unzips it
    the next time the plug-in picker opens. See
    [Plug-ins](guide/plug-ins.md) for what runs.
 4. Put the card in the MPC and switch it on. The stock app starts first.
    On firmware 1.4 it asks whether to run the card's autorun script: press
-   Yes. A few seconds later Melodee starts, with a new project open on the
+   Yes. A few seconds later Found OS starts, with a new project open on the
    mixer's **OVERVIEW**.
 
-Melodee changes nothing on the MPC itself. To stop it from starting, delete
+Found OS changes nothing on the MPC itself. To stop it from starting, delete
 the `autorun` folder and `autorun.sh` from the card.
 
-While Melodee runs, connect the MPC to a computer with USB-C and open
-**http://melodee.local** in a browser. The page installs plug-ins, moves
+While Found OS runs, connect the MPC to a computer with USB-C and open
+**http://foundos.local** in a browser. The page installs plug-ins, moves
 files to and from the card, and holds this quickstart and the user guide.
 To update Found OS, copy the new version to the card by hand.
 
@@ -59,13 +59,13 @@ To update Found OS, copy the new version to the card by hand.
 
 The printed buttons keep their MPC meaning. The jobs printed under the pads
 are **SHIFT** + pad, as on the stock app. The map below shows what each
-button does in Melodee.
+button does in Found OS.
 
-![The MPC Sample's controls in Melodee](images/guide/panel.png)
+![The MPC Sample's controls in Found OS](images/guide/panel.png)
 
 Every page uses the same layout:
 
-![The parts of a Melodee page](images/guide/screen.png)
+![The parts of a Found OS page](images/guide/screen.png)
 
 These controls work the same on every page:
 
@@ -79,17 +79,17 @@ These controls work the same on every page:
 | **SHIFT** + encoder push | Go back one page. |
 | **SHIFT** + **−** / **+** | Undo / redo. |
 
-Melodee starts on **Full**, which shows every page. **Basic** shows the
+Found OS starts on **Full**, which shows every page. **Basic** shows the
 stock app's pages plus tracks, plug-ins, the mixer and Song. To switch, press
 **SHIFT** + **Pad 8** (Settings) and turn **K1** (**FEATURES**). See
 [Basic and Full](guide/settings.md#basic-and-full).
 
-Melodee has four short lessons. Hold the encoder, press **B3** (**GO**),
+Found OS has four short lessons. Hold the encoder, press **B3** (**GO**),
 then pad 16 (**LEARN**). See [Lessons](guide/basics.md#lessons).
 
 ## 3. Select a track
 
-Melodee has 16 tracks, one for each pad. Pad 1 (bottom left) is track 1.
+Found OS has 16 tracks, one for each pad. Pad 1 (bottom left) is track 1.
 
 To select a track, hold **PAD BANK** and press a pad. This works on any
 page.
@@ -102,7 +102,7 @@ stay empty until you choose what they are (see
 
 The overview shows eight tracks at a time, each with its type and name, and
 which of sequences 1 to 8 it has something in. **PAD BANK** shows the other
-eight. Melodee opens on it when it starts, when you open a project and after
+eight. Found OS opens on it when it starts, when you open a project and after
 a new project's **START**. A pad or the encoder picks a track; push the
 encoder to open it (the page **SAMPLE** opens), where the pads play it.
 
@@ -121,7 +121,7 @@ EQ and **B3** for its compressor (see
 
 ## 4. Load samples into a kit
 
-Melodee reads WAV (16, 24 or 32-bit), MP3, FLAC, Ogg Vorbis and AIFF files (any sample rate;
+Found OS reads WAV (16, 24 or 32-bit), MP3, FLAC, Ogg Vorbis and AIFF files (any sample rate;
 a WAV up to 6 hours) from `FoundOS/Samples` on the card, or anywhere else on it. It can
 also read the MPC's internal factory samples.
 
@@ -237,7 +237,7 @@ STEPS edits the last pad you hit.
 
 ## 7. Add a plug-in instrument
 
-Melodee loads VST3, LV2, CLAP and VST2 instruments built for the MPC's ARM processor,
+Found OS loads VST3, LV2, CLAP and VST2 instruments built for the MPC's ARM processor,
 including the Melodee Poly, Melodee PD and Melodee Chip synths. Put them in
 the `FoundOS/Plugins` folder on the card first (see [step 1](#1-install)). The
 Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
@@ -254,7 +254,7 @@ Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
 3. Turn the encoder to **Plugin** and push it. The plug-in picker opens on
    the `FoundOS/Plugins` folder.
 4. Turn the encoder to a plug-in and push the encoder to load it.
-   Plug-ins that cannot run on the MPC are dimmed. Once it loads, Melodee
+   Plug-ins that cannot run on the MPC are dimmed. Once it loads, Found OS
    goes back to the page you were on.
 
    ![The plug-in picker](images/screens/plugins.png)
@@ -287,7 +287,7 @@ Record the plug-in track the same way as the kit in
 
 ## 8. Save the project
 
-Melodee saves the project by itself, three seconds after you last used a
+Found OS saves the project by itself, three seconds after you last used a
 control while nothing plays. A new project is saved as **Project 1**,
 **Project 2** and so on. To save at once, press **SHIFT** + **Pad 16** to
 open **Project**, then **B1** (**SAVE**).
@@ -300,7 +300,7 @@ To save it under a name of its own:
 
 ![Project: SAVE, OPEN, NEW](images/screens/project.png)
 
-Melodee asks for a name. The pads type like phone
+Found OS asks for a name. The pads type like phone
 keys: each pad shows the letter it types next. Pad 14 types a space, pad 15
 switches to digits and pad 16 deletes. Turn the encoder to move the cursor.
 Press **B3** (**SAVE**) or push the encoder to save. Press **B1** to cancel.
@@ -314,11 +314,11 @@ encoder on the open project and pick **RENAME**.
 Projects are saved in `FoundOS/Projects` on the card. To open another
 project, press **B2** (**OPEN**) on the Project page.
 
-## 9. Exit Melodee
+## 9. Exit Found OS
 
 Press **POWER** briefly. The Exit screen opens:
 
-- **B1** (**STAY**): go back to Melodee.
+- **B1** (**STAY**): go back to Found OS.
 - **B2** (**POWER OFF**): save the project and switch the MPC off.
 - **B3** (**MPC APP**): save the project and go back to the stock app until
   the next time the MPC is switched on.
@@ -332,7 +332,7 @@ the overview. Every sequence starts on them.
 
 ![NEW PROJECT](images/screens/newprojectsheet.png)
 
-When Melodee starts again, it opens the project you had open, on the
+When Found OS starts again, it opens the project you had open, on the
 overview.
 
 ## Next steps

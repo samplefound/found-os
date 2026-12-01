@@ -42,9 +42,9 @@ void import_midi(Context& c, const std::string& path) {
     std::string why;
     if (!read_smf(bytes, tracks, why)) { c.notice("MIDI file: " + why); return; }
     auto& track = c.track();
-    if (!track.used()) { c.notice("MIDI file: pick a track with a sound"); return; }
+    if (!track.used()) { c.notice("MIDI file: track has no sound"); return; }
     Pattern laid;
-    if (!smf_pattern(tracks, track, c.project.bar_ticks(), laid)) { c.notice("MIDI file: no notes for this track"); return; }
+    if (!smf_pattern(tracks, track, c.project.bar_ticks(), laid)) { c.notice("MIDI file: no notes for track"); return; }
     unsigned t = c.ui.track, p = track.pattern % pattern_count;
     std::string what = "MIDI file onto SEQ " + std::to_string(p + 1);
     // Found OS 0.10: at the sequence's length (a longer file lengthens it on every track, no note cut); one undo.

@@ -79,7 +79,7 @@ bool roll_selection_wheel(Context& c, int way) {
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
         const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
         bool moved = ui.shift ? roll_marks_pitch(c.pattern(), ui, way, lane, max_key) : roll_marks_move(c.pattern(), ui, way);
-        if (!moved) { c.notice(ui.shift ? "No room to move the notes" : "The notes are at the pattern's edge"); return true; }
+        if (!moved) { c.notice(ui.shift ? "No room to move the notes" : "Notes at the pattern's edge"); return true; }
         c.sync_pattern(ui.track, c.track().pattern);
         roll_select(c.pattern(), ui, lane);
         if (ui.shift) roll_hear_marks(c, true); // at their new pitch, once the wheel rests

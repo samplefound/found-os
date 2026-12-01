@@ -25,7 +25,7 @@ inline const char* pad_job(const Project& project, const UiState& ui) {
     // Found OS 0.9: Pad FX held on a Generate kit, the pads its punch-ins (shell/pad_context.h generate_punch_held()).
     if (const auto& t = project.tracks[ui.track % track_count]; ui.pad_fx_down && !ui.knob_fx_down && !ui.shift && generate_pads(t)) return "PAD FX";
     switch (ui.page) {
-    case PageId::Scenes: return "SEQUENCES";
+    case PageId::Scenes: return ui.track_copy_open() ? "TRACKS" : "SEQUENCES"; // Found OS 0.10.5: Copy Tracks' pads are the tracks
     case PageId::StepEdit: if (ui.step_pads) return "STEPS"; break;
     case PageId::Punch: return "PAD FX";
     case PageId::Looper: return "LOOPS";

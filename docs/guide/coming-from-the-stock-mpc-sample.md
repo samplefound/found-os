@@ -2,11 +2,11 @@
 
 Previous: [Overview](overview.md) · [Contents](../GUIDE.md) · Next: [Basics](basics.md)
 
-Melodee keeps the MPC Sample's printed controls. If you know the stock app,
+Found OS keeps the MPC Sample's printed controls. If you know the stock app,
 most of what you do still works. This chapter lists what is the same, what
 is different, and how to change your habits.
 
-Melodee starts on **Full**, which shows every page. **Basic** shows the
+Found OS starts on **Full**, which shows every page. **Basic** shows the
 stock app's pages plus tracks, plug-ins, the mixer and Song (see
 [Basic and Full](settings.md#basic-and-full)).
 
@@ -47,7 +47,7 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
   sends all notes off.
 - Hold **TAP TEMPO** and turn the encoder to set the tempo. Held without a
   turn, it opens the Tempo page.
-- Push the encoder to move to the next knob card. Melodee adds one thing to
+- Push the encoder to move to the next knob card. Found OS adds one thing to
   the encoder: hold it to open the Menu (see [The Menu](basics.md#the-menu)).
 - The project saves in the background. On **Project** (**SHIFT** +
   **Pad 16**), **B1** (**SAVE**) saves it at once and **SHIFT** + **B1**
@@ -58,7 +58,7 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
 
 ## What is different
 
-| On the stock app | In Melodee |
+| On the stock app | In Found OS |
 | --- | --- |
 | A project is one kit. | A project has 16 tracks. Each track can be a kit, a sample chopped across the pads, a keygroup, a plug-in instrument or an audio track. A new project has none: it opens on the mixer's overview, where a pad gives a track its type. To start with the MPC's factory kit on track 1, press **B3** (**NEW**) on the Project page, then **B2** (**KIT**). |
 | **PAD BANK** held + Pads 1–8 jumps to bank A–H. | **PAD BANK** held + pad selects track 1–16. To jump banks, hold **PAD BANK** and turn the encoder or press **−** / **+**. |
@@ -66,7 +66,7 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
 | In Sequence mode the pads select sequences. | The same: **SEQ** opens **Sequences**, and a pad picks a sequence, which plays when the one playing ends. **B2** and **B3** open **Roll** and **Motion**. Hold **SEQ** on any page and the pads are the sequences there too. |
 | A sequence plays every pad of the kit. | A sequence holds the notes of all 16 tracks, with one length and one tempo, as on the old MPCs. 128 sequences, in banks A–H. Copy one with **SHIFT** + **ERASE** and edit the copy, or start a blank one: an empty pad is 4 bars at the project's tempo. |
 | Song mode is a list of sequences. | **Song** is a timeline with a lane per track. You place pattern clips on it, add markers and tempo changes. A stock project's song opens as clips, one marker a step. |
-| Projects are on the internal drive. | Melodee's projects are on the card in `FoundOS/Projects`. On the project list, **B2** (**INTERNAL**) shows the internal drive. Stock projects open as copies (see [MPC Sample projects](projects-and-files.md#mpc-sample-projects)). |
+| Projects are on the internal drive. | Found OS's projects are on the card in `FoundOS/Projects`. On the project list, **B2** (**INTERNAL**) shows the internal drive. Stock projects open as copies (see [MPC Sample projects](projects-and-files.md#mpc-sample-projects)). |
 | **SHIFT** + **KNOB FX** (FX Select) picks pad effects. | **SHIFT** + **KNOB FX** opens the effect chains: Track, Bus, Master and, on a kit, Pad. |
 | **SHIFT** + **SEQ RECORD** brings the last loop into the sequence. | The same: **SHIFT** + **SEQ RECORD** (Recall) puts the last phrase you played into the sequence in hand, on each track that played, as if recorded. |
 | **SAMPLE RECORD** records a sample. | On a kit, the same. On a keygroup, plug-in or MIDI track, **SAMPLE RECORD** opens the **FREEZE** sheet, which freezes the track to audio (see [Freeze a track](tracks.md#freeze-a-track)). On an audio track it opens the track's **INPUT**. |
@@ -95,7 +95,7 @@ These are the actions stock users look for first.
 
    ![SEQ held over Roll](../images/screens/seqsheet.png)
 
-4. **Use SHIFT + encoder push to go back.** Melodee's pages open from each
+4. **Use SHIFT + encoder push to go back.** Found OS's pages open from each
    other. **SHIFT** + push goes back one page. **B1** is BACK or CANCEL on
    every sheet. A page you opened with a **SHIFT** + pad job closes when you
    press that job again.

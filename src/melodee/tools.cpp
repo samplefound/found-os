@@ -3123,6 +3123,22 @@ const Preview previews[] {
     {"scenesshift", [](Shell&, Snapshot& s) { // Shift held on Sequences: Verse's color (Shift + wheel) and the Shift row
          sequence_scene(s); s.ui.page = PageId::Scenes; s.ui.shift = true; s.ui.shift_used = true; s.project.scenes[1].colour = 4;
      }},
+    {"copytracks", [](Shell&, Snapshot& s) { // Found OS 0.10.5, the mockup's screen 5: tracks 1 and 10 from Verse into Verse 2
+         sequence_scene(s); s.ui.page = PageId::Scenes;
+         s.ui.track_copy.open = true; s.ui.track_copy.from = 1; s.ui.track_copy.into = 3; s.ui.track_copy.picked = 1u << 0 | 1u << 9;
+     }},
+    {"copytracksnone", [](Shell&, Snapshot& s) { // as it opens: from the sequence in hand into the next, no track lit
+         sequence_scene(s); s.ui.page = PageId::Scenes;
+         s.ui.track_copy.open = true; s.ui.track_copy.from = 1; s.ui.track_copy.into = 2;
+     }},
+    {"copytracksfill", [](Shell&, Snapshot& s) { // Intro (4 bars) into Chorus (8): three tracks, repeated to fill
+         sequence_scene(s); s.ui.page = PageId::Scenes;
+         s.ui.track_copy.open = true; s.ui.track_copy.from = 0; s.ui.track_copy.into = 2; s.ui.track_copy.picked = 1u << 3 | 1u << 5 | 1u << 7;
+     }},
+    {"copytrackscut", [](Shell&, Snapshot& s) { // Chorus (8 bars) into Outro (4): one track, cut at bar 4
+         sequence_scene(s); s.ui.page = PageId::Scenes;
+         s.ui.track_copy.open = true; s.ui.track_copy.from = 2; s.ui.track_copy.into = 4; s.ui.track_copy.picked = 1u << 13;
+     }},
     {"seqlong", [](Shell&, Snapshot& s) { // the longest it draws: SEQ 128 in hand in C# 8-tone Span, SEQ 127 waiting
          sequence_scene(s); s.ui.page = PageId::Scenes; s.playing = true; s.ui.pattern_bank = 7;
          s.project.scenes[127].set_name("WWWWWWWWWWW"); s.project.scenes[126].set_name("WWWWWWWWWWW");

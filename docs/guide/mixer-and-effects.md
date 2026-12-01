@@ -41,7 +41,7 @@ A level shows at once and falls back by 60 dB a second.
 Press **PAD FX** and **KNOB FX** together, from any page, to open the
 mixer. It is also pad 9 (**MIXER**) on the Menu's **GO**.
 
-The mixer always opens on its **OVERVIEW**. Melodee opens on it too: when
+The mixer always opens on its **OVERVIEW**. Found OS opens on it too: when
 it starts, when you open a project and after a new project's **START**.
 
 ### Overview
@@ -346,7 +346,7 @@ names the chain in view, and the dots under **FX** show where you are.
 
 ![The effect picker](../images/screens/fxpick.png)
 
-Melodee has 41 effects in six families:
+Found OS has 41 effects in six families:
 
 | Family | Effects |
 | --- | --- |
@@ -378,7 +378,7 @@ performance effect on any page until you press **KNOB FX** again.
 ![Knob FX](../images/screens/knobfx.png)
 
 - Turn the encoder or press **−** / **+** to choose the effect: the MPC's 28,
-  then Melodee's 15. Push the encoder to load it.
+  then Found OS's 15. Push the encoder to load it.
 - **B1** (**A**) and **B2** (**B**) hold two settings of the knobs. The
   fader moves the effect from A to B.
 - Press pads to send kit pads (on a kit) or tracks through the effect.

@@ -90,7 +90,7 @@ To make one: select an empty track, turn to **Keygroup** and push the
 encoder. Pick the instrument or sample in the browser. **SAMPLE SELECT** on
 the track opens the browser again to change it. **B3** (**PREVIEW**) plays
 each sample, program or instrument when you move to it, as on a kit.
-Melodee keeps the **PREVIEW** setting when you restart.
+Found OS keeps the **PREVIEW** setting when you restart.
 
 | Key | Pages |
 | --- | --- |
@@ -116,7 +116,7 @@ plays. Zone settings saved in an older project still play.
   as recorded.
 
 Under them, **INFO** names what is wrong: files that are silent (missing
-or unreadable), zones left out, and settings in the file that Melodee does
+or unreadable), zones left out, and settings in the file that Found OS does
 not play and that would change the sound, such as **FILTER NOT PLAYED**. A
 filter that is wide open is not named, since skipping it changes nothing.
 
@@ -138,7 +138,7 @@ project's keygroup tracks open as keygroup tracks.
 
 ### A single sample's note
 
-When a sample is loaded or recorded, Melodee finds the note it holds: a bass
+When a sample is loaded or recorded, Found OS finds the note it holds: a bass
 note, a sung note, a synth note, or the root of a chord stab. A keygroup
 track of that one sample plays it at its own pitch on the key of that note,
 between G2 and F#3 (Akai's note names, C3 is note 60). The pads and a MIDI keyboard then play the notes they
@@ -190,14 +190,14 @@ the release. **B1 CANCEL** stops it and deletes what was made.
 
 When it is done, the program is in **FoundOS/Samples/Keygroups/<name>/**:
 
-- **<name>.xty**: the track file for MPC 3. Melodee's browser shows this
+- **<name>.xty**: the track file for MPC 3. Found OS's browser shows this
   one.
 - **<name>_[TrackData]**: the samples, and **<name>.xpm**, the program for
   an MPC on version 2 and MPC Beats. To use it there, copy the whole
   **<name>** folder and load the .xpm from inside **<name>_[TrackData]**.
   An .xpm holds 4 velocity layers a keygroup. With more, each of its 4 plays
   the velocities of two (8 layers: layers 2, 4, 6 and 8). The .xty and the
-  keygroup track in Melodee have all of them.
+  keygroup track in Found OS have all of them.
 
 The first empty track becomes a keygroup track with the plug-in track's
 patterns, Song clips, mix and pitch bend. With **TAP** at Pre FX it also
@@ -257,13 +257,13 @@ Some things samples cannot hold, so the program does not have them:
 - More than one split. One is found; a plug-in with three sounds side by
   side gets two.
 - On an MPC, the mono side of a split cuts its last note but does not glide,
-  and a program plays as mono or poly as a whole. In Melodee each side plays
+  and a program plays as mono or poly as a whole. In Found OS each side plays
   as the plug-in did, unless the program has more than 4 velocity layers: the
   track then plays the .xty, where the mono side does not glide either.
 
 ### Auto sample an external instrument
 
-Auto sample also works on a MIDI track. Melodee plays the instrument over
+Auto sample also works on a MIDI track. Found OS plays the instrument over
 MIDI and records its sound from an input. This runs in real time: each note
 plays for its hold and its release.
 
@@ -280,7 +280,7 @@ plays for its hold and its release.
 
 ![The AUTO SAMPLE sheet on a MIDI track](../images/screens/autosamplemidi.png)
 
-Melodee first listens to the input once with nothing playing, then plays
+Found OS first listens to the input once with nothing playing, then plays
 one short note to measure how long the instrument takes to answer. The check
 (**CHECKING**) follows, and the sampling starts straight after it without
 listening to the input again. Each sample starts where its sound starts.
@@ -368,7 +368,7 @@ USB device by name), **K2** channel. The picture shows the notes going out.
 
 ![DEVICE](../images/screens/stagemidi.png)
 
-**PROGRAM**: bank MSB, bank LSB and program number. Melodee sends them
+**PROGRAM**: bank MSB, bank LSB and program number. Found OS sends them
 when they change and when the track loads. **Off** sends none.
 
 **EDIT** (**B3**): every page of the MIDI track (see
@@ -407,7 +407,7 @@ The first three slots are the **CC** page's knobs on Stage.
 
 ### Hear the instrument through the track
 
-The **AUDIO** page brings the instrument's sound back into Melodee on the
+The **AUDIO** page brings the instrument's sound back into Found OS on the
 MIDI track. It then plays through the track's level, pan, effects and sends,
 as any other track's sound does.
 

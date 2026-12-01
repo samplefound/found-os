@@ -15,7 +15,7 @@
 // Shift + Erase, then a pad: the sequence in hand copied there (shell/erase_copy.h), asked first when that one is in
 // use; B1 or Erase stops it. K1 BARS and K2 TEMPO set the sequence in hand on every track (shell/bindings.cpp). Push
 // names it, the wheel sets its tempo, Shift + wheel its color (issue 19: its cell and pad in it; Shift held shows it).
-// Minus / Plus move the track.
+// Minus / Plus move the track. Shift + B2: Copy Tracks (Found OS 0.10.5, draw_track_copy() below).
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/model/scales.h"
@@ -156,17 +156,92 @@ void draw_sequences(Paint& p, const Snapshot& s, const SoftKeys& keys) {
 }
 
 namespace {
+// Found OS 0.10.5, Copy Tracks (SHIFT + B2; the mockup's screen 5): the pads the 16 tracks as they sit (pad 1 bottom
+// left), a cell each across the whole width, its number in its color and its name on two lines: lit (filled) where it
+// is copied, tinted where it has notes in FROM, plain where it has none, dim with no sound. Above them what COPY does;
+// K1 FROM and K2 INTO below (shell/bindings.cpp sequence_cards()).
+void draw_track_copy(Paint& p, const Snapshot& s) {
+    const auto c = colour_of(s);
+    const auto& sheet = s.ui.track_copy;
+    const unsigned from = sheet.from % pattern_count, into = sheet.into % pattern_count;
+    Header h = header_of(s); // its pads chip TRACKS (shell/pad_job.h), then the sheet's name
+    h.left.push_back(pill("COPY TRACKS", colour::text));
+    h.right.push_back(tag_of(s, s.ui.track));
+    frame(p, s, SoftKeys {{"CANCEL", "", "COPY"}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}}, h);
+
+    // The line above: which tracks replace INTO's, and how FROM's length meets INTO's.
+    juce::StringArray lit;
+    for (unsigned t = 0; t < track_count; ++t)
+        if ((sheet.picked >> t & 1u) && s.project.tracks[t].used()) lit.add(juce::String(t + 1));
+    const auto& in = s.project.scenes[into];
+    const juce::String target = in.name[0] ? juce::String(in.name) + "'s" : "SEQ " + juce::String(into + 1) + "'s";
+    const unsigned a = sequence_bars(s, from), b = sequence_bars(s, into);
+    bool holds = false; // INTO never made (a plain Scene, nothing in it) or Free and empty takes FROM's length (Context::copy_tracks)
+    for (unsigned t = 0; t < track_count; ++t) holds |= s.sketches[t][into].holds;
+    const bool made = holds || (!in.plain() && !s.sketches[0][into].free);
+    const juce::String fit = !made || a == b ? "both " + juce::String(a) + (a == 1 ? " bar" : " bars")
+                           : a < b ? "repeated to " + juce::String(b) + " bars" : "cut at bar " + juce::String(b);
+    juce::String line;
+    if (from == into) line = "Turn K2 to another sequence";
+    else if (lit.isEmpty()) line = "Pick the tracks to copy";
+    else {
+        const juce::String which = lit.size() == 1 ? "Track " + lit[0] + " replaces " : lit.size() == 2 ? "Tracks " + lit[0] + " and " + lit[1] + " replace "
+                                                                                     : juce::String(lit.size()) + " tracks replace ";
+        line = which + target + juce::String::fromUTF8("  \xc2\xb7  ") + fit;
+    }
+    const float top = zone::picture_y, w = zone::width - 2 * zone::pad;
+    const auto line_style = plain(colour::sec, type::small, Weight::Medium);
+    p.text(shortened(p, line, line_style, w), zone::pad, top + 1, w, 14, line_style);
+
+    constexpr float gap = 3;
+    const float gy = top + 18, gh = zone::knobs_y - 2 - gy, cw = (w - 3 * gap) / 4, ch = (gh - 3 * gap) / 4;
+    for (unsigned t = 0; t < track_count; ++t) {
+        const unsigned row = 3 - t / 4, column = t % 4;
+        const float x = zone::pad + column * (cw + gap), y = gy + row * (ch + gap);
+        const auto& track = s.project.tracks[t];
+        if (!track.used()) {
+            p.fill(x, y, cw, ch, colour::quiet, 3);
+            p.text(juce::String(t + 1), x + 6, y + 2, 20, 13, plain(colour::dim, type::small, Weight::Bold));
+            continue;
+        }
+        const bool on = sheet.picked >> t & 1u, has = s.sketches[t][from].notes;
+        const auto tc = track_colour(t);
+        p.fill(x, y, cw, ch, on ? tc : has ? colour::surf : colour::quiet, 3);
+        const auto ns = plain(on ? colour::bg : has ? tc : colour::dim, type::small, Weight::Bold);
+        auto ws = plain(on ? colour::bg : has ? colour::text : colour::dim, type::small, Weight::Medium);
+        const float nw = p.text(juce::String(t + 1), x + 6, y + 2, 20, 13, ns), room = cw - 10 - nw - 4;
+        // Its name at a space onto a second line, the second cut where it runs out ("Acoustic / Drums").
+        const juce::StringArray words = juce::StringArray::fromTokens(shown_name(track.name), " ", "");
+        juce::String first;
+        int used = 0;
+        while (used < words.size() && p.width(first.isEmpty() ? words[used] : first + " " + words[used], ws) <= room)
+            first = first.isEmpty() ? words[used++] : first + " " + words[used++];
+        if (first.isEmpty() && words.size()) { first = shortened(p, words[0], ws, room); used = 1; }
+        p.text(first, x + 6 + nw + 4, y + 2, room, 13, ws);
+        juce::String rest;
+        for (int k = used; k < words.size(); ++k) rest += (rest.isEmpty() ? "" : " ") + words[k];
+        if (rest.isNotEmpty()) p.text(shortened(p, rest, ws, cw - 10), x + 6, y + 15, cw - 10, 13, ws);
+    }
+}
+
 void draw(Paint& p, const Snapshot& s) {
+    if (s.ui.track_copy_open()) { draw_track_copy(p, s); return; }
     const auto c = colour_of(s);
     const bool copying = s.ui.copying == UiState::Copying::Scenes;
     SoftKeys keys {{"SEQUENCES", "ROLL", motion_key(s)}, 0, c}; // Seq's home: B1 is this page alone now (Patterns is gone)
     if (copying) keys = SoftKeys {{"CANCEL", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
-    else if (s.ui.shift) keys = SoftKeys {{"", "", ""}, -1, c}; // Shift + B1-B3: none here (SHIFT + B2 is Stage 2's Copy Tracks)
+    else if (s.ui.shift) keys = SoftKeys {{"", "COPY TRACKS", ""}, -1, c}; // Shift + B2: Copy Tracks (Found OS 0.10.5)
     draw_sequences(p, s, keys);
 }
 
 void pad(Context& c, unsigned pad, uint8_t, bool down) {
     if (!down) return;
+    if (c.ui.track_copy_open()) { // Copy Tracks: a pad lights its track, or puts it out (one with no sound stays dark)
+        const unsigned t = pad % track_count;
+        if (!c.project.tracks[t].used()) { c.notice("Track " + std::to_string(t + 1) + " has no sound"); return; }
+        c.ui.track_copy.picked ^= uint16_t(1u << t);
+        return;
+    }
     if (c.ui.copying == UiState::Copying::Scenes) { scene_copy_pad(c, pad); return; } // Shift + Erase: where the one in hand goes
     if (c.ui.erase) { c.clear_scene(c.ui.pad_pattern(pad)); return; } // Erase + pad: its notes on every track, asked first
     c.pick_sequence(c.ui.pad_pattern(pad)); // when the one playing ends; stopped, at once
@@ -174,6 +249,7 @@ void pad(Context& c, unsigned pad, uint8_t, bool down) {
 
 // The wheel: the sequence in hand's tempo by a BPM. Shift + wheel: its color, none then the sixteen track colors.
 void wheel(Context& c, int delta) {
+    if (c.ui.track_copy_open()) return; // Copy Tracks: K1 and K2 pick the sequences
     unsigned hand = c.project.scene % pattern_count;
     if (c.ui.shift) {
         c.ui.shift_used = true;
@@ -183,19 +259,32 @@ void wheel(Context& c, int delta) {
     c.set_scene_tempo(hand, int(c.project.scene_tempo(hand)) + delta * 10);
 }
 
-void push(Context& c) { c.name_scene(c.project.scene); }
+void push(Context& c) {
+    if (c.ui.track_copy_open()) return;
+    c.name_scene(c.project.scene);
+}
 
 void soft(Context& c, int key) {
+    if (c.ui.track_copy_open()) { // Copy Tracks: B1 CANCEL, B3 COPY (which closes it once done)
+        if (key == 0) { c.ui.track_copy.open = false; c.notice("Copy off"); }
+        if (key == 2) c.copy_tracks();
+        return;
+    }
     if (c.ui.copying == UiState::Copying::Scenes) { // B1 CANCEL; B2 and B3 wait
         if (key == 0) { c.ui.stop_copying(); c.notice("Copy off"); }
         return;
     }
-    if (c.ui.shift) return; // SHIFT + B2 is Copy Tracks' (Stage 2)
+    if (c.ui.shift) { // SHIFT + B2: Copy Tracks (Found OS 0.10.5, where CAPTURE was)
+        if (key == 1) { c.ui.shift_used = true; c.open_track_copy(); }
+        return;
+    }
     if (key == 0) return;   // B1: this page (Patterns is gone)
     seq_hub_soft(c, key);   // ROLL, MOTION
 }
 
-void nudge(Context& c, int way) { c.select_track(unsigned(std::clamp<int>(c.ui.track + way, 0, int(track_count) - 1))); }
+void nudge(Context& c, int way) {
+    if (c.ui.track_copy_open()) return;
+    c.select_track(unsigned(std::clamp<int>(c.ui.track + way, 0, int(track_count) - 1))); }
 } // namespace
 
 const PageSpec scenes_page {draw, pad, wheel, push, soft, nudge};

@@ -4,7 +4,7 @@ Previous: [Coming from the stock MPC Sample](coming-from-the-stock-mpc-sample.md
 
 ## The panel
 
-![The MPC Sample's controls in Melodee](../images/guide/panel.png)
+![The MPC Sample's controls in Found OS](../images/guide/panel.png)
 
 The level meters right of the screen show the mix, left and right, before
 **MAIN VOLUME**. On Record and Input Config, and while a recording waits or
@@ -14,12 +14,12 @@ red light past −0.1 dBFS.
 
 ## The screen
 
-Melodee opens on the mixer's **OVERVIEW**: every track with its type and
+Found OS opens on the mixer's **OVERVIEW**: every track with its type and
 name, and the sequences it has something in. It does so when it starts,
 when you open a project and after a new project's **START** (see
 [Overview](mixer-and-effects.md#overview)).
 
-![The parts of a Melodee page](../images/guide/screen.png)
+![The parts of a Found OS page](../images/guide/screen.png)
 
 The header shows a state with a symbol and a short word: a play triangle, a
 stop square, a red dot while recording, a red ring while recording is
@@ -130,7 +130,7 @@ During a lesson:
 - The lesson runs on its own project, with the MPC's factory kit. Your
   project is saved first and opens again when the lesson ends. The lesson's
   project is never saved.
-- The lesson shows Basic's pages, also when Melodee is on Full.
+- The lesson shows Basic's pages, also when Found OS is on Full.
 - To leave, hold the encoder and press pad 16 (**LEAVE**).
 
 Lessons need the card and the MPC's factory kits on its internal storage.
@@ -144,7 +144,7 @@ until they meet. Change this in [Settings](settings.md) (**KNOBS**).
 
 ## Undo
 
-**SHIFT** + **−** undoes, **SHIFT** + **+** redoes. Melodee keeps the last
+**SHIFT** + **−** undoes, **SHIFT** + **+** redoes. Found OS keeps the last
 32 steps.
 
 Hold **SHIFT** + **−** for a moment to open the undo list. It shows the
@@ -215,7 +215,7 @@ creating a project clears the undo history.
 | Effect chains | The selected effect, placed after itself |
 | Chop | The selected slice, onto the next empty pad |
 
-When an action deletes something, Melodee asks first. The question says
+When an action deletes something, Found OS asks first. The question says
 what is lost and whether undo brings it back. **B1** cancels, **B3** does
 it. Or turn the encoder to pick one and push it.
 
@@ -271,7 +271,7 @@ light on the panel keeps time with the tempo, and a pad you press flashes
 white. The pads, buttons and pages work as usual. While the light show is
 on, hold **SAMPLE** and press **−** / **+** to pick its style: **Pulse**,
 **Sweep**, **Chase**, **Ripple** or **Levels** (the pads show the mix as a
-meter). The light show is off when Melodee starts.
+meter). The light show is off when Found OS starts.
 
 ---
 
