@@ -95,18 +95,43 @@ void put_nsec(std::vector<uint8_t>& out, const std::string& name) {
     out.push_back(0x40); // type 1, A
 }
 
-// The MPC's IPv4 address: the first interface up that is not loopback (usb0; the radios are off). 0 when none.
-uint32_t own_address() {
+// Joins (or leaves) the group on interface `index`; already a member counts as joined.
+bool membership(int fd, unsigned index, bool join) {
+    ip_mreqn group {};
+    inet_pton(AF_INET, mdns_group, &group.imr_multiaddr);
+    group.imr_ifindex = int(index);
+    if (setsockopt(fd, IPPROTO_IP, join ? IP_ADD_MEMBERSHIP : IP_DROP_MEMBERSHIP, &group, sizeof(group)) != 0 && !(join && errno == EADDRINUSE))
+        return false;
+    // Sent from there too: the MPC has no default route, so the kernel picks no interface by itself (ENODEV).
+    return !join || setsockopt(fd, IPPROTO_IP, IP_MULTICAST_IF, &group, sizeof(group)) == 0;
+}
+} // namespace
+
+MdnsLink mdns_own_link() {
     ifaddrs* all = nullptr;
-    if (getifaddrs(&all) != 0) return 0;
-    uint32_t found = 0;
-    for (ifaddrs* i = all; i && !found; i = i->ifa_next)
-        if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET && (i->ifa_flags & IFF_UP) && !(i->ifa_flags & IFF_LOOPBACK))
-            found = reinterpret_cast<sockaddr_in*>(i->ifa_addr)->sin_addr.s_addr;
+    if (getifaddrs(&all) != 0) return {};
+    MdnsLink found;
+    for (ifaddrs* i = all; i && !found.address; i = i->ifa_next)
+        if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET && (i->ifa_flags & IFF_UP) && !(i->ifa_flags & IFF_LOOPBACK)) {
+            found.index = if_nametoindex(i->ifa_name);
+            if (found.index) found.address = reinterpret_cast<sockaddr_in*>(i->ifa_addr)->sin_addr.s_addr;
+        }
     freeifaddrs(all);
     return found;
 }
-} // namespace
+
+MdnsFollow::Step MdnsFollow::next(const MdnsLink& now) {
+    Step step;
+    if (!now.address) { announced = 0; return step; } // nothing to answer with: announce again once it is back
+    if (now.index != joined) {                         // the group first; the name on the next pass
+        step.leave = joined;
+        step.join = now.index;
+        announced = 0;
+        return step;
+    }
+    if (now.address != announced) { step.announce = true; announced = now.address; }
+    return step;
+}
 
 std::vector<uint8_t> mdns_answer(const uint8_t* p, size_t size, const std::string& name, uint32_t address, bool legacy) {
     if (size < 12 || (p[2] & 0x80) || !address) return {}; // a response, or too short
@@ -165,18 +190,9 @@ bool Mdns::start(std::string& error) {
     local.sin_family = AF_INET;
     local.sin_addr.s_addr = htonl(INADDR_ANY);
     local.sin_port = htons(mdns_port);
-    // The group joined, and sent to, on usb0 by its address: the MPC has no default route, so the kernel picks no
-    // interface by itself (ENODEV).
-    in_addr here {};
-    here.s_addr = own_address();
-    if (!here.s_addr) { error = "no network"; ::close(socket_fd); socket_fd = -1; return false; }
-    ip_mreq group {};
-    inet_pton(AF_INET, mdns_group, &group.imr_multiaddr);
-    group.imr_interface = here;
+    // The group is joined by the thread, on usb0 once it has an address (MdnsFollow).
     int ttl = 255;
     if (::bind(socket_fd, reinterpret_cast<sockaddr*>(&local), sizeof(local)) != 0
-        || setsockopt(socket_fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &group, sizeof(group)) != 0
-        || setsockopt(socket_fd, IPPROTO_IP, IP_MULTICAST_IF, &here, sizeof(here)) != 0
         || setsockopt(socket_fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof(ttl)) != 0) {
         error = std::strerror(errno);
         ::close(socket_fd);
@@ -203,13 +219,23 @@ void Mdns::run() {
     auto send_to = [&](const std::vector<uint8_t>& packet, const sockaddr_in& to) {
         if (!packet.empty()) ::sendto(socket_fd, packet.data(), packet.size(), 0, reinterpret_cast<const sockaddr*>(&to), sizeof(to));
     };
-    // Two announcements a second apart (RFC 6762 8.3), so a computer that cached nothing yet sees the name at once.
-    auto next_announce = std::chrono::steady_clock::now();
-    int announcements = 2;
+    // Two announcements a second apart (RFC 6762 8.3) each time the link comes up, so a computer that cached nothing
+    // yet sees the name at once. The link is looked at twice a second.
+    MdnsFollow follow;
+    auto now = std::chrono::steady_clock::now(), next_look = now, next_announce = now;
+    int announcements = 0;
     uint8_t packet[1500];
     while (!stopping.load()) {
-        if (announcements && std::chrono::steady_clock::now() >= next_announce) {
-            send_to(mdns_announce(mdns_name, own_address()), group);
+        now = std::chrono::steady_clock::now();
+        if (now >= next_look) {
+            next_look = now + std::chrono::milliseconds(500);
+            auto step = follow.next(find());
+            if (step.leave) membership(socket_fd, step.leave, false);
+            if (step.join) follow.joined_on(membership(socket_fd, step.join, true) ? step.join : 0);
+            if (step.announce) { announcements = 2; next_announce = now; }
+        }
+        if (announcements && now >= next_announce) {
+            if (uint32_t address = find().address) send_to(mdns_announce(mdns_name, address), group);
             --announcements;
             next_announce += std::chrono::seconds(1);
         }
@@ -220,7 +246,7 @@ void Mdns::run() {
         ssize_t got = ::recvfrom(socket_fd, packet, sizeof(packet), 0, reinterpret_cast<sockaddr*>(&from), &from_size);
         if (got <= 0) continue;
         const bool legacy = ntohs(from.sin_port) != mdns_port;
-        auto reply = mdns_answer(packet, size_t(got), mdns_name, own_address(), legacy);
+        auto reply = mdns_answer(packet, size_t(got), mdns_name, find().address, legacy);
         send_to(reply, legacy ? from : group);
     }
 }

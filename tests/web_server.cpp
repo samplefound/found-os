@@ -12,6 +12,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <net/if.h>
+#include <poll.h>
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -93,6 +98,84 @@ int main() {
     a[2] = 0x84;
     check(mdns_answer(a.data(), a.size(), mdns_name, address, false).empty(), "mDNS ignores responses");
     check(mdns_answer(a.data(), 5, mdns_name, address, false).empty(), "mDNS ignores a cut packet");
+
+    // The name follows the link (MdnsFollow): found 2026-12-01 on the unit, Found OS started with the cable out
+    // never answered for it, and after a rebind usb0 loses its address and gets it back.
+    {
+        MdnsFollow follow;
+        const MdnsLink gone {}, usb {address, 2}, moved {address, 5};
+        auto step = follow.next(gone);
+        check(!step.join && !step.leave && !step.announce, "mDNS with no link waits");
+        step = follow.next(usb);
+        check(step.join == 2 && !step.leave && !step.announce, "mDNS joins the group once the link comes up");
+        follow.joined_on(0);
+        check(follow.next(usb).join == 2, "mDNS tries a failed join again");
+        follow.joined_on(2);
+        step = follow.next(usb);
+        check(!step.join && step.announce, "mDNS announces once joined");
+        check(!follow.next(usb).announce, "mDNS announces once for a link");
+        step = follow.next(gone);
+        check(!step.join && !step.leave && !step.announce, "mDNS keeps the group while the address is gone");
+        step = follow.next(usb);
+        check(!step.join && step.announce, "mDNS announces again when the address comes back");
+        step = follow.next(moved);
+        check(step.leave == 2 && step.join == 5 && !step.announce, "mDNS moves the group to a new interface");
+        follow.joined_on(5);
+        check(follow.next(moved).announce, "mDNS announces on the new interface");
+    }
+    // The responder itself, its link handed in by the test (loopback standing in for usb0): started with no link it
+    // still starts, then joins the group and answers once there is one.
+    {
+        std::atomic<uint32_t> link_address {0};
+        const unsigned loopback = if_nametoindex("lo");
+        Mdns responder([&] {
+            uint32_t at = link_address.load();
+            return at ? MdnsLink {at, loopback} : MdnsLink {};
+        });
+        std::string error;
+        check(loopback != 0 && responder.start(error), "mDNS starts with no network");
+        int fd = ::socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+        sockaddr_in to {};
+        to.sin_family = AF_INET;
+        to.sin_port = htons(5353);
+        to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        auto ask_name = query("foundos.local", 1, 0x4321);
+        auto answer = [&] { // A legacy query from this socket's own port; the answer, or empty after 700 ms.
+            ::sendto(fd, ask_name.data(), ask_name.size(), 0, reinterpret_cast<sockaddr*>(&to), sizeof(to));
+            uint8_t in[1500];
+            pollfd wait {fd, POLLIN, 0};
+            ssize_t got = ::poll(&wait, 1, 700) > 0 ? ::recv(fd, in, sizeof(in), 0) : 0;
+            return got > 0 ? std::vector<uint8_t>(in, in + got) : std::vector<uint8_t>();
+        };
+        // 224.0.0.251 (FB0000E0 as /proc/net/igmp prints it) joined on loopback.
+        auto joined = [] {
+            std::ifstream igmp("/proc/net/igmp");
+            bool in_lo = false;
+            for (std::string line; std::getline(igmp, line);) {
+                if (!line.empty() && line[0] != '\t' && line[0] != ' ') in_lo = line.find("\tlo ") != std::string::npos;
+                else if (in_lo && line.find("FB0000E0") != std::string::npos) return true;
+            }
+            return false;
+        };
+        check(answer().empty() && !joined(), "mDNS answers nothing and joins nothing with no address");
+        link_address = address;
+        bool group = false;
+        for (int tries = 0; tries < 30 && !group; ++tries) {
+            group = joined();
+            if (!group) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        check(group, "mDNS joins the group once the link comes up after it started");
+        auto got = answer();
+        check(got.size() > 12 && got[0] == 0x43 && got[1] == 0x21
+              && std::search(got.begin(), got.end(), reinterpret_cast<const uint8_t*>(&address),
+                             reinterpret_cast<const uint8_t*>(&address) + 4) != got.end(),
+              "mDNS answers once the link comes up after it started");
+        link_address = 0;
+        check(answer().empty(), "mDNS answers nothing while the address is gone (a rebind)");
+        link_address = address;
+        check(!answer().empty(), "mDNS answers again when the address comes back");
+        ::close(fd);
+    }
     check(safe_name("Melodee-MPC-Sample-v0.3.0.zip", ".zip") == "Melodee-MPC-Sample-v0.3.0.zip", "safe_name keeps a name");
     check(safe_name("Poly.ZIP", ".zip") == "Poly.ZIP", "safe_name any case");
     check(safe_name("../autorun.zip", ".zip").empty() && safe_name("a/b.zip", ".zip").empty()
