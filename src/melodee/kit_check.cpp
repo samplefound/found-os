@@ -21,6 +21,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
+#include "melodee/shell/mpc_program.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
@@ -58,6 +59,7 @@ public:
         stage_by_kind();
         held_sample();
         browsers();
+        converted_kit_preview();
         loaded_kit_settings();
         held_punch_sheet();
         std::printf("MELODEE_KIT_CHECK checks=%u failed=%u\n", checks, failures);
@@ -439,6 +441,24 @@ private:
         expect(ui.page == PageId::Samples && library->filter() == BrowseFilter::NoKits && names().find("LOOP") != std::string::npos,
                "LAYERS' LOAD on a Drum track lists samples (" + names() + ")");
         c.back();
+    }
+
+    // Found OS 0.10.11: a kit made from an MPC 3 track (xtd2xpm.py: Kit.xpm beside Kit.xtd) plays the track's preview,
+    // "[Previews]/Kit.xtd.wav", as Akai's MPC 3 packs name it; one named for the program file still comes first.
+    void converted_kit_preview() {
+        const fs::path pack = samples / "MPC 3 Pack";
+        std::error_code error;
+        fs::create_directories(pack / "[Previews]", error);
+        fs::create_directories(pack / "Kit_[TrackData]", error);
+        write_text(pack / "Kit.xpm", program("Drum", true));
+        write_wav(pack / "[Previews]" / "Kit.xtd.wav");
+        const std::string kit = (pack / "Kit.xpm").string();
+        expect(program_preview(kit) == (pack / "[Previews]" / "Kit.xtd.wav").string(),
+               "a converted kit finds its .xtd's preview (" + program_preview(kit) + ")");
+        write_wav(pack / "[Previews]" / "Kit.xpm.wav");
+        expect(program_preview(kit) == (pack / "[Previews]" / "Kit.xpm.wav").string(),
+               "a preview named for the program file comes first (" + program_preview(kit) + ")");
+        fs::remove_all(pack, error);
     }
 
     // What an older project held on pages the kit's Stage no longer has stops sounding at load: every pad's Cloud
