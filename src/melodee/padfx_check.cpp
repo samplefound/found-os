@@ -59,6 +59,7 @@ public:
         start();
         banks();
         pressure();
+        stop_twice(); // before files(), which switches to a copy of the project whose tone no card holds
         files();
         text();
         std::printf("MELODEE_PADFX_CHECK checks=%u failed=%u\n", checks, failures);
@@ -170,6 +171,52 @@ private:
     void turn(unsigned slot, unsigned knob, int value) {
         const auto& pi = pad_fx_at(slot).params[knob];
         shell->context().apply(Binding {Binding::Kind::PadFxParam, int32_t(slot * 4 + knob), pi.min, pi.max, shell->project().pad_fx_settings[slot][knob]}, value);
+    }
+    // Found OS 0.10.16 and 0.10.17, STOP pressed twice (Worn PK, 2026-12-05: "double pressing stop to kill all sound", as
+    // the Live 3's double click; then "a single stop press kills all sounds", which 0.10.16 did on any press while
+    // stopped), through the shell. Two presses within half a second ask the engine for Sound Off and MIDI out for its
+    // panic (All Sound Off on every channel), post no notice, leave nothing heard and the project unmarked; one press is
+    // a stop, or All Notes Off while stopped, never a cut; two presses 600 ms apart are two single ones; a third quick
+    // press starts a pair of its own; SHIFT + STOP stays All Notes Off; STOP twice while playing stops, then cuts.
+    void stop_twice() {
+        auto& c = shell->context();
+        if (host.playing()) { tap(SurfaceButton::Stop); blocks(4); }
+        auto silent = [&] { for (auto v : audio) if (v) return false; return true; };
+        auto offs = host.sound_offs_done();
+        auto panics = c.midi_panics;
+        const bool dirty = c.dirty;
+        auto strike = [&] { c.send({Command::Type::PadNote, 0, 0, 0, 100}); blocks(8); }; // the kit's pad 1, as a hit plays it (the pads play Pad FX here)
+        auto cuts = [&] { return host.sound_offs_done() - offs; };
+        strike();
+        expect(!silent(), "pad 1's tone sounds");
+        now += 1000; tap(SurfaceButton::Stop); blocks(8);
+        expect(cuts() == 0 && c.midi_panics == panics, "one STOP while stopped: no cut (All Notes Off, as before)");
+        now += 1000; button(SurfaceButton::Shift, true); tap(SurfaceButton::Stop); button(SurfaceButton::Shift, false); blocks(8);
+        expect(cuts() == 0 && c.midi_panics == panics, "SHIFT + STOP: All Notes Off, not Sound Off");
+        now += 1000; tap(SurfaceButton::Stop); now += 600; tap(SurfaceButton::Stop); blocks(8);
+        expect(cuts() == 0, "two presses 600 ms apart: two single ones, no cut");
+        strike();
+        expect(!silent(), "pad 1's tone sounds again");
+        const std::string notice_before = shell->ui().notice;
+        const auto notice_at = shell->ui().notice_at;
+        now += 1000; tap(SurfaceButton::Stop); tap(SurfaceButton::Stop); // 100 ms apart
+        blocks(8); // 10 ms of fade and a block either side
+        expect(cuts() == 1, "STOP twice quickly: Sound Off done (" + std::to_string(cuts()) + ")");
+        expect(c.midi_panics == panics + 1 && c.sound_offs >= 1, "and MIDI out's panic asked");
+        expect(std::string(shell->ui().notice) == notice_before && shell->ui().notice_at == notice_at, "and no notice");
+        expect(silent() && blocks(20) == 0 && silent(), "and nothing heard after it");
+        expect(c.dirty == dirty, "and the project not marked changed by it");
+        tap(SurfaceButton::Stop); blocks(4);
+        expect(cuts() == 1, "a third quick press: no second cut");
+        tap(SurfaceButton::Stop); blocks(8);
+        expect(cuts() == 2, "a fourth: a pair of its own, a cut");
+        now += 1000; tap(SurfaceButton::Play); blocks(10);
+        expect(host.playing(), "PLAY plays");
+        now += 1000; tap(SurfaceButton::Stop); blocks(4);
+        expect(!host.playing() && cuts() == 2, "STOP while playing only stops");
+        now += 1000; tap(SurfaceButton::Play); blocks(10);
+        now += 1000; tap(SurfaceButton::Stop); tap(SurfaceButton::Stop); blocks(8);
+        expect(!host.playing() && cuts() == 3, "STOP twice quickly while playing: stops, then cuts");
     }
     int pad_of(unsigned bank, PunchKind kind) {
         for (unsigned n = 0; n < 16; ++n) if (punch_on_pad(bank, n) == int(kind)) return int(n);

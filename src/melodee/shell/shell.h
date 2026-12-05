@@ -220,6 +220,9 @@ private:
     EncoderHold enc; // the encoder's push: a tap is the page's, a hold opens the MENU (shell/menu.h)
     TapHold tap; // Tap Tempo held: the tempo on the encoder, or the Tempo page (shell/tap_hold.h)
     HistoryHold history_hold; // Shift + Minus: a tap undoes, a hold opens the undo list (shell/history_list.h)
+    // Found OS 0.10.17: STOP's last press (ms, 0 none or used): a second within stop_twice_ms cuts every sound.
+    uint32_t stop_pressed_at = 0;
+    static constexpr uint32_t stop_twice_ms = 500;
     MixerViewHold mixer_view; // the mixer's Minus / Plus: a tap nudges, a hold shows the card or the strips (shell/mixer_channels.h)
     // Background save (shell/autosave.h): when a control or a note last came in, and the last save that found no card.
     uint32_t last_input_ = 0, autosave_try_ = 0;

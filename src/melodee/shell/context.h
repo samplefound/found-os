@@ -820,7 +820,9 @@ public:
     void play(bool external = false);          // external: MIDI clock in's Start (no count-in; the clock leads)
     void play_continue(bool external = false); // Shift + Play: on from where it stopped; external: MIDI Continue, from Song Position
     void fill(bool on);                        // Play held while playing (roadmap P1): FILL trig conditions play while it is down
-    void stop();
+    // `cut`: STOP pressed twice quickly (Found OS 0.10.17, shell/shell.cpp): every sound cut (sound_off()). Else, stopped
+    // already, every note let go (All Notes Off), their tails ringing on.
+    void stop(bool cut = false);
     void tap_tempo();
     void set_tempo(int tenths);
 
@@ -931,6 +933,9 @@ public:
     // All Notes Off and pitch bend centre on every channel of every port (shell/midi_io.cpp, counting these).
     void midi_panic();
     unsigned midi_panics = 0;
+    // Found OS 0.10.16: STOP pressed twice, every sound cut (Command::Type::SoundOff and MIDI out's panic, no notice).
+    void sound_off();
+    unsigned sound_offs = 0;
 
 private:
     void double_notes();

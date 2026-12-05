@@ -558,7 +558,13 @@ void Shell::press(Button b, bool pressed) {
         if (ui.page == PageId::Record) context_.send({Command::Type::RecordStop}); // the take ends; Record stays
         ui.resample_pick = false;
         if (ui.shift) context_.send({Command::Type::AllNotesOff, 255});
-        else context_.stop();
+        else { // Found OS 0.10.17: pressed twice within stop_twice_ms, as the Live 3's double click, every sound cut; once,
+               // a stop (stopped already, every note let go, the tails ringing), as before 0.10.16 (Worn PK, 2026-12-05:
+               // "a single stop press kills all sounds", which 0.10.16 did on any press while stopped)
+            const bool twice = stop_pressed_at && context_.now - stop_pressed_at <= stop_twice_ms;
+            stop_pressed_at = twice ? 0 : std::max<uint32_t>(context_.now, 1); // a third press starts a pair of its own
+            context_.stop(twice);
+        }
         break;
     case Button::SeqRecord:
         if (ui.erase) { ui.erase_used = true; erase_selected_pad(context_); break; } // the selected pad's notes, asked first

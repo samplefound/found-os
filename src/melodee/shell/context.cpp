@@ -58,15 +58,17 @@ using Type = Command::Type;
 
 void Context::send(const Command& command) {
     // Found OS: whatever stops every note (Stop while stopped, Shift + Stop, a project opened, MIDI panic, leaving)
-    // stops Render's too, a strum's waiting notes with them (shell/render_jobs.cpp), before the engine is told.
-    if (command.type == Type::AllNotesOff && render_state) render_off(command.track < track_count ? int(command.track) : -1);
+    // stops Render's too, a strum's waiting notes with them (shell/render_jobs.cpp), before the engine is told. Found OS
+    // 0.10.16: STOP pressed twice is Sound Off now (shell/shell.cpp).
+    if ((command.type == Type::AllNotesOff || command.type == Type::SoundOff) && render_state)
+        render_off(command.track < track_count ? int(command.track) : -1);
     ++sent;
     // Anything but playing changes the project (the metronome is Melodee's setting, not the project's).
     switch (command.type) {
     case Type::NoteOn: case Type::NoteOff: case Type::AllNotesOff: case Type::Wheel: case Type::Bend: case Type::Pressure:
     case Type::Control: case Type::Audition: case Type::PadNote: case Type::Play: case Type::Stop: case Type::Reload:
     case Type::RecordArm: case Type::RecordNow: case Type::RecordStop: case Type::RecordAutoEnd: case Type::Locate: case Type::Recorded:
-    case Type::Click: case Type::MuteMode: break;
+    case Type::Click: case Type::MuteMode: case Type::SoundOff: break; // Found OS 0.10.16: STOP twice changes no project
     // Nor what only tells the engine how things stand or passes a gesture on: the input's route and level (Input
     // Config is a setting), a MIDI track's audio input (sent again every second), a keygroup's found root, MIDI
     // clock and MTC in, a Note Repeat or arp key, a Pad FX pressed or let go. A project left alone is not saved
@@ -2653,13 +2655,26 @@ void Context::seq_record() {
 }
 
 // Stop ends playback and recording together; Shift + Play carries on from here.
-void Context::stop() {
-    if (!host.playing()) send({Type::AllNotesOff, 255});
+void Context::stop(bool cut) {
+    if (cut) sound_off(); // Found OS 0.10.17: STOP pressed twice quickly cuts every sound
+    else if (!host.playing()) send({Type::AllNotesOff, 255});
     else if (!host.song_playing()) ui.locate = uint32_t(std::max(host.position_of(ui.track), 0));
     ui.rec_armed = false;
     if (ui.recording) set_recording(false);
     send({Type::Stop});
     generate_take_off(); // Found OS 0.9: a Generate take armed lets go, as Seq Record's arm does; one running was cut short
+}
+
+// Found OS 0.10.16, STOP pressed twice (Worn PK, 2026-12-05: "I'm used to double pressing stop to kill all sound", as on
+// the Live 3; his picks 1 to 4 of 6; 0.10.17: twice within stop_twice_ms, Shell::press()): the engine fades everything out over 10 ms and cuts it, tails, effects,
+// plug-ins and the Looper's loops included (EngineHost::sound_off()), and MIDI out sends All Sound Off, All Notes Off
+// and the bend centred on every channel of every port, as MIDI Panic does, with no notice. SHIFT + STOP stays All
+// Notes Off, the tails ringing on.
+void Context::sound_off() {
+    midi_release_all();
+    send({Type::SoundOff, 255});
+    ++midi_panics; // the MIDI thread's panic() answers it (shell/midi_io.cpp)
+    ++sound_offs;
 }
 
 // The tempo in play (TAP TEMPO, the Tempo page's K1, the wheel): Found OS 0.10, the live tempo and the sequence in

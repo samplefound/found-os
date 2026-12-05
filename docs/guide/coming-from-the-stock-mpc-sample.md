@@ -44,8 +44,10 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
   or its notes, as on the stock app. **ERASE** + **SEQ RECORD** erases the
   selected pad's notes, and asks first in the stock app's words.
 - **SHIFT** + **Pad 12** opens Song. **SHIFT** + **Pad 16** opens Project.
-- Press **STOP** twice to stop all notes: the second press, while stopped,
-  sends all notes off.
+- Press **STOP** twice quickly (within half a second) to cut every sound,
+  as on the Live 3: everything fades out in 10 ms, release and effect tails,
+  plug-ins and the Looper's loops included. One press while stopped, or
+  **SHIFT** + **STOP**, only lets the notes go, and their tails ring on.
 - Hold **TAP TEMPO** and turn the encoder to set the tempo. Held without a
   turn, it opens the Tempo page.
 - Push the encoder to move to the next knob card. Found OS adds one thing to
