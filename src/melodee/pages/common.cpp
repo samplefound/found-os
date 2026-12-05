@@ -763,6 +763,9 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         shown.set_choice(unsigned(b.id), unsigned(b.value));
         c.label = juce::String(Settings::row_name(unsigned(b.id))).toUpperCase(); c.label_mixed = Settings::row_name(unsigned(b.id));
         c.value = shown.value_text(unsigned(b.id));
+        // Found OS 0.10.14: Headphones' card says On or Off; a pair's name doesn't fit it even at the floor size
+        // (measured 2026-12-05: 196 px against 176), and the row above carries the name.
+        if (unsigned(b.id) == Settings::Headphones) c.value = shown.headphone_index() >= 0 && s.line_out_jack != 1 ? "On" : "Off";
         break;
     }
     case Kind::MidiRow: { // MIDI Config: the same; the track's own two rows read off the card's value (no copy of the track)

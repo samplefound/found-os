@@ -89,16 +89,19 @@ async function status() {
     // the card or the link changed: what the page shows of the card is read again
     if (!was || was.lost || was.card !== s.card) {
       plugins();
+      headphones();
       files.refresh();
-      if (was && was.lost) install.clear();
+      if (was && was.lost) { install.clear(); hp.clear(); }
     }
     install.ready();
+    hp.ready();
     return s;
   } catch (e) {
     if (last) last = {lost: true, card: false};
     link(null);
     if (was && !was.lost) files.refresh();
     install.ready();
+    hp.ready();
     return null;
   }
 }
@@ -213,7 +216,15 @@ const install = {
     addEventListener("drop", e => {
       e.preventDefault();
       drop.classList.remove("over");
-      if (!this.busy && e.dataTransfer.files[0]) this.pick(e.dataTransfer.files[0]);
+      const f = e.dataTransfer.files[0];
+      if (!f) return;
+      // Found OS 0.10.14: a .txt, or anything dropped on Headphones, is a headphone profile
+      if (hp.here && (/\.txt$/i.test(f.name) || (e.target.closest && e.target.closest("#headphones")))) {
+        $("#hp-drop").classList.remove("over");
+        if (!hp.busy) hp.pick(f);
+        return;
+      }
+      if (!this.busy) this.pick(f);
     });
     $("#install").addEventListener("click", () => this.send());
     this.ready();
@@ -276,6 +287,163 @@ async function removePlugin(item) {
     install.cap("Not deleted", "r");
   }
   plugins();
+}
+
+// ---- 01 Device, Headphones: a pair's AutoEQ profile onto the card, and the pairs there (Found OS 0.10.14) ----
+
+const HP_MOST = 16 * 1024; // the MPC refuses more (shell/headphone_eq.h): AutoEQ's file is about 500 bytes
+
+const hp = {
+  here: !!$("#headphones"),
+  file: null, busy: false, shown: false,
+  answers() { return last && !last.lost; },
+  cap(words, square) {
+    $("#hp-cap").innerHTML = "<b>Headphones</b> &middot; " + esc(words);
+    $("#hp-cap-sq").className = "sq " + (square || "k");
+  },
+  idle() {
+    if (!this.answers()) this.cap(last ? QUIET : "Waiting for the MPC", "r");
+    else if (!last.card) this.cap("No SD card in the MPC", "r");
+    else this.cap(this.file ? "Ready to load" : "Drop an AutoEQ ParametricEq .txt, then Load");
+  },
+  ready() {
+    if (!this.here) return;
+    const b = $("#hp-load"), can = !!this.file && !this.busy && this.answers() && last.card;
+    b.disabled = !can;
+    b.classList.toggle("off", !can && !this.busy);
+    $("#hp-fig").classList.toggle("lit", !!this.answers());
+    if (!this.answers()) this.shown = false;
+    if (!this.busy && !this.shown) this.idle();
+  },
+  say(kind, head, words) {
+    $("#hp-good").hidden = $("#hp-err").hidden = true;
+    if (!head) return;
+    const box = $(kind === "ok" ? "#hp-good" : "#hp-err");
+    box.innerHTML = "<b>" + esc(head) + "</b>" + esc(words || "");
+    box.hidden = false;
+  },
+  clear() {
+    if (!this.here || this.busy) return;
+    this.say();
+    this.shown = false;
+  },
+  pick(file) {
+    this.shown = false;
+    this.say();
+    $("#hp-fig").classList.remove("done");
+    this.file = null;
+    if (file && !/\.txt$/i.test(file.name)) {
+      this.say("bad", "Not a .txt", "Choose the file autoeq.app downloads for EqualizerAPO ParametricEq.");
+      this.cap("Not a .txt", "r");
+      this.shown = true;
+    } else if (file && file.size > HP_MOST) {
+      this.say("bad", "Too big", "AutoEQ's parametric text is about 500 bytes.");
+      this.cap("Not loaded", "r");
+      this.shown = true;
+    } else this.file = file || null;
+    $("#hp-drop-name").textContent = this.file ? this.file.name : "Headphone .txt";
+    $("#hp-drop-hint").textContent = this.file ? size(this.file.size) : "Drop here or choose";
+    $("#hp-drop").classList.toggle("chosen", !!this.file);
+    this.ready();
+  },
+  async send() {
+    const file = this.file;
+    if (!file || this.busy) return;
+    if (!this.answers() || !last.card) {
+      this.say("bad", "Not loaded", this.answers() ? "No SD card in the MPC, or it is mounted on a computer" : QUIET);
+      this.cap("Not loaded", "r");
+      this.shown = true;
+      return;
+    }
+    const b = $("#hp-load"), fig = $("#hp-fig"), words = $("span", b);
+    this.busy = sending = true;
+    this.shown = false;
+    this.say();
+    b.classList.add("run");
+    fig.classList.add("run");
+    this.ready();
+    words.textContent = "Loading";
+    this.cap("Reading it on the MPC");
+    const r = await transfer("/headphones?name=" + encodeURIComponent(file.name), file, "text/plain", null, null);
+    sending = this.busy = false;
+    b.classList.remove("run");
+    fig.classList.remove("run");
+    words.textContent = "Load";
+    this.shown = true;
+    if (r.error) {
+      this.say("bad", "Not loaded", r.error);
+      this.cap("Not loaded", "r");
+    } else {
+      fig.classList.add("done");
+      this.say("ok", "Loaded", r.name + ". Pick it on the MPC: Settings, AUDIO, Headphones.");
+      this.cap("Loaded " + r.name, "g");
+      this.file = null;
+      $("#hp-drop-name").textContent = "Headphone .txt";
+      $("#hp-drop-hint").textContent = "Drop here or choose";
+      $("#hp-drop").classList.remove("chosen");
+      headphones([r.file]);
+    }
+    this.ready();
+  },
+  start() {
+    if (!this.here) return;
+    const drop = $("#hp-drop"), input = $("input", drop);
+    input.addEventListener("change", () => { this.pick(input.files[0]); input.value = ""; });
+    drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
+    drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+    $("#hp-load").addEventListener("click", () => this.send());
+    this.ready();
+  },
+};
+
+// The pairs on the card; the one Settings plays marked On the MPC.
+async function headphones(fresh = []) {
+  if (!hp.here) return;
+  let p;
+  try { p = await (await fetch("/headphones", {cache: "no-store"})).json(); } catch (e) { return; }
+  $("#hp-count").textContent = p.card && p.profiles.length ? p.profiles.length + " loaded" : "";
+  const list = $("#hp-list");
+  list.innerHTML = "";
+  if (!p.profiles.length) {
+    list.innerHTML = '<div class="prow empty">' + (p.card ? "None yet" : "No SD card") + "</div>";
+    return;
+  }
+  p.profiles.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "prow" + (fresh.includes(item.file) ? " new" : "");
+    row.innerHTML = '<span class="name"></span><span class="fmt"></span>';
+    const name = $(".name", row);
+    name.textContent = item.name;
+    name.title = item.file;
+    const on = item.name === p.on;
+    $(".fmt", row).innerHTML = (on ? '<span class="sq g"></span>On the MPC &middot; ' : "") + item.filters + " filters &middot; " + esc(item.preamp) + " dB";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "ico";
+    del.title = "Delete";
+    del.setAttribute("aria-label", "Delete " + item.name);
+    del.innerHTML = ICON_DEL;
+    del.addEventListener("click", () => removeHeadphones(item));
+    row.append(del);
+    list.append(row);
+  });
+}
+
+async function removeHeadphones(item) {
+  if (!confirm(`Delete ${item.name} (${item.file})? This cannot be undone.`)) return;
+  hp.shown = true;
+  try {
+    const r = await fetch("/headphones/delete?file=" + encodeURIComponent(item.file), {method: "POST", headers: {"X-Melodee": "1"}, body: ""});
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "Failed");
+    hp.say("ok", "Deleted", item.name + ".");
+    hp.cap("Deleted " + item.name, "g");
+  } catch (e) {
+    hp.say("bad", "Not deleted", why(e));
+    hp.cap("Not deleted", "r");
+  }
+  headphones();
 }
 
 // ---- 02 Files: the card's folders ----
@@ -563,6 +731,7 @@ if (narrow.matches) { const cur = $(".tab[aria-current]"); if (cur) cur.parentNo
 
 docs.start();
 install.start();
+hp.start();
 status().then(() => { files.start(); });
 setInterval(() => {
   if (sending || asking) return;

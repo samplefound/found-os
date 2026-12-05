@@ -9,6 +9,7 @@
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/card_access.h"
 #include "melodee/shell/update.h"
+#include "melodee/shell/headphone_link.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/project_kits.h"
 #include "melodee/shell/light_show.h"
@@ -121,6 +122,8 @@ public:
     CardLink& card() { return card_link; }
     // Notices from the service thread (shell/update.h), read by the MIDI thread.
     NoticeLink& notices() { return notice_link; }
+    // Found OS 0.10.14: Settings' Headphones and the pairs on the card, with the service thread (shell/headphone_link.h).
+    HeadphoneLink& headphones() { return headphone_link; }
 
 private:
     void button(SurfaceButton button, bool pressed);
@@ -196,7 +199,14 @@ private:
         usb_direct.store(ui_.settings.usb_direct, std::memory_order_relaxed);
         usb_submixes.store(ui_.settings.usb_submixes, std::memory_order_relaxed);
         direct_gain.store(ui_.settings.direct_gain(), std::memory_order_relaxed);
+        if (headphones_sent != ui_.settings.headphones.data() || !headphones_said) { // Found OS 0.10.14
+            headphones_sent = ui_.settings.headphones.data();
+            headphones_said = true;
+            headphone_link.want(headphones_sent);
+        }
     }
+    std::string headphones_sent; // MIDI thread: the pair last told to the service thread
+    bool headphones_said = false;
     std::atomic<unsigned> power {0};
     unsigned power_seen = 0;
     std::atomic<bool> leave {false}, power_off {false};
@@ -229,6 +239,7 @@ private:
     InputRoute* input_ = nullptr;
     CardLink card_link;
     NoticeLink notice_link;
+    HeadphoneLink headphone_link;
     void notice_tick();       // MIDI thread, from lights(): the service thread's notices
     MidiIo midi_io;
     unsigned store_seen = ~0u, settings_seen = ~0u, sounds_seen = ~0u;

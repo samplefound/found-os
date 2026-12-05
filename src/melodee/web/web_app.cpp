@@ -4,10 +4,13 @@
 #include "melodee/web/card_files.h"
 #include "melodee/web/web_bundle.h"
 #include "melodee/plugin/plugin_files.h"
+#include "melodee/shell/headphone_files.h"
 #include <fcntl.h>
 #include <unistd.h>
+#include <array>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <vector>
 
 namespace melodee::web {
@@ -88,6 +91,9 @@ Reply WebApp::handle(const Request& request, const Body& body) {
     if (get && request.path == "/plugins") return plugins();
     if (request.method == "POST" && request.path == "/plugin") return upload_plugin(request, body);
     if (request.method == "POST" && request.path == "/plugin/delete") return delete_plugin(request);
+    if (get && request.path == "/headphones") return headphones();
+    if (request.method == "POST" && request.path == "/headphones") return upload_headphones(request, body);
+    if (request.method == "POST" && request.path == "/headphones/delete") return delete_headphones(request);
     if (get && request.path == "/list") return list_files(request);
     if (get && request.path == "/file") return send_file(request);
     if (request.method == "POST" && request.path == "/upload") return upload_file(request, body);
@@ -172,6 +178,89 @@ Reply WebApp::delete_plugin(const Request& request) {
     {
         std::lock_guard<std::mutex> held(lock);
         note = "Plug-in removed";
+    }
+    return {200, "application/json; charset=utf-8", "{}"};
+}
+
+// ---- Headphones (Found OS 0.10.14): a pair's AutoEQ profile in FoundOS/Headphones, read and checked here before it
+// is kept (shell/headphone_eq.h), so a file the MPC would not play is refused on the page with why ----
+
+Reply WebApp::headphones() {
+    Facts f = current();
+    if (f.card.empty()) return {200, "application/json; charset=utf-8", "{\"card\":false,\"on\":\"\",\"profiles\":[]}"};
+    std::string out = "{\"card\":true,\"on\":" + json_text(f.headphones) + ",\"profiles\":[";
+    bool first = true;
+    for (const auto& h : list_headphones(headphone_folder(f.card))) {
+        out += first ? "" : ",";
+        first = false;
+        out += "{\"name\":" + json_text(h.name) + ",\"file\":" + json_text(h.file) + ",\"filters\":" + std::to_string(h.profile.count)
+            + ",\"preamp\":" + json_text(headphone_db_text(h.profile.preamp_db)) + ",\"why\":" + json_text(h.why) + "}";
+    }
+    return {200, "application/json; charset=utf-8", out + "]}"};
+}
+
+Reply WebApp::upload_headphones(const Request& request, const Body& body) {
+    Facts f = current();
+    if (f.card.empty()) return fail(409, "No SD card in the MPC, or it is mounted on a computer");
+    const std::string given = request.query.count("name") ? request.query.at("name") : std::string();
+    if (given.empty()) return fail(400, "Choose a headphone .txt");
+    if (request.length == 0) return fail(400, "The file is empty.");
+    if (request.length > headphone_file_most) return fail(413, "Too big to be AutoEQ's parametric text.");
+    std::string text;
+    text.reserve(size_t(request.length));
+    std::array<char, 4096> chunk {};
+    while (text.size() < request.length) {
+        long got = body(chunk.data(), std::min<size_t>(chunk.size(), size_t(request.length - text.size())));
+        if (got <= 0) return fail(400, "The upload stopped before the end");
+        text.append(chunk.data(), size_t(got));
+    }
+    auto read = read_headphone_profile(text);
+    if (!read.ok) return fail(400, read.why);
+    const std::string name = headphone_name(given);
+    const fs::path folder = headphone_folder(f.card);
+    std::error_code error;
+    fs::create_directories(folder, error);
+    if (!room_for(folder, text.size())) return fail(507, "The SD card is full");
+    // The same pair loaded again: kept as it is. A pair of that name that plays differently: kept too, beside it, as
+    // "<name> 2" (nothing on the card is ever replaced from here).
+    for (const auto& h : list_headphones(folder.string()))
+        if (h.ok() && h.name == name && h.profile == read.profile)
+            return {200, "application/json; charset=utf-8", "{\"name\":" + json_text(h.name) + ",\"file\":" + json_text(h.file) + "}"};
+    const fs::path to = free_path(folder, name + ".txt");
+    const fs::path temp = folder / ".foundos-headphones.part";
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        out.write(text.data(), std::streamsize(text.size()));
+        out.flush();
+        if (!out) { fs::remove(temp, error); return fail(500, "Could not write to the SD card"); }
+    }
+    fs::rename(temp, to, error);
+    if (error) { fs::remove(temp, error); return fail(500, "Could not write to the SD card"); }
+    ::sync();
+    headphones_changed.store(true); // Settings offers it at once
+    {
+        std::lock_guard<std::mutex> held(lock);
+        note = "Headphones loaded";
+    }
+    const std::string kept = to.filename().string();
+    return {200, "application/json; charset=utf-8", "{\"name\":" + json_text(headphone_name(kept)) + ",\"file\":" + json_text(kept) + "}"};
+}
+
+Reply WebApp::delete_headphones(const Request& request) {
+    Facts f = current();
+    if (f.card.empty()) return fail(409, "No SD card in the MPC, or it is mounted on a computer");
+    auto file = request.query.count("file") ? safe_name(request.query.at("file"), "") : std::string();
+    if (file.size() < 5 || headphone_detail::upper(file.substr(file.size() - 4)) != ".TXT") return fail(400, "No such headphone file");
+    const fs::path place = fs::path(headphone_folder(f.card)) / file; // straight in FoundOS/Headphones, no further
+    std::error_code error;
+    if (!fs::is_regular_file(fs::symlink_status(place, error))) return fail(404, "No such headphone file");
+    fs::remove(place, error);
+    if (error) return fail(500, "Could not delete it");
+    ::sync();
+    headphones_changed.store(true);
+    {
+        std::lock_guard<std::mutex> held(lock);
+        note = "Headphones removed";
     }
     return {200, "application/json; charset=utf-8", "{}"};
 }

@@ -2587,6 +2587,22 @@ const Preview previews[] {
         s.machine.render_load = 0.47f; // the blocks' share of their time, beside the dropout (roadmap P2)
         s.machine.pdc_frames = 152;    // a 44.1 kHz plug-in effect's converter held back (roadmap P4)
     }},
+    // Found OS 0.10.14, the headphone correction (shell/headphone_eq.h; mockups/headphones, picked by Worn PK 2026-12-05):
+    // the Headphones row on his HD 6XX with headphones in, then with line out in too, and the notice as the phones go in.
+    {"settingsheadphones", [](Shell&, Snapshot& s) {
+        s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 4; s.ui.settings_cursor = Settings::Headphones;
+        s.ui.settings.set_headphone_names({"Sennheiser HD 6XX"}); s.ui.settings.set_headphones("Sennheiser HD 6XX");
+        s.headphones_jack = 1; s.line_out_jack = 0; s.machine.render_load = 0.31f;
+    }},
+    {"settingsheadphoneslineout", [](Shell&, Snapshot& s) {
+        s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 4; s.ui.settings_cursor = Settings::Headphones;
+        s.ui.settings.set_headphone_names({"Sennheiser HD 6XX"}); s.ui.settings.set_headphones("Sennheiser HD 6XX");
+        s.headphones_jack = 1; s.line_out_jack = 1; s.machine.render_load = 0.31f;
+    }},
+    {"headphonesnotice", [](Shell&, Snapshot& s) {
+        s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
+        std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", "EQ: Sennheiser HD 6XX"); s.ui.notice_at = s.now;
+    }},
     {"settingssampling", [](Shell&, Snapshot& s) { // the sampling rows: how Audio Recall cuts, when a take ends on its own
         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 5; s.ui.settings_cursor = Settings::RecallGrabRow;
     }},

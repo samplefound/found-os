@@ -56,7 +56,7 @@ const std::array<Door, 8> doors {{
     {Icon::Knob, "KNOBS", ROWS(Settings::KnobTakeover, Settings::KnobFxTakeover, Settings::FaderTakeover)},
     {Icon::Screen, "SCREEN", ROWS(Settings::Palette, Settings::Font, Settings::Screen, Settings::PlaceBarRow, Settings::PluginSkins, Settings::Mirror,
                                   Settings::MirrorSize, Settings::MirrorRate)},
-    {Icon::Speaker, "AUDIO", ROWS(Settings::SampleRate, Settings::AudioBuffer, Settings::UsbVolume, Settings::UsbOut, Settings::UsbDirect, Settings::DirectLevel)},
+    {Icon::Speaker, "AUDIO", ROWS(Settings::Headphones, Settings::SampleRate, Settings::AudioBuffer, Settings::UsbVolume, Settings::UsbOut, Settings::UsbDirect, Settings::DirectLevel)},
     {Icon::Mic, "SAMPLING", ROWS(Settings::RecallGrabRow, Settings::RecallGap, Settings::RecallTrimEnd, Settings::TakeAutoEnd, Settings::AutoEndAfter,
                                  Settings::SilenceBelow)},
     {Icon::Din, "MIDI", {none}},  // MIDI Config's own page
@@ -157,6 +157,11 @@ void rows_draw(Paint& p, const Snapshot& s) {
         if (waits) shown.set_choice(row, s.ui.settings_wait_value);
         juce::String value = shown.value_text(row);
         auto style = plain(waits ? colour::amber : cursor ? colour::text : colour::mid, type::body, Weight::Medium);
+        // Found OS 0.10.14: a pair picked while line out is in plays nothing (line out plays the same signal): why, in amber.
+        if (row == Settings::Headphones && !waits && shown.headphone_index() >= 0 && s.line_out_jack == 1) {
+            value = "Off: line out in";
+            style = plain(colour::amber, type::body, Weight::Medium);
+        }
         float vw = p.width(value, style), vx = x + w - 9 - vw;
         p.text(value, vx, y, vw + 1, list_row_h, style);
         if (row == Settings::Palette) // the palette's first track colours

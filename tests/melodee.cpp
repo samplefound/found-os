@@ -5253,8 +5253,13 @@ void midi_tracks() {
         CHECK(!dest_is(MidiDest::AllUsb, MidiPort::Usb, "MIDI Gadget", true)); // never the surface
     }
     // Settings' and MIDI Config's rows as lists for K1: every value of every row is reached, read back and named.
+    // Found OS 0.10.14: Headphones lists the pairs on the card, so two are there for this; with none it offers Off alone.
     {
+        Settings none;
+        CHECK(none.choices(Settings::Headphones) == 1 && none.value_text(Settings::Headphones) == "Off");
+        none.set_headphones("Gone"); CHECK(none.headphone_index() < 0 && none.value_text(Settings::Headphones) == "Off"); // its file deleted
         Settings set;
+        set.set_headphone_names({"Sennheiser HD 6XX", "Sony WH-1000XM5"});
         for (unsigned row = 0; row < Settings::Rows; ++row) {
             CHECK(set.choices(row) >= 2);
             for (unsigned n = 0; n < set.choices(row); ++n) {
@@ -5263,6 +5268,13 @@ void midi_tracks() {
             }
             set.set_choice(row, 99); CHECK(set.choice(row) == set.choices(row) - 1); // past the end: the last
         }
+        set.set_choice(Settings::Headphones, 1);
+        Settings back;
+        back.read(set.text());
+        back.set_headphone_names({"Sennheiser HD 6XX", "Sony WH-1000XM5"});
+        CHECK(back.value_text(Settings::Headphones) == "Sennheiser HD 6XX" && back.choice(Settings::Headphones) == 1); // kept by name
+        set.reset_factory();
+        CHECK(set.headphone_count == 2 && set.value_text(Settings::Headphones) == "Off"); // the card's pairs kept, the setting back to Off
         Settings fresh;
         CHECK(fresh.choice(Settings::Screen) == 8 && fresh.choice(Settings::SampleRate) == 0); // 100 %, 44.1 kHz
         fresh.set_choice(Settings::Screen, 0); CHECK(fresh.screen == 20);

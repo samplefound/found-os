@@ -31,6 +31,7 @@ struct Facts {
     std::string version;                 // this build's
     std::string card;                    // the card's top folder while it is home; empty: no card or lent
     uint64_t card_free = 0, card_total = 0; // bytes, as About reads them
+    std::string headphones;              // Found OS 0.10.14: the pair Settings plays ("" Off), marked on the page
 };
 
 class WebApp {
@@ -42,6 +43,7 @@ public:
     void publish(const Facts& facts);
     bool take_note(std::string& text);                    // "Installed Melodee Poly", for the header
     bool take_files_changed() { return files_changed.exchange(false); } // the page changed the card: look again
+    bool take_headphones_changed() { return headphones_changed.exchange(false); } // a pair loaded or deleted: read again
 
 private:
     Reply handle(const Request& request, const Body& body);
@@ -49,6 +51,10 @@ private:
     Reply plugins();
     Reply upload_plugin(const Request& request, const Body& body);
     Reply delete_plugin(const Request& request); // ?file=<name in Melodee/Plugins>, bundle or folder and all
+    // Found OS 0.10.14: headphone profiles in FoundOS/Headphones (shell/headphone_files.h).
+    Reply headphones();
+    Reply upload_headphones(const Request& request, const Body& body); // ?name=<the file's name>, the text as the body
+    Reply delete_headphones(const Request& request); // ?file=<name>.txt
     Reply list_files(const Request& request);
     Reply send_file(const Request& request);
     Reply upload_file(const Request& request, const Body& body);
@@ -61,6 +67,7 @@ private:
     Facts facts;
     std::string note;
     std::atomic<bool> files_changed {false};
+    std::atomic<bool> headphones_changed {false};
 };
 
 } // namespace melodee::web

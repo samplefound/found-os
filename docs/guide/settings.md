@@ -23,7 +23,7 @@ and in amber the audio dropouts since Found OS started.
 | **SEQ** | **Rec quantize** (on or off, as **SHIFT** + **Pad 10**: recorded notes land on the track's **Q**), **Follow** (Step Edit and Roll while the sequence plays: Off, Page or Step; see [Sequencing](sequencing.md)), **Note preview** (on or off: a note you write or move on Step Edit or Roll without playing it is heard once; see [Sequencing](sequencing.md)), **Mute** (**Audio**: a muted track or pad is silent at once; **Notes**: it plays no new notes and what it plays rings out; see [Basics](basics.md)), what Double Seq copies, Capture length and grid, **Autosave** (On, or Off: the project is saved only when you save it; see [Projects and files](projects-and-files.md)) |
 | **KNOBS** | Knob, Knob FX and fader takeover: Pickup, Scaled or Instant |
 | **SCREEN** | **Palette** and **Font** (see below), **Brightness** (20 to 100 %), place bar at the top or bottom, **Plug-in screens** (a plug-in's own screen and page files' art, on or off), Screen mirror (on or off), its resolution and frame rate: the screen as a USB camera for a computer |
-| **AUDIO** | Sample rate (44.1, 48 or 96 kHz; 44.1 kHz only on MPC firmware 1.4) and audio buffer (256 to 1024 frames). A longer buffer gives fewer crackles on a busy project. A shorter one responds sooner. **USB volume**: what a computer records from the MPC over USB-C (inputs 1 and 2). **Full** (the default) sends the mix at full level whatever **MAIN VOLUME** is set to; **Knob** follows **MAIN VOLUME**, as the jacks do. **USB out**: what a computer records on inputs 3 to 18 after the mix. **Tracks** (the default): tracks 1 to 16, one mono input each. **Submixes**: submixes 1 to 8 in stereo (3 and 4 submix 1, up to 17 and 18 submix 8), each as it goes into the master. Changing it keeps the computer connected. **USB-C in**: **Direct** (the default) plays what a computer sends straight to the jacks, about 3 ms after it arrives, wherever Found OS would play it (a MIDI track's **AUDIO** input on USB with **MONITOR** on, Input Config's monitor, a loop), at the level and pan it would have there but without effects; **Tracks** plays it through those, with their effects, about 8 ms later. **Direct level**: −24 to +6 dB on top (0 dB: as loud as **Tracks**), then **MAIN VOLUME**. Turning it on or off, muting and the volume knob fade it in a few milliseconds. Under the rows: **DSP**, the audio's processor load, with the dropouts in amber, and **PDC**, how long plug-in delay compensation holds the sound back while a plug-in needs it. |
+| **AUDIO** | **Headphones**: a pair's correction from AutoEQ, in the headphones only (see [Headphones](#headphones)). Sample rate (44.1, 48 or 96 kHz; 44.1 kHz only on MPC firmware 1.4) and audio buffer (256 to 1024 frames). A longer buffer gives fewer crackles on a busy project. A shorter one responds sooner. **USB volume**: what a computer records from the MPC over USB-C (inputs 1 and 2). **Full** (the default) sends the mix at full level whatever **MAIN VOLUME** is set to; **Knob** follows **MAIN VOLUME**, as the jacks do. **USB out**: what a computer records on inputs 3 to 18 after the mix. **Tracks** (the default): tracks 1 to 16, one mono input each. **Submixes**: submixes 1 to 8 in stereo (3 and 4 submix 1, up to 17 and 18 submix 8), each as it goes into the master. Changing it keeps the computer connected. **USB-C in**: **Direct** (the default) plays what a computer sends straight to the jacks, about 3 ms after it arrives, wherever Found OS would play it (a MIDI track's **AUDIO** input on USB with **MONITOR** on, Input Config's monitor, a loop), at the level and pan it would have there but without effects; **Tracks** plays it through those, with their effects, about 8 ms later. **Direct level**: −24 to +6 dB on top (0 dB: as loud as **Tracks**), then **MAIN VOLUME**. Turning it on or off, muting and the volume knob fade it in a few milliseconds. Under the rows: **DSP**, the audio's processor load, with the dropouts in amber, and **PDC**, how long plug-in delay compensation holds the sound back while a plug-in needs it. |
 | **SAMPLING** | Audio Recall settings, when a Free take ends on its own, and the level that counts as silence (**Silence below**) |
 | **MIDI** | MIDI Config (see [MIDI and sync](midi-and-sync.md)) |
 | **ABOUT** | How the MPC is doing: processor load, audio dropouts, card space, plug-in load. **B3** shows the version and what Found OS is built on. |
@@ -46,6 +46,39 @@ choices made outside Settings are kept there too:
 - **PREVIEW** in the sample browser, on or off
 - How Chop's **TO PADS** plays the slices: **POLY**, **MONO**, **THRU** or **KIT**
 - The Chop type picked last (**K3** on Chop)
+
+## Headphones
+
+Most headphones lift some frequencies and dip others. A correction from
+AutoEQ evens a pair out toward a neutral target, so what you hear on them
+carries better to other speakers.
+
+1. On a computer, open **autoeq.app** and pick your pair under **Select
+   headphones**.
+2. Under **Select equalizer app**, pick **EqualizerAPO ParametricEq** and
+   leave **Sample rate** at 44100. **Bass boost** and **Treble boost** change
+   the file, so set them first. Download its file.
+3. Open the web page (see [The web page](projects-and-files.md#the-web-page)),
+   drop the file on **Headphones** on the **Device** tab and press **Load**.
+4. On the MPC, open **Settings**, **AUDIO**, **Headphones** and turn the
+   encoder to your pair.
+
+The correction plays only in the headphones, and only while line out is
+empty: the headphones and line out play the same signal, so with a cable in
+line out the row reads **Off: line out in**. It never plays on the speaker,
+over USB-C, or in an export, a resample or the Looper. Plugging the
+headphones in shows **EQ:** and the pair's name for a moment.
+
+A correction turns everything down so its boosts never clip (AutoEQ's
+**Preamp**), so turn **MAIN VOLUME** up to where it was. A file that would
+make any sound louder than it was is refused when you load it, and so is any
+file that isn't AutoEQ's parametric text; the web page says why.
+
+The pairs are kept in `FoundOS/Headphones` on the card. **Headphones** is the
+same for every project. A pair whose file is deleted reads **Off** until it
+is loaded again.
+
+![Headphones](../images/screens/settingsheadphones.png)
 
 ## Basic and Full
 

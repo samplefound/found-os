@@ -11,6 +11,8 @@
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/snapshot.h"
+#include "melodee/shell/headphone_eq.h"
+#include "melodee/shell/headphone_files.h"
 #include "melodee/ui/boot.h"
 #include "melodee/web/web_app.h"
 #include "drivers/platform.h"
@@ -33,7 +35,8 @@ public:
     void audio_opened(const AudioFormat& format) override;              // audio thread
     ScreenMirrorMode screen_mirror() const override { return shell.screen_mirror(); } // any thread: Settings' Screen Mirror
     const UsbStems* stems() const override { return &stem_block; }    // audio thread
-    const AudioBlock* usb_mix() const override { return usb_full ? &usb_block : nullptr; } // audio thread: Settings' USB volume
+    // Audio thread: Settings' USB volume, and with the headphone correction on, the mix before it (shell/headphone_eq.h).
+    const AudioBlock* usb_mix() const override { return usb_full || usb_copied ? &usb_block : nullptr; }
     void surface(const SurfaceEvent& event) override;                   // MIDI thread
     void lights(SurfaceLights& lights, Clock::time_point now) override; // MIDI thread
     void midi(const MidiPortInfo& port, const MidiPacket& packet) override; // MIDI thread: external MIDI in (parity phase 9)
@@ -56,6 +59,18 @@ private:
     UsbStems stem_block {}; // audio thread: each track's mono stem for USB-C
     AudioBlock usb_block {}; // audio thread: the main mix for USB-C at full main volume
     bool usb_full = false;   // audio thread: usb_block written this block
+    // Found OS 0.10.14, the headphone correction (shell/headphone_eq.h): run on the jacks' block only, after USB-C has
+    // its copy (usb_copied: the block copied into usb_block for USB-C at Knob volume, this block).
+    melodee::HeadphoneOut headphone_out; // audio thread, and its hand-off from the service thread
+    bool usb_copied = false;             // audio thread
+    unsigned device_rate = 44100;        // audio thread: as audio_opened() last said
+    void headphones_service(Hardware& hardware); // service thread: the pairs on the card, the one Settings picks
+    std::vector<melodee::HeadphoneFile> headphone_files; // service thread
+    std::string headphone_card;          // service thread: the card they were read from
+    std::string headphone_playing;       // service thread: the pair handed to the audio thread ("" none)
+    melodee::HeadphoneProfile headphone_handed {}; // service thread: its profile as handed
+    uint32_t headphones_read_at = 0, headphones_listed_at = 0; // service thread: the mounts, the folder (ms)
+    bool headphones_read = false;
     melodee::Shell shell;
     melodee::SampleLibrary library; // service thread: files on the card
     melodee::ProjectStore store;    // service thread: projects on the card

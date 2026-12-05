@@ -14,6 +14,9 @@
 #include <cstdio>
 #include <sstream>
 #include <string>
+#include <cstring>
+#include <type_traits>
+#include <vector>
 
 // Melodee's own settings, not the project's: how the pads respond and
 // light, whether their pressure is used, how the knobs, Knob FX and the fader take over a value, the screen and where its
@@ -37,7 +40,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, Headphones, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -124,6 +127,31 @@ struct Settings {
     static constexpr std::array<int8_t, 9> direct_levels {{-24, -18, -12, -9, -6, -3, 0, 3, 6}}; // dB
     uint8_t direct_level = 6; // 0 dB
     float direct_gain() const { return std::pow(10.0f, float(direct_levels[direct_level % direct_levels.size()]) / 20.0f); }
+    // Headphones (Found OS 0.10.14, shell/headphone_eq.h): the pair whose AutoEQ profile plays in the headphones, by its
+    // name in FoundOS/Headphones on the card; empty, Off. One setting for every project (Worn PK, 2026-12-05).
+    // `headphone_names`: the first 16 pairs on the card now, sorted, from the service thread (shell/headphone_link.h),
+    // not saved. A pair picked whose file is gone reads Off, and plays again if its file comes back. Fixed text, never
+    // std::string: UiState is copied byte for byte (Shell::usage_mark()), so Settings holds plain data only.
+    static constexpr unsigned headphone_room = 41, headphone_pairs_most = 16; // a name of 40 characters, and its zero
+    using HeadphoneText = std::array<char, headphone_room>;
+    HeadphoneText headphones {};
+    std::array<HeadphoneText, headphone_pairs_most> headphone_names {};
+    uint8_t headphone_count = 0;
+    static void put(HeadphoneText& to, const std::string& from) {
+        to.fill(0);
+        std::memcpy(to.data(), from.data(), std::min<size_t>(from.size(), headphone_room - 1));
+    }
+    void set_headphones(const std::string& name) { put(headphones, name); }
+    void set_headphone_names(const std::vector<std::string>& names) {
+        headphone_names = {};
+        headphone_count = uint8_t(std::min<size_t>(names.size(), headphone_pairs_most));
+        for (unsigned n = 0; n < headphone_count; ++n) put(headphone_names[n], names[n]);
+    }
+    int headphone_index() const {
+        if (!headphones[0]) return -1;
+        for (unsigned n = 0; n < headphone_count; ++n) if (!std::strcmp(headphone_names[n].data(), headphones.data())) return int(n);
+        return -1;
+    }
     // Screen Mirror: the screen offered to a computer over USB-C as a webcam, at one of ScreenMirror's sizes, the
     // screen times a whole number (0 320 x 240, 1 640 x 480, 2 1280 x 720, 3 1280 x 960), 30 or 60 fps. Off until
     // asked for: on or off, another size or rate rebinds the USB gadget (about a second without USB audio and MIDI).
@@ -151,7 +179,11 @@ struct Settings {
         bool full = full_features;
         uint8_t lessons = lessons_done;
         bool usage = usage_log;
+        auto pairs = headphone_names; // what the card holds, not a setting
+        auto pair_count = headphone_count;
         *this = Settings {};
+        headphone_names = pairs;
+        headphone_count = pair_count;
         favourites = kept;
         full_features = full;
         lessons_done = lessons;
@@ -163,7 +195,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "Headphones"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -213,6 +245,7 @@ struct Settings {
         case UsbVolume: return usb_full ? "Full" : "Knob";
         case UsbDirect: return usb_direct ? "Direct" : "Tracks";
         case UsbOut: return usb_submixes ? "Submixes" : "Tracks";
+        case Headphones: return headphone_index() >= 0 ? std::string(headphones.data()) : std::string("Off");
         case DirectLevel: { int db = direct_levels[direct_level % direct_levels.size()]; return (db > 0 ? "+" : "") + std::to_string(db) + " dB"; }
         default: return std::to_string(screen) + " %";
         }
@@ -256,6 +289,7 @@ struct Settings {
         case UsbVolume: usb_full = !usb_full; break;
         case UsbDirect: usb_direct = !usb_direct; break;
         case UsbOut: usb_submixes = !usb_submixes; break;
+        case Headphones: set_choice(Headphones, step_in(choice(Headphones), choices(Headphones), way)); break;
         case DirectLevel: direct_level = uint8_t(step_in(direct_level % direct_levels.size(), unsigned(direct_levels.size()), way)); break;
         default: break;
         }
@@ -281,6 +315,7 @@ struct Settings {
         case MirrorSize: return ScreenMirror::size_count;
         case PadFade: return unsigned(fades.size());
         case DirectLevel: return unsigned(direct_levels.size());
+        case Headphones: return 1u + headphone_count; // Off, then each pair
         default: return row < Rows ? 2 : 1; // On / Off, and the two-way rows
         }
     }
@@ -322,6 +357,7 @@ struct Settings {
         case UsbVolume: return usb_full;
         case UsbDirect: return usb_direct;
         case UsbOut: return usb_submixes;
+        case Headphones: return unsigned(headphone_index() + 1);
         case DirectLevel: return direct_level % direct_levels.size();
         default: return 0;
         }
@@ -365,6 +401,7 @@ struct Settings {
         case UsbVolume: usb_full = n; break;
         case UsbDirect: usb_direct = n; break;
         case UsbOut: usb_submixes = n; break;
+        case Headphones: if (n == 0) headphones.fill(0); else headphones = headphone_names[n - 1]; break;
         case DirectLevel: direct_level = uint8_t(n); break;
         default: break;
         }
@@ -417,7 +454,7 @@ struct Settings {
             << "\nsilence_db=" << sampling.silence_db()
             << "\naudio_rate=" << audio_rate << "\naudio_periods=" << int(audio_periods) << "\nusb_volume=" << int(usb_full) << "\nusb_direct=" << int(usb_direct) << "\nusb_out=" << int(usb_submixes) << "\ndirect_level=" << int(direct_level)
             << "\nscreen_mirror=" << int(mirror) << "\nmirror_size=" << int(mirror_size) << "\nmirror_fps=" << int(mirror_fps)
-            << "\nscale_keys=" << int(scale_keys) << '\n';
+            << "\nscale_keys=" << int(scale_keys) << "\nheadphones=" << headphones.data() << '\n';
         write_midi_config(out, midi);
         for (unsigned e = 0; e < engines; ++e) {
             if (favourites[e].none()) continue;
@@ -498,6 +535,11 @@ struct Settings {
             else if (key == "usb_volume") usb_full = value != 0;
             else if (key == "usb_direct") usb_direct = value != 0;
             else if (key == "usb_out") usb_submixes = value != 0;
+            else if (key == "headphones") { // a name, not a number (shell/headphone_eq.h)
+                std::string name = line.substr(eq + 1);
+                while (!name.empty() && (name.back() == '\r' || name.back() == ' ')) name.pop_back();
+                set_headphones(name);
+            }
             else if (key == "direct_level") direct_level = uint8_t(std::clamp(value, 0, int(direct_levels.size()) - 1));
             else if (key == "audio_periods") { audio_periods = uint8_t(std::clamp(value, 2, 8)); audio_periods = buffers[size_t(buffer_index())]; }
             else if (key == "screen_mirror") mirror = value != 0;
@@ -519,5 +561,7 @@ struct Settings {
         if (!takeovers && pickup == 0) knob_takeover = knob_fx_takeover = fader_takeover = Takeover::Instant; // "Knob pickup Off"
     }
 };
+// Found OS 0.10.14: plain data only (Shell::usage_mark() copies UiState, and so Settings, byte for byte).
+static_assert(std::is_trivially_copyable<Settings>::value, "Settings must stay plain data: no std::string or std::vector");
 
 } // namespace melodee

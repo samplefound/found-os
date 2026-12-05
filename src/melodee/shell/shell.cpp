@@ -273,6 +273,8 @@ void Shell::surface(const SurfaceEvent& event, uint32_t now) {
     }
 }
 
+// Found OS 0.10.14: the copy below is byte for byte, so UiState has to stay plain data.
+static_assert(std::is_trivially_copyable<UiState>::value, "UiState is copied byte for byte: no std::string or std::vector in it");
 void Shell::usage_mark(UsageMark& mark) const {
     std::memcpy(static_cast<void*>(&mark.ui), &ui_, sizeof(UiState)); // every byte, so an unchanged state compares equal
     mark.pushes = context_.edits.pushes; mark.sent = context_.sent; mark.dirty = context_.dirty;

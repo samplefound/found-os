@@ -125,6 +125,7 @@ void MelodeeApp::keep_rest_off() {
 // silences the engine until the shell has sent the project again; USB-C in is converted to the rate.
 void MelodeeApp::audio_opened(const AudioFormat& format) {
     host.set_audio_format(format.rate, format.latency_frames());
+    device_rate = format.rate; // the headphone correction's filters follow it
     input_route.set_device_rate(format.rate);
 }
 
@@ -142,6 +143,16 @@ void MelodeeApp::render(const AudioBlock& input, AudioBlock& output) {
     host.set_usb_submixes(shell.usb_submixes_on());
     host.render(output.data(), audio_frames, shell.volume(), input.data(), &stem_block.track[0][0], input_route.usb_block(audio_frames),
                 usb_full ? usb_block.data() : nullptr);
+    // Found OS 0.10.14, the headphone correction (shell/headphone_eq.h): on what the jacks play, with headphones in and
+    // line out empty (line out plays the same signal), never on the speaker. USB-C takes its copy of the mix first:
+    // usb_block at Full volume already, else the block as it is now. Exports, stems, resamples and the Looper are made
+    // inside the engine, before this.
+    const bool heard = session().plugged(Jack::Headphones) == 1 && session().plugged(Jack::LineOut) != 1;
+    usb_copied = false;
+    if (headphone_out.changes(heard)) {
+        if (!usb_full) { usb_block = output; usb_copied = true; }
+        headphone_out.process(output.data(), audio_frames, device_rate, heard);
+    }
     // Settings' USB-C in Direct: what a computer plays goes straight to the jacks, dry, while something here would
     // have played it, at the level it would have (before its effects), the direct level and the main volume, eased
     // (base's drivers/direct_monitor.h).
@@ -468,6 +479,8 @@ void MelodeeApp::draw(juce::Graphics& g) {
     frame->audio_rate = session().audio.rate.load(std::memory_order_relaxed);
     frame->audio_periods = session().audio.periods.load(std::memory_order_relaxed);
     frame->audio_xruns = session().audio.xruns.load(std::memory_order_relaxed);
+    frame->headphones_jack = int8_t(session().plugged(Jack::Headphones)); // Found OS 0.10.14: Settings' Headphones
+    frame->line_out_jack = int8_t(session().plugged(Jack::LineOut));
     frame->mirror_state = session().mirror.state.load(std::memory_order_relaxed);
     frame->mirror_width = session().mirror.width.load(std::memory_order_relaxed);
     frame->mirror_height = session().mirror.height.load(std::memory_order_relaxed);
@@ -500,9 +513,16 @@ void MelodeeApp::draw(juce::Graphics& g) {
 // The speaker plays while neither headphones nor line out is plugged in (and
 // not while the mic is monitored). The runtime leaves it as the stock app
 // did, which is often off.
-void MelodeeApp::jack(const JackEvent&, Hardware& hardware) {
+void MelodeeApp::jack(const JackEvent& event, Hardware& hardware) {
     bool plugged = session().plugged(Jack::Headphones) == 1 || session().plugged(Jack::LineOut) == 1;
     input_route.service(hardware, plugged);
+    // Found OS 0.10.14: with a headphone pair on in Settings, a notice when it starts or stops being heard (Worn PK's
+    // pick, 2026-12-05: the short one). Not for the jacks as found at start.
+    if (event.initial || headphone_playing.empty()) return;
+    const bool phones = session().plugged(Jack::Headphones) == 1, line_out = session().plugged(Jack::LineOut) == 1;
+    if (event.jack == Jack::Headphones && !event.plugged) return;
+    if (!phones) return;
+    shell.notices().note(line_out ? std::string("EQ off: line out in") : "EQ: " + headphone_playing);
 }
 
 // About (round 2): each core's load and the plug-ins' every half second, the card's space every five (statvfs()
@@ -533,11 +553,43 @@ void MelodeeApp::read_machine(Hardware& hardware) {
     machine.card_total.store(card ? card->total_bytes : 0, std::memory_order_relaxed);
 }
 
+// Found OS 0.10.14, the headphone correction (shell/headphone_eq.h): FoundOS/Headphones read when the card comes
+// home or goes, when the web page changes it, and every 10 s besides (a file copied in by hand); the pairs that play offered
+// to Settings; the one Settings picks handed to the audio thread, or none.
+void MelodeeApp::headphones_service(Hardware& hardware) {
+    static_assert(melodee::Settings::headphone_room > melodee::headphone_name_most, "a pair's name must fit Settings' Headphones");
+    const uint32_t now = now_ms();
+    if (!headphones_read || now - headphones_read_at >= 2000) { // the mounts read every 2 s at most, as web_service()
+        headphones_read_at = now ? now : 1;
+        std::string card;
+        if (hardware.card.status().state == CardShareState::Home)
+            for (const auto& space : hardware.platform.storage())
+                if (space.path.rfind("/media/", 0) == 0) { card = space.path; break; }
+        if (!headphones_read || card != headphone_card || (!card.empty() && now - headphones_listed_at >= 10000)) {
+            headphone_card = card;
+            headphone_files = melodee::list_headphones(melodee::headphone_folder(card));
+            headphones_read = true;
+            headphones_listed_at = now ? now : 1;
+            shell.headphones().offer(melodee::headphone_names(headphone_files));
+        }
+    }
+    const std::string wanted = shell.headphones().wanted();
+    const melodee::HeadphoneFile* pick = nullptr;
+    if (!wanted.empty())
+        for (const auto& f : headphone_files) if (f.ok() && f.name == wanted) { pick = &f; break; }
+    if (pick ? (headphone_playing != pick->name || !(headphone_handed == pick->profile)) : !headphone_playing.empty()) {
+        headphone_out.publish(pick ? &pick->profile : nullptr);
+        headphone_playing = pick ? pick->name : std::string();
+        if (pick) headphone_handed = pick->profile;
+    }
+}
+
 void MelodeeApp::service(Hardware& hardware) {
     keep_rest_off();
     note_dropout();
     read_machine(hardware);
     input_route.service(hardware, session().plugged(Jack::Headphones) == 1 || session().plugged(Jack::LineOut) == 1);
+    headphones_service(hardware);
     host.looper().service(); // the Looper's memory in and out, its fits (docs/LOOPER.md)
     card_access(hardware);
     web_service(hardware);
@@ -673,9 +725,11 @@ void MelodeeApp::web_service(Hardware& hardware) {
     facts.card = web_card;
     facts.card_free = machine.card_free.load(std::memory_order_relaxed);
     facts.card_total = machine.card_total.load(std::memory_order_relaxed);
+    facts.headphones = headphone_playing;
     web.publish(facts);
     std::string note;
     if (web.take_note(note)) link.note(note);
+    if (web.take_headphones_changed()) headphones_read = false; // read FoundOS/Headphones again now
     if (web.take_files_changed()) { // the page added or deleted something: the browser, projects and plug-ins look again
         library.rescan();
         store.rescan();

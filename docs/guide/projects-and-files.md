@@ -225,7 +225,9 @@ four tabs:
 
 - **Device**: the version running, the card's free space and the plug-ins
   in `FoundOS/Plugins`. Drop a plug-in's `-mpc-sample.zip` on **Plug-ins**
-  and press **Install** (see [What runs](plug-ins.md#what-runs)).
+  and press **Install** (see [What runs](plug-ins.md#what-runs)). Under
+  them, **Headphones**: drop a pair's AutoEQ file and press **Load** (see
+  [Headphones](settings.md#headphones)).
 - **Files**: the folders on the card. Play audio files in the browser,
   download files, upload files (with **Upload** or by dropping them on the
   list), make folders and delete files or folders. The browser asks before

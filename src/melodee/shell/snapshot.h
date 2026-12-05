@@ -165,6 +165,9 @@ struct Snapshot {
     double loop_tick = 0;
     // The audio device as it runs now (the app fills these from the runtime's session): Settings shows them.
     unsigned audio_rate = 44100, audio_periods = 3, audio_xruns = 0;
+    // Found OS 0.10.14: the jacks (the runtime's Session::plugged(): 1 plugged, 0 empty, -1 unknown), for Settings'
+    // Headphones row and card.
+    int8_t headphones_jack = -1, line_out_jack = -1;
     // Screen Mirror as it goes (the runtime's session().mirror): a MirrorState, the size offered, whether a larger
     // size fell back to 640 x 480 (no encoder). Settings' SCREEN shows it under its rows.
     uint8_t mirror_state = 0;

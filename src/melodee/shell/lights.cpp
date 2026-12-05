@@ -87,6 +87,8 @@ void Shell::autosave_tick(uint32_t now) {
 void Shell::notice_tick() {
     std::string text;
     if (notice_link.take_note(text)) context_.notice(text);
+    std::vector<std::string> pairs; // Found OS 0.10.14: the headphone pairs on the card, for Settings' Headphones
+    if (headphone_link.take_names(pairs)) ui_.settings.set_headphone_names(pairs);
     const uint32_t resets = EngineHost::fx_resets();
     if (resets != runaway_seen_) {
         runaway_seen_ = resets;

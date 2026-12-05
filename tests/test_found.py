@@ -448,5 +448,74 @@ class FoundTests(unittest.TestCase):
             self.assertEqual(sun(6300), 0, f"{name} 6.3 s: the intro has faded out over the app")
 
 
+    def test_headphone_correction(self):
+        """Found OS 0.10.14, the headphone correction (Worn PK, 2026-12-01 and 2026-12-05; src/melodee/shell/headphone_eq.h):
+        AutoEQ's parametric text read strictly, his two HD 6XX files among it, a profile that would add level refused,
+        the sound measured against the profile's own sums at 44.1, 48 and 96 kHz, untouched while not heard, the fades,
+        FoundOS/Headphones as the page lists it, and every filter the reader takes pushed to its limits, as the effects
+        are (CLAUDE.md: no effect may run away) (tests/found_headphones.cpp)."""
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp) / "found_headphones"
+            subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-I" + str(ROOT / "src"),
+                            str(ROOT / "tests/found_headphones.cpp"), "-o", str(binary)], check=True)
+            result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=300)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("headphones ok", result.stdout)
+
+    def test_headphones_only_in_the_headphones(self):
+        """Found OS 0.10.14: the correction runs on the jacks' block alone, after the engine (exports, stems, resamples and
+        the Looper are made before it) and after USB-C has its copy of the mix, and only with headphones in and line out
+        empty (line out plays the same signal; with headphones in, the speaker is off). Nothing else runs it."""
+        app = (ROOT / "src/melodee/melodee_app.cpp").read_text()
+        render = app[app.index("void MelodeeApp::render("):app.index("void MelodeeApp::surface(")]
+        self.assertIn("session().plugged(Jack::Headphones) == 1 && session().plugged(Jack::LineOut) != 1", render)
+        self.assertLess(render.index("host.render("), render.index("headphone_out.process("))
+        self.assertLess(render.index("usb_block = output"), render.index("headphone_out.process("))
+        self.assertIn("usb_full || usb_copied ? &usb_block", (ROOT / "src/melodee/melodee_app.h").read_text())
+        runs = [str(p.relative_to(ROOT)) for p in sorted((ROOT / "src").rglob("*.*")) + sorted((ROOT / "core/src").rglob("*.*"))
+                if p.suffix in (".cpp", ".h") and "headphone_out.process(" in p.read_text(errors="ignore")]
+        self.assertEqual(runs, ["src/melodee/melodee_app.cpp"])
+        jack = app[app.index("void MelodeeApp::jack("):]
+        jack = jack[:jack.index("\n}\n")]
+        self.assertIn("input_route.service(hardware, plugged)", jack) # the speaker off with headphones in, as before
+
+    def test_headphones_previews(self):
+        """Found OS 0.10.14: the Headphones row on Settings' AUDIO with headphones in, then with line out in too (Off: line out
+        in, in amber; the card On or Off), and the short notice as the phones go in, Worn PK's picks from
+        mockups/headphones: every string inside its box, every control where the rules want it."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        names = ["settingsheadphones", "settingsheadphoneslineout", "headphonesnotice", "settingsaudio"]
+        with tempfile.TemporaryDirectory() as temp:
+            done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(names), done.stdout)
+
+    def test_headphones_on_the_web_page(self):
+        """Found OS 0.10.15: the web page's HEADPHONES band and section, under the plug-ins (Worn PK, 2026-12-05: "I want
+        to keep add-ins like this grouped together"; his pick A), its script and its routes, in the source and in the
+        program built. 0.10.14-test went to the unit with the page's three files put back to 0.10.13's by a copy step
+        and every test passing; this holds them."""
+        static = ROOT / "src/melodee/web/static"
+        page = (static / "device.html").read_text()
+        self.assertLess(page.index('id="device"'), page.index('id="headphones-band"'))
+        self.assertLess(page.index('id="headphones-band"'), page.index('id="headphones"'))
+        for part in ('id="hp-drop"', 'id="hp-load"', 'id="hp-list"', "autoeq.app", "EqualizerAPO ParametricEq"):
+            self.assertIn(part, page)
+        script = (static / "app.js").read_text()
+        for part in ('"/headphones"', '"/headphones?name="', '"/headphones/delete?file="', "hp.start();"):
+            self.assertIn(part, script)
+        self.assertIn(".hx2{", (static / "app.css").read_text())
+        server = (ROOT / "src/melodee/web/web_app.cpp").read_text()
+        for path in ('request.path == "/headphones")', 'request.path == "/headphones/delete")'):
+            self.assertIn(path, server)
+        binary = ROOT / "build/foundos"
+        if binary.exists(): # the bundle keeps the page as it is: the program built carries the section and its script
+            built = binary.read_bytes()
+            for part in (b'id="headphones-band"', b'id="hp-drop"', b'"/headphones/delete?file="'):
+                self.assertTrue(part in built, part.decode() + " is not in build/foundos") # not assertIn: it would print the program
+
+
 if __name__ == "__main__":
     unittest.main()
