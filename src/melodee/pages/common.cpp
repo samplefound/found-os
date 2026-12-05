@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/lesson.h"
+#include "melodee/engine/release_curve.h"
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/mix_hub.h"
 #include "melodee/shell/mixer_channels.h"
@@ -669,7 +670,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PadFSustain: c.label = "SUSTAIN"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::PadFAttack: case Kind::PadFDecay: case Kind::PadFRelease: {
         c.label = b.kind == Kind::PadFAttack ? "ATTACK" : b.kind == Kind::PadFDecay ? "DECAY" : "RELEASE";
-        float seconds = time_seconds(b.value) * (b.kind == Kind::PadFAttack ? 0.3f : b.kind == Kind::PadFRelease ? 0.5f : 1.0f);
+        float seconds = b.kind == Kind::PadFRelease ? release_seconds(b.value) : time_seconds(b.value) * (b.kind == Kind::PadFAttack ? 0.3f : 1.0f);
         if (seconds < 1) { c.value = juce::String(int(seconds * 1000)); c.unit = "ms"; } else { c.value = juce::String(seconds, 1); c.unit = "s"; }
         break;
     }
@@ -738,7 +739,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PadAttack: case Kind::PadDecay: case Kind::PadRelease: {
         c.label = b.kind == Kind::PadAttack ? "ATTACK" : b.kind == Kind::PadDecay ? "DECAY" : "RELEASE";
         if (b.kind == Kind::PadDecay && b.value >= 100) { c.value = "Hold"; break; }
-        float seconds = time_seconds(b.value) * (b.kind == Kind::PadAttack ? 0.3f : b.kind == Kind::PadRelease ? 0.5f : 1.0f);
+        float seconds = b.kind == Kind::PadRelease ? release_seconds(b.value) : time_seconds(b.value) * (b.kind == Kind::PadAttack ? 0.3f : 1.0f);
         if (seconds < 1) { c.value = juce::String(int(seconds * 1000)); c.unit = "ms"; } else { c.value = juce::String(seconds, 1); c.unit = "s"; }
         break;
     }

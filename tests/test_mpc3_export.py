@@ -307,9 +307,15 @@ class Mpc3Export(unittest.TestCase):
             from_xpm = self.run_tool("--instrument-read", data / "Pluck.xpm").stdout
             from_track = self.run_tool("--instrument-read", track_file).stdout
             self.assertIn("mono=1 legato=1 tied=0 glide=0.030", from_xpm)
-            # (its files named from the track file's folder; the release through MPC 3's 0..1 and back, within 2 %)
+            # (its files named from the track file's folder; the release through a pad's RELEASE step and MPC 3's 0..1
+            # and back: the step nearest the program's on Found OS 0.10.13's curve, 3 ms + 20 s * x^4
+            # (core/.../engine/release_curve.h), within 1 %. 0.316 s is step 35, 0.303 s: near 0.3 s the steps are
+            # about 11 % apart, where Melodee's curve had them 9 % and one 0.8 % away)
             release = [float(re.search(r"release=([0-9.]+)", text).group(1)) for text in (from_xpm, from_track)]
-            self.assertAlmostEqual(release[0], release[1], delta=0.02 * release[0])
+            step = round(100 * ((release[0] - 0.003) / 20) ** 0.25)
+            nearest = 0.003 + 20 * (step / 100) ** 4
+            self.assertEqual(step, 35)
+            self.assertAlmostEqual(release[1], nearest, delta=0.01 * nearest)
             same = [re.sub(r"release=[0-9.]+", "", text).replace("Pluck_[TrackData]/", "").lower() for text in (from_xpm, from_track)]
             self.assertEqual(same[0], same[1])
             # a program that is not in the track file's folder: not written

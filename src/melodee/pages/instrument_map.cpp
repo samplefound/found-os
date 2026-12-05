@@ -11,6 +11,7 @@
 // where it was sampled, what is silent, left out or not played under them in words. Its B2 pages keep the keyboard
 // over their picture without the zones' bands ("Yes, remove them"); a kit's keep both.
 #include "melodee/engine/engine_info.h"
+#include "melodee/engine/release_curve.h"
 #include "melodee/engine/sampler.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
@@ -440,7 +441,7 @@ void instrument_picture(Paint& p, const Snapshot& s, StageKind kind) {
         int a = amp ? pad.attack : pad.filter_attack, d = amp ? pad.decay : pad.filter_decay, rl = amp ? pad.release : pad.filter_release;
         float sustain = (amp ? pad.sustain : pad.filter_sustain) / 100.0f;
         const bool hold = amp && d >= 100; // held while the key is: no decay
-        double at = time_seconds(a) * 0.3, decay = hold ? 0.0 : time_seconds(d) * (amp ? t.params[sampler::Decay] / 100.0 : 1.0), rel = time_seconds(rl) * 0.5;
+        double at = time_seconds(a) * 0.3, decay = hold ? 0.0 : time_seconds(d) * (amp ? t.params[sampler::Decay] / 100.0 : 1.0), rel = release_seconds(rl);
         double held = std::max(0.25, 0.35 * (at + decay + rel));
         float soft = amp ? 1.0f - 0.6f * pad.velocity_sense / 100.0f : 1.0f;
         draw_envelope(p, x, y, w, h, at + decay + held + rel, at, decay, hold ? 1.0f : sustain, rel, false, s.ui.track, soft);

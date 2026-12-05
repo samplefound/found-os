@@ -20,6 +20,7 @@
 // Shift + Push is Back.
 // The pads play the track; on a kit the pad played is the pad edited.
 #include "melodee/engine/arp.h"
+#include "melodee/engine/release_curve.h"
 #include "melodee/shell/features.h"
 #include "melodee/engine/dsp.h"
 #include "melodee/engine/effect_info.h"
@@ -592,7 +593,7 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         double decay = time_seconds(d) * (amp ? t.params[sampler::Decay] / 100.0 : 1.0);
         float soft = amp ? 1.0f - 0.6f * pad.velocity_sense / 100.0f : 1.0f; // K3: how much softer a soft hit plays
         draw_envelope(p, ox, wy, ow, wh, length, time_seconds(a) * 0.3, hold ? length : decay, hold ? 1.0f : sustain,
-                      time_seconds(rl) * 0.5, from_end && !hold, s.ui.track, soft);
+                      release_seconds(rl), from_end && !hold, s.ui.track, soft);
     }
 
     float cloud_x = -1;
