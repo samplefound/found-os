@@ -55,7 +55,7 @@ inline int punch_in_hand(const Project& project, const UiState& ui) {
             if (punch_on_pad(project.pad_fx_bank, pad) == ui.punch_selected) return ui.punch_selected;
     return punch_on_pad(project.pad_fx_bank, 0);
 }
-inline bool generate_punch_held(const UiState& ui, const Track& track) { return ui.pad_fx_down && !ui.knob_fx_down && !ui.shift && generate_pads(track); }
+inline bool generate_punch_held(const UiState& ui, const Track& track) { return ui.pad_fx_down && !ui.knob_fx_down && !ui.shift && generate_pads(track) && !ui.song_mode; } // Found OS 0.10.22: none in Song mode
 
 inline PadContext pad_context(const UiState& ui, const Track& track, const PadFacts& facts, unsigned pad) {
     using C = PadContext;

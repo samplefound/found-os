@@ -412,7 +412,8 @@ void Shell::press(Button b, bool pressed) {
             if (b == Button::KnobFx) { context_.knob_fx_button(); return; }
             // Found OS 0.9, a Generate kit (Worn PK, 2026-11-28): held (a punch-in pressed, or held as long as Note
             // Repeat's hold), the pads were Generate's punch-ins and nothing opens; a tap opens Pad FX on its GENERATE bank.
-            if (generate_pads(context_.track())) {
+            ui.punch_from_song = ui.song_mode; // Found OS 0.10.22: Pad FX opened in Song mode stays in it (ui_state.h)
+            if (generate_pads(context_.track()) && !ui.song_mode) {
                 if (ui.pad_fx_used || context_.now - ui.pad_fx_at >= pad_fx_hold_ms) return;
                 ui.punch_generate = true;
             }
@@ -636,6 +637,9 @@ Takeover Shell::pot_takeover(const Binding& binding) const {
     // Found OS 0.10.4: START always picks up (Context::start_tick()). After a move its card is back at BAR 1 while the pot
     // stays where it was, so Scaled or Instant would let a small touch move the bars again.
     if (binding.kind == Binding::Kind::SeqStart) return Takeover::Pickup;
+    // Found OS 0.10.21: a value past its card's ends (a Song block saved with more than x10 repeats, K2 x1 to x10) is a
+    // place the pot can never meet, so Pickup would never let go of it: any turn moves it in, as Scaled does.
+    if (binding.value > binding.max || binding.value < binding.min) return Takeover::Scaled;
     return binding.kind == Binding::Kind::KnobParam ? ui_.settings.knob_fx_takeover : ui_.settings.knob_takeover;
 }
 
@@ -741,6 +745,13 @@ void Shell::wheel(int delta) {
     }
     if (seq_wheel(context_, delta)) return;     // Seq held: the tempo
     if (pad_bank_move(context_, delta)) return; // Pad Bank held: the wheel jumps banks
+    if (ui_.loop_held && ui_.loop_on_song && ui_.page == PageId::Song && !ui_.song_export) {
+        // Found OS 0.10.21 (Worn PK, 2026-12-06): LOOP held on Song, the encoder stretches the loop from the picked block
+        // over the next blocks or the previous ones; the hold is a grip from here, so letting go of LOOP keeps the loop.
+        ui_.loop_grip = true;
+        context_.stretch_block_loop(delta);
+        return;
+    }
     if (ui_.shift && ui_.last_pot >= 0 && ui_.page != PageId::Roll && ui_.page != PageId::Chop) { // Roll: marks notes; Chop: hit to hit
         // Shift + wheel: fine edit of the last pot touched, one step a detent.
         ui_.shift_used = true;
@@ -987,7 +998,6 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
         copy_light(out.project, *project_);
     }
     out.audio_peaks = context_.audio_peaks; // freeze plan F3
-    out.jams = context_.jam_view;           // jam capture: JAMS on Song
     out.pattern = context_.pattern();
     for (unsigned t = 0; t < track_count; ++t)
         out.has_notes[t] = !patterns_->at[t][project_->tracks[t].pattern].empty();
@@ -1244,16 +1254,13 @@ std::string Shell::phase10_summary() const {
            " melodee_undo_last=" + (what.empty() ? std::string("none") : what) + " melodee_seq_held=" + std::to_string((b >> 9) & 1) +
            " melodee_map=" + std::to_string((b >> 10) & 1) +
            " melodee_gesture=" + std::to_string((b >> 12) & 1) + " melodee_song_clips=" + std::to_string((b >> 16) & 0xfff) +
-           " melodee_engine=" + std::to_string(b >> 28) + jam_summary();
+           " melodee_engine=" + std::to_string(b >> 28) + song_summary();
 }
 
-// Jam capture: the run's bars and whether it logs now, the jams kept, JAMS open, and the song's markers and tempo
-// points (what TAKE adds).
-std::string Shell::jam_summary() const {
-    uint32_t j = jam_bits.load(std::memory_order_relaxed);
-    return " melodee_jam=" + std::to_string(j & 0x3ff) + "," + std::to_string((j >> 10) & 1) + " melodee_jams=" + std::to_string((j >> 11) & 0xf) +
-           " melodee_jam_sheet=" + std::to_string((j >> 15) & 1) + " melodee_song_markers=" + std::to_string((j >> 16) & 0x1f) +
-           " melodee_song_tempo_points=" + std::to_string((j >> 21) & 0x7f);
+// The song's markers and tempo points as its blocks lay them out (Found OS 0.10.21: the jam fields went with jam capture).
+std::string Shell::song_summary() const {
+    uint32_t j = song_bits.load(std::memory_order_relaxed);
+    return " melodee_song_markers=" + std::to_string((j >> 16) & 0x1f) + " melodee_song_tempo_points=" + std::to_string((j >> 21) & 0x7f);
 }
 
 // Phase 9: MIDI Config as set (the settings are the MIDI thread's; these are copies taken in lights()).

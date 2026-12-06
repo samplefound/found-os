@@ -485,6 +485,24 @@ void song_scene(Snapshot& s, unsigned pick, std::initializer_list<const char*> n
     s.ui.song_block = uint16_t(pick);
 }
 
+// Found OS 0.10.21: punch-in FX kept with each of `blocks` (a Gate on its second bar, a beat long), the song laid out again.
+void song_fx(Snapshot& s, std::initializer_list<unsigned> blocks) {
+    auto& song = s.project.song;
+    for (unsigned b : blocks) {
+        BlockPunch fx;
+        fx.block = uint16_t(b); fx.bar = 1; fx.step = 4; fx.length = 4; fx.kind = uint8_t(PunchKind::Gate);
+        song.add_block_fx(fx);
+    }
+    lay_out_blocks(song, [&](unsigned n) { return song_facts(s, n); });
+}
+// Found OS 0.10.21: LOOP over `blocks` blocks from block `first`.
+void song_loop(Snapshot& s, unsigned first, unsigned blocks) {
+    auto& song = s.project.song;
+    song.loop_block = int16_t(first);
+    song.loop_blocks = uint16_t(blocks);
+    lay_out_blocks(song, [&](unsigned n) { return song_facts(s, n); });
+}
+
 // Step Edit on the kit (track 4), step entry: the caret on step 5 of pattern 1, which holds a kick, a hat and
 // a snare played a little late; the steps before it typed in, the transport stopped.
 void step_edit_kit(Shell& shell, Snapshot& s) {
@@ -1397,6 +1415,10 @@ const Preview previews[] {
     // blank); the longest it draws (names past their room, a 31-letter project name beside a tempo with a tenth).
     {"overview", [](Shell&, Snapshot& s) { overview_scene(s, 6, 0, 3); }},
     {"overviewhalf", [](Shell&, Snapshot& s) { overview_scene(s, 10, 1, 3); }},
+    {"overviewmuted", [](Shell&, Snapshot& s) { // Found OS 0.10.21: track 5 muted in SEQ 3 (the Stage 3b mockup's 2B)
+         overview_scene(s, 6, 0, 3);
+         set_scene_muted(s.project.tracks[4], 2, true);
+     }},
     {"overviewempty", [](Shell&, Snapshot& s) {
          overview_scene(s, 1, 0, 1);
          std::snprintf(s.project.name, sizeof(s.project.name), "%s", "Untitled");
@@ -1880,6 +1902,23 @@ const Preview previews[] {
     {"songnameswide", [](Shell&, Snapshot& s) { // a name too wide for two lines and its repeats (not picked): the name whole, x1 on K2
          song_scene(s, 3, {"Intro", "Verse", "Chorus", "Verse 2", "WWWWW WWWWW"});
      }},
+    // Found OS 0.10.21, Stage 3b (mockups/song-3b, settled by Worn PK, 2026-12-06): punch-in FX on a block (its tag and
+    // outline, the mockup's 1d: Chorus, Outro picked), on the picked block, and on a long name; LOOP over Verse 2 and
+    // Outro (3b: the blue chip, LOOP 37-56, and the bar under their cards); MUTE held on Song; a block saved at x15.
+    {"songfx", [](Shell&, Snapshot& s) { song_scene(s, 4); song_fx(s, {2}); }},
+    {"songfxpicked", [](Shell&, Snapshot& s) { song_scene(s, 2); song_fx(s, {2, 3}); }},
+    {"songfxnames", [](Shell&, Snapshot& s) { // the longest names beside the tag, none cut
+         song_scene(s, 0, {"Breakdown B", "Pre Chorus", "Verse 2", "Chorus 2", "Bridge Hook"});
+         song_fx(s, {0, 1, 2, 3});
+     }},
+    {"songloop", [](Shell&, Snapshot& s) { song_scene(s, 4); song_loop(s, 3, 2); }},
+    {"songloopfx", [](Shell&, Snapshot& s) { song_scene(s, 2); song_fx(s, {2}); song_loop(s, 0, 4); }}, // Intro to Verse 2, Intro out of view; FX on Chorus
+    {"songmute", [](Shell&, Snapshot& s) { song_scene(s, 3); s.ui.mute = true; }}, // MUTE held: the pads mute tracks in SEQ 4
+    {"songrepeatsover", [](Shell&, Snapshot& s) { // a block saved with x15 (K2 runs x1 to x10): K2 shows x15 until turned
+         song_scene(s, 4);
+         s.project.song.blocks[4].repeats = 15;
+         lay_out_blocks(s.project.song, [&](unsigned n) { return song_facts(s, n); });
+     }},
     {"rack", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Rack; s.ui.track = 2; s.ui.fx_cursor[2] = 1; s.playing = true;
          s.ui.turning = 0; s.ui.turned_at = s.now;
@@ -2305,7 +2344,7 @@ const Preview previews[] {
          s.pattern.audio.fade_in = 8820; s.pattern.audio.fade_out = 22050;
          s.sketches[12][0].audio = s.pattern.audio;
      }},
-    {"songaudio", [](Shell&, Snapshot& s) { audio_scene(s, true); s.ui.page = PageId::Song; s.ui.song_cursor = 24; s.ui.song_view = 16; }},
+    {"songaudio", [](Shell&, Snapshot& s) { audio_scene(s, true); s.ui.page = PageId::Song; s.ui.song_cursor = 24; }},
     {"record", [](Shell&, Snapshot& s) { // a take onto B01 with three pads cut from it
          s.ui.page = PageId::Record; s.ui.track = 3; s.playing = true;
          auto& in = s.ui.settings.input;
@@ -2878,7 +2917,7 @@ const Preview previews[] {
          s.ui.settings.midi.sync_in = MidiSync::Clock;
      }},
     {"extmtc", [](Shell&, Snapshot& s) { // the song while MTC in leads (parity phase 9b): EXT MTC, the song's own tempo
-         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 25; s.ui.song_view = 16; s.ui.song_zoom = 2;
+         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 25;
          s.playing = s.song_playing = true; s.song_bar = 25; s.ticks = 48 * 4;
          s.following = true; s.following_mtc = true;
          s.ui.settings.midi.sync_in = MidiSync::Mtc;

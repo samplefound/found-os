@@ -4,7 +4,9 @@
 #include <juce_graphics/juce_graphics.h>
 #include "melodee/ui/palettes.h"
 #include "melodee/ui/shades.h"
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 // Melodee's design tokens at device size (the boards are drawn at 2x: halve
@@ -21,7 +23,11 @@ namespace colour {
 inline juce::Colour bg, panel, surf, raised, quiet, line, text, sec, mid, dim,
     rec, amber,
     play, // the transport playing (the place bar), apart from any track's colour
-    ice;  // freeze plan F2c: a print, a frozen track or pattern
+    ice,  // freeze plan F2c: a print, a frozen track or pattern
+    // Found OS 0.10.21 (Stage 3b, mockups/song-3b): a Song block's punch-in FX (its tag and outline), the label on its
+    // tag (the palette's BG or TEXT, whichever reads on it: tools/gen_palettes.py MARKS), and the loop over several
+    // blocks (the bar under them, the LOOP chip).
+    fx, on_fx, looping;
 }
 inline unsigned palette_in_use = ~0u;
 inline void use_palette(unsigned n) {
@@ -33,6 +39,14 @@ inline void use_palette(unsigned n) {
     colour::quiet = hex(p.quiet); colour::line = hex(p.line); colour::text = hex(p.text); colour::sec = hex(p.sec);
     colour::mid = hex(p.mid); colour::dim = hex(p.dim); colour::rec = hex(p.rec); colour::amber = hex(p.amber);
     colour::play = hex(p.play); colour::ice = hex(p.ice);
+    colour::fx = hex(p.fx); colour::looping = hex(p.looping);
+    // FX's label: BG or TEXT, the one further from FX in lightness (WCAG's contrast, as the script works it out).
+    auto lum = [](uint32_t rgb) {
+        auto lin = [](uint32_t v) { const double u = double(v & 255) / 255; return u <= 0.04045 ? u / 12.92 : std::pow((u + 0.055) / 1.055, 2.4); };
+        return 0.2126 * lin(rgb >> 16) + 0.7152 * lin(rgb >> 8) + 0.0722 * lin(rgb);
+    };
+    auto ratio = [&](uint32_t a, uint32_t b) { const double x = lum(a), y = lum(b); return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05); };
+    colour::on_fx = ratio(p.fx, p.bg) >= ratio(p.fx, p.text) ? colour::bg : colour::text;
 }
 namespace detail { inline const bool night_first = (use_palette(0), true); }
 inline const PaletteSpec& palette() { return palettes[palette_in_use % palettes.size()]; }

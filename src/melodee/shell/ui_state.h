@@ -265,24 +265,11 @@ struct UiState {
     unsigned pad_pattern(unsigned pad) const { return pattern_bank % pattern_banks * pattern_pads + pad % pattern_pads; }
     bool pattern_copied = false;
     uint16_t song_cursor = 0;   // bar
-    uint16_t song_view = 0;     // first bar in view
-    uint8_t song_zoom = 2;      // index into song_zooms
-    uint8_t song_pattern = 0;   // what Push places on empty time
-    uint8_t song_length = 4;    // bars
     // Found OS 0.10.10, Song as blocks (pages/song_blocks_page.cpp): the block picked (song_cursor: its first bar, where
-    // Play starts), and whether MOVE carries it (the encoder moves it, B2 or Push puts it down).
+    // Play starts), and whether MOVE carries it (the encoder moves it, B2 or Push puts it down). (Found OS 0.10.21:
+    // Melodee's clip-lane fields, its view, zoom, clip pattern and length, and JAMS' went with that page.)
     uint16_t song_block = 0;
     bool song_moving = false;
-    // Jam capture (model/jam_log.h): the bars of the run being logged and whether one is (Song's foot), the jams
-    // kept; JAMS (Song's Shift + B1): open, the jam picked (its index, oldest first), its bars, the part FROM-TO
-    // (bars, TO not included), and whether B2 plays it.
-    uint16_t jam_bars = 0;
-    bool jam_logging = false;
-    uint8_t jam_count = 0;
-    bool jam_sheet = false;
-    uint8_t jam_pick = 0;
-    uint16_t jam_pick_bars = 0, jam_from = 0, jam_to = 0;
-    bool jam_audition = false;
     // Freeze plan F3: an audio track's take armed or recording (its track, -1 none), and whether it runs now.
     int8_t audio_rec_track = -1;
     bool audio_rec_running = false;
@@ -336,6 +323,11 @@ struct UiState {
     bool pad_fx_used = false;
     uint16_t generate_held = 0;
     bool punch_generate = false;
+    // Found OS 0.10.22 (Worn PK, 2026-12-06: "Generate FX are only available when you're working on a Generate track
+    // inside a Sequence. Once you go to Song Mode, these are not available"): Song mode is the Song page, the song
+    // playing, or Pad FX opened from either; there Pad FX has TIME and TONE only (shell/lights.cpp keeps it each pass).
+    bool song_mode = false;
+    bool punch_from_song = false; // Pad FX opened in Song mode
     // Seq held (shell/seq_layer.h): the Sequence layer on any page. When it went down, whether a control
     // did something meanwhile (its release then goes nowhere), and whether B1-B3 left for an editor (the
     // sheet stays away until Seq is let go). Each track's editor last open (0 none yet, then 1 + EditorKind).

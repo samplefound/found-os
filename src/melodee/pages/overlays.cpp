@@ -185,7 +185,8 @@ void draw_notice(Paint& p, const Snapshot& s) {
     } else if (s.ui.mute_mode() && !tracks_on_pads(s.ui)) { // mute mode: what the pads mute here
         const auto& t = s.track();
         bool kit = mute_on_kit(s.ui, t.engine == EngineKind::Sampler && !t.levels && pad_job(s.ui) == play_pad);
-        text = kit ? "Mute: pads" : mute_on_others(s.ui) ? "Mute: submixes, buses" : "Mute: tracks";
+        const int seq = song_mute_sequence(s.ui, s.project); // Found OS 0.10.21: Song's, the picked block's sequence
+        text = seq >= 0 ? "Mute: tracks in SEQ " + juce::String(seq + 1) : kit ? "Mute: pads" : mute_on_others(s.ui) ? "Mute: submixes, buses" : "Mute: tracks";
         copying = true; // in the track's colour, as a mode
     } else {
         return;

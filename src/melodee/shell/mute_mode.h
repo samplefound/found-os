@@ -24,6 +24,14 @@ bool mute_effect(Context& c);
 inline bool mute_on_kit(const UiState& ui, bool kit_pads) { return kit_pads && ui.page != PageId::Mixer; }
 // Whether mute mode works on the mixer's second row: its submixes and buses (shell/mixer_channels.h).
 inline bool mute_on_others(const UiState& ui) { return ui.page == PageId::Mixer && ui.mixer_bank == 1; }
+// Found OS 0.10.21 (Worn PK, 2026-12-06): on Song, mute mode's pads are the 16 tracks in the picked block's sequence (its
+// number, returned), a pad muting or unmuting the track there, wherever that sequence plays (Context::mute_block_track);
+// -1 elsewhere, or with no block to pick.
+inline int song_mute_sequence(const UiState& ui, const Project& project) {
+    const auto& song = project.song;
+    if (ui.page != PageId::Song || ui.song_export || !song.blocks_on || !song.block_count) return -1;
+    return int(song.blocks[std::min<unsigned>(ui.song_block, song.block_count - 1u)].sequence % pattern_count);
+}
 // A pad pressed in mute mode: mutes (or unmutes) a kit pad, a track, or on the mixer's second row a submix or bus;
 // with Shift, solos (a track, a submix).
 void mute_pad(Context& c, unsigned pad, bool kit_pads);

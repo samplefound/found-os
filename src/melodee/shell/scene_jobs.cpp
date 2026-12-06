@@ -39,7 +39,6 @@ void Context::launch_scene(unsigned scene, bool quiet) {
         ui.lead_pattern = uint8_t(scene);
         return;
     }
-    jam_scene = int(scene); // jam capture: a marker on the bar it takes over on
     if (sequence_blank(project, patterns, scene)) { // never made: 4 bars at the project's tempo, key and scale
         make_blank(project, patterns, scene);
         for (unsigned t = 0; t < track_count; ++t) sync_pattern(t, scene);
@@ -198,6 +197,20 @@ static SceneState scene_state(const Project& project, unsigned scene) {
     for (unsigned t = 0; t < track_count; ++t)
         if (scene_muted(project.tracks[t], state.index)) state.muted = uint16_t(state.muted | 1u << t);
     return state;
+}
+
+SceneState Context::scene_state_of(unsigned n) const { return scene_state(project, n); }
+
+void Context::scene_mutes_to_mixer(unsigned n) {
+    n %= pattern_count;
+    if (n != project.scene % pattern_count || host.song_playing() || song_muting) return; // the song keeps them aside
+    for (unsigned t = 0; t < track_count; ++t) {
+        auto& track = project.tracks[t];
+        const bool on = scene_muted(track, n);
+        if (!track.used() || track.mix.mute == on) continue;
+        track.mix.mute = on;
+        send({Type::Mute, uint8_t(t), 0, 0, int16_t(on)});
+    }
 }
 
 // ERASE + pad on Sequences: one holding notes asks first (Found OS's call: it takes every track's notes in it).

@@ -22,8 +22,8 @@ A Found OS **project** has:
   knob movements (Motion) of all 16 tracks, up to 128 bars long, with one
   length and one tempo for all of them and a key and scale of its own. Pick a
   sequence and every track changes when the one playing ends.
-- **A song**: an arrangement of pattern clips on a timeline, one lane per
-  track.
+- **A song**: blocks of sequences played end to end, each a sequence and how
+  many times it plays, as in Song mode on the old MPCs.
 - **A mixer**: a level, pan and four sends per track, four buses (A–D) and
   the master. On a kit, each pad also has its own four sends.
 - **Effects**: a six-slot chain on every track, bus and the master. A slot

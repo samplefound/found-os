@@ -19,7 +19,7 @@ struct Binding {
         PatternSteps, Division, Swing, // Patterns: PatternSteps the length in sixteenths (Shift + K1, issue 27)
         PatternLength, TimeSignature,  // Patterns: K1 1, 2, 4 .. 128 bars; Shift + K2 the project's signature
         TcShift, TcSwing,              // Time Correct (Division is its Q)
-        SongZoom, SongPattern, SongLength, // Song; id: the clip under the cursor, or -1
+        SongPattern, SongLength,           // Song (Found OS 0.10.10): K1 SEQUENCE and K2 REPEATS; id: the picked block, or -1
         FxParam,                           // id: chain * 64 + slot * 8 + parameter
         SendBus, BusReturn,                // Sends; BusReturn id: the bus
         PadPitch, PadLevel, PadPan,        // the last pad hit on a sampler track
@@ -123,7 +123,6 @@ struct Binding {
         // its semitones, Shift + K3 its cents (Stretch moves its pitch by them).
         RegionWarp, RegionBpm, RegionSemi, RegionFine,
         SceneColour, // Patterns' SEQUENCE K2 (issue 19): the sequence in view's colour, 0 none, 1-16 a track colour
-        JamFrom, JamTo, // JAMS on Song (shell/jam_jobs.cpp): the first and last bar of the picked jam to play or take
         PadMute, // issue 32, Motion's card of a kit pad's mute lane: pad id muted (1) or not, as Mute + pad
         // The mixer (docs/MIXER_PLAN.md): one value of a strip, id = strip number << 8 | StripPart (model/strip.h); a
         // track's output, id the track, 0 the master or out_sub(s); a submix's level, pan or send, id = submix << 8 |
@@ -158,7 +157,7 @@ struct Binding {
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
     int min = 0, max = 0, value = 0;
-    // Which control this is, for pickup; a song clip's index may move as clips change, so it is left out.
+    // Which control this is, for pickup; a song block's index may move as blocks change, so it is left out.
     uint32_t key(unsigned track) const {
         bool clip = kind == Kind::SongPattern || kind == Kind::SongLength;
         return uint32_t(kind) << 24 | uint32_t(clip ? 0 : uint16_t(id)) << 8 | track;
@@ -259,8 +258,6 @@ Binding length_card(const Project& project, const UiState& ui, const Pattern& pa
 constexpr int warp_card_seq = 152;
 inline int warp_card(uint8_t warp) { return warp == warp_seq ? warp_card_seq : warp >= warp_min ? int(warp) - (warp_min - 1) : 0; }
 inline uint8_t warp_of_card(int value) { return value >= warp_card_seq ? warp_seq : value <= 0 ? warp_off : uint8_t(value + warp_min - 1); }
-// Song's zoom steps, in bars across the view.
-constexpr unsigned song_zooms[] {4, 8, 16, 32, 64};
 // Stage's cards for the selected track's page (shell/stage_map.h), and its Shift row.
 std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui, const Pattern& pattern, bool shift_row);
 // The engines an empty track can become on Stage's SYNTH page, in K1's order.

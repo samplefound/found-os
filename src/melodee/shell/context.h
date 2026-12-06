@@ -9,7 +9,6 @@
 #include "melodee/model/project.h"
 #include "melodee/model/project_file.h"
 #include "melodee/model/generators.h"
-#include "melodee/model/jam_log.h"
 #include "melodee/plugin/plugin_screen.h"
 #include "melodee/shell/auto_sample.h"
 #include "melodee/shell/bindings.h"
@@ -58,14 +57,12 @@ public:
     Project& project;
     PatternBank& patterns;
     UiState& ui;
-    // Seq Record into the song (song_tick()).
-    uint16_t recording_tracks = 0;                    // tracks whose launch is being written
-    std::array<uint16_t, track_count> recording_from {}; // where each one's clip begins
-    unsigned seen_song_bar = ~0u;
-    int recording_punch = -1;                          // the punch being written, -1 none
+    // Seq Record into the song (song_tick()): the punch being written (its sixteenth, -1 none), and the block it started in
+    // (Found OS 0.10.21: it is kept with that block, punch_block_bar its first bar; -1 none).
+    int recording_punch = -1;
     SongPunch punch_take {};
-    void record_launch(unsigned track, unsigned pattern);
-    void finish_launches(uint16_t tracks = 0xffff);
+    int punch_block = -1;
+    unsigned punch_block_bar = 0;
     void begin_punch(unsigned kind, uint8_t target, uint8_t depth);
     void end_punch();
     unsigned song_sixteenth() const;                   // where the song is, in sixteenths
@@ -164,29 +161,9 @@ public:
     std::vector<UserSound> user_sounds;
     const UserSound* user_sound(EngineKind engine, unsigned k) const;
     unsigned user_sound_count(EngineKind engine) const;
-    // Seq Record while the song plays: pattern launches become clips from the
-    // next bar, growing a bar at a time; punches land on the song's punch lane.
+    // Seq Record while the song plays: the punch being written ends when it stops (Found OS 0.10.21: the punches go to
+    // the blocks they start in; Melodee's launches written as clips went with its clip-lane page).
     void song_tick();                                       // MIDI thread, often: follows the song's bar
-    // Jam capture (model/jam_log.h, shell/jam_jobs.cpp): each run outside Song, a bar at a time, kept as a jam when
-    // it stops; JAMS (Song's Shift + B1) lists them: B2 plays the picked one's FROM-TO, B3 (or Push) lays it after
-    // the song's end, ERASE deletes it (one undo). The jams are saved with the project (a JAMS section).
-    JamLog jam;              // the run being logged
-    JamList jams;            // the runs kept
-    std::shared_ptr<const JamList> jam_view; // the screen's copy, new on each change
-    JamBar jam_now;          // the bar playing, logged when the next begins or the transport stops
-    bool jam_running = false;
-    uint32_t jam_bar_seen = 0;
-    int jam_scene = -1;      // a sequence launched: the bar it takes over on gets its marker
-    bool jam_auditioning = false; // B2 on JAMS: the engine plays the jam as its song until it stops
-    bool jam_audition_heard = false; // and the engine has started it
-    void jam_tick();
-    void open_jams(bool open);
-    void pick_jam(int delta);     // the wheel and -/+ on JAMS: older (+) or newer (-)
-    void take_jam();
-    void erase_jam();
-    void audition_jam();          // B2 on JAMS: the picked jam's FROM-TO played as a song; again, it stops
-    void end_audition();          // the engine's song back to the project's
-    void publish_jams();          // the screen's copy and the counts, after any change to `jams`
     void send_song(const Song& song); // a song to the audio thread (sync_song sends the project's)
     // Shift's second jobs.
     void double_length();     // Shift + Pad 3 (Double Seq): the sequence in hand twice as long on every track, its notes twice (Settings' Empty: the new bars empty); one undo
@@ -811,8 +788,9 @@ public:
     uint8_t song_muting = 0;
     uint32_t song_muted_at = 0;
     // The block picked (ui.song_block, held inside the song) and ui.song_cursor its first bar, where Play starts; a
-    // loop follows the pick (LOOP loops the picked block's bars).
+    // loop slides with the pick, keeping its number of blocks (Found OS 0.10.21; 0.10.10's one-block loop followed it).
     void pick_block(int index);
+    void pick_back_on_loop(); // after an undo or redo
     // The edits: each lays the song out and is refused, put back with a notice, where it would no longer fit. A press
     // on Song is one undo step of the song (PageEdit), a turn of K1 or K2 one (a gesture); MOVE and COPY keep their own.
     void set_block_sequence(unsigned n); // K1 or a pad: the picked block's sequence; an empty song: its first block
@@ -824,6 +802,12 @@ public:
     void copy_block();                   // B3 COPY (or SHIFT + ERASE): its sequence copied whole into the first empty one, a block of it after
     void erase_block();                  // ERASE: the picked block out
     void toggle_block_loop();            // LOOP: the picked block's bars loop, or no longer
+    void stretch_block_loop(int way);    // Found OS 0.10.21: LOOP held and the encoder turned, the loop over the next or previous blocks
+    void mute_block_track(unsigned t);   // Found OS 0.10.21: MUTE held, pad t: track t muted or not in the picked block's sequence
+    // Found OS 0.10.21: sequence n's mutes as an undo keeps them (shell/scene_jobs.cpp), and the mixer's following them
+    // where n is the sequence in hand and the song is not playing (the mixer's mutes are the sequence in hand's).
+    SceneState scene_state_of(unsigned n) const;
+    void scene_mutes_to_mixer(unsigned n);
     std::unique_ptr<Song> song_carried;  // MOVE: the song as it was when the block was picked up
     // The lanes reach the audio thread at most every song_send_ms while a knob turns (a turn of K1 moves every clip after
     // the block): what is left waits for blocks_tick(), or for Play.

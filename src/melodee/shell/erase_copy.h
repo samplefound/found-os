@@ -32,7 +32,7 @@ class Context;
 
 // What Shift + Erase copies here. Pads, Tracks, Keys, Steps and Scenes arm a copy (the source, then
 // where); the rest copy at once.
-enum class CopyHere : uint8_t { None, Pads, Tracks, Keys, Steps, Scenes, Clip, Project, Effect, Slice }; // Found OS 0.10: Patterns gone (never saved)
+enum class CopyHere : uint8_t { None, Pads, Tracks, Keys, Steps, Scenes, Block, Project, Effect, Slice }; // Found OS 0.10: Patterns gone (never saved); 0.10.21: Clip is Block
 
 // `kit_pads`: the pads play the selected kit (Shell::kit_pads); `key_pads`: they play a synth's keys (Shell::key_pads).
 inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pads, bool key_pads) {
@@ -44,9 +44,9 @@ inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pa
     case PageId::Scenes: return CopyHere::Scenes;
     case PageId::StepEdit: return !t.used() ? CopyHere::None : ui.step_pads ? CopyHere::Steps : CopyHere::Keys; // the bar's steps, or keys
     case PageId::Roll: return t.used() ? CopyHere::Keys : CopyHere::None;
-    case PageId::Song: // Found OS 0.10.10: the picked block, as B3 COPY copies it (CopyHere::Clip keeps its name till 3b)
+    case PageId::Song: // Found OS 0.10.10: the picked block, as B3 COPY copies it
         if (ui.song_export) return CopyHere::None;
-        return project.song.blocks_on && project.song.block_count ? CopyHere::Clip : CopyHere::None;
+        return project.song.blocks_on && project.song.block_count ? CopyHere::Block : CopyHere::None;
     case PageId::Project: return ui.project_list && !ui.move_open ? CopyHere::Project : CopyHere::None;
     case PageId::Mixer: // its FX block: the lit effect, as on its FX page
         if (!mixer_fx_lit(ui)) return CopyHere::None;

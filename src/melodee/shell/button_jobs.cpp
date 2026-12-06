@@ -20,8 +20,6 @@ bool button_has_job(const Project& project, const UiState& ui, SurfaceButton but
         return button == B::TopLeft || button == B::TopRight || button == B::Play || button == B::Stop;
     const auto& track = project.tracks[ui.track % track_count];
     bool kit = track.engine == EngineKind::Sampler;
-    if (ui.page == PageId::Song && ui.jam_sheet && (button == B::Chop || button == B::Erase || button == B::NoteRepeat || button == B::Loop))
-        return button == B::Erase && ui.jam_count; // JAMS: Erase deletes the picked jam
     if (ui.page == PageId::Song && !ui.song_export && (button == B::Chop || button == B::Erase || button == B::NoteRepeat)) // Found OS 0.10.10:
         return button == B::Erase && ((project.song.blocks_on && project.song.block_count) || ui.copying != UiState::Copying::Off); // the picked block
     switch (button) {

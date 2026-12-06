@@ -223,7 +223,7 @@ void looper_tick(Context& c, uint32_t now) {
     // Loop held: the pads are the loop grid (they were from the press), and its release does nothing.
     if (loop_grid_held(ui) && !ui.loop_grip && now - ui.loop_down >= loop_hold_ms) {
         grip_loop(c);
-        if (!c.project.looper.on) c.notice("Looper off: Shift + hold Loop"); // on, the lit grid says it
+        if (!c.project.looper.on && !ui.loop_on_song) c.notice("Looper off: Shift + hold Loop"); // on, the lit grid says it (Song: LOOP held stretches the song's loop)
     }
     // A clear pad held long enough.
     if (ui.loop_clear >= 0 && now - ui.loop_clear_at >= loop_clear_ms) {

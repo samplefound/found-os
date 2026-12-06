@@ -344,8 +344,8 @@ overview.
   what is the same and what is different.
 - [Sequencing](guide/sequencing.md): sequences, Roll, Step Edit and
   parameter locks.
-- [Song](guide/song.md): arrange patterns and export a mixdown or an MPC 3
-  project.
+- [Song](guide/song.md): arrange sequences into a song and export a mixdown
+  or an MPC 3 project.
 - [Keygroup tracks](guide/instrument-and-midi-tracks.md#keygroup-tracks) and
   the auto sampler, which samples a plug-in or an external instrument.
 - [Audio tracks](guide/audio-tracks.md): record the input into a sequence.

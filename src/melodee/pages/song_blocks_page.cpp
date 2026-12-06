@@ -11,8 +11,14 @@
 // Controls (shell/song_jobs.cpp): the encoder picks a block (MOVE carrying one: moves it); a pad puts its sequence on
 // the picked block, as K1 does (an empty song: its first block); B1 INSERT, B2 MOVE (again, or Push: put down), B3 COPY;
 // ERASE takes the picked block out (shell/shell.cpp); LOOP loops its bars; SHIFT + B1 EXPORT, the export sheet as it
-// was (pages/song_page.cpp draw_song_export()); Minus / Plus as the encoder. Play plays the song from the picked
+// was (pages/song_export_sheet.cpp draw_song_export()); Minus / Plus as the encoder. Play plays the song from the picked
 // block's first bar (Context::play).
+// Found OS 0.10.21, Stage 3b (mockups/song-3b, settled by Worn PK, 2026-12-06): a block carrying punch-in FX played while
+// the song ran has an amber FX tag at its card's top right and an amber outline round the whole block, card and lanes
+// ("let's combine B and C"); LOOP held and the encoder turned loops several blocks, and a loop shows as a blue chip in
+// the header, LOOP and its bars, and a thick blue bar under the looped blocks' cards ("L2"). The amber and blue are each
+// palette's own (ui/palettes.h fx and looping, tools/gen_palettes.py). MUTE held, the pads mute tracks in the picked
+// block's sequence (shell/mute_mode.cpp; the header says so, pages/overlays.cpp).
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/model/scales.h"
@@ -59,6 +65,7 @@ namespace {
 constexpr float gap = 4, block_y = zone::picture_y + 2, block_h = 34, lanes_y = block_y + block_h + 4, lanes_room = 91;
 constexpr unsigned in_view = 4;
 constexpr float block_w = (zone::width - 2 * zone::pad - (in_view - 1) * gap) / in_view;
+constexpr float loop_bar_h = 4; // Found OS 0.10.21: the loop's bar under the cards
 
 unsigned first_in_view(unsigned pick, unsigned count) { return std::min(pick ? pick - 1 : 0u, count > in_view ? count - in_view : 0u); }
 
@@ -66,38 +73,64 @@ unsigned first_in_view(unsigned pick, unsigned count) { return std::min(pick ? p
 // too wide at the text floor takes both lines, broken where the two fit best (at a space where one does), and SEQ n
 // gives way; the repeats go beside whichever line leaves room, else K2 alone shows them. No name is cut ("Verse 2" must
 // never read "Verse").
-void draw_block(Paint& p, float x, const juce::String& name, unsigned n, unsigned repeats, bool on) {
+// Found OS 0.10.21: a block with punch-in FX has the FX tag at its card's top right (the mockup's 1d, at the text floor,
+// 11 px capitals), and the top line stops short of it. A name over two lines whose first word will not fit beside the
+// tag takes the whole top line, and the tag goes to the second line's right in place of the repeats (Claude's call: a
+// word stays whole, "Breakdown B" never reads "Brea kdown B"; K2 shows the repeats).
+constexpr float tag_h = 12, tag_inset = 4, tag_gap = 2;
+float tag_width(Paint& p) { return p.width("FX", caps_text(colour::on_fx)) + 4; }
+void draw_tag(Paint& p, float x, float y) {
+    const float w = tag_width(p), tx = x + block_w - tag_inset - w;
+    p.fill(tx, y, w, tag_h, colour::fx, 2);
+    p.text("FX", tx, y, w, tag_h, caps_text(colour::on_fx), juce::Justification::centred);
+}
+
+void draw_block(Paint& p, float x, const juce::String& name, unsigned n, unsigned repeats, bool on, bool fx) {
     const auto ink = on ? colour::bg : colour::text;
     const float w = block_w - 12;
+    const float beside_tag = block_w - 6 - tag_inset - tag_width(p) - tag_gap; // a line's room beside the FX tag
+    const float top_w = fx ? beside_tag : w;
     const juce::String times = juce::String::fromUTF8("\xc3\x97") + juce::String(repeats);
     const auto times_style = plain(ink, type::small, Weight::Bold);
     const float tw = p.width(times, times_style) + 1;
     const juce::String number = "SEQ " + juce::String(n + 1);
     const juce::String top = name.isEmpty() ? number : name;
-    auto style = p.fit(top, plain(ink, type::body, Weight::SemiBold), w, type::floor);
-    if (p.width(top, style) <= w) {
-        p.text(top, x + 6, block_y + 2, w, 16, style);
+    auto style = p.fit(top, plain(ink, type::body, Weight::SemiBold), top_w, type::floor);
+    if (p.width(top, style) <= top_w) {
+        p.text(top, x + 6, block_y + 2, top_w, 16, style);
         if (name.isNotEmpty()) p.text(number, x + 6, block_y + 18, w - tw - 2, 13, caps_text(on ? colour::bg : colour::mid));
         p.text(times, x + block_w - 6 - tw, block_y + 18, tw, 13, times_style);
+        if (fx) draw_tag(p, x, block_y + 3);
         return;
     }
-    // Over two lines: each break tried, a space's first (a word whole on each line), the one leaving most room.
+    // Over two lines: each break tried, a space's first (a word whole on each line), the one leaving most room; with FX,
+    // first with the tag on top, then on the second line, then any break with it on top.
     const auto small = plain(ink, type::small, Weight::SemiBold);
+    auto split = [&](float wa, float wb, bool spaces_only, juce::String& a, juce::String& b) {
+        float best = -1e9f;
+        for (int pass = 0; pass < (spaces_only ? 1 : 2) && best < 0; ++pass)
+            for (int k = 1; k < top.length(); ++k) {
+                const bool space = top[k] == ' ';
+                if (pass == 0 && !space) continue;
+                const juce::String one = top.substring(0, k), two = top.substring(space ? k + 1 : k);
+                const float room = std::min(wa - p.width(one, small), wb - p.width(two, small));
+                if (room > best) { best = room; a = one; b = two; }
+            }
+        return best;
+    };
     juce::String a, b;
-    float best = -1e9f;
-    for (int pass = 0; pass < 2 && best < 0; ++pass)
-        for (int k = 1; k < top.length(); ++k) {
-            const bool space = top[k] == ' ';
-            if (pass == 0 && !space) continue;
-            const juce::String one = top.substring(0, k), two = top.substring(space ? k + 1 : k);
-            const float room = std::min(w - p.width(one, small), w - p.width(two, small));
-            if (room > best) { best = room; a = one; b = two; }
-        }
-    const bool after_b = p.width(b, small) + 2 + tw <= w, after_a = !after_b && p.width(a, small) + 2 + tw <= w;
-    p.text(a, x + 6, block_y + 3, after_a ? w - tw - 2 : w, 14, small);
-    p.text(b, x + 6, block_y + 18, after_b ? w - tw - 2 : w, 13, small);
+    bool tag_low = false;
+    if (!fx || split(top_w, w, true, a, b) < 0) {
+        if (fx && split(w, beside_tag, true, a, b) >= 0) tag_low = true;
+        else split(top_w, w, false, a, b);
+    }
+    const float wa = tag_low ? w : top_w, wb = tag_low ? beside_tag : w;
+    const bool after_b = !tag_low && p.width(b, small) + 2 + tw <= wb, after_a = !after_b && (!fx || tag_low) && p.width(a, small) + 2 + tw <= wa;
+    p.text(a, x + 6, block_y + 3, after_a ? wa - tw - 2 : wa, 14, small);
+    p.text(b, x + 6, block_y + 18, after_b ? wb - tw - 2 : wb, 13, small);
     if (after_b) p.text(times, x + block_w - 6 - tw, block_y + 18, tw, 13, times_style);
     else if (after_a) p.text(times, x + block_w - 6 - tw, block_y + 3, tw, 14, times_style);
+    if (fx) draw_tag(p, x, tag_low ? block_y + 18.5f : block_y + 3);
 }
 
 void draw(Paint& p, const Snapshot& s) {
@@ -118,9 +151,11 @@ void draw(Paint& p, const Snapshot& s) {
     }
     const unsigned total = start[count];
     Header h = header_of(s); // its pads chip SEQUENCES (shell/pad_job.h)
-    if (count) { // the picked block's bars; LOOP on them: LOOP in their place
-        const bool loop = song.loop_block == int(pick);
-        h.left.push_back(pill((loop ? "LOOP " : "BARS ") + juce::String(start[pick] + 1) + "-" + juce::String(start[pick + 1]), loop ? colour::text : colour::mid));
+    if (count) { // the picked block's bars; a loop over it (Found OS 0.10.21: one or more blocks): LOOP and the loop's bars, blue
+        if (song.block_looped(pick)) {
+            const unsigned last = std::min<unsigned>(unsigned(song.loop_last()), count - 1);
+            h.left.push_back(chip("LOOP " + juce::String(start[unsigned(song.loop_block)] + 1) + "-" + juce::String(start[last + 1]), colour::looping));
+        } else h.left.push_back(pill("BARS " + juce::String(start[pick] + 1) + "-" + juce::String(start[pick + 1]), colour::mid));
     }
     h.right.push_back(tag_of(s, s.ui.track));
     if (s.ui.song_export) { draw_song_export(p, s, h); return; }
@@ -156,9 +191,12 @@ void draw(Paint& p, const Snapshot& s) {
         const auto& block = song.blocks[b];
         const bool on = b == pick;
         const float x = zone::pad + float(k) * (block_w + gap);
+        const bool fx = song.block_has_fx(b);
         p.fill(x, block_y, block_w, block_h, on ? colour::text : colour::surf, 4);
+        // Found OS 0.10.21: punch-in FX on the block, the amber outline round it all (card and lanes) and the tag
+        if (fx) p.ring(x - 2, block_y - 2, block_w + 4, (rows.empty() ? block_y + block_h : lanes_y + lanes_h) + 4 - block_y, colour::fx, 6, 2);
         if (on && s.ui.song_moving) p.ring(x - 2, block_y - 2, block_w + 4, block_h + 4, c, 5, 1.5f); // carried (MOVE)
-        draw_block(p, x, juce::String(facts[b].name), block.sequence % pattern_count, std::max<uint16_t>(block.repeats, 1), on);
+        draw_block(p, x, juce::String(facts[b].name), block.sequence % pattern_count, std::max<uint16_t>(block.repeats, 1), on, fx);
         for (size_t r = 0; r < rows.size(); ++r) {
             const unsigned t = rows[r];
             const float ly = lanes_y + float(r) * pitch;
@@ -172,6 +210,16 @@ void draw(Paint& p, const Snapshot& s) {
         if (!rows.empty())
             for (unsigned n = 1; n < repeats && block_w / float(repeats) >= 3; ++n) // a notch at each repeat
                 p.fill(x + block_w * float(n) / float(repeats) - 0.75f, lanes_y - 1, 1.5f, lanes_h + 2, colour::bg);
+    }
+    // Found OS 0.10.21: the loop, a thick blue bar under the cards of the looped blocks in view (the mockup's 3b, 8 px at 2x).
+    if (song.loop_block >= 0) {
+        int a = -1, e = -1;
+        for (unsigned k = 0; k < in_view && first + k < count; ++k)
+            if (song.block_looped(first + k)) { if (a < 0) a = int(k); e = int(k); }
+        if (a >= 0) {
+            const float x0 = zone::pad + float(a) * (block_w + gap), x1 = zone::pad + float(e) * (block_w + gap) + block_w;
+            p.fill(x0, block_y + block_h, x1 - x0, loop_bar_h, colour::looping, 1.5f);
+        }
     }
 
     // The foot: the song's bars and time, then the whole song, a segment a block; while it plays, where.

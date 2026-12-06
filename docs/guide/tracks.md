@@ -18,8 +18,9 @@ it is held, on any page.
 - Press **B2** (**MOVE**), then a track, then a pad to move the track there.
   A track already there swaps places with it. The track takes its sound, its
   part of every sequence and its mixer strip, and everything that refers to
-  it: its Song clips, Looper sources, Knob FX tracks, sidechain keys, the Pad
-  FX punches kept in any sequence, and **MOD** and **MACRO** lanes.
+  it: the Song's punch-in FX on it, Looper sources, Knob FX tracks, sidechain
+  keys, the Pad FX punches kept in any sequence, and **MOD** and **MACRO**
+  lanes.
 - Press **B3** (**COPY**) or **SHIFT** + **ERASE**, then a track, then a pad
   to copy the track there.
 - During a move or copy the screen shows the tracks. **B1** (**BACK**) steps
@@ -79,9 +80,9 @@ or pad 15 (Settings).
 On the types, **B1** (**CANCEL**) selects the nearest track that is not
 empty. When every track is empty, **B1** has no job.
 
-When you pick an empty track with a pad (on the mixer, with **PAD BANK**
-held, or on a Song lane), Stage opens and, once the track is made, you go
-back to the page you picked it on.
+When you pick an empty track with a pad (on the mixer, or with **PAD BANK**
+held), Stage opens and, once the track is made, you go back to the page you
+picked it on.
 
 ## Freeze a track
 

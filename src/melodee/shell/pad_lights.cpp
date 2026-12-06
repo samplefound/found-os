@@ -866,7 +866,10 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
             }
             if (const auto& tr = s.project.tracks[pad]; tr.used()) {
                 float m = meter(s, pad);
-                look = tr.mix.mute ? red(dim) : tr.mix.solo ? white(between(mid, full, m))
+                // Found OS 0.10.21: on Song, muted in the picked block's sequence (the mixer's mutes step aside while it plays)
+                const int seq = song_mute_sequence(ui, s.project);
+                const bool muted = seq >= 0 ? scene_muted(tr, unsigned(seq)) : tr.mix.mute;
+                look = muted ? red(dim) : tr.mix.solo ? white(between(mid, full, m))
                      : any_solo(s.project) ? track(pad, faint) : track(pad, between(mid, full, m));
             }
             break;

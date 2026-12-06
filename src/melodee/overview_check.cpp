@@ -8,11 +8,13 @@
 // the MENU's MIXER and PAD BANK + B1 TRACKS open the OVERVIEW every time. The pads pick the track and flip the view to
 // its half, PAD BANK flips it, SEQ held still picks sequences; the knobs change nothing; B1-B3 open the strips on their
 // block. Its cells, drawn, against pattern_holds (model/sequence_columns.h): Motion alone fills one, a blank sequence
-// has none. Run by tests/test_found.py.
+// has none; a track muted in a sequence, in that cell alone a ring in its color with a red slash (Found OS 0.10.21). Run by
+// tests/test_found.py.
 #include "melodee/tools.h"
 #include "drivers/platform.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/project_file.h"
+#include "melodee/model/scene_links.h"
 #include "melodee/model/sequence_columns.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
@@ -206,6 +208,25 @@ public:
             expect(near(edge(image, 0, 2), bg) && near(middle(image, 0, 2), bg) && near(edge(image, 1, 2), bg), "SEQ 3, blank: no cell");
             expect(near(edge(image, 0, 3), line) && near(edge(image, 1, 3), line), "SEQ 4, a name alone: its column's rings");
             expect(near(edge(image, 2, 0), surf) && near(edge(image, 2, 1), bg), "track 3, empty: no cells");
+            // Found OS 0.10.21 (Worn PK, 2026-12-06, the Stage 3b mockup's 2B: "B"): track 1 muted in SEQ 2 (scene_muted), in
+            // that cell alone a ring in its color with a red slash; the rest of its row as it was.
+            set_scene_muted(c.project.tracks[0], 1, true);
+            auto muted = std::make_unique<Snapshot>();
+            shell->snapshot(*muted, now);
+            juce::Image slashed = draw(*muted);
+            expect(near(edge(slashed, 0, 1), ui::track_colour(0)) && near(slash(slashed, 0, 1), ui::colour::rec),
+                   "SEQ 2, track 1 muted there: a ring in its color, slashed red");
+            bool row = true;
+            for (int y = 60; y < 80; ++y)
+                for (int x = 0; x < 320; ++x)
+                    if (x < cell_x(1) - 7 || x > cell_x(1) + 7) row &= slashed.getPixelAt(x, y) == image.getPixelAt(x, y);
+            expect(row, "nothing else on its row changes: its number, icon, name and other cells");
+            expect(near(middle(slashed, 1, 1), ui::track_colour(1)) && near(edge(slashed, 0, 3), line), "other tracks' cells and its other cells as they were");
+            set_scene_muted(c.project.tracks[0], 1, false);
+            auto clear = std::make_unique<Snapshot>();
+            shell->snapshot(*clear, now);
+            juce::Image unmuted = draw(*clear);
+            expect(near(edge(unmuted, 0, 1), line) && near(slash(unmuted, 0, 1), bg), "unmuted: the plain ring again");
         }
 
         // Opening a project: the OVERVIEW, tracks 1-8, whatever page it was opened from.
@@ -385,6 +406,8 @@ private:
     static int cell_y(unsigned t) { return 60 + int(t % 8) * 22 + 10; }
     static juce::Colour middle(const juce::Image& image, unsigned t, unsigned n) { return image.getPixelAt(cell_x(n), cell_y(t)); }
     static juce::Colour edge(const juce::Image& image, unsigned t, unsigned n) { return image.getPixelAt(cell_x(n) - 5, cell_y(t)); }
+    // Found OS 0.10.21: a pixel on a muted cell's slash (bottom left to top right through its middle).
+    static juce::Colour slash(const juce::Image& image, unsigned t, unsigned n) { return image.getPixelAt(cell_x(n) - 1, cell_y(t)); }
     static bool near(juce::Colour a, juce::Colour b) {
         return std::abs(int(a.getRed()) - int(b.getRed())) <= 12 && std::abs(int(a.getGreen()) - int(b.getGreen())) <= 12
             && std::abs(int(a.getBlue()) - int(b.getBlue())) <= 12;

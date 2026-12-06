@@ -153,6 +153,7 @@ MINT = dict(bg=0x000000, panel=0x0A2219, surf=0x0A2219, raised=0x103828, quiet=0
             sec=0xD4F7E5, mid=0x8EF0C0, dim=0x4A9A78)
 
 READ = 4.5       # values, labels, a track's colour: on BG, SURF and RAISED
+MARK_READ = 3.0  # Found OS 0.10.21: a mark (an outline, a bar) on BG, as WCAG asks of graphics
 TEXT_MIN = 7.0   # SEC (names) on BG
 MID_MIN = 4.6    # MID (labels, units) on BG and SURF
 DIM_MIN = 2.2    # DIM: inactive, not read
@@ -171,6 +172,31 @@ def fit_colour(rgb, grounds, chroma, shift, light):
         if not 0 <= L <= 1: break
         out = oklch_rgb(L, C, h)
     return out
+
+
+# Found OS 0.10.21 (Stage 3b, mockups/song-3b): two marks of the Song page's own, apart from every other color. FX, a
+# block's punch-in FX (its tag and outline), from the mockup's amber #D48A00; LOOPING, the loop over several blocks (the
+# bar under them and the LOOP chip in the header), from its blue #2F6FD1 (both Claude's placeholders, kept until Worn PK
+# says otherwise). Each keeps its hue and chroma and moves its lightness away from BG until it reads there as a mark
+# (MARK_READ) and the label set on it reads (READ) in one of `inks`: FX's tag takes the better of BG and TEXT (on CANDY
+# that is TEXT: the mockup's cream on its amber is 2.6:1), LOOP's chip is the header's, always BG.
+MARKS = (("fx", 0xD48A00, ("bg", "text")), ("looping", 0x2F6FD1, ("bg",)))
+
+
+def fit_mark(rgb, p, inks):
+    L, C, h = to_oklch(hexrgb(rgb))
+    way = -1 if p["light"] else 1
+    out = oklch_rgb(L, C, h)
+    for _ in range(400):
+        if contrast(out, p["bg"]) >= MARK_READ and max(contrast(out, p[k]) for k in inks) >= READ: break
+        L += way * 0.005
+        if not 0 <= L <= 1: break
+        out = oklch_rgb(L, C, h)
+    return out
+
+
+def mark_ink(p, key, inks):
+    return max(inks, key=lambda k: contrast(p[key], p[k]))
 
 
 def neutral_at(bg, text, start, ground, need):
@@ -255,8 +281,15 @@ def main():
     all_.append(("MINT", build_phosphor(tracks, loops, subs, MINT)))
     all_.append((LCD[0], build_lcd(*LCD)))
     for name, p in all_:
+        for key, rgb, inks in MARKS:
+            p[key] = p["text"] if name == "LCD" else fit_mark(rgb, p, inks) # LCD: every mark in its ink
         (w, which), tr = weakest(p)
         print(f"{name:9} weakest {which} {w:.2f}  tracks min {tr:.2f}{'' if name in KEEP else '  (not offered)'}")
+        if name in KEEP:
+            for key, _, inks in MARKS:
+                ink = mark_ink(p, key, inks)
+                print(f"{'':9} {key} #{rgbhex(p[key]):06X} on BG {contrast(p[key], p['bg']):.2f}, its label in {ink.upper()} "
+                      f"{contrast(p[key], p[ink]):.2f}")
     built = dict(all_)
     all_ = [(name, built[name]) for name in KEEP]
 
@@ -283,6 +316,9 @@ def main():
              "    std::array<std::array<uint32_t, 3>, 8> subs; // the mixer's submixes",
              "    bool light; // a light ground (CANDY)",
              "    int face;   // a face of its own (ui/faces.h), whatever Settings' Font says; -1 none",
+             "    // Found OS 0.10.21 (tools/gen_palettes.py MARKS): Song's punch-in FX amber and its loop blue, after the rest so",
+             "    // the tools that read this file's first line of each palette (the mockups') still find what they did.",
+             "    uint32_t fx, looping;",
              "};",
              "",
              f"constexpr std::array<PaletteSpec, {len(all_)}> palettes {{{{"]
@@ -291,7 +327,7 @@ def main():
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["tracks"]) + "}},")
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["loops"]) + "}},")
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["subs"]) + "}},")
-        lines.append(f"     {'true' if p['light'] else 'false'}, {FACE.get(name, -1)}}},")
+        lines.append(f"     {'true' if p['light'] else 'false'}, {FACE.get(name, -1)}, {h(p['fx'])}, {h(p['looping'])}}},")
     lines += ["}};", "", "} // namespace melodee::ui", ""]
     (ROOT / "src/melodee/ui/palettes.h").write_text("\n".join(lines))
 

@@ -6,25 +6,15 @@
 
 // Each page file defines one of these; pages.cpp maps PageId to them.
 namespace melodee {
-// Found OS 0.10.10 (Stage 3a): Song is blocks (pages/song_blocks_page.cpp, `song_page`). Melodee's clip-lane Song page
-// (pages/song_page.cpp, `song_lanes_page`) and its jobs below (markers, Chop, Erase, Copy, Repeat, Loop on a clip) are
-// reached from nothing on the unit any more; they go in Stage 3b, with JAMS and jam capture.
-extern const PageSpec song_lanes_page;
-// Song's export sheet (SHIFT + B1 on Song; Melodee's, pages/song_page.cpp): B1 CANCEL, the wheel and B2 what it makes
-// (a mixdown, stems, a MIDI file, an MPC 3 project, a Live Set), B3 the song as a new pattern; `h` its header.
+// Song's export sheet (SHIFT + B1 on Song; Melodee's, pages/song_export_sheet.cpp): B1 CANCEL, the wheel and B2 what it
+// makes (a mixdown, stems, a MIDI file, an MPC 3 project, a Live Set), B3 the song as a new pattern; `h` its header.
+// (Found OS 0.10.21, Stage 3b: Melodee's clip-lane Song page and its jobs, markers, Chop, Erase, Copy, Repeat and Loop on
+// a clip, went; Song is blocks, pages/song_blocks_page.cpp.)
 void draw_song_export(ui::Paint& p, const Snapshot& s, const ui::Header& h);
 // Sequence n as the Song page lays a block of it out (pages/song_blocks_page.cpp), from the screen's copy (Snapshot's
 // sketches), as model/song_blocks.h sequence_facts() works it out from the patterns; the previews lay songs out by it.
 struct SequenceFacts;
 SequenceFacts song_facts(const Snapshot& s, unsigned n);
-// Shift + Push on Song: a marker at the cursor, or its next name (the one
-// place Shift + Push is not Back; Kerem's choice).
-void song_marker(Context& c);
-// Song's printed buttons, with no Shift and the export sheet closed (shell/shell.cpp):
-// Chop splits the clip at the cursor, Erase deletes it, Note Repeat repeats it to the next marker.
-void song_chop(Context& c);
-void song_erase(Context& c);
-void song_copy(Context& c); // Shift + Erase: the clip after itself, as DUPLICATE
 // Erase tapped and Shift + Erase on the page in view (shell/erase_copy.h): a chain's effect in focus out, or again
 // after itself; the project under Project's cursor deleted (tapped twice) or duplicated. False with nothing there.
 bool chain_erase(Context& c);
@@ -36,9 +26,6 @@ void project_listed(Context& c);
 // Project's list up a folder (BACK, Shift + Push), on the folder it came out of: from the list's top to the card's
 // own top (":card"); false at the card's top or the internal drive's, where BACK leaves the list.
 bool project_folder_up(Context& c);
-void song_repeat(Context& c);
-// Loop: the brace on the clip's bars, or off. False when there was nothing to do.
-bool song_loop(Context& c);
 extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, motion_page, song_page, input_config_page,
     rack_page, bus_page, master_page,
     pads_page, samples_page, chop_page,

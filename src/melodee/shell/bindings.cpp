@@ -1108,14 +1108,12 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::PrintTapPick, 0, 0, 1, int(sheet.tap)}, Binding {Kind::PrintTailPick, 0, 0, 2, int(sheet.tail)}, Binding {}};
     }
     case PageId::Song: {
-        if (ui.jam_sheet) // JAMS: the part of the picked jam, FROM and TO (bars from 1)
-            return {Binding {Kind::JamFrom, 0, 1, std::max<int>(ui.jam_pick_bars, 2), ui.jam_from + 1},
-                    Binding {Kind::JamTo, 0, 1, std::max<int>(ui.jam_pick_bars, 2), ui.jam_to}, Binding {}};
         // Found OS 0.10.10 (the mockup's screen 6): K1 SEQUENCE and K2 REPEATS, the picked block's (id); none on an empty song.
         const auto& song = project.song;
         if (ui.song_export || !song.blocks_on || !song.block_count) return {};
         const unsigned b = std::min<unsigned>(ui.song_block, song.block_count - 1u);
         return {Binding {Kind::SongPattern, int16_t(b), 0, int(pattern_count) - 1, song.blocks[b].sequence % int(pattern_count)},
+                // Found OS 0.10.21: x1 to x10; a block saved with more shows its number until K2 is turned (shell/shell.cpp pot_takeover())
                 Binding {Kind::SongLength, int16_t(b), 1, int(block_repeats_most), std::max<int>(song.blocks[b].repeats, 1)}, Binding {}};
     }
     case PageId::Rack:

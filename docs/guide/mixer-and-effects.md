@@ -60,7 +60,9 @@ A filled square in the track's color: the track has something in that
 sequence (notes, an audio take, Motion or kept punches). A ring: it has
 nothing there. A ring in the track's color with a dot in it: a Generate kit
 plays live in that sequence (see
-[Generate](kits-and-sampling.md#turn-it-on)). A sequence never made has no squares. The sequence in hand
+[Generate](kits-and-sampling.md#turn-it-on)). A ring in the track's color
+with a red slash: the track is muted in that sequence (see
+[Mute in the song](song.md#mute-in-the-song)). A sequence never made has no squares. The sequence in hand
 is on a band, its number bold. The selected track's row is outlined.
 
 | Control | Does |

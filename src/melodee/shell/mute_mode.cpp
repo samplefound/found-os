@@ -68,6 +68,8 @@ void mute_pad(Context& c, unsigned pad, bool kit_pads) {
     auto& ui = c.ui;
     ui.mute_used = true;
     pad %= 16;
+    // Found OS 0.10.21: on Song, the track muted or not in the picked block's sequence (with Shift, solo, as anywhere).
+    if (ui.page == PageId::Song && !ui.song_export && !ui.shift) { c.mute_block_track(pad); return; }
     if (mute_on_others(ui)) { // the mixer's second row: a submix mutes and solos, a bus mutes; the input and master neither
         const int n = pad_other(ui, pad);
         if (n < 0) return;

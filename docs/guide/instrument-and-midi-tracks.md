@@ -221,7 +221,7 @@ When it is done, the program is in **FoundOS/Samples/Keygroups/<name>/**:
   keygroup track in Found OS have all of them.
 
 The first empty track becomes a keygroup track with the plug-in track's part
-of every sequence, its Song clips, mix and pitch bend. With **TAP** at Pre FX
+of every sequence, its mix and pitch bend. With **TAP** at Pre FX
 it also
 gets the plug-in track's effects (not plug-in effects); at Post FX the
 effects are in the samples. The plug-in track stays as it was. **SHIFT** + **−** undoes the new
@@ -323,8 +323,7 @@ listening to the input again. Each sample starts where its sound starts.
   with the key it stopped on in amber on the keys, until you press
   **SAMPLE** again.
 - The program goes on the first empty track as a keygroup track with the MIDI
-  track's part of every sequence, its Song clips and mix. The MIDI track stays
-  as it was.
+  track's part of every sequence and its mix. The MIDI track stays as it was.
 
 ## Keys
 

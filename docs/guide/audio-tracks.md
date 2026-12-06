@@ -58,7 +58,7 @@ not record.
 ![Recording](../images/screens/stageaudiorec.png)
 
 - Press **SEQ RECORD** while the song plays: the take starts the next time
-  the track's pattern comes round in the song.
+  the track's part of the sequence in hand comes round in the song.
 - Press **STOP** to end a take early. What was recorded is kept.
 - Recording into a sequence where the track already has a take replaces it. Press
   **SHIFT** + **−** (Undo) to bring the old take back.
@@ -80,14 +80,12 @@ the recording it plays. Turn the encoder for fine steps.
 **B3** opens **FX**, as on other tracks. The track's level, pan and sends are on the
 [mixer](mixer-and-effects.md#the-mixer).
 
-## Patterns and the Song
+## Sequences and the Song
 
 A take belongs to the track's part of its sequence. Copy the
-sequence, or the whole track, and the take comes with it. On the Song, place the pattern on the track's lane like
-any other pattern: each clip shows the take's wave, and plays it each time
-the pattern starts.
-
-![Takes on the Song](../images/screens/songaudio.png)
+sequence, or the whole track, and the take comes with it. On the
+[Song](song.md), every block of that sequence plays the take from the top
+of each pass.
 
 ## Warp
 

@@ -12,8 +12,10 @@
 // number dim and "Empty". A column a sequence: its number on top (the sequence in hand bold, a used one mid, a blank
 // one dim), the one in hand on a band; a square a cell, filled in the track's color where the track's pattern n holds
 // anything (model/sequence_columns.h pattern_holds), a ring where not; a blank sequence's column has none. Found OS
-// 0.10.3: where a Generate kit plays live, a ring in the track's color with a dot in it. The selected track's row
-// raised and ringed.
+// 0.10.3: where a Generate kit plays live, a ring in the track's color with a dot in it. Found OS 0.10.21 (Worn PK,
+// 2026-12-06, the Stage 3b mockup's 2B: "B"): a track muted in a sequence (model/scene_links.h scene_muted), in that
+// sequence's cell only, a ring in the track's color with a red slash (the record red); nothing else on the row changes.
+// The selected track's row raised and ringed.
 //
 // The header: OVERVIEW, the tracks in view and the project's name, nothing more. B1-B3 are the mixer's SENDS, EQ and
 // COMP, none lit: each opens the strips on that block (Claude's call, open to Worn PK's review). The pads pick the
@@ -23,6 +25,7 @@
 // (shell/bindings.cpp); the fader is the selected track's level, as on the mixer. Plus held: the strips; on them,
 // Minus held comes back here (shell/mixer_channels.h MixerLadder).
 #include "melodee/model/scales.h"
+#include "melodee/model/scene_links.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/erase_copy.h"
@@ -102,7 +105,15 @@ void draw(Paint& p, const Snapshot& s) {
         for (unsigned n = 0; n < shown_sequences; ++n) {
             if (!used[n]) continue; // a blank sequence: no cells
             const float cx = grid_x + float(n) * column_w + column_w / 2;
-            if (generate_pads(tr) && !tr.generate.printed.test(n)) { // Found OS 0.10.3: Generate plays live here
+            if (scene_muted(tr, n)) { // Found OS 0.10.21: muted in this sequence, slashed from bottom left to top right
+                const float x0 = cx - cell / 2, y0 = mid - cell / 2;
+                p.ring(x0, y0, cell, cell, c, 2.5f, 1.5f);
+                juce::Path slash;
+                slash.startNewSubPath(x0 + 1.5f, y0 + cell - 1.5f);
+                slash.lineTo(x0 + cell - 1.5f, y0 + 1.5f);
+                p.g.setColour(colour::rec);
+                p.g.strokePath(slash, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            } else if (generate_pads(tr) && !tr.generate.printed.test(n)) { // Found OS 0.10.3: Generate plays live here
                 p.ring(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f, 1.5f);
                 p.fill(cx - 2, mid - 2, 4, 4, c, 1);
             } else if (s.sketches[t][n].holds) p.fill(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f);

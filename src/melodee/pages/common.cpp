@@ -455,8 +455,6 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     case Kind::TcSwing: c.label = "SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::Swing: c.label = "SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
-    case Kind::JamFrom: c.label = "FROM"; c.value = juce::String(b.value); c.unit = "bar"; break;
-    case Kind::JamTo: c.label = "TO"; c.value = juce::String(b.value); c.unit = "bar"; break;
     case Kind::PadMute: { // issue 32: a kit pad's mute lane on Motion
         char label[4];
         pad_label(unsigned(b.id), label);
@@ -519,7 +517,6 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.value = sub.name[0] ? shown_name(sub.name) : "SUB " + juce::String(b.value);
         break;
     }
-    case Kind::SongZoom: c.label = "ZOOM"; c.value = juce::String(song_zooms[b.value]); c.unit = "bars"; break;
     case Kind::SongPattern: { // Found OS 0.10.10, Song's K1: the picked block's sequence, "2 Verse" (the mockup's screen 6)
         const unsigned n = unsigned(b.value) % pattern_count;
         c.label = "SEQUENCE";

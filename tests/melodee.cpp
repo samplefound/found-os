@@ -7,7 +7,6 @@
 #include "melodee/model/slice_hits.h"
 #include "melodee/model/song_steps.h"
 #include "melodee/model/sequence_columns.h"
-#include "melodee/model/jam_log.h"
 #include "melodee/engine/macros.h"
 #include <sstream>
 #include <fstream>
@@ -8346,7 +8345,7 @@ void erase_copy_everywhere() {
     CHECK(project->song.place(clip));
     CHECK(copy_here(*project, ui, false, false) == C::None); // clips alone (an older song not read as blocks yet)
     project->song.blocks_on = true; project->song.block_count = 1;
-    CHECK(copy_here(*project, ui, false, false) == C::Clip); // the picked block
+    CHECK(copy_here(*project, ui, false, false) == C::Block); // the picked block
     ui.song_export = true; CHECK(copy_here(*project, ui, false, false) == C::None); ui.song_export = false;
     project->song.blocks_on = false; project->song.block_count = 0;
     ui.page = PageId::Rack; // the track's chain: an effect in focus, else nothing
@@ -12658,121 +12657,35 @@ void song_steps_mpc() {
     }
 }
 
-// Jam capture (model/jam_log.h): the bars logged outside Song laid after the song's end, a clip a run of the same
-// pattern (muted where not heard), a marker where a sequence took over, the tempo lane where the tempo changed.
-void jam_capture() {
-    auto setup = [](Project& p, PatternBank& bank) {
-        synth(p.tracks[0], 0); synth(p.tracks[1], 0); synth(p.tracks[2], 0);
-        put(bank.at[0][0], 0, 60, 100); put(bank.at[0][1], 0, 60, 100); put(bank.at[1][0], 0, 60, 100);
-        p.scenes[1].set_name("Drop");
-        p.tempo = 1200;
-    };
-    auto bar = [](std::initializer_list<int> patterns, uint16_t muted = 0, uint16_t tempo = 1200, int16_t scene = -1) {
-        JamBar b;
-        unsigned t = 0;
-        for (int v : patterns) b.pattern[t++] = v < 0 ? jam_silent : uint8_t(v);
-        b.muted = muted; b.tempo = tempo; b.scene = scene;
-        return b;
-    };
-    {
-        auto p = std::make_unique<Project>();
-        auto bank = std::make_unique<PatternBank>();
-        setup(*p, *bank);
-        p->song.place({0, 0, 0, 4, false}); // the song so far: four bars
-        JamLog log;
-        // T1 P1 two bars, then P2 three (muted in the last), T2 P1 silent in bar 3, T3 on an empty pattern throughout
-        log.bars = {bar({0, 0, 2}, 0, 1200, 0), bar({0, 0, 2}), bar({1, -1, 2}, 0, 1400, 1), bar({1, 0, 2}, 0, 1400),
-                    bar({1, 0, 2}, 1, 1400)};
-        const auto took = jam_to_song(*p, *bank, log);
-        const auto& song = p->song;
-        CHECK(took.at == 4 && took.bars == 5 && took.left_out == 0 && took.clips == 5 && song.count == 6 && song.length() == 9);
-        const auto& first = song.clips[size_t(song.clip_at(0, 4))];
-        CHECK(first.pattern == 0 && first.bars == 2 && !first.muted);
-        const auto& second = song.clips[size_t(song.clip_at(0, 6))];
-        CHECK(second.pattern == 1 && second.bar == 6 && second.bars == 2 && !second.muted);
-        CHECK(song.clips[size_t(song.clip_at(0, 8))].muted && song.clips[size_t(song.clip_at(0, 8))].bars == 1);
-        CHECK(song.clip_at(1, 4) >= 0 && song.clip_at(1, 6) < 0 && song.clips[size_t(song.clip_at(1, 7))].bars == 2);
-        CHECK(song.clip_at(2, 4) < 0 && song.clip_at(2, 8) < 0); // an empty pattern: no clip
-        CHECK(song.marker_count == 2 && song.markers[0].bar == 4 && !std::strcmp(song.markers[0].name, "SEQ 1"));
-        CHECK(song.markers[1].bar == 6 && !std::strcmp(song.markers[1].name, "Drop"));
-        CHECK(song.tempo.count == 1 && song.tempo.points[0].bar == 6 && song.tempo.points[0].tempo == 1400);
-        // Taken again: after it, the tempo stepping back first.
-        const auto again = jam_to_song(*p, *bank, log);
-        CHECK(again.at == 9 && again.bars == 5 && p->song.length() == 14);
-        CHECK(p->song.tempo.count == 3 && p->song.tempo.points[1].bar == 9 && p->song.tempo.points[1].tempo == 1200);
-        CHECK(p->song.tempo.points[2].bar == 11 && p->song.tempo.points[2].tempo == 1400);
+// Found OS 0.10.21 (Stage 3b): Melodee's jam capture went with its clip-lane Song (its tests, jam_capture() and
+// jam_list(), with it). A file an older build saved with a JAMS section (written after the project's sections, as
+// write_jams() did) opens as it did, every other section read, and the next save leaves JAMS out.
+void jams_skipped() {
+    auto p = std::make_unique<Project>();
+    auto bank = std::make_unique<PatternBank>();
+    synth(p->tracks[0], 0);
+    put(bank->at[0][0], 0, 60, 100);
+    std::snprintf(p->name, sizeof(p->name), "%s", "Jammed");
+    auto bytes = save_project(*p, *bank);
+    const auto plain = bytes;
+    // A JAMS section as 0.10.20 wrote it: version 1, next 3, one jam of two bars.
+    std::vector<uint8_t> jams {1, 3, 0, 1, 2, 0, 2, 0};
+    for (unsigned bar = 0; bar < 2; ++bar) {
+        jams.push_back(uint8_t(track_count));
+        for (unsigned t = 0; t < track_count; ++t) jams.push_back(t ? 255 : 0);
+        for (unsigned k = 0; k < 6; ++k) jams.push_back(k == 2 ? 0xb0 : k == 3 ? 0x04 : k >= 4 ? 0xff : 0);
     }
-    {   // Song's room: past 999 bars, or 256 clips, the rest is left out.
-        auto p = std::make_unique<Project>();
-        auto bank = std::make_unique<PatternBank>();
-        setup(*p, *bank);
-        p->song.place({2, 0, 0, 995, false});
-        JamLog log;
-        log.bars.assign(10, bar({0, 0, -1}));
-        auto took = jam_to_song(*p, *bank, log);
-        CHECK(took.at == 995 && took.bars == 4 && took.left_out == 6 && p->song.length() == 999);
-        CHECK(jam_to_song(*p, *bank, log).bars == 0);
-        p->song = Song {};
-        log.bars.clear();
-        for (unsigned n = 0; n < 200; ++n) log.bars.push_back(bar({int(n % 2), 0, -1}, uint16_t(n % 2 ? 2 : 0))); // a clip a bar on two lanes
-        took = jam_to_song(*p, *bank, log);
-        CHECK(took.clips == song_clips && took.bars == 128 && took.left_out == 72 && p->song.length() == 128);
-        CHECK(jam_to_song(*p, *bank, log).bars == 0 && JamLog {}.bars.empty());
-    }
-}
-
-// The jam list (model/jam_log.h): each run kept as a jam of its own (not under two bars, the newest eight), part of a
-// jam taken, and the list in a project file's JAMS section.
-void jam_list() {
-    auto run = [](unsigned bars, uint8_t pattern) {
-        JamLog log;
-        for (unsigned n = 0; n < bars; ++n) { JamBar b; b.pattern[0] = pattern; b.tempo = 1200; log.bars.push_back(b); }
-        return log;
-    };
-    JamList list;
-    CHECK(!list.keep(run(1, 0)) && list.jams.empty()); // a PLAY and STOP by mistake
-    CHECK(list.keep(run(4, 0)) && list.jams.size() == 1 && list.jams[0].number == 1 && list.next == 2);
-    for (unsigned n = 0; n < 9; ++n) CHECK(list.keep(run(2 + n, 1)));
-    CHECK(list.jams.size() == jams_kept && list.jams.front().number == 3 && list.jams.back().number == 10 && list.jams.back().bars.size() == 10);
-    CHECK(list.erase(0) && list.jams.size() == jams_kept - 1 && list.jams.front().number == 4 && !list.erase(99));
-    {   // Bars 3-6 of a jam: what played there, from the song's end.
-        auto p = std::make_unique<Project>();
-        auto bank = std::make_unique<PatternBank>();
-        synth(p->tracks[0], 0);
-        put(bank->at[0][0], 0, 60, 100); put(bank->at[0][1], 0, 60, 100);
-        p->tempo = 1200;
-        JamLog jam = run(8, 0);
-        for (unsigned n = 4; n < 8; ++n) jam.bars[n].pattern[0] = 1;
-        jam.bars[4].scene = 2;
-        const auto took = jam_to_song(*p, *bank, jam, 2, 6);
-        CHECK(took.at == 0 && took.bars == 4 && took.left_out == 0 && p->song.count == 2 && p->song.length() == 4);
-        CHECK(p->song.clips[size_t(p->song.clip_at(0, 0))].pattern == 0 && p->song.clips[size_t(p->song.clip_at(0, 0))].bars == 2);
-        CHECK(p->song.clips[size_t(p->song.clip_at(0, 2))].pattern == 1 && p->song.markers[0].bar == 2);
-        CHECK(jam_to_song(*p, *bank, jam, 6, 99).bars == 2 && p->song.length() == 6); // TO past the end: to the end
-        CHECK(jam_to_song(*p, *bank, jam, 9, 12).bars == 0);
-    }
-    {   // In a project file: after its own sections, which load_project skips.
-        auto p = std::make_unique<Project>();
-        auto bank = std::make_unique<PatternBank>();
-        synth(p->tracks[0], 0);
-        auto bytes = save_project(*p, *bank);
-        const size_t plain = bytes.size();
-        JamList none;
-        write_jams(bytes, none);
-        CHECK(bytes.size() == plain); // no jams: nothing written
-        list.jams.back().bars[1].muted = 3; list.jams.back().bars[1].scene = 5; list.jams.back().bars[0].pattern[15] = 127;
-        write_jams(bytes, list);
-        CHECK(bytes.size() > plain);
-        JamList back;
-        CHECK(read_jams(bytes, back) && back == list);
-        auto loaded = std::make_unique<Project>();
-        CHECK(load_project(bytes, *loaded, *bank).empty() && loaded->tracks[0].used());
-        auto plain_bytes = save_project(*p, *bank);
-        CHECK(read_jams(plain_bytes, back) && back.jams.empty() && back.next == 1);
-        auto broken = bytes;
-        broken.resize(broken.size() - 5); // the section's length now runs past the file: left out
-        CHECK(read_jams(broken, back) && back.jams.empty());
-    }
+    const char tag[] = "JAMS";
+    bytes.insert(bytes.end(), tag, tag + 4);
+    const uint32_t size = uint32_t(jams.size());
+    for (unsigned k = 0; k < 4; ++k) bytes.push_back(uint8_t(size >> (8 * k)));
+    bytes.insert(bytes.end(), jams.begin(), jams.end());
+    auto back = std::make_unique<Project>();
+    auto back_bank = std::make_unique<PatternBank>();
+    CHECK(load_project(bytes, *back, *back_bank).empty());
+    CHECK(std::string(back->name) == "Jammed" && back->tracks[0].used() && back_bank->at[0][0].events.size() == 1);
+    const auto again = save_project(*back, *back_bank);
+    CHECK(again == plain && std::search(again.begin(), again.end(), tag, tag + 4) == again.end());
 }
 
 // Found OS 0.8.1 (Worn PK): the runaway guard's notice names the effect it reset and where, in the screen's names,
@@ -12845,8 +12758,7 @@ int main() {
     scenes_p5();
     sequence_links();
     song_steps_mpc();
-    jam_capture();
-    jam_list();
+    jams_skipped();
     banks_f1();
     deep_freeze_f2d();
     midi_tracks_p4();

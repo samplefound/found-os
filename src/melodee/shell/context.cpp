@@ -7,6 +7,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/free_length.h"
+#include "melodee/model/song_blocks.h"
 #include "melodee/model/sequence_columns.h"
 #include "melodee/shell/follow_tempo.h"
 #include "melodee/shell/mute_mode.h"
@@ -108,8 +109,7 @@ void Context::save_project_to(const std::string& path) {
     if (plugins) states = plugins->states(); // each plug-in's state as it is now, beside the project
     // Save As: its prints copied (F2d); an imported project's first save: its takes copied in (F3)
     const std::string from = project_path.empty() ? audio_staging_from : project_path;
-    auto bytes = melodee::save_project(project, patterns, &states, &prints);
-    write_jams(bytes, jams); // jam capture: the jams kept (a JAMS section)
+    auto bytes = melodee::save_project(project, patterns, &states, &prints); // Found OS 0.10.21: no JAMS (jam capture went with Melodee's Song)
     store->save(path, bytes, from);
     if (project_path.empty() && !audio_staging_from.empty()) audio_sent_path = path; // its takes play on from where they are
     project_path = path;
@@ -177,11 +177,8 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     audio_peaks.reset();  // and their takes' overviews read again (another folder's)
     audio_prune = true;   // and its takes no pattern plays removed (nothing in its history can bring them back)
     audio_staging_from.clear(); // an import's own are set by its loader
-    jams = JamList {}; jam.bars.clear(); jam_running = false; jam_scene = -1; // jam capture: the loader gives its own
     song_carried.reset(); song_muting = 0; song_unsent = false; song_cut = false; // Found OS 0.10.10: another song's MOVE, mutes, lanes
-    if (jam_auditioning) end_audition();
-    ui.jam_sheet = false;
-    publish_jams();
+    recording_punch = -1; punch_block = -1; // Found OS 0.10.21: a punch being written belongs to the song it was played in
     for (auto& serial : audio_serial) ++serial;
     if (plugins) plugins->set_states(plugin_states ? *plugin_states : PluginStates {});
     project = next;
@@ -416,7 +413,6 @@ void Context::open(PageId page) {
     ui.fx_panel = false; // an effect's full page closes with the page
     ui.song_export = false;
     if (song_carried && page != PageId::Song) put_block_down(); // Found OS 0.10.10: MOVE ends as Song is left
-    if (ui.jam_sheet) open_jams(false); // JAMS closes (what it plays stops)
     if (ui.page == PageId::Sounds && page != PageId::Sounds) audition(-1);
     if (page != ui.page) {
         push_back_stack(ui, page);
@@ -863,15 +859,6 @@ void Context::apply(const Binding& b, int value) {
     case Kind::Swing:
         project.swing = uint8_t(value);
         send({Type::Swing, 0, 0, 0, int16_t(value)});
-        break;
-    case Kind::SongZoom: ui.song_zoom = uint8_t(value); break;
-    case Kind::JamFrom: // JAMS: TO moves on with FROM past it, and FROM back with TO before it
-        ui.jam_from = uint16_t(std::clamp(value - 1, 0, std::max(int(ui.jam_pick_bars) - 1, 0)));
-        ui.jam_to = std::max<uint16_t>(ui.jam_to, uint16_t(ui.jam_from + 1));
-        break;
-    case Kind::JamTo:
-        ui.jam_to = uint16_t(std::clamp(value, 1, std::max(int(ui.jam_pick_bars), 1)));
-        ui.jam_from = std::min<uint16_t>(ui.jam_from, uint16_t(ui.jam_to - 1));
         break;
     case Kind::RegionGain: case Kind::RegionStart: case Kind::RegionEnd: case Kind::RegionFadeIn: case Kind::RegionFadeOut:
     case Kind::RegionReverse: case Kind::RegionWarp: case Kind::RegionBpm: case Kind::RegionSemi: case Kind::RegionFine:
@@ -1609,81 +1596,36 @@ void Context::launch(unsigned t, unsigned p) {
     tr.off = false; // a launch ends off (sequence links)
     ui.lead_pattern = tr.pattern; // BPM per pattern: the one launched last leads
     send({Type::Pattern, uint8_t(t), 0, 0, int16_t(tr.pattern)});
-    if (ui.recording && host.song_playing()) record_launch(t % track_count, tr.pattern);
 }
 
 unsigned Context::song_sixteenth() const { return host.song_bar() * 16 + (host.ticks() % project.bar_ticks()) / sixteenth_ticks; }
 
-void Context::record_launch(unsigned t, unsigned p) {
-    unsigned bar = host.song_bar() + 1; // like a launch, on the next bar
-    if (bar >= song_bars) return;
-    project.song.place({uint8_t(t), uint8_t(p), uint16_t(bar), 1, false});
-    recording_from[t] = uint16_t(bar);
-    recording_tracks |= uint16_t(1u << t);
-    seen_song_bar = host.song_bar();
-    sync_song();
-}
-
-// Each bar the clips being written grow by one, so the song always holds the
-// bar after the one playing; past 16 bars a new clip carries on.
+// Seq Record off or the song stopped: the punch being written ends. (Found OS 0.10.21: Melodee's pattern launches written
+// into the song as clips, growing a bar at a time here, went with its clip-lane Song page; Song is blocks of sequences.)
 void Context::song_tick() {
-    bool on = ui.recording && host.song_playing();
-    if (!on) {
-        if (recording_tracks) finish_launches();
-        if (recording_punch >= 0) end_punch();
-        seen_song_bar = ~0u;
-        return;
-    }
-    unsigned bar = host.song_bar();
-    if (bar == seen_song_bar) return;
-    if (seen_song_bar != ~0u && bar < seen_song_bar) { finish_launches(); seen_song_bar = bar; return; } // the loop came round
-    seen_song_bar = bar;
-    if (!recording_tracks) return;
-    auto& song = project.song;
-    for (unsigned t = 0; t < track_count; ++t) {
-        if (!(recording_tracks & (1u << t))) continue;
-        int index = -1;
-        for (unsigned n = 0; n < song.count; ++n) if (song.clips[n].track == t && song.clips[n].bar == recording_from[t]) index = int(n);
-        if (index < 0) { recording_tracks &= uint16_t(~(1u << t)); continue; }
-        Clip clip = song.clips[size_t(index)];
-        if (clip.end() != bar + 1 || bar + 1 >= song_bars) continue;
-        if (clip.bars >= 16) { // a new clip carries on
-            song.place({clip.track, clip.pattern, uint16_t(bar + 1), 1, false});
-            recording_from[t] = uint16_t(bar + 1);
-            continue;
-        }
-        song.cut(t, bar + 1, bar + 2); // what was written after it gives way
-        for (unsigned n = 0; n < song.count; ++n)
-            if (song.clips[n].track == t && song.clips[n].bar == recording_from[t]) { ++song.clips[n].bars; break; }
-    }
-    sync_song();
+    if (!(ui.recording && host.song_playing()) && recording_punch >= 0) end_punch();
 }
 
-// Seq Record off or the song stopped: each clip ends with the bar that was playing (`tracks`: a bit each; a track
-// going off, its own).
-void Context::finish_launches(uint16_t tracks) {
-    auto& song = project.song;
-    unsigned bar = seen_song_bar == ~0u ? 0 : seen_song_bar;
-    for (unsigned t = 0; t < track_count; ++t) {
-        if (!(recording_tracks & tracks & (1u << t))) continue;
-        for (unsigned n = 0; n < song.count; ++n) {
-            auto& c = song.clips[n];
-            if (c.track != t || c.bar != recording_from[t]) continue;
-            unsigned end = std::max<unsigned>(bar + 1, c.bar + 1u);
-            if (c.end() > end) c.bars = uint16_t(end - c.bar);
-            break;
-        }
-    }
-    recording_tracks = uint16_t(recording_tracks & ~tracks);
-    sync_song();
-}
-
+// Found OS 0.10.21 (Stage 3b; Worn PK, 2026-12-02: "any punch-in FX that is recorded should stay with the block that it
+// was recorded to"): a punch-in played while the song runs with SEQ RECORD on belongs to the block it starts in, timed
+// from that block's first bar (any pass of a block with repeats), and moves with it (model/song_blocks.h). One that runs
+// past its block's end plays on until let go but stays the block's (Claude's call of 2026-12-02). A song not of blocks
+// (a project too big to convert keeps its song as it came) keeps it at its bar, as Melodee did.
 void Context::begin_punch(unsigned kind, uint8_t target, uint8_t depth) {
     if (recording_punch >= 0) end_punch();
     if (!(ui.recording && host.song_playing())) return;
     unsigned at = song_sixteenth();
     punch_take = SongPunch {uint16_t(at / 16), uint8_t(at % 16), 1, uint8_t(kind), target, depth};
     recording_punch = int(at);
+    punch_block = -1;
+    const auto& song = project.song;
+    if (!song.blocks_on) return;
+    FactsCache facts(project, patterns);
+    for (unsigned b = 0, first = 0; b < song.block_count; ++b) {
+        const unsigned bars = block_bars(song.blocks[b], facts);
+        if (punch_take.bar >= first && punch_take.bar < first + bars) { punch_block = int(b); punch_block_bar = first; break; }
+        first += bars;
+    }
 }
 
 void Context::end_punch() {
@@ -1692,7 +1634,17 @@ void Context::end_punch() {
     int length = int(now) - recording_punch;
     punch_take.length = uint8_t(std::clamp(length, 1, 255));
     recording_punch = -1;
-    if (project.song.add_punch(punch_take)) sync_punches();
+    auto& song = project.song;
+    if (!song.blocks_on) { if (song.add_punch(punch_take)) sync_punches(); return; }
+    if (punch_block < 0 || punch_block >= int(song.block_count)) return; // past the song's last block: nothing to keep it
+    BlockPunch fx;
+    fx.block = uint16_t(punch_block);
+    fx.bar = uint16_t(punch_take.bar - punch_block_bar);
+    fx.step = punch_take.step; fx.length = punch_take.length; fx.kind = punch_take.kind; fx.target = punch_take.target; fx.depth = punch_take.depth;
+    punch_block = -1;
+    if (!song.add_block_fx(fx)) { notice("Song: 128 FX at most"); return; }
+    lay_song(); // into the song's punches, at its bar, and to the audio thread
+    dirty = true;
 }
 
 void Context::sync_punches() {
@@ -1859,8 +1811,7 @@ void Context::commit_edit(Edit&& edit) {
 
 void Context::restore_song(const Song& value) {
     project.song = value;
-    sync_song();
-    sync_punches();
+    sync_song(); // its punches with it
 }
 
 TrackMotion Context::track_motion(unsigned t) const {
@@ -1912,13 +1863,13 @@ void Context::apply_edit(const Edit& e, bool after) {
     if (const auto& m = after ? e.chop_after : e.chop_before) restore_chop(*m);
     // (Found OS 0.10: pattern_was, a pattern Chop's TO PADS made another of the track's play, is no longer made: a
     // track plays its sequence's pattern.)
-    if (const auto& m = after ? e.jams_after : e.jams_before) { jams = *m; publish_jams(); } // a jam deleted (JAMS' ERASE)
     if (const auto& m = after ? e.scene_after : e.scene_before) { // a sequence kept or cleared
         project.scenes[m->index % pattern_count] = m->scene;
         for (unsigned t = 0; t < track_count; ++t) {
             project.tracks[t].in_scene[m->index % pattern_count] = m->kept[t];
             set_scene_muted(project.tracks[t], m->index, m->muted >> t & 1);
         }
+        scene_mutes_to_mixer(m->index); // Found OS 0.10.21: the sequence in hand's mutes are the mixer's (a mute from Song undone)
     }
     if (const auto& m = after ? e.tempo_after : e.tempo_before) { // Found OS 0.10: the live tempo and each sequence's own
         for (unsigned n = 0; n < pattern_count; ++n) project.scenes[n].tempo = m->scenes[n];
@@ -1956,7 +1907,7 @@ void Context::undo() {
     apply_edit(*e, false);
     swap_plugin(*e, false);
     lay_song(); // Found OS 0.10.10: the song's lanes as its blocks lay out now, the pick on its loop if it has one
-    pick_block(project.song.loop_block >= 0 ? project.song.loop_block : int(ui.song_block));
+    pick_back_on_loop();
     usage.undo(now, false, e->what, ui.page);
     notice("Undo " + e->what);
 }
@@ -1974,7 +1925,7 @@ void Context::redo() {
     apply_edit(*e, true);
     swap_plugin(*e, true);
     lay_song(); // Found OS 0.10.10, as undo()
-    pick_block(project.song.loop_block >= 0 ? project.song.loop_block : int(ui.song_block));
+    pick_back_on_loop();
     usage.undo(now, true, e->what, ui.page);
     notice("Redo " + e->what);
 }
@@ -2439,6 +2390,12 @@ void Context::send_song(const Song& song) {
         send(c);
     }
     send({Type::SongTempoCount, 0, 0, 0, int16_t(song.tempo.count)});
+    for (unsigned n = 0; n < song.punch_count; ++n) { // Found OS 0.10.21: its punches too, laid out from its blocks' FX with the lanes
+        Command c {Type::SongPunchSet, 0, 0, uint16_t(n)};
+        c.song_punch = song.punches[n];
+        send(c);
+    }
+    send({Type::SongPunchCount, 0, 0, 0, int16_t(song.punch_count)});
 }
 
 // On the Song page Play plays the arrangement from the cursor; elsewhere the
@@ -2498,7 +2455,6 @@ void Context::send_click() {
 // armed, the take begins, after a bar's count when Count-In is on.
 void Context::play(bool external) {
     if (host.playing()) return;
-    if (ui.jam_sheet && ui.page == PageId::Song && !external) { audition_jam(); return; } // JAMS: the picked jam
     played_song = ui.page == PageId::Song;
     if (played_song) { // Found OS 0.10.10: the song as its blocks lay out now, from the picked block's first bar, the mixer's mutes aside
         if (!external) pick_block(ui.song_block);

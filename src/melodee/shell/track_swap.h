@@ -48,6 +48,12 @@ inline SwapChanges swap_tracks(Project& project, PatternBank& patterns, unsigned
         unsigned t = swapped(punch.target, a, b);
         if (t != punch.target) { punch.target = uint8_t(t); out.punches = true; }
     }
+    for (unsigned n = 0; n < song.block_fx_count; ++n) { // Found OS 0.10.21: the punch-ins kept with the song's blocks
+        auto& punch = song.block_fx[n];
+        if (punch.target >= track_count) continue; // the master
+        unsigned t = swapped(punch.target, a, b);
+        if (t != punch.target) { punch.target = uint8_t(t); out.punches = true; }
+    }
     for (unsigned t = 0; t < track_count; ++t) // pad-fx C: a punch kept in a pattern, on one of the two
         for (unsigned n = 0; n < pattern_count; ++n) {
             bool moved = false;

@@ -245,6 +245,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 if (!context_.kit_from.empty() && context_.kit_from == loaded->path) // Load Kit: only its kit, onto the selected track
                     context_.load_kit(*project, std::filesystem::path(loaded->path).stem().string());
                 else if (loaded->imported) { // not saved yet: the .xpj stays as it is (its takes wait beside the projects)
+                    // Found OS 0.10.21: its song's steps as blocks, as any project opens (song_from_steps() leaves them clips)
+                    open_song_blocks(*project, *bank, opened);
                     context_.switch_to(*project, *bank, {});
                     context_.audio_staging_from = loaded->audio_from;
                     context_.dirty = true;
@@ -254,19 +256,11 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 else {
                     open_song_blocks(*project, *bank, opened); // Found OS 0.10.10: an older song read as blocks, or opened empty
                     context_.switch_to(*project, *bank, loaded->path, &plugin_states, &prints);
-                    read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
-                    if (opened.converted) // their patterns where the conversion put them
-                        for (auto& jam : context_.jams.jams)
-                            for (auto& bar : jam.bars)
-                                for (unsigned t = 0; t < track_count; ++t) {
-                                    if (bar.pattern[t] == jam_silent) continue;
-                                    const int to = opened.moved_to[t][bar.pattern[t] % pattern_count];
-                                    bar.pattern[t] = to >= 0 ? uint8_t(to) : jam_silent;
-                                }
-                    context_.publish_jams();
-                    if (opened.older || opened.song_cleared) { // kept byte for byte before its first save
+                    // (Found OS 0.10.21: an older file's JAMS section, Melodee's jam capture, is not read; the next save leaves it out.)
+                    if (opened.older || opened.song_cleared || opened.song_fx_dropped) { // kept byte for byte before its first save
                         context_.keep_original = loaded->path;
-                        context_.keep_original_as = opened.older ? " before 0.10" : " before 0.10.10"; // Found OS 0.10.10: the song's
+                        // Found OS 0.10.10: the song's; 0.10.21: its song FX that fell in no block
+                        context_.keep_original_as = opened.older ? " before 0.10" : opened.song_cleared ? " before 0.10.10" : " before 0.10.21";
                     }
                     if (const auto said = opened.notice(); !said.empty()) context_.notice(said);
                 }
@@ -283,8 +277,11 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.reload_tick(); // a project parked for: built once the audio thread is still; the Loading sheet till it is in
     if (ui_.exit_saved && now - off_saved_at >= 1000) power_off.store(true); // a second to read that it is saved
     context_.song_tick();
+    // Found OS 0.10.22: Song mode (ui_state.h); in it no GENERATE bank, whatever was showing.
+    if (ui_.page != PageId::Punch) ui_.punch_from_song = false;
+    ui_.song_mode = ui_.page == PageId::Song || host.song_playing() || (ui_.page == PageId::Punch && ui_.punch_from_song);
+    if (ui_.song_mode) ui_.punch_generate = false;
     context_.blocks_tick();   // Found OS 0.10.10: the song's lanes as its blocks lay out now; the mixer's mutes back after the song
-    context_.jam_tick();      // jam capture: the bar playing outside Song (shell/jam_jobs.cpp)
     context_.free_tick();     // Free length: a take on a Free pattern grows it (shell/free_length.h)
     context_.plugins_tick(now); // the rack follows the project; the plug-in in view's cards
     context_.print_tick();      // prints made (freeze plan F2a) into the project's records
@@ -529,9 +526,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                            | uint32_t(ui_.map_open) << 10 | uint32_t(bool(context_.gesture.edit)) << 12
                            | uint32_t(project_->song.count & 0xfff) << 16 | uint32_t(project_->tracks[ui_.track].engine) << 28,
                            std::memory_order_relaxed);
-        jam_bits.store(uint32_t(ui_.jam_bars & 0x3ff) | uint32_t(ui_.jam_logging) << 10 | uint32_t(ui_.jam_count & 0xf) << 11
-                       | uint32_t(ui_.jam_sheet) << 15 | uint32_t(project_->song.marker_count & 0x1f) << 16
-                       | uint32_t(project_->song.tempo.count & 0x7f) << 21, std::memory_order_relaxed);
+        song_bits.store(uint32_t(project_->song.marker_count & 0x1f) << 16 | uint32_t(project_->song.tempo.count & 0x7f) << 21,
+                        std::memory_order_relaxed);
         if (context_.gesture.edit && now - context_.gesture.last >= gesture_quiet_ms) context_.close_gesture(); // a pot left still
     }
     const auto& project = *project_;

@@ -134,7 +134,7 @@ void Context::song_to_pattern() {
         for (unsigned n = 0; n < song.count && free; ++n) free = song.clips[n].pattern != p;
         if (free) column = int(p);
     }
-    if (column < 0) { notice("Song: no empty pattern"); return; }
+    if (column < 0) { notice("Song: no empty sequence"); return; } // Found OS 0.10.21: it makes a sequence
     Edit edit;
     edit.what = "Song to SEQ " + std::to_string(column + 1);
     edit.track = ui.track;

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -200,7 +201,7 @@ class FoundTests(unittest.TestCase):
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
-        names = ["overview", "overviewhalf", "overviewempty", "overviewlong"]
+        names = ["overview", "overviewhalf", "overviewempty", "overviewlong", "overviewmuted"]
         with tempfile.TemporaryDirectory() as temp:
             done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -211,13 +212,61 @@ class FoundTests(unittest.TestCase):
         blocks through the shell, listening to the engine: each control and its undo (a pad, INSERT, K1, K2, MOVE, COPY,
         ERASE, LOOP, PAD BANK, EXPORT), the lanes laid out from the blocks, every note heard in its block at its sequence's
         tempo and nothing from a track muted there, the file, an older song read as blocks or opened empty with the
-        original kept (src/melodee/song_check.cpp)."""
+        original kept. Found OS 0.10.21, Stage 3b (settled 2026-12-02 and 2026-12-06): K2 x1 to x10, LOOP held and the
+        encoder over several blocks, MUTE held muting a track in the picked block's sequence, punch-in FX kept with their
+        block through every edit and the file, older files' song punches converted (src/melodee/song_check.cpp)."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
         done = subprocess.run([str(binary), "--melodee-song-check"], capture_output=True, text=True, timeout=300)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_SONG_CHECK checks=\d+ failed=0")
+
+    def test_song_marks_read_on_every_palette(self):
+        """Found OS 0.10.21, Stage 3b: Song's punch-in FX amber and its loop blue in every palette Settings offers
+        (ui/palettes.h, written by tools/gen_palettes.py MARKS): each reads as a mark on its ground (3:1, WCAG's for
+        graphics), the FX tag's label in the better of BG and TEXT reads on the amber (4.5:1), and the LOOP chip's, always
+        BG, on the blue; ui/tokens.h picks the FX label the same way. The header is what the script writes."""
+        import re
+        spec = (ROOT / "src/melodee/ui/palettes.h").read_text()
+
+        def lum(hexv):
+            def lin(u):
+                u /= 255
+                return u / 12.92 if u <= 0.04045 else ((u + 0.055) / 1.055) ** 2.4
+            v = int(hexv, 16)
+            return 0.2126 * lin(v >> 16 & 255) + 0.7152 * lin(v >> 8 & 255) + 0.0722 * lin(v & 255)
+
+        def ratio(a, b):
+            x, y = lum(a), lum(b)
+            return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+        lines = spec.splitlines()
+        seen = 0
+        for i, line in enumerate(lines):
+            m = re.match(r'\s+\{"([^"]+)", 0x', line)
+            if not m:
+                continue
+            seen += 1
+            v = re.findall(r"0x([0-9A-F]{6})", line)
+            bg, text = v[0], v[6]
+            marks = re.match(r"\s+(true|false), -?\d+, 0x([0-9A-F]{6}), 0x([0-9A-F]{6})\},", lines[i + 4])
+            self.assertIsNotNone(marks, m.group(1))
+            fx, looping = marks.group(2), marks.group(3)
+            self.assertGreaterEqual(ratio(fx, bg), 3.0, m.group(1) + " FX on BG")
+            self.assertGreaterEqual(max(ratio(fx, bg), ratio(fx, text)), 4.5, m.group(1) + " FX's label")
+            self.assertGreaterEqual(ratio(looping, bg), 4.5, m.group(1) + " LOOP's chip label (BG) on the blue")
+        self.assertEqual(seen, 3)
+        tokens = (ROOT / "src/melodee/ui/tokens.h").read_text()
+        self.assertIn("colour::on_fx = ratio(p.fx, p.bg) >= ratio(p.fx, p.text) ? colour::bg : colour::text;", tokens)
+        with tempfile.TemporaryDirectory() as temp:
+            import shutil
+            copy = Path(temp) / "found"
+            (copy / "tools").mkdir(parents=True)
+            (copy / "src/melodee/ui").mkdir(parents=True)
+            shutil.copy(ROOT / "tools/gen_palettes.py", copy / "tools")
+            shutil.copy(ROOT / "src/melodee/ui/shades.h", copy / "src/melodee/ui")
+            subprocess.run([sys.executable, str(copy / "tools/gen_palettes.py")], check=True, capture_output=True, timeout=120)
+            self.assertEqual((copy / "src/melodee/ui/palettes.h").read_text(), spec, "palettes.h is what tools/gen_palettes.py writes")
 
     def test_chops_stay_in_the_project(self):
         """Found OS 0.10.10 (Worn PK, 2026-12-01: "Sample chops should only exist within the project and not affect the main
@@ -235,13 +284,17 @@ class FoundTests(unittest.TestCase):
 
     def test_song_screens_previews(self):
         """Found OS 0.10.10, the Song as blocks (the mockup's screen 6): its previews draw with every string inside its box
-        and every control where the rules want it; Melodee's clip-lane previews are gone, and nothing on the unit reaches
-        its clip-lane page or JAMS any more (they go in Stage 3b)."""
+        and every control where the rules want it; Melodee's clip-lane previews are gone. Found OS 0.10.21, Stage 3b
+        (mockups/song-3b): the FX tag and outline, the loop's chip and bar, MUTE held, a block saved at x15; and Melodee's
+        clip-lane page, its jobs, JAMS and jam capture are gone from the source. This REVERSES what 0.10.10's version
+        asserted, that the clip-lane page stayed in src/melodee/pages/song_page.cpp reached from nothing (Stage 3a left it
+        for 3b to take out)."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
         cut = ["songzoom", "songclip", "songtempo", "songtempoadd"]
-        new = ["song", "songpicked", "songmove", "songplaying", "songshift", "songempty", "songnames", "songnameswide", "songexport"]
+        new = ["song", "songpicked", "songmove", "songplaying", "songshift", "songempty", "songnames", "songnameswide", "songexport",
+               "songfx", "songfxpicked", "songfxnames", "songloop", "songloopfx", "songmute", "songrepeatsover"]
         with tempfile.TemporaryDirectory() as temp:
             for name in cut:
                 done = subprocess.run([str(binary), "--melodee-preview", temp, name], capture_output=True, text=True, timeout=120)
@@ -252,12 +305,17 @@ class FoundTests(unittest.TestCase):
         import re
         sources = {p: p.read_text() for p in (ROOT / "src/melodee").rglob("*.cpp")}
         sources.update({p: p.read_text() for p in (ROOT / "src/melodee").rglob("*.h")})
-        lanes_page = [str(p.relative_to(ROOT)) for p, text in sources.items() if "song_lanes_page" in text]
-        self.assertEqual(sorted(lanes_page), ["src/melodee/pages/pages.h", "src/melodee/pages/song_page.cpp"])
-        jams = [str(p.relative_to(ROOT)) for p, text in sources.items() if re.search(r"open_jams\(true\)", text)]
-        self.assertEqual(jams, ["src/melodee/pages/song_page.cpp"]) # its Shift + B1, on the page nothing opens
+        sources.update({p: p.read_text() for p in (ROOT / "core/src/melodee").rglob("*.h")})
+        sources.update({p: p.read_text() for p in (ROOT / "core/src/melodee").rglob("*.cpp")})
+        for gone in ("src/melodee/pages/song_page.cpp", "src/melodee/shell/jam_jobs.cpp", "core/src/melodee/model/jam_log.h"):
+            self.assertFalse((ROOT / gone).exists(), gone)
+        for word in (r"song_lanes_page", r"\bJamList\b", r"\bJamLog\b", r"\bjam_tick\b", r"\bwrite_jams\b", r"\bread_jams\b", r"\bjam_sheet\b",
+                     r"\bsong_zoom\b", r"\bsong_view\b", r"\brecord_launch\b", r"CopyHere::Clip\b", r"Kind::SongZoom\b", r"Kind::Jam(From|To)\b"):
+            found = [str(p.relative_to(ROOT)) for p, text in sources.items() if re.search(word, text)]
+            self.assertEqual(found, [], word)
         self.assertIn("case PageId::Song: return song_page;", (ROOT / "src/melodee/pages/pages.cpp").read_text())
         self.assertIn("const PageSpec song_page {", (ROOT / "src/melodee/pages/song_blocks_page.cpp").read_text())
+        self.assertIn("void draw_song_export(", (ROOT / "src/melodee/pages/song_export_sheet.cpp").read_text())
 
     def test_kits_through_the_shell(self):
         """Drum and Sample kits (Worn PK, 2026-11-28): the kind in the file and an older project's kits, each kind's

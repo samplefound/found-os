@@ -121,7 +121,7 @@ void Context::step_punch_bank(int way) {
     punch_release();
     // Found OS 0.9: on a Generate kit the GENERATE bank comes first (Worn PK, 2026-11-28), PAD BANK (or Minus / Plus)
     // stepping through all; GENERATE is the page's, not the project's. Found OS 0.9.2: then TIME and TONE.
-    if (generate_pads(track())) {
+    if (generate_pads(track()) && !ui.song_mode) { // Found OS 0.10.22: in Song mode TIME and TONE only
         int at = ui.punch_generate ? 0 : 1 + int(project.pad_fx_bank % punch_banks);
         at = (at + int(punch_banks) + 1 + way) % int(punch_banks + 1);
         ui.punch_generate = at == 0;
