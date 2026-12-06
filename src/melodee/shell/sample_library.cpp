@@ -512,13 +512,20 @@ bool entry_of(const fs::directory_entry& it, SampleFile& f, bool card_top) {
     if (!folder_here) f.bytes = it.file_size(error);
     return true;
 }
+// The most rows the browser keeps for a folder, kits and instruments first (trim_listing). Found OS 0.10.12: the folder is
+// read whole and trimmed after its sort and the track's filter; reading stopped at 4,000 entries in the folder's on-disk
+// order, so a folder of programs with their samples beside them (Keygroups at 6,577, The Vault 2.0 at 8,911) never
+// listed most of its programs (Worn PK, 2026-12-02: "I'm not seeing ... 3 VCOs and, A Sine In Paradise").
+constexpr size_t listed_most = 4000;
+// A folder read stops here, far past any real one, so a runaway folder still ends.
+constexpr size_t read_most = 200000;
 // A folder's folders, sample files and bank files, appended (entry_of).
 // card_top: the card's own top folder, where its boot folder (autorun, what starts the app) is no sample's.
 void list_into(const std::string& folder, std::vector<SampleFile>& out, bool card_top = false) {
     std::error_code error;
     if (folder.empty() || !fs::is_directory(folder, error)) return;
     for (auto it = fs::directory_iterator(folder, fs::directory_options::skip_permission_denied, error);
-         !error && it != fs::directory_iterator() && out.size() < 4000; it.increment(error)) {
+         !error && it != fs::directory_iterator() && out.size() < read_most; it.increment(error)) {
         SampleFile f;
         if (entry_of(*it, f, card_top)) out.push_back(std::move(f));
     }
@@ -547,6 +554,11 @@ void sort_listing(std::vector<SampleFile>& files) {
 void filter_listing(std::vector<SampleFile>& files, BrowseFilter filter) {
     files.erase(std::remove_if(files.begin(), files.end(), [&](const SampleFile& f) { return !browse_shows(f, filter); }), files.end());
 }
+// Found OS 0.10.12: what the browser keeps of a sorted, filtered folder: its first listed_most rows, so the kits and
+// instruments, which sort first, are all kept and only the last loose files can go.
+void trim_listing(std::vector<SampleFile>& files) {
+    if (files.size() > listed_most) files.resize(listed_most);
+}
 } // namespace
 
 std::vector<SampleFile> folder_listing(const std::string& folder, BrowseFilter filter) {
@@ -554,6 +566,7 @@ std::vector<SampleFile> folder_listing(const std::string& folder, BrowseFilter f
     list_into(folder, files);
     sort_listing(files);
     filter_listing(files, filter);
+    trim_listing(files);
     return files;
 }
 
@@ -661,6 +674,7 @@ void SampleLibrary::scan() {
         std::sort(files.begin(), files.end(), [](const SampleFile& a, const SampleFile& b) { return a.name != b.name ? a.name < b.name : a.path < b.path; });
     else if (!in_list) sort_listing(files);
     filter_listing(files, filter); // Found OS 0.9.1: a Drum track's kits and folders alone, a Sample track's no kits
+    trim_listing(files);           // Found OS 0.10.12: trimmed after its sort, so every kit and instrument stays
     for (auto& f : files) f.starred = !f.folder && std::find(starred_paths.begin(), starred_paths.end(), f.path) != starred_paths.end();
     // STARRED and RECENT open from the card's Samples folder, where the browser starts, and from the card's top. Each
     // says how many it holds, of what the track's filter lists.

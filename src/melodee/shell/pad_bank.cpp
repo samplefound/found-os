@@ -81,7 +81,7 @@ void pad_bank_button(Context& c, bool pressed) {
     ui.pad_bank = false;
     if (!pad_bank_tap(ui, c.now)) return; // held (for a track, a jump, a copy, or just long): no step; only a tap steps
     if (ui.shift) ui.shift_used = true;
-    if (ui.seq_held || ui.page == PageId::Scenes) { step_pattern_bank(c, ui.shift ? -1 : 1); return; } // the sequences' bank (Seq's layer)
+    if (ui.seq_held || ui.page == PageId::Scenes || ui.page == PageId::Song) { step_pattern_bank(c, ui.shift ? -1 : 1); return; } // the sequences' bank (Seq's layer; Song's pads, Found OS 0.10.10)
     if (ui.page == PageId::Punch) { c.step_punch_bank(ui.shift ? -1 : 1); return; } // the next bank of punches
     if (ui.page == PageId::Mixer) { ui.mixer_bank = ui.mixer_bank ? 0 : 1; return; } // the tracks, or the submixes, buses, input and master
     if (ui.page == PageId::Overview) { ui.overview_half = ui.overview_half ? 0 : 1; return; } // Found OS 0.10: tracks 1-8, or 9-16
@@ -95,7 +95,7 @@ bool pad_bank_move(Context& c, int way) {
     auto& ui = c.ui;
     if (!ui.pad_bank || !way) return false;
     ui.pad_bank_used = true;
-    if (ui.seq_held || ui.page == PageId::Scenes) step_pattern_bank(c, way);
+    if (ui.seq_held || ui.page == PageId::Scenes || ui.page == PageId::Song) step_pattern_bank(c, way);
     else if (ui.page == PageId::Punch) c.step_punch_bank(way);
     else if (ui.page == PageId::Mixer) ui.mixer_bank = way > 0 ? 1 : 0;
     else if (ui.page == PageId::Overview) ui.overview_half = way > 0 ? 1 : 0; // Found OS 0.10: tracks 9-16, or 1-8

@@ -164,7 +164,9 @@ void ProjectStore::start_export(Request& r) {
     });
 }
 void ProjectStore::duplicate(const std::string& path) { push(new Request {Request::Kind::Duplicate, path, {}}); }
-void ProjectStore::keep_original(const std::string& path) { push(new Request {Request::Kind::KeepOriginal, path, {}}); }
+void ProjectStore::keep_original(const std::string& path, const std::string& as) {
+    push(new Request {Request::Kind::KeepOriginal, path, std::vector<uint8_t>(as.begin(), as.end())});
+}
 void ProjectStore::remove(const std::string& path) { push(new Request {Request::Kind::Remove, path, {}}); }
 void ProjectStore::new_folder() { push(new Request {Request::Kind::NewFolder, {}, {}}); }
 void ProjectStore::open_at_start(const std::string& path) { push(new Request {Request::Kind::OpenAtStart, path, {}}); }
@@ -446,8 +448,9 @@ void ProjectStore::run(Request& r) {
     case Request::Kind::KeepOriginal: { // before the save that follows it in the queue: the file as an older build wrote it
         const fs::path from(r.path);
         if (!fs::exists(from, error)) break;
+        const std::string as = r.bytes.empty() ? std::string(" before 0.10") : std::string(r.bytes.begin(), r.bytes.end()); // Found OS 0.10.10
         for (unsigned n = 1; n < 1000; ++n) {
-            const std::string name = from.stem().string() + " before 0.10" + (n == 1 ? std::string() : " " + std::to_string(n));
+            const std::string name = from.stem().string() + as + (n == 1 ? std::string() : " " + std::to_string(n));
             const fs::path to = from.parent_path() / (name + from.extension().string());
             if (fs::exists(to, error)) continue;
             fs::copy_file(from, to, fs::copy_options::none, error); // never over anything

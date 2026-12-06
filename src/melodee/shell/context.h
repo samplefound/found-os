@@ -200,10 +200,9 @@ public:
     void toggle_note_on();    // Shift + Chop: Note On (Gate) or One shot
     void toggle_loop_lock();  // Shift + B1 on Trim: the loop point back on the start, or free
     void normalize();         // Shift + B2 on Trim: the region's loudest point to 0 dB, one undo
-    void keep_chop();         // Chop's slices as its sample's chop, written into the WAV when changed: before its region changes or a save
-    void write_chops();       // every chop changed since, into its sample's WAV file (shell/mpc_wav_slices.h), off this thread
+    void keep_chop();         // Chop's slices as its sample's chop, the project's own (Found OS 0.10.10: never into the WAV): before its region changes or a save
     unsigned free_unused_samples(); // roadmap P3, as the project is saved: slots nothing uses any more freed; how many
-    bool restore_chop();      // the sample's chop (its WAV's slices, or changed here), whatever the pad's region; false: none
+    bool restore_chop();      // the sample's chop (the project's own: its WAV's slices as first read, or changed here), whatever the pad's region; false: none
     void layer_load();        // Shift + B1 on Layers (roadmap P3): Samples, its Push onto the layer in hand
     void layer_clear();       // Shift + B2 on Layers: the layer in hand (2-4) taken off the pad
     void load_layer(const std::string& path, const std::string& name); // Push on Samples opened by layer_load()
@@ -357,6 +356,7 @@ public:
     // track's pattern, its name, tempo, key, scale, color and mutes; an empty one at once, one in use asked first; one undo.
     void copy_scene(unsigned from, unsigned to);
     void copy_scene_now(unsigned from, unsigned to);
+    void copy_scene_into(unsigned from, unsigned to, Edit& edit); // the copy, its parts kept in `edit` (not pushed)
     // Found OS 0.10.5, Copy Tracks (Sequences' SHIFT + B2, UiState::track_copy): open_track_copy() opens the sheet on
     // the sequence in hand and the next; copy_tracks() copies the lit tracks FROM into INTO (B3 COPY), one undo, and
     // closes it. False (a notice says why) when nothing was copied.
@@ -544,7 +544,10 @@ public:
     std::string project_path;         // the file this project came from or went to; empty when new
     // Found OS 0.10: an older file opened (converted, model/sequence_columns.h): copied byte for byte beside it
     // before the first save over it (ProjectStore::keep_original); empty when there is none to keep.
+    // Found OS 0.10.10: a file whose song did not read as blocks is kept the same way, named for the build it is from
+    // ("<name> before 0.10.10"); `keep_original_as` the name's end, " before 0.10" for an older file's.
     std::string keep_original;
+    std::string keep_original_as = " before 0.10";
     std::string project_folder;       // the Project page's folder, relative to the root
     // The browsers keep their place: each drive's folder and row (Samples by Drive; Project 0 the card, 1 internal),
     // so B2 there and back, or leaving and coming back, lands where it was.
@@ -793,6 +796,42 @@ public:
     void set_return(unsigned bus, int level);
     // Song: after any change to project.song, send it to the audio thread.
     void sync_song();
+    // Found OS 0.10.10, Stage 3a: the Song as blocks (shell/song_jobs.cpp, model/song_blocks.h; the Sequences and Song
+    // mockup's screen 6, settled by Worn PK, 2026-11-29). lay_song(): the lanes laid out from the blocks, sent to the
+    // audio thread when they changed; false when the blocks no longer fit (nothing changed). Every edit, undo, redo and
+    // Play lays them out; blocks_tick() does too when a sequence changes under them (its length, tempo, name, mutes,
+    // notes), and gives the mixer its mutes back when the song stops (song_mixer_mutes()).
+    bool lay_song();
+    void blocks_tick();
+    uint32_t blocks_laid_at = 0;
+    // While the song plays its clips carry each block's mutes, so the mixer's own (the sequence in hand's) step aside:
+    // off as Play starts the song, the sequence in hand's again once it stops. Kept in no sequence; the project is not
+    // marked changed by it. song_muting: 0 not, 1 set as Play was sent (waiting to hear the song play), 2 heard playing.
+    void song_mixer_mutes(bool song);
+    uint8_t song_muting = 0;
+    uint32_t song_muted_at = 0;
+    // The block picked (ui.song_block, held inside the song) and ui.song_cursor its first bar, where Play starts; a
+    // loop follows the pick (LOOP loops the picked block's bars).
+    void pick_block(int index);
+    // The edits: each lays the song out and is refused, put back with a notice, where it would no longer fit. A press
+    // on Song is one undo step of the song (PageEdit), a turn of K1 or K2 one (a gesture); MOVE and COPY keep their own.
+    void set_block_sequence(unsigned n); // K1 or a pad: the picked block's sequence; an empty song: its first block
+    void set_block_repeats(int repeats); // K2
+    void insert_block();                 // B1 INSERT: after the picked one, its sequence, once; picked
+    void move_block();                   // B2 MOVE: the picked block picked up, or put down
+    void move_block_by(int way);         // the encoder while it is carried: among the blocks, a block a detent
+    void put_block_down();               // B2 again, Push, or leaving the page: one undo step for the whole move
+    void copy_block();                   // B3 COPY (or SHIFT + ERASE): its sequence copied whole into the first empty one, a block of it after
+    void erase_block();                  // ERASE: the picked block out
+    void toggle_block_loop();            // LOOP: the picked block's bars loop, or no longer
+    std::unique_ptr<Song> song_carried;  // MOVE: the song as it was when the block was picked up
+    // The lanes reach the audio thread at most every song_send_ms while a knob turns (a turn of K1 moves every clip after
+    // the block): what is left waits for blocks_tick(), or for Play.
+    void send_song_soon();
+    void flush_song(); // laid out now and sent now (Play, a mixdown or export, the song as a pattern)
+    bool song_unsent = false;
+    uint32_t song_sent_at = 0;
+    bool song_cut = false; // blocks_tick() found the blocks past what the song holds (said once)
     // Roadmap P5, always-on capture (shell/capture_jobs.cpp, shell/capture_ring.h): every note played on any track
     // (pads, keys, MIDI in), Record on or not, the last minutes of it; the transport's runs counted by capture_tick().
     std::unique_ptr<CaptureRing> capture_ring = std::make_unique<CaptureRing>();

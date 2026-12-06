@@ -8,12 +8,16 @@
 //   2. every sequence the file kept plays on each track what launching it played: its kept pattern, nothing where it
 //      kept the track off, and where it left the track to play on, what the track was on when saved;
 //   3. the song plays the same notes, bar by bar, on every track;
-//   4. OUT reads back as a 0.10 project with the same patterns.
+//   3b. Found OS 0.10.10: the song read as blocks as the app opens it (model/song_blocks.h open_song_blocks()), moving no
+//      note of any sequence: blocks that play what the clips played, bar by bar, or (its clips not reading as blocks) an
+//      empty song, the file kept beside it as it was;
+//   4. OUT reads back as a 0.10 project with the same patterns (and blocks).
 // Exit 1 when a check fails.
 #include "melodee/tools.h"
 #include "melodee/model/project_file.h"
 #include "melodee/model/scene_links.h"
 #include "melodee/model/sequence_columns.h"
+#include "melodee/model/song_blocks.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -224,6 +228,42 @@ int sequence_convert(const char* in_path, const char* out_path) {
         for (unsigned t = 0; t < track_count; ++t)
             if (heard(*old, *old_bank, t, b) != heard(*now, *bank, t, b))
                 check(false, "song bar " + std::to_string(b + 1) + " track " + std::to_string(t + 1) + " plays as it did");
+    // 3b. Found OS 0.10.10: the song as blocks, as the app opens it; no note of any sequence moves.
+    {
+        auto before = std::make_unique<PatternBank>(*bank);
+        const auto lanes = std::make_unique<Song>(now->song);
+        open_song_blocks(*now, *bank, r);
+        bool notes = true;
+        for (unsigned t = 0; t < track_count; ++t)
+            for (unsigned m = 0; m < pattern_count; ++m) notes = notes && before->at[t][m] == bank->at[t][m];
+        check(notes, "the song read as blocks: no note of any sequence moved");
+        if (r.song_cleared) {
+            std::printf("SONG, Found OS 0.10.10: its clips do not read as blocks: it opens empty, and the file as it was is kept beside it as \"%s before 0.10\"\n",
+                        fs::path(in_path).stem().string().c_str());
+            check(!now->song.block_count && !now->song.count, "the song opens empty");
+            std::printf("  its clips:");
+            for (unsigned c = 0; c < lanes->count; ++c) {
+                const auto& clip = lanes->clips[c];
+                std::printf("%s T%u SEQ %u bars %u-%u%s", c ? "," : "", clip.track + 1u, clip.pattern + 1u, clip.bar + 1u, unsigned(clip.end()), clip.muted ? " muted" : "");
+            }
+            std::printf("\n");
+        } else if (!now->song.block_count) {
+            std::printf("SONG, Found OS 0.10.10: none\n");
+        } else {
+            std::printf("SONG, Found OS 0.10.10: %u blocks, %u bars:", unsigned(now->song.block_count), now->song.length());
+            for (unsigned b = 0; b < now->song.block_count; ++b) {
+                const unsigned n = now->song.blocks[b].sequence % pattern_count;
+                std::printf("%s SEQ %u%s%s x%u", b ? "," : "", n + 1, now->scenes[n].name[0] ? " " : "", now->scenes[n].name, unsigned(now->song.blocks[b].repeats));
+            }
+            std::printf("%s\n", now->song.loop_block >= 0 ? (", LOOP on block " + std::to_string(now->song.loop_block + 1)).c_str() : "");
+            FactsCache facts(*now, *bank);
+            const unsigned bars = std::max(lanes->length(), now->song.length());
+            for (unsigned b = 0; b < bars; ++b)
+                for (unsigned t = 0; t < track_count; ++t)
+                    if (lane_heard(*lanes, *bank, t, b, bar, facts) != lane_heard(now->song, *bank, t, b, bar, facts))
+                        check(false, "song bar " + std::to_string(b + 1) + " track " + std::to_string(t + 1) + " plays as its clips did, as blocks");
+        }
+    }
     // 4. Written and read back.
     const auto saved = save_project(*now, *bank, &states, &prints);
     auto again = std::make_unique<Project>();
@@ -234,6 +274,10 @@ int sequence_convert(const char* in_path, const char* out_path) {
     for (unsigned t = 0; t < track_count; ++t)
         for (unsigned m = 0; m < pattern_count; ++m) same = same && again_bank->at[t][m].events == bank->at[t][m].events;
     check(same, "OUT's notes are the converted ones");
+    bool blocks = again->song.block_count == now->song.block_count && again->song.blocks_on == now->song.blocks_on;
+    for (unsigned b = 0; b < now->song.block_count && blocks; ++b)
+        blocks = again->song.blocks[b].sequence == now->song.blocks[b].sequence && again->song.blocks[b].repeats == now->song.blocks[b].repeats;
+    check(blocks, "OUT's song: the same blocks");
     std::ofstream out(out_path, std::ios::binary);
     out.write(reinterpret_cast<const char*>(saved.data()), std::streamsize(saved.size()));
     out.close();

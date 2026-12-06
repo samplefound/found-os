@@ -26,6 +26,7 @@ inline const char* pad_job(const Project& project, const UiState& ui) {
     if (const auto& t = project.tracks[ui.track % track_count]; ui.pad_fx_down && !ui.knob_fx_down && !ui.shift && generate_pads(t)) return "PAD FX";
     switch (ui.page) {
     case PageId::Scenes: return ui.track_copy_open() ? "TRACKS" : "SEQUENCES"; // Found OS 0.10.5: Copy Tracks' pads are the tracks
+    case PageId::Song: return ui.song_export ? "" : "SEQUENCES"; // Found OS 0.10.10: a pad puts its sequence on the picked block
     case PageId::StepEdit: if (ui.step_pads) return "STEPS"; break;
     case PageId::Punch: return "PAD FX";
     case PageId::Looper: return "LOOPS";

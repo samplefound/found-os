@@ -12,6 +12,7 @@
 #include "melodee/engine/engine_info.h"
 #include "melodee/model/project_file.h"
 #include "melodee/model/sequence_columns.h"
+#include "melodee/model/song_blocks.h"
 #include "melodee/pages/pages.h"
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/model/scales.h"
@@ -251,6 +252,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     context_.notice(loaded->note);
                 }
                 else {
+                    open_song_blocks(*project, *bank, opened); // Found OS 0.10.10: an older song read as blocks, or opened empty
                     context_.switch_to(*project, *bank, loaded->path, &plugin_states, &prints);
                     read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
                     if (opened.converted) // their patterns where the conversion put them
@@ -262,7 +264,10 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                                     bar.pattern[t] = to >= 0 ? uint8_t(to) : jam_silent;
                                 }
                     context_.publish_jams();
-                    if (opened.older) context_.keep_original = loaded->path; // kept byte for byte before its first save
+                    if (opened.older || opened.song_cleared) { // kept byte for byte before its first save
+                        context_.keep_original = loaded->path;
+                        context_.keep_original_as = opened.older ? " before 0.10" : " before 0.10.10"; // Found OS 0.10.10: the song's
+                    }
                     if (const auto said = opened.notice(); !said.empty()) context_.notice(said);
                 }
             } else if (!loaded->note.empty()) context_.notice(loaded->note);
@@ -278,6 +283,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.reload_tick(); // a project parked for: built once the audio thread is still; the Loading sheet till it is in
     if (ui_.exit_saved && now - off_saved_at >= 1000) power_off.store(true); // a second to read that it is saved
     context_.song_tick();
+    context_.blocks_tick();   // Found OS 0.10.10: the song's lanes as its blocks lay out now; the mixer's mutes back after the song
     context_.jam_tick();      // jam capture: the bar playing outside Song (shell/jam_jobs.cpp)
     context_.free_tick();     // Free length: a take on a Free pattern grows it (shell/free_length.h)
     context_.plugins_tick(now); // the rack follows the project; the plug-in in view's cards
@@ -337,7 +343,9 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         const auto& ref = project_->samples[slot];
         bool real = ref.used() && ref.path[0] == '/';
         if ((real || library_->held(slot)) && !library_->load(slot, real ? ref.path : "", real && ref.root == root_unread)) break;
-        if (real && !project_->chops[slot].unwritten) project_->chops.edit(slot) = read_mpc_slices(ref.path); // the file's slices are its chop (an older project's waits to be written)
+        // Found OS 0.10.10: a sample the project keeps no chop of takes its WAV's slices once (a chop made before), the
+        // project's own from then on (saved in it, never written back into the WAV).
+        if (real && !project_->chops[slot].own) { project_->chops.edit(slot) = read_mpc_slices(ref.path); project_->chops.edit(slot).own = true; }
         ++context_.samples_to_load;
     }
     // Long samples (read from the card as they play): the chunks where their pads start, end and loop held, a tenth of

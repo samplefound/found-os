@@ -36,6 +36,7 @@
 #include "surface/controls.h"
 #include "surface/leds.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -60,6 +61,7 @@ public:
         held_sample();
         browsers();
         converted_kit_preview();
+        big_folder_programs();
         loaded_kit_settings();
         held_punch_sheet();
         std::printf("MELODEE_KIT_CHECK checks=%u failed=%u\n", checks, failures);
@@ -458,6 +460,36 @@ private:
         write_wav(pack / "[Previews]" / "Kit.xpm.wav");
         expect(program_preview(kit) == (pack / "[Previews]" / "Kit.xpm.wav").string(),
                "a preview named for the program file comes first (" + program_preview(kit) + ")");
+        fs::remove_all(pack, error);
+    }
+
+    // Found OS 0.10.12: a folder of more entries than the browser keeps still lists every kit and instrument in it. A
+    // pack of 5,000 loose samples, 20 kits and 10 keygroup programs, in whatever order the disk gives them (the card's
+    // Keygroups and The Vault 2.0 hid 110 and 268 programs when reading stopped at 4,000 entries).
+    void big_folder_programs() {
+        const fs::path pack = samples / "Big Pack";
+        std::error_code error;
+        fs::create_directories(pack, error);
+        char name[32];
+        for (unsigned n = 0; n < 5000; ++n) { std::snprintf(name, sizeof(name), "Hit %04u.wav", n); write_text(pack / name, "RIFF"); }
+        for (unsigned n = 0; n < 20; ++n) { std::snprintf(name, sizeof(name), "Kit %02u.xpm", n); write_text(pack / name, program("Drum", true)); }
+        for (unsigned n = 0; n < 10; ++n) { std::snprintf(name, sizeof(name), "Keys %02u.xpm", n); write_text(pack / name, program("Keygroup", false)); }
+        auto count = [](const std::vector<SampleFile>& rows, bool SampleFile::*what) {
+            return unsigned(std::count_if(rows.begin(), rows.end(), [&](const SampleFile& f) { return f.*what; }));
+        };
+        const auto began = std::chrono::steady_clock::now();
+        const auto all = folder_listing(pack.string(), BrowseFilter::All);
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
+        expect(count(all, &SampleFile::kit) == 20 && count(all, &SampleFile::instrument) == 10,
+               "a 5,030-entry folder lists all 20 kits and 10 instruments (" + std::to_string(count(all, &SampleFile::kit)) + ", " +
+                   std::to_string(count(all, &SampleFile::instrument)) + ")");
+        expect(all.size() == 4000 && all.front().kit, "the list kept at 4,000 rows, kits first (" + std::to_string(all.size()) + ")");
+        const auto kits = folder_listing(pack.string(), BrowseFilter::Kits);
+        expect(kits.size() == 20 && count(kits, &SampleFile::kit) == 20, "a Drum track's browser there: the 20 kits (" + std::to_string(kits.size()) + ")");
+        const auto no_kits = folder_listing(pack.string(), BrowseFilter::NoKits);
+        expect(count(no_kits, &SampleFile::instrument) == 10 && count(no_kits, &SampleFile::kit) == 0,
+               "a Sample track's browser there: the 10 instruments, no kits");
+        std::printf("MELODEE_KIT_CHECK big folder listed in %lld ms\n", (long long)ms);
         fs::remove_all(pack, error);
     }
 

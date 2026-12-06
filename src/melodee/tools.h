@@ -62,6 +62,13 @@
 //   --melodee-padfx-check            Found OS 0.9.2: Pad FX's TIME and TONE through the shell: pad pressure never touching
 //                                    a punch-in, the banks, settings and kept punches through the file, an older project,
 //                                    every string fitting (src/melodee/padfx_check.cpp); --melodee-padfx-table their knobs
+//   --melodee-song-check             Found OS 0.10.10: the Song as blocks through the shell, listening to the engine: each
+//                                    control and its undo, the lanes laid out from the blocks, every note heard in its
+//                                    block at its tempo, the file, an older song read as blocks or opened empty with the
+//                                    original kept (src/melodee/song_check.cpp)
+//   --melodee-chop-check             Found OS 0.10.10: chops kept in the project: a WAV chopped before read once, chopped
+//                                    again and saved, the WAV's SHA-256 unchanged, the chop back from the project, an MPC 3
+//                                    export's copy given it (src/melodee/chop_check.cpp)
 // Returns the exit code, or nothing when argv names neither.
 namespace melodee {
 std::optional<int> run_tool(int argc, char** argv);
@@ -76,6 +83,8 @@ int sequence_check(); // --melodee-sequence-check (Found OS 0.10)
 int sequence_convert(const char* in, const char* out); // --sequence-convert IN OUT (Found OS 0.10)
 int sequence_play(const char* path); // --sequence-play FILE (Found OS 0.10)
 int overview_check(); // --melodee-overview-check (Found OS 0.10)
+int song_check(); // --melodee-song-check (Found OS 0.10.10)
+int chop_check(); // --melodee-chop-check (Found OS 0.10.10)
 int kit_check(); // --melodee-kit-check (Found OS 0.9.1)
 int padfx_check(); // --melodee-padfx-check (Found OS 0.9.2)
 int padfx_table(); // --melodee-padfx-table (Found OS 0.9.2)

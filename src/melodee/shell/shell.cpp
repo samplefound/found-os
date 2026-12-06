@@ -390,10 +390,10 @@ void Shell::press(Button b, bool pressed) {
         if (!pressed || !roll_selection_mute(context_)) mute_button(context_, pressed);
         return;
     }
-    if (b == Button::NoteRepeat && (!ui.exit_open || !pressed)) { // shell/note_repeat.cpp; on Song the pads play nothing: it repeats the clip
+    if (b == Button::NoteRepeat && (!ui.exit_open || !pressed)) { // shell/note_repeat.cpp; on Song the pads play nothing
         if (pressed && ui.shift && note_arp(context_)) return;   // the note editors: Shift, the arp written as notes
         if (pressed && roll_selection_repeat(context_)) return; // Roll's marked notes: their ratchet
-        if (pressed && song_buttons()) song_repeat(context_);
+        if (pressed && song_buttons()) {} // Found OS 0.10.10: no job on Song (a block's repeats are K2's)
         else repeat_button(context_, pressed);
         return;
     }
@@ -465,8 +465,8 @@ void Shell::press(Button b, bool pressed) {
             context_.notice(ui.moving ? "Move off" : "Copy off");
             ui.stop_copying();
         } else if (song_buttons()) {
-            ui.erase_used = true; // the clip goes as Erase goes down; its release erases nothing more
-            song_erase(context_); // the clip under the cursor, one undo
+            ui.erase_used = true; // the block goes as Erase goes down; its release erases nothing more
+            context_.erase_block(); // Found OS 0.10.10: the picked block out, one undo (shell/song_jobs.cpp)
         }
         return;
     }
@@ -545,8 +545,8 @@ void Shell::press(Button b, bool pressed) {
         if (ui.page != PageId::Record) context_.open(PageId::Record);
         else context_.record_button();
         break;
-    case Button::Chop: // Chop on the last pad's sample; Shift: Note On; on Song the clip in two; on the note editors split (Shift: legato)
-        if (song_buttons()) song_chop(context_);
+    case Button::Chop: // Chop on the last pad's sample; Shift: Note On; on the note editors split (Shift: legato)
+        if (song_buttons()) {} // Found OS 0.10.10: no job on Song (blocks are whole sequences)
         else if (!(ui.shift ? note_legato(context_) : note_chop(context_))) chop_button(context_);
         break;
     case Button::Play: // Shift: Continue; held while playing: Fill (roadmap P1)
@@ -617,8 +617,7 @@ void Shell::press(Button b, bool pressed) {
         break;
     }
     case Button::WheelPush:
-        if (ui.shift && ui.page == PageId::Song) song_marker(context_);
-        else if (ui.shift && ui.page == PageId::Project && ui.project_list && !ui.sheet_open && !ui.move_open && project_folder_up(context_)) {
+        if (ui.shift && ui.page == PageId::Project && ui.project_list && !ui.sheet_open && !ui.move_open && project_folder_up(context_)) {
             // up a folder, done
         }
         else if (ui.shift && ((ui.page == PageId::Mixer && ui.mixer_bank == 0) || ui.page == PageId::Overview) && context_.track().used()) page.push(context_); // the Name sheet (pages/mixer_page.cpp, overview_page.cpp)

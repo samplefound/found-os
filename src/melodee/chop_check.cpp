@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
+// --melodee-chop-check: Found OS 0.10.10, chops kept in the project (Worn PK, 2026-12-01: "Sample chops should only exist
+// within the project and not affect the main sample"), through the shell, onto a project store and a Samples folder of
+// its own. A WAV file chopped before (its slices in its own "atem" and "slic" chunks, as 0.10.9 and the MPC write them);
+// a project from before that keeps no chop of it opens with the WAV's slices, read once, as the project's own; chopped
+// again (Chop's slices kept, as Chop leaves them) and saved: the WAV's SHA-256 the same, then and a moment after (the
+// write Found OS 0.10.9 made was on a thread of its own); opened again: the chop the project's (CHP2), not the WAV's;
+// another project using the same file sees the WAV's slices; an MPC 3 export writes the project's slices into its copy
+// and the original stays as it was. Run by tests/test_found.py.
+#include "melodee/tools.h"
+#include "drivers/platform.h"
+#include "melodee/engine/engine_host.h"
+#include "melodee/engine/engine_info.h"
+#include "melodee/model/project_file.h"
+#include "melodee/shell/mpc3_export.h"
+#include "melodee/shell/mpc_wav_slices.h"
+#include "melodee/shell/project_kits.h"
+#include "melodee/shell/project_store.h"
+#include "melodee/shell/sample_library.h"
+#include "melodee/shell/shell.h"
+#include "surface/leds.h"
+#include <array>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <thread>
+#include <unistd.h>
+#include <vector>
+
+namespace melodee {
+namespace {
+namespace fs = std::filesystem;
+
+// SHA-256 (FIPS 180-4) of a file's bytes, as hex.
+std::string sha256(const fs::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    std::vector<uint8_t> m {std::istreambuf_iterator<char>(in), {}};
+    static const uint32_t k[64] {
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be,
+        0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa,
+        0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85,
+        0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3,
+        0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f,
+        0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+    uint32_t h[8] {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    const uint64_t bits = uint64_t(m.size()) * 8;
+    m.push_back(0x80);
+    while (m.size() % 64 != 56) m.push_back(0);
+    for (int b = 7; b >= 0; --b) m.push_back(uint8_t(bits >> (8 * b)));
+    auto rotr = [](uint32_t x, int n) { return (x >> n) | (x << (32 - n)); };
+    for (size_t at = 0; at < m.size(); at += 64) {
+        uint32_t w[64];
+        for (int i = 0; i < 16; ++i) w[i] = uint32_t(m[at + 4 * i]) << 24 | uint32_t(m[at + 4 * i + 1]) << 16 | uint32_t(m[at + 4 * i + 2]) << 8 | m[at + 4 * i + 3];
+        for (int i = 16; i < 64; ++i) {
+            const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3), s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        }
+        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+        for (int i = 0; i < 64; ++i) {
+            const uint32_t t1 = hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + k[i] + w[i];
+            const uint32_t t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
+            hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    }
+    char out[65];
+    for (int i = 0; i < 8; ++i) std::snprintf(out + 8 * i, 9, "%08x", h[i]);
+    return out;
+}
+
+// A 16-bit stereo WAV at 44.1 kHz: a click every quarter second over silence, `frames` long.
+void write_wav(const fs::path& path, uint32_t frames) {
+    std::vector<uint8_t> out;
+    auto u16 = [&](unsigned v) { out.push_back(uint8_t(v)); out.push_back(uint8_t(v >> 8)); };
+    auto u32 = [&](uint32_t v) { u16(v & 0xffff); u16(v >> 16); };
+    auto tag = [&](const char* t) { out.insert(out.end(), t, t + 4); };
+    const uint32_t data = frames * 4;
+    tag("RIFF"); u32(36 + data); tag("WAVE");
+    tag("fmt "); u32(16); u16(1); u16(2); u32(44100); u32(44100 * 4); u16(4); u16(16);
+    tag("data"); u32(data);
+    for (uint32_t n = 0; n < frames; ++n) {
+        const int16_t v = n % 11025 < 200 ? int16_t(12000 - n % 11025 * 50) : 0;
+        u16(uint16_t(v)); u16(uint16_t(v));
+    }
+    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(out.data()), std::streamsize(out.size()));
+}
+
+class ChopCheck {
+public:
+    unsigned run() {
+        start();
+        auto& c = shell->context();
+        auto& ui = shell->ui();
+        const fs::path wav = samples / "Break.wav";
+        constexpr uint32_t frames = 88200;
+        write_wav(wav, frames);
+        // Its chop from before: three slices in the WAV, as Found OS 0.10.9 (and the MPC) wrote them.
+        SampleChop before;
+        before.slices.whole(0, 0); before.slices.add(20000, frames); before.slices.add(50000, frames);
+        expect(write_mpc_slices(wav.string(), before) && read_mpc_slices(wav.string()).slices.count == 3, "the WAV chopped before: three slices in it");
+        const std::string hash = sha256(wav);
+
+        // A project from before that keeps no chop of it: opened, the WAV's slices are its chop, read once, its own.
+        const fs::path a = projects / "Chop A.mldp";
+        write_project(a, wav, frames);
+        store->load(a.string());
+        pump();
+        expect(c.project_path == a.string() && c.project.chops[0].own && c.project.chops[0].slices.count == 3 && c.project.chops[0].slices.start[2] == 50000,
+               "opened: the WAV's three slices, the project's own now");
+
+        // Chopped again: five slices, as Chop leaves them (the region, the type, the cuts).
+        ui.chop_sample = 0; ui.chop_from = 0; ui.chop_to = 0; ui.chop_mode = ChopMode::Manual;
+        ui.slices.whole(0, 0);
+        for (uint32_t at : {11025u, 22050u, 44100u, 66150u}) ui.slices.add(at, frames);
+        ui.chop_hand.pin(44100);
+        c.keep_chop();
+        expect(c.project.chops[0].own && c.project.chops[0].slices.count == 5 && c.dirty, "chopped: five slices, the project changed");
+        c.save_project_to(a.string());
+        pump();
+        expect(sha256(wav) == hash, "saved: the WAV's SHA-256 as it was (" + hash.substr(0, 8) + ")");
+        std::this_thread::sleep_for(std::chrono::milliseconds(300)); // a write on a thread of its own would have landed
+        expect(sha256(wav) == hash && read_mpc_slices(wav.string()).slices.count == 3, "and a moment after: the WAV untouched, its three slices");
+        std::ifstream in(a, std::ios::binary);
+        const std::string saved {std::istreambuf_iterator<char>(in), {}};
+        expect(saved.find("CHP2") != std::string::npos, "the chop in the project's file (CHP2)");
+
+        // Opened again: the project's chop, not the WAV's.
+        c.new_project();
+        pump();
+        store->load(a.string());
+        pump();
+        const auto& kept = c.project.chops[0];
+        expect(kept.own && kept.slices.count == 5 && kept.slices.start[3] == 44100 && kept.hand.pinned(44100),
+               "opened again: its five slices (and the cut made by hand) from the project, not the WAV's three");
+        expect(sha256(wav) == hash, "opening it wrote nothing either");
+
+        // Another project using the same file and keeping no chop of it: the WAV's three slices.
+        const fs::path b = projects / "Chop B.mldp";
+        write_project(b, wav, frames);
+        store->load(b.string());
+        pump();
+        expect(c.project.chops[0].slices.count == 3, "another project: the WAV's slices, not Chop A's (" + std::to_string(c.project.chops[0].slices.count) + ")");
+
+        // An MPC 3 export of Chop A: its five slices written into the copy it makes; the original as it was.
+        auto exported = std::make_unique<Project>();
+        auto exported_bank = std::make_unique<PatternBank>();
+        std::ifstream again(a, std::ios::binary);
+        const std::vector<uint8_t> bytes {std::istreambuf_iterator<char>(again), {}};
+        expect(load_project(bytes, *exported, *exported_bank).empty() && exported->chops[0].slices.count == 5, "Chop A read for the export: five slices");
+        Mpc3Export report;
+        const fs::path mpc = folder / "MPC 3";
+        std::error_code error;
+        fs::create_directories(mpc, error);
+        const std::string why = export_mpc3_project(*exported, *exported_bank, mpc.string(), "Chop A", report);
+        fs::path copy;
+        for (const auto& entry : fs::recursive_directory_iterator(mpc, error))
+            if (entry.path().filename() == "Break.wav") copy = entry.path();
+        expect(why.empty() && report.chops == 1 && !copy.empty() && read_mpc_slices(copy.string()).slices.count == 5,
+               "the MPC 3 export's copy holds the project's five slices (" + why + ")");
+        expect(sha256(wav) == hash, "and the original is as it was");
+
+        std::printf("MELODEE_CHOP_CHECK checks=%u failed=%u\n", checks, failures);
+        fs::remove_all(folder, error);
+        return failures;
+    }
+
+private:
+    EngineHost host;
+    std::unique_ptr<ProjectStore> store; // before the shell, which holds them, so the shell goes first
+    std::unique_ptr<SampleLibrary> library;
+    std::unique_ptr<Platform> platform;
+    std::unique_ptr<Shell> shell;
+    std::unique_ptr<SurfaceLights> lights = std::make_unique<SurfaceLights>();
+    std::vector<int32_t> audio = std::vector<int32_t>(256 * 2);
+    fs::path folder, samples, projects;
+    unsigned checks = 0, failures = 0;
+    uint32_t now = 1000;
+
+    void start() {
+        folder = fs::temp_directory_path() / ("found-os-chop-check-" + std::to_string(getpid()));
+        std::error_code error;
+        fs::remove_all(folder, error);
+        samples = folder / "Samples";
+        projects = folder / "Projects";
+        for (const auto& f : {samples, projects, folder / "sys", folder / "proc"}) fs::create_directories(f, error);
+        setenv("MELODEE_SAMPLES", samples.c_str(), 1);
+        setenv("MELODEE_PROJECTS", projects.c_str(), 1);
+        platform = std::make_unique<Platform>(folder / "sys", folder / "proc");
+        store = std::make_unique<ProjectStore>();
+        library = std::make_unique<SampleLibrary>(host);
+        shell = std::make_unique<Shell>(host);
+        shell->set_store(store.get());
+        shell->set_library(library.get());
+        shell->load_engine();
+        shell->ui().settings.autosave = false;
+    }
+    void expect(bool ok, const std::string& what) {
+        ++checks;
+        if (!ok && ++failures <= 16) std::printf("MELODEE_CHOP_CHECK failed: %s\n", what.c_str());
+    }
+    // The service thread's and the MIDI thread's passes, the engine between: a project opens, its samples load.
+    void pump() {
+        auto& c = shell->context();
+        for (int n = 0; n < 200; ++n) {
+            store->service(*platform);
+            host.render(audio.data(), 128, 0.7f);
+            MidiOutEvent e;
+            while (host.take_midi(e)) {}
+            now += 5;
+            shell->lights(*lights, now);
+            if (n > 40 && !c.ui.loading && !c.reloading.pack && c.samples_to_load >= sample_slots) break;
+        }
+    }
+    // A project as Found OS 0.10.9 saved it: a Drum kit's pad 1 playing the WAV, no chop kept (its slices in the WAV).
+    void write_project(const fs::path& path, const fs::path& wav, uint32_t frames) {
+        auto project = std::make_unique<Project>();
+        auto bank = std::make_unique<PatternBank>();
+        starting_project(*project, *bank);
+        load_sound(project->tracks[0], EngineKind::Sampler, 0);
+        std::snprintf(project->samples.edit(0).path, sizeof(SampleRef::path), "%s", wav.c_str());
+        std::snprintf(project->samples.edit(0).name, sizeof(SampleRef::name), "Break");
+        project->samples.edit(0).frames = frames;
+        project->tracks[0].pads[0].sample = 0;
+        const auto bytes = save_project(*project, *bank);
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    }
+};
+
+} // namespace
+
+int chop_check() {
+    auto check = std::make_unique<ChopCheck>(); // its engine host is large: off the stack
+    return check->run() ? 1 : 0;
+}
+
+} // namespace melodee

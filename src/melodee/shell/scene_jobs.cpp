@@ -256,6 +256,15 @@ void Context::copy_scene_now(unsigned from, unsigned to) {
     const std::string a = seq_name(project, from), b = "SEQ " + std::to_string(to + 1);
     Edit edit;
     edit.what = "Copy " + a + " to " + b;
+    copy_scene_into(from, to, edit);
+    edits.push(std::move(edit));
+    dirty = true;
+    notice(a + " to " + b);
+}
+
+// The copy itself, into `edit` (its parts before and after), for COPY on Sequences and on Song (Found OS 0.10.10).
+void Context::copy_scene_into(unsigned from, unsigned to, Edit& edit) {
+    from %= pattern_count; to %= pattern_count;
     edit.track = ui.track;
     edit.column = int16_t(to);
     edit.scene_before = std::make_unique<SceneState>(scene_state(project, to));
@@ -274,9 +283,6 @@ void Context::copy_scene_now(unsigned from, unsigned to) {
     project.scenes[to] = project.scenes[from];
     if (!edit.generates_after.empty()) generate_tick(); // the engine told what is printed
     edit.scene_after = std::make_unique<SceneState>(scene_state(project, to));
-    edits.push(std::move(edit));
-    dirty = true;
-    notice(a + " to " + b);
 }
 
 // Found OS 0.10.5, Copy Tracks (Sequences' SHIFT + B2, where CAPTURE was; the mockup's screen 5, settled by Worn PK,

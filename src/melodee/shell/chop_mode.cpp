@@ -16,12 +16,10 @@
 #include "melodee/shell/ask.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
-#include "melodee/shell/mpc_wav_slices.h"
 #include "melodee/model/slice_banks.h"
 #include "melodee/model/slice_hits.h"
 #include "melodee/shell/zoom_view.h"
 #include <algorithm>
-#include <thread>
 
 namespace melodee {
 
@@ -247,8 +245,10 @@ void Context::chop_jump(int delta) {
     ui.chop_view = {}; // a jump goes further than the view: it closes in round the cut where it landed
 }
 
-// The slices Chop holds as its sample's chop, written into the sample's WAV file when they changed (as the MPC
-// keeps them): before the region changes, and at a save.
+// The slices Chop holds as its sample's chop, the project's own (before the region changes, and at a save). Found OS
+// 0.10.10 (Worn PK, 2026-12-01: "Sample chops should only exist within the project and not affect the main sample"):
+// kept in the project's file (CHP2), never written into the sample's WAV file; the MPC 3 export writes them into its
+// copies (shell/mpc3_export.cpp), where Chop on the MPC finds them.
 void Context::keep_chop() {
     if (ui.chop_sample < sample_slots && ui.slices.count) {
         const auto& kept = project.chops[ui.chop_sample];
@@ -259,27 +259,12 @@ void Context::keep_chop() {
         now.hand = ui.chop_hand;
         const bool same = kept.from == now.from && kept.to == now.to && kept.mode == now.mode && kept.amount == now.amount
                        && kept.slices.same(now.slices);
-        if (!same || !kept.hand.same(now.hand)) {
-            now.unwritten = true; // the slices, or the type, amount or hand cuts (Melodee's own chunk of the WAV)
+        if (!same || !kept.hand.same(now.hand) || !kept.own) {
+            now.own = true; // the slices, or the type, amount or hand cuts
             project.chops.edit(ui.chop_sample) = now;
+            dirty = true;
         }
     }
-    write_chops();
-}
-
-// Every chop not yet in its WAV file written there, on a thread of its own (a file is copied whole). A file that
-// cannot be written (not a WAV, read-only) keeps its chop while the project is open.
-void Context::write_chops() {
-    std::vector<std::pair<std::string, SampleChop>> due;
-    for (unsigned n = 0; n < sample_slots; ++n) {
-        const auto& c = project.chops[n];
-        const auto& ref = project.samples[n];
-        if (!c.unwritten || !ref.used() || ref.instrument() || ref.path[0] != '/') continue;
-        project.chops.edit(n).unwritten = false;
-        due.emplace_back(ref.path, c);
-    }
-    if (due.empty()) return;
-    std::thread([due = std::move(due)] { for (const auto& [path, chop] : due) write_mpc_slices(path, chop); }).detach();
 }
 
 // The sample's chop, as the MPC shows a sample's slices: whatever region the pad plays, Chop opens the slices the

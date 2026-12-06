@@ -214,6 +214,8 @@ void draw_jams(Paint& p, const Snapshot& s) {
     }
 }
 
+void draw_lanes(Paint& p, const Snapshot& s, const Song& song, unsigned zoom, unsigned view, unsigned cursor, float bw, int selected_clip, juce::Colour c);
+
 void draw(Paint& p, const Snapshot& s) {
     if (s.ui.jam_sheet) { draw_jams(p, s); return; }
     const auto& song = s.project.song;
@@ -228,7 +230,17 @@ void draw(Paint& p, const Snapshot& s) {
     else if (song.looping() && !s.following) h.left.push_back(pill("LOOP " + juce::String(song.loop_start + 1) + dash() + juce::String(song.loop_end), colour::text));
     h.right.push_back(tag_of(s, s.ui.track));
 
-    if (s.ui.song_export) {
+    if (s.ui.song_export) { draw_song_export(p, s, h); return; }
+    frame(p, s, keys_of(s, selected_clip >= 0 ? &song.clips[size_t(selected_clip)] : nullptr, c), h);
+    draw_lanes(p, s, song, zoom, view, cursor, bw, selected_clip, c);
+}
+} // namespace
+
+// The export sheet (Found OS 0.10.10: Song's SHIFT + B1, pages/song_blocks_page.cpp, unchanged).
+void draw_song_export(ui::Paint& p, const Snapshot& s, const ui::Header& h) {
+    using namespace ui;
+    const auto& song = s.project.song;
+    {
         // Export (B1), as on the MPC: B2 an audio mixdown, B3 a new pattern; a tile under each says what it makes.
         // Roadmap P4: the wheel picks what B2 makes: the mixdown as float, 24 or 16 bits, the stems, a MIDI file, an
         // MPC 3 project or an Ableton Live Set.
@@ -266,7 +278,10 @@ void draw(Paint& p, const Snapshot& s) {
                                  juce::String(bars) + (bars == 1 ? " BAR" : " BARS"))});
         return;
     }
-    frame(p, s, keys_of(s, selected_clip >= 0 ? &song.clips[size_t(selected_clip)] : nullptr, c), h);
+}
+
+namespace {
+void draw_lanes(Paint& p, const Snapshot& s, const Song& song, unsigned zoom, unsigned view, unsigned cursor, float bw, int selected_clip, juce::Colour c) {
 
     // Markers, the ruler and the loop brace.
     float label_every = zoom <= 8 ? 1 : zoom / 4.0f;
@@ -572,6 +587,7 @@ bool song_loop(Context& c) {
     return true;
 }
 
-const PageSpec song_page {draw, pad, wheel, push, soft, nudge};
+// Found OS 0.10.10: no longer the Song page (pages/song_blocks_page.cpp is); reached from nothing, it goes in Stage 3b.
+const PageSpec song_lanes_page {draw, pad, wheel, push, soft, nudge};
 
 } // namespace melodee

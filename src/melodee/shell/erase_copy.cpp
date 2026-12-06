@@ -106,7 +106,7 @@ void copy_press(Context& c, bool kit_pads, bool key_pads) {
     case CopyHere::Keys: arm(UiState::Copying::Keys); ui.sheet_open = false; return;
     case CopyHere::Steps: arm(UiState::Copying::Steps); ui.sheet_open = false; return;
     case CopyHere::Scenes: arm(UiState::Copying::Scenes); return;
-    case CopyHere::Clip: song_copy(c); return;
+    case CopyHere::Clip: c.copy_block(); return; // Found OS 0.10.10: Song's picked block, as B3 COPY
     case CopyHere::Project: if (!project_copy(c)) c.notice("Copy: pick a project"); return;
     case CopyHere::Effect: chain_copy(c); return;
     case CopyHere::Slice: c.extract_slice(); return;

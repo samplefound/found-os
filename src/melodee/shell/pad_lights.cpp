@@ -407,16 +407,23 @@ Look scenes_look(const PadScene& s, unsigned pad) {
     return with == 1 ? lit(faint) : with < 4 ? lit(dim) : lit(mid);
 }
 
+// ---- SONG, Found OS 0.10.10 (the mockup's screen 6): a pad a sequence of the bank in view, as on Sequences. The
+// picked block's sequence Full, the others in the song Mid, the rest by how many tracks hold notes in them (none, but
+// made: Faint); a sequence with a color lights in it, else white.
 Look song_look(const PadScene& s, unsigned pad) {
-    const auto& t = s.project.tracks[pad];
-    if (!t.used()) return {};
-    if (t.mix.mute) return red(faint);
-    if (pad == selected_index(s)) return track(pad, full);
     const auto& song = s.project.song;
-    if (song.clip_at(pad, s.ui.song_cursor) >= 0) return flare(track(pad, mid), s.host.playing() ? 0.6f * meter(s, pad) : 0);
-    for (unsigned n = 0; n < song.count; ++n)
-        if (song.clips[n].track == pad) return track(pad, dim);
-    return track(pad, faint);
+    const unsigned n = s.ui.pad_pattern(pad), hue = s.project.scenes[n].colour;
+    auto lit = [hue](float level) { return hue ? track(hue - 1, level) : white(level); };
+    if (song.block_count) {
+        const unsigned b = std::min<unsigned>(s.ui.song_block, song.block_count - 1u);
+        if (song.blocks[b].sequence % pattern_count == n) return lit(full);
+        for (unsigned k = 0; k < song.block_count; ++k)
+            if (song.blocks[k].sequence % pattern_count == n) return lit(mid);
+    }
+    unsigned with = 0;
+    for (unsigned t = 0; t < track_count; ++t) with += pattern_holds(s.patterns.at[t][n]);
+    if (!with && s.project.scenes[n].plain()) return Look {};
+    return with < 4 ? lit(faint) : lit(dim);
 }
 
 // ---- the Looper's grid (docs/LOOPER.md): a column a loop, pad 1 bottom left

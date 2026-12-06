@@ -44,9 +44,9 @@ inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pa
     case PageId::Scenes: return CopyHere::Scenes;
     case PageId::StepEdit: return !t.used() ? CopyHere::None : ui.step_pads ? CopyHere::Steps : CopyHere::Keys; // the bar's steps, or keys
     case PageId::Roll: return t.used() ? CopyHere::Keys : CopyHere::None;
-    case PageId::Song:
+    case PageId::Song: // Found OS 0.10.10: the picked block, as B3 COPY copies it (CopyHere::Clip keeps its name till 3b)
         if (ui.song_export) return CopyHere::None;
-        return project.song.clip_at(ui.track % track_count, ui.song_cursor) >= 0 ? CopyHere::Clip : CopyHere::None;
+        return project.song.blocks_on && project.song.block_count ? CopyHere::Clip : CopyHere::None;
     case PageId::Project: return ui.project_list && !ui.move_open ? CopyHere::Project : CopyHere::None;
     case PageId::Mixer: // its FX block: the lit effect, as on its FX page
         if (!mixer_fx_lit(ui)) return CopyHere::None;

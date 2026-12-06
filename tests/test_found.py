@@ -206,6 +206,59 @@ class FoundTests(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(names), done.stdout)
 
+    def test_song_blocks_through_the_shell(self):
+        """Found OS 0.10.10, Stage 3a (the Sequences and Song mockup's screen 6, settled by Worn PK, 2026-11-29): the Song as
+        blocks through the shell, listening to the engine: each control and its undo (a pad, INSERT, K1, K2, MOVE, COPY,
+        ERASE, LOOP, PAD BANK, EXPORT), the lanes laid out from the blocks, every note heard in its block at its sequence's
+        tempo and nothing from a track muted there, the file, an older song read as blocks or opened empty with the
+        original kept (src/melodee/song_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-song-check"], capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_SONG_CHECK checks=\d+ failed=0")
+
+    def test_chops_stay_in_the_project(self):
+        """Found OS 0.10.10 (Worn PK, 2026-12-01: "Sample chops should only exist within the project and not affect the main
+        sample"): a WAV chopped before read once, chopped again and saved, its SHA-256 unchanged then and a moment after,
+        the chop back from the project, another project seeing the WAV's, an MPC 3 export's copy given the project's
+        (src/melodee/chop_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-chop-check"], capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_CHOP_CHECK checks=\d+ failed=0")
+        for name in ("src/melodee/shell/chop_mode.cpp", "src/melodee/shell/lights.cpp", "src/melodee/shell/context.cpp"):
+            self.assertNotIn("write_mpc_slices", (ROOT / name).read_text(), name + " writes into a sample's WAV file")
+
+    def test_song_screens_previews(self):
+        """Found OS 0.10.10, the Song as blocks (the mockup's screen 6): its previews draw with every string inside its box
+        and every control where the rules want it; Melodee's clip-lane previews are gone, and nothing on the unit reaches
+        its clip-lane page or JAMS any more (they go in Stage 3b)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        cut = ["songzoom", "songclip", "songtempo", "songtempoadd"]
+        new = ["song", "songpicked", "songmove", "songplaying", "songshift", "songempty", "songnames", "songnameswide", "songexport"]
+        with tempfile.TemporaryDirectory() as temp:
+            for name in cut:
+                done = subprocess.run([str(binary), "--melodee-preview", temp, name], capture_output=True, text=True, timeout=120)
+                self.assertNotEqual(done.returncode, 0, name + " is still a preview")
+            done = subprocess.run([str(binary), "--melodee-preview", temp, *new], capture_output=True, text=True, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(new), done.stdout)
+        import re
+        sources = {p: p.read_text() for p in (ROOT / "src/melodee").rglob("*.cpp")}
+        sources.update({p: p.read_text() for p in (ROOT / "src/melodee").rglob("*.h")})
+        lanes_page = [str(p.relative_to(ROOT)) for p, text in sources.items() if "song_lanes_page" in text]
+        self.assertEqual(sorted(lanes_page), ["src/melodee/pages/pages.h", "src/melodee/pages/song_page.cpp"])
+        jams = [str(p.relative_to(ROOT)) for p, text in sources.items() if re.search(r"open_jams\(true\)", text)]
+        self.assertEqual(jams, ["src/melodee/pages/song_page.cpp"]) # its Shift + B1, on the page nothing opens
+        self.assertIn("case PageId::Song: return song_page;", (ROOT / "src/melodee/pages/pages.cpp").read_text())
+        self.assertIn("const PageSpec song_page {", (ROOT / "src/melodee/pages/song_blocks_page.cpp").read_text())
+
     def test_kits_through_the_shell(self):
         """Drum and Sample kits (Worn PK, 2026-11-28): the kind in the file and an older project's kits, each kind's
         browser and one push loading a kit whole with its map, the kit's Stage by kind, held SAMPLE sounding a pad, and

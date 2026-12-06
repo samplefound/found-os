@@ -95,14 +95,14 @@ void Context::send(const Command& command) {
 void Context::save_project_to(const std::string& path) {
     if (!store || path.empty()) return;
     if (!keep_original.empty() && path == keep_original) { // Found OS 0.10: the older file kept before it is written over
-        store->keep_original(path);
-        notice("Original kept (before 0.10)"); // Found OS 0.10.4: the header holds 31 characters; the list names the copy
+        store->keep_original(path, keep_original_as);
+        notice("Original kept (" + keep_original_as.substr(1) + ")"); // Found OS 0.10.4: the header holds 31 characters; the list names the copy
     }
     keep_original.clear(); // once: a first save elsewhere (Save As) leaves the original as it was for good
     auto name = std::filesystem::path(path).stem().string();
     std::snprintf(project.name, sizeof(project.name), "%s", name.c_str());
     save_loop_files(*this, path); // the loops' lengths into the project, their audio beside it (docs/LOOPER.md)
-    keep_chop();                  // Chop's slices into their WAV files (and older projects' chops)
+    keep_chop();                  // Chop's slices into the project (Found OS 0.10.10: never into their WAV files)
     free_unused_samples();        // and no slot nothing uses (roadmap P3)
     PluginStates states;
     if (plugins) states = plugins->states(); // each plug-in's state as it is now, beside the project
@@ -178,6 +178,7 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     audio_prune = true;   // and its takes no pattern plays removed (nothing in its history can bring them back)
     audio_staging_from.clear(); // an import's own are set by its loader
     jams = JamList {}; jam.bars.clear(); jam_running = false; jam_scene = -1; // jam capture: the loader gives its own
+    song_carried.reset(); song_muting = 0; song_unsent = false; song_cut = false; // Found OS 0.10.10: another song's MOVE, mutes, lanes
     if (jam_auditioning) end_audition();
     ui.jam_sheet = false;
     publish_jams();
@@ -414,6 +415,7 @@ void Context::open(PageId page) {
     ui.picker_open = false;
     ui.fx_panel = false; // an effect's full page closes with the page
     ui.song_export = false;
+    if (song_carried && page != PageId::Song) put_block_down(); // Found OS 0.10.10: MOVE ends as Song is left
     if (ui.jam_sheet) open_jams(false); // JAMS closes (what it plays stops)
     if (ui.page == PageId::Sounds && page != PageId::Sounds) audition(-1);
     if (page != ui.page) {
@@ -875,15 +877,11 @@ void Context::apply(const Binding& b, int value) {
     case Kind::RegionReverse: case Kind::RegionWarp: case Kind::RegionBpm: case Kind::RegionSemi: case Kind::RegionFine:
         set_region_value(b, value); // freeze plan F3 (shell/audio_jobs.cpp)
         break;
-    case Kind::SongPattern:
+    case Kind::SongPattern: // Found OS 0.10.10: Song's K1 SEQUENCE and K2 REPEATS, the picked block's (shell/song_jobs.cpp)
     case Kind::SongLength:
-        if (b.id >= 0) { // the clip under the cursor
-            auto& clip = project.song.clips[size_t(b.id)];
-            if (b.kind == Kind::SongPattern) clip.pattern = uint8_t(value);
-            else { Clip changed = clip; changed.bars = uint16_t(value); project.song.erase(unsigned(b.id)); project.song.place(changed); }
-            sync_song();
-        } else if (b.kind == Kind::SongPattern) ui.song_pattern = uint8_t(value);
-        else ui.song_length = uint8_t(value);
+        if (b.id < 0) break;
+        if (b.kind == Kind::SongPattern) set_block_sequence(unsigned(value));
+        else set_block_repeats(value);
         break;
     case Kind::FxParam: {
         unsigned chain = unsigned(b.id) / 64, slot = (unsigned(b.id) / 8) % 8, q = unsigned(b.id) % 8;
@@ -1945,6 +1943,7 @@ void Context::flush_usage() {
 }
 
 void Context::undo() {
+    put_block_down();                       // Found OS 0.10.10: a block carried (MOVE) is put down, and that move undone
     end_take();                             // a Chop take is the step undone, whole
     close_gesture();                        // a pot's turns just made are the step undone
     close_hold(hold.pad);                   // so is a held pad's note
@@ -1956,11 +1955,14 @@ void Context::undo() {
     if (!e) { notice("Nothing to undo"); return; }
     apply_edit(*e, false);
     swap_plugin(*e, false);
+    lay_song(); // Found OS 0.10.10: the song's lanes as its blocks lay out now, the pick on its loop if it has one
+    pick_block(project.song.loop_block >= 0 ? project.song.loop_block : int(ui.song_block));
     usage.undo(now, false, e->what, ui.page);
     notice("Undo " + e->what);
 }
 
 void Context::redo() {
+    put_block_down(); // Found OS 0.10.10
     close_gesture();
     close_hold(hold.pad);
     if (ui.recording) return; // a take in progress would be lost under it
@@ -1971,6 +1973,8 @@ void Context::redo() {
     if (!e) { notice("Nothing to redo"); return; }
     apply_edit(*e, true);
     swap_plugin(*e, true);
+    lay_song(); // Found OS 0.10.10, as undo()
+    pick_block(project.song.loop_block >= 0 ? project.song.loop_block : int(ui.song_block));
     usage.undo(now, true, e->what, ui.page);
     notice("Redo " + e->what);
 }
@@ -2178,6 +2182,7 @@ int Context::sample_slot(const std::string& path, const std::string& name) {
     if (free < 0 || !library || path.size() >= sizeof(SampleRef::path)) return -1; // a path cut short opens nothing
     auto& ref = project.samples.edit(size_t(free));
     project.chops.edit(size_t(free)) = read_mpc_slices(path); // the file's own slices (an MPC's), not the slot's last file's
+    project.chops.edit(size_t(free)).own = true; // Found OS 0.10.10: read once, the project's own from now on
     std::strncpy(ref.path, path.c_str(), sizeof(ref.path) - 1);
     std::strncpy(ref.name, name.c_str(), sizeof(ref.name) - 1);
     ref.frames = 0; // known once loaded
@@ -2495,6 +2500,11 @@ void Context::play(bool external) {
     if (host.playing()) return;
     if (ui.jam_sheet && ui.page == PageId::Song && !external) { audition_jam(); return; } // JAMS: the picked jam
     played_song = ui.page == PageId::Song;
+    if (played_song) { // Found OS 0.10.10: the song as its blocks lay out now, from the picked block's first bar, the mixer's mutes aside
+        if (!external) pick_block(ui.song_block);
+        flush_song();
+        song_mixer_mutes(true);
+    }
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
     // A loop armed while stopped counts in as a recording does (docs/LOOPER.md); Found OS 0.9: so does a Generate take.
@@ -2518,7 +2528,11 @@ void Context::play_continue(bool external) {
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
     bool count = (ui.recording || host.looper().armed() || generate_take.track >= 0) && ui.settings.count_in && !external;
-    if (played_song) send({Type::Play, uint8_t(count), 0, uint16_t(host.song_bar()), 1}); // from the bar it stopped in
+    if (played_song) { // from the bar it stopped in; Found OS 0.10.10: the lanes and mutes as Play has them
+        flush_song();
+        song_mixer_mutes(true);
+        send({Type::Play, uint8_t(count), 0, uint16_t(host.song_bar()), 1});
+    }
     else { Command c {Type::Play, uint8_t(count)}; c.position = uint32_t(played_ticks(ui.locate, track().speed)); send(c); } // as the track plays it
     if (external) send({Type::ExtSync, 0, 0, 3});
 }

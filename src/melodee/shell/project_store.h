@@ -73,7 +73,8 @@ public:
     // Found OS 0.10: an older project's file, before its first save converts it (model/sequence_columns.h), copied
     // byte for byte beside it as "<name> before 0.10" (" 2", " 3" when that is taken; nothing is overwritten). The
     // copy is one more project in the list, which an older build opens as it was. A copy that fails says so (View::message).
-    void keep_original(const std::string& path);
+    // Found OS 0.10.10: `as`, the name's end (" before 0.10.10" for a file whose song did not read as blocks).
+    void keep_original(const std::string& path, const std::string& as = " before 0.10");
     void remove(const std::string& path);
     void new_folder();
     void open_at_start(const std::string& path);

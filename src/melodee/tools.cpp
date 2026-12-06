@@ -23,6 +23,8 @@
 #include "melodee/shell/new_track.h"
 #include "melodee/model/progression.h"
 #include "melodee/model/project_file.h"
+#include "melodee/model/song_blocks.h"
+#include "melodee/pages/pages.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/generate_source.h"
@@ -459,6 +461,28 @@ void sequence_scene(Snapshot& s) {
     set_scene_muted(s.project.tracks[3], 3, true);
     s.project.scene = 1; s.ui.seq_now = 1; s.ui.seq_next = -1; s.ui.track = 0;
     s.pattern.length = 8 * bar; // the selected track's part of Verse, as long as Verse
+}
+
+// Found OS 0.10.10, Song as blocks (the Sequences and Song mockup's screen 6): sequence_scene()'s five sequences as the
+// mockup's song, Intro, Verse x2, Chorus x2, Verse 2 x2 (track 4 muted there), Outro, laid out as the page lays it out
+// (song_facts()); block `pick` picked. `names` in place of the five's, where given.
+void song_scene(Snapshot& s, unsigned pick, std::initializer_list<const char*> names = {}) {
+    sequence_scene(s);
+    unsigned k = 0;
+    for (const char* name : names) s.project.scenes[k++ % 5].set_name(name);
+    auto& song = s.project.song;
+    song = Song {};
+    song.blocks_on = true;
+    const unsigned blocks[][2] {{0, 1}, {1, 2}, {2, 2}, {3, 2}, {4, 1}};
+    for (const auto& b : blocks) {
+        SongBlock block;
+        block.sequence = uint8_t(b[0]);
+        block.repeats = uint16_t(b[1]);
+        song.blocks[song.block_count++] = block;
+    }
+    lay_out_blocks(song, [&](unsigned n) { return song_facts(s, n); });
+    s.ui.page = PageId::Song;
+    s.ui.song_block = uint16_t(pick);
 }
 
 // Step Edit on the kit (track 4), step entry: the caret on step 5 of pattern 1, which holds a kick, a hat and
@@ -1834,39 +1858,27 @@ const Preview previews[] {
          s.ui.page = PageId::TimeCorrect; s.ui.track = 0;
          loose_hand(shell.patterns().at[0][s.project.tracks[0].pattern % pattern_count]);
      }},
-    {"song", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 24; s.ui.song_view = 16; s.ui.song_zoom = 2;
-         s.ui.song_pattern = 2; s.ui.song_length = 4;
-         s.playing = s.song_playing = true; s.song_bar = 20; s.ticks = 48 * 4;
-         // Punches written with Seq Record: a stutter on the master, a low pass on track 3.
-         s.project.song.add_punch({23, 12, 4, 4, 255, 100});
-         s.project.song.add_punch({27, 0, 16, 8, 2, 80});
-         s.project.song.add_punch({31, 8, 8, 1, 255, 100});
-         s.ui.turning = 1; s.ui.turned_at = s.now;
+    // Found OS 0.10.10, Song as blocks (the mockup's screen 6; Melodee's clip-lane previews songzoom, songclip, songtempo
+    // and songtempoadd went with its page). Verse picked, stopped, as the mockup draws it.
+    {"song", [](Shell&, Snapshot& s) { song_scene(s, 1); }},
+    {"songpicked", [](Shell&, Snapshot& s) { song_scene(s, 4); }}, // Outro picked: the view moves on to blocks 2-5
+    {"songmove", [](Shell&, Snapshot& s) { song_scene(s, 2); s.ui.song_moving = true; }}, // MOVE carrying Chorus: the encoder moves it
+    {"songplaying", [](Shell&, Snapshot& s) { // playing, in the second pass of Chorus (bar 22), LOOP on it
+         song_scene(s, 2);
+         s.project.song.loop_block = 2;
+         lay_out_blocks(s.project.song, [&](unsigned n) { return song_facts(s, n); });
+         s.playing = s.song_playing = true; s.song_bar = 21; s.ticks = 21 * 384 + 192;
      }},
-    {"songzoom", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 26; s.ui.song_view = 24; s.ui.song_zoom = 0;
-         s.playing = s.song_playing = true; s.song_bar = 25; s.ticks = 40 * 4;
-         s.ui.turning = 0; s.ui.turned_at = s.now;
+    {"songshift", [](Shell&, Snapshot& s) { song_scene(s, 1); s.ui.shift = true; }}, // SHIFT held: B1 EXPORT
+    {"songempty", [](Shell&, Snapshot& s) { // an empty song: how to start
+         sequence_scene(s); s.ui.page = PageId::Song;
+         s.project.song = Song {}; s.project.song.blocks_on = true;
      }},
-    {"songclip", [](Shell&, Snapshot& s) { // the cursor on a clip: B2 and B3 are its jobs
-         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 26; s.ui.song_view = 16;
-         s.playing = true;
+    {"songnames", [](Shell&, Snapshot& s) { // the longest names a sequence takes (11 letters), none cut
+         song_scene(s, 0, {"Breakdown B", "Pre Chorus", "Verse 2", "Chorus 2", "Bridge Hook"});
      }},
-    {"songshift", [](Shell&, Snapshot& s) { // and with Shift held
-         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 26; s.ui.song_view = 16; s.ui.shift = true;
-     }},
-    // Roadmap P5: the song's tempo lane, a step up on bar 9, a ramp to 140 on bar 17, a step down on bar 25; the
-    // cursor on the ramp's point, Shift held: its tempo and shape on K1 and K2.
-    {"songtempo", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 16; s.ui.song_view = 4; s.ui.song_zoom = 2; s.ui.shift = true;
-         s.project.song.tempo.set(8, 1280, false); s.project.song.tempo.set(16, 1400, true); s.project.song.tempo.set(24, 1000, false);
-         s.playing = s.song_playing = true; s.song_bar = 13; s.ticks = 48 * 4;
-     }},
-    {"songtempoadd", [](Shell&, Snapshot& s) { // the cursor between points: Shift + K1 adds one at the lane's tempo there
-         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 12; s.ui.song_view = 4; s.ui.song_zoom = 2; s.ui.shift = true;
-         s.project.song.tempo.set(8, 1280, false); s.project.song.tempo.set(16, 1400, true);
-         s.ui.turning = 0; s.ui.turned_at = s.now;
+    {"songnameswide", [](Shell&, Snapshot& s) { // a name too wide for two lines and its repeats (not picked): the name whole, x1 on K2
+         song_scene(s, 3, {"Intro", "Verse", "Chorus", "Verse 2", "WWWWW WWWWW"});
      }},
     {"rack", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Rack; s.ui.track = 2; s.ui.fx_cursor[2] = 1; s.playing = true;
@@ -3298,7 +3310,7 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
         }
         ++written;
     }
-    require(written > 0, "Unknown Found OS page; use stage stagemix stagemidi stageemptysynth tracks keys sounds edit mix steps roll notesheet motion scenes seqsheet seqclear seqcopy newprojectsheet rollkit song songzoom songclip songshift length rack sends bus fxpick pads samples trim chop chopfine levels record project filesheet tempo arp chord capture pad play envelope filter follow cloud padmix padfilter filterenv trimloop trimshift trimzoom ampenv tune levelsfilter levelssynth shift exit exitcard exitoff exitsaved");
+    require(written > 0, "Unknown Found OS page; use stage stagemix stagemidi stageemptysynth tracks keys sounds edit mix steps roll notesheet motion scenes seqsheet seqclear seqcopy newprojectsheet rollkit song songpicked songmove songempty songshift length rack sends bus fxpick pads samples trim chop chopfine levels record project filesheet tempo arp chord capture pad play envelope filter follow cloud padmix padfilter filterenv trimloop trimshift trimzoom ampenv tune levelsfilter levelssynth shift exit exitcard exitoff exitsaved");
     if (names.empty()) { // every page: the table of their controls
         std::ofstream out(folder + "/controls.tsv", std::ios::trunc);
         out << table;
@@ -4138,6 +4150,8 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-generate-check")) return generate_check(); // Found OS 0.9: the Generate layout
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-sequence-check")) return sequence_check(); // Found OS 0.10: a sequence owns its notes
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-overview-check")) return overview_check(); // Found OS 0.10: the Mixer's OVERVIEW
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-song-check")) return song_check(); // Found OS 0.10.10: Song as blocks
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-chop-check")) return chop_check(); // Found OS 0.10.10: chops in the project
     if (argc == 4 && !std::strcmp(argv[1], "--sequence-convert")) return sequence_convert(argv[2], argv[3]); // Found OS 0.10: an older project, on the Mac
     if (argc == 3 && !std::strcmp(argv[1], "--sequence-play")) return sequence_play(argv[2]); // Found OS 0.10: what each track plays, SEQ 2 then 1
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-kit-check")) return kit_check(); // Found OS 0.9.1: Drum and Sample kits

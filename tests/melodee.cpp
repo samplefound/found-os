@@ -6361,32 +6361,30 @@ void count_setup() {
     if (std::this_thread::get_id() != setup_caller) setup_on_worker.fetch_add(1);
 }
 
-// Song's clip jobs live on printed buttons: which glow, what undo keeps, and B1-B3 staying the page's under a latched Note Repeat.
+// Song's printed buttons. Found OS 0.10.10 (Stage 3a): this REPLACES the clip's jobs (Chop splitting it, Note Repeat to
+// the next marker) with the blocks' (settled by Worn PK, 2026-11-29): ERASE takes the picked block out, LOOP loops its
+// bars; Chop and Note Repeat have no job on Song. What undo keeps, and B1-B3 staying the page's under a latched Note Repeat.
 static void song_buttons() {
     auto project = std::make_unique<Project>();
     using B = SurfaceButton;
     auto& song = project->song;
-    CHECK(song.place({2, 0, 4, 4, false}));
+    CHECK(song.place({2, 0, 4, 4, false})); // clips alone (an older song not read as blocks yet): nothing to erase
     UiState ui; ui.page = PageId::Song; ui.track = 2;
     auto job = [&](B b) { return button_has_job(*project, ui, b, false, false); };
-    ui.song_cursor = 0; // empty time
+    ui.song_cursor = 4;
     CHECK(!job(B::Chop) && !job(B::Erase) && !job(B::NoteRepeat) && job(B::Loop));
-    ui.song_cursor = 4; // the clip's first bar: nothing to split off
-    CHECK(!job(B::Chop) && job(B::Erase) && !job(B::NoteRepeat));
-    ui.song_cursor = 6;
-    CHECK(job(B::Chop) && job(B::Erase));
-    CHECK(song.next_marker(0) == 0);
-    CHECK(song.step_marker(8) && song.next_marker(4) == 8 && !job(B::NoteRepeat)); // the marker is where the clip ends
-    CHECK(song.step_marker(16) && song.step_marker(12) && song.next_marker(8) == 12);
-    song.markers[size_t(song.marker_at(8))].bar = 2; // now the next is past the clip's end
-    CHECK(song.next_marker(4) == 12 && job(B::NoteRepeat));
-    ui.song_export = true; // the export sheet: the page's rules, not the clip's
+    song.blocks_on = true; // a song of blocks, empty: still nothing to erase
+    CHECK(!job(B::Erase));
+    song.blocks[0].sequence = 1; song.block_count = 1;
+    CHECK(!job(B::Chop) && job(B::Erase) && !job(B::NoteRepeat) && job(B::Loop));
+    ui.song_export = true; // the export sheet: the page's rules, not the block's
     CHECK(!job(B::Erase));
     ui.song_export = false;
     CHECK(press_scope(*project, ui, B::Loop, false).kind == UndoScope::Kind::Song);
     CHECK(press_scope(*project, ui, B::NoteRepeat, false).kind == UndoScope::Kind::Song);
     CHECK(press_scope(*project, ui, B::Chop, false).kind == UndoScope::Kind::Song);
     CHECK(press_scope(*project, ui, B::Erase, false).kind == UndoScope::Kind::Song);
+    CHECK(press_scope(*project, ui, B::Count, true).kind == UndoScope::Kind::Song); // a pad: its sequence onto the picked block
     ui.shift = true; // Shift + Loop stays Reverse, of the last pad
     CHECK(press_scope(*project, ui, B::Loop, false).kind != UndoScope::Kind::Song);
     ui.shift = false;
@@ -8069,9 +8067,18 @@ void pad_lights() {
     ui.page = PageId::Mixer; light({});
     CHECK(is(3, Hue::Red, 2) && is(0, Hue::White, 3) && is(5, Hue::Track, 1));
     ui.mute = false; project->tracks[0].mix.solo = false;
-    // Song: the lane picked, a clip under the cursor Mid, not in the song Faint.
-    ui.page = PageId::Song; project->song.clips[0].track = 0; project->song.clips[0].bars = 2; project->song.count = 1; light({});
-    CHECK(is(1, Hue::Track, 4) && is(0, Hue::Track, 3) && is(5, Hue::Track, 1));
+    // Song. Found OS 0.10.10 (Stage 3a; this REPLACES Melodee's lanes on the pads, settled by Worn PK 2026-11-29: "On Song
+    // the pads are the sequences"): the sequences of the bank in view, as on Sequences: the picked block's Full, another
+    // in the song Mid, the rest by their notes (one track: Faint; none and never made: dark).
+    ui.page = PageId::Song; ui.pattern_bank = 7;
+    project->song.blocks_on = true;
+    project->song.blocks[0].sequence = 112; project->song.blocks[1].sequence = 115; project->song.block_count = 2;
+    ui.song_block = 1; light({});
+    CHECK(is(3, Hue::White, 4) && is(0, Hue::White, 3) && is(8, Hue::None, 0));
+    put(bank->at[2][120], 0, 60, 100); light({}); // notes on one track, not in the song
+    CHECK(is(8, Hue::White, 1));
+    bank->at[2][120] = Pattern {};
+    project->song.block_count = 0; project->song.blocks_on = false; ui.pattern_bank = 0;
 
     // Found OS 0.10: Seq held, the sequences, white (shell/sequences.h): the one in hand Full, one holding notes on a
     // track Faint, an empty one dark; the same on Patterns and with Shift held; + Erase red where there is something to
@@ -8331,12 +8338,17 @@ void erase_copy_everywhere() {
     ui.page = PageId::Roll; CHECK(copy_here(*project, ui, false, false) == C::None);
     ui.page = PageId::StepEdit; CHECK(copy_here(*project, ui, false, false) == C::None);
     ui.track = 0;
+    // Song. Found OS 0.10.10 (Stage 3a; this REPLACES copying the clip under the cursor): COPY of the picked block, as
+    // B3 COPY (its sequence copied whole into the first empty one, a block of it after), none on an empty song.
     ui.page = PageId::Song; ui.song_cursor = 0;
-    CHECK(copy_here(*project, ui, false, false) == C::None); // no clip under the cursor
+    CHECK(copy_here(*project, ui, false, false) == C::None); // no block
     Clip clip; clip.track = 0; clip.pattern = 0; clip.bar = 0; clip.bars = 2;
     CHECK(project->song.place(clip));
-    CHECK(copy_here(*project, ui, false, false) == C::Clip);
+    CHECK(copy_here(*project, ui, false, false) == C::None); // clips alone (an older song not read as blocks yet)
+    project->song.blocks_on = true; project->song.block_count = 1;
+    CHECK(copy_here(*project, ui, false, false) == C::Clip); // the picked block
     ui.song_export = true; CHECK(copy_here(*project, ui, false, false) == C::None); ui.song_export = false;
+    project->song.blocks_on = false; project->song.block_count = 0;
     ui.page = PageId::Rack; // the track's chain: an effect in focus, else nothing
     unsigned chain = page_chain(*project, ui);
     ui.fx_cursor[UiState::cursor_of(chain)] = 0;
@@ -8369,7 +8381,10 @@ void erase_copy_everywhere() {
     CHECK(!button_has_job(*project, ui, B::Erase, false, false) && button_has_job(*project, ui, B::Erase, false, false, true));
     CHECK(!button_has_shift_job(*project, ui, B::Erase, false) && button_has_shift_job(*project, ui, B::Erase, false, true));
     ui.page = PageId::Rack; CHECK(button_has_job(*project, ui, B::Erase, false, false) && button_has_shift_job(*project, ui, B::Erase, false));
-    ui.page = PageId::Song; CHECK(button_has_shift_job(*project, ui, B::Erase, false));
+    ui.page = PageId::Song; CHECK(!button_has_shift_job(*project, ui, B::Erase, false)); // Found OS 0.10.10: no block, no COPY
+    project->song.blocks_on = true; project->song.block_count = 1;
+    CHECK(button_has_shift_job(*project, ui, B::Erase, false)); // the picked block's
+    project->song.blocks_on = false; project->song.block_count = 0;
 
     // The pads: a key copy and a key erase where the pads play a synth's keys, a step copy on Steps.
     auto bank = std::make_unique<PatternBank>();
@@ -11198,7 +11213,9 @@ void tempo_lane_p5() {
         data[text.find("TMPL")] = 'X';
         CHECK(load_project(data, *back, *back_bank).empty() && back->song.tempo.empty());
     }
-    // Song's Shift + K1 / K2: the point at the cursor (none: the lane's tempo there, no shape).
+    // Song's cards. Found OS 0.10.10 (Stage 3a, settled by Worn PK 2026-11-29: "A block plays at its sequence's tempo, so
+    // Song's tempo lane goes"): this REPLACES Melodee's Shift + K1 / K2 on the tempo lane's point at the cursor. Song has
+    // no Shift row; K1 SEQUENCE and K2 REPEATS are the picked block's, none on an empty song (shell/song_jobs.cpp).
     {
         auto project = std::make_unique<Project>();
         project->tempo = 1200;
@@ -11207,11 +11224,21 @@ void tempo_lane_p5() {
         ui.page = PageId::Song; ui.song_cursor = 4;
         Pattern none;
         auto cards = shift_bindings(*project, ui, none);
-        CHECK(cards[0].kind == Binding::Kind::SongTempo && cards[0].value == 150 && cards[0].min == 29 &&
-              cards[1].kind == Binding::Kind::SongTempoShape && cards[1].value == 1);
-        ui.song_cursor = 2;
+        CHECK(!cards[0].bound() && !cards[1].bound() && !cards[2].bound());
+        cards = base_bindings(*project, ui, none);
+        CHECK(!cards[0].bound() && !cards[1].bound() && !cards[2].bound()); // no blocks: nothing to set
+        project->song.blocks_on = true;
+        project->song.blocks[0].sequence = 3; project->song.blocks[0].repeats = 1;
+        project->song.blocks[1].sequence = 6; project->song.blocks[1].repeats = 4;
+        project->song.block_count = 2;
+        ui.song_block = 1;
+        cards = base_bindings(*project, ui, none);
+        CHECK(cards[0].kind == Binding::Kind::SongPattern && cards[0].id == 1 && cards[0].value == 6 && cards[0].max == int(pattern_count) - 1 &&
+              cards[1].kind == Binding::Kind::SongLength && cards[1].id == 1 && cards[1].value == 4 && cards[1].min == 1 && !cards[2].bound());
+        ui.song_block = 9; // past the last: the last
+        CHECK(base_bindings(*project, ui, none)[0].id == 1);
         cards = shift_bindings(*project, ui, none);
-        CHECK(cards[0].value == 135 && !cards[1].bound());
+        CHECK(!cards[0].bound() && !cards[1].bound());
     }
     // Heard: a MIDI track's note each bar of a four-bar clip, the lane stepping to 60 BPM on bar 2 and ramping to 240
     // over bars 3 and 4. Bar 1 lasts 2 s, bar 2 4 s; the click's clock (the effects') follows; the tempo shown too.

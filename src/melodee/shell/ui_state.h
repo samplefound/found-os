@@ -269,6 +269,10 @@ struct UiState {
     uint8_t song_zoom = 2;      // index into song_zooms
     uint8_t song_pattern = 0;   // what Push places on empty time
     uint8_t song_length = 4;    // bars
+    // Found OS 0.10.10, Song as blocks (pages/song_blocks_page.cpp): the block picked (song_cursor: its first bar, where
+    // Play starts), and whether MOVE carries it (the encoder moves it, B2 or Push puts it down).
+    uint16_t song_block = 0;
+    bool song_moving = false;
     // Jam capture (model/jam_log.h): the bars of the run being logged and whether one is (Song's foot), the jams
     // kept; JAMS (Song's Shift + B1): open, the jam picked (its index, oldest first), its bars, the part FROM-TO
     // (bars, TO not included), and whether B2 plays it.

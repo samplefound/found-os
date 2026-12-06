@@ -8,6 +8,7 @@
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/engine/command.h"
 #include "melodee/model/note_edits.h"
+#include "melodee/model/song_blocks.h"
 #include "melodee/shell/midi_ports.h"
 #include "melodee/shell/midi_config_rows.h"
 #include "melodee/shell/input_choices.h"
@@ -814,14 +815,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         return {tap, Binding {}, Binding {Kind::RecGain, 0, -12, 24, in.gain}};
     }
     case PageId::Scenes: return sequence_shift_cards(project, ui, pattern); // Found OS 0.10: Patterns' Shift row, kept here
-    case PageId::Song: { // roadmap P5: the tempo lane at the cursor's bar: its tempo, and (a point there) its shape
-        if (ui.song_export || ui.jam_sheet) return {};
-        const auto& lane = project.song.tempo;
-        int at = lane.at_bar(ui.song_cursor);
-        int tempo = at >= 0 ? (lane.points[size_t(at)].tempo + 5) / 10 : int(std::lround(lane.at(ui.song_cursor, project.tempo) / 10));
-        Binding shape = at >= 0 ? Binding {Kind::SongTempoShape, 0, 0, 1, int(lane.points[size_t(at)].ramp)} : Binding {};
-        return {Binding {Kind::SongTempo, 0, 29, 300, tempo}, shape, Binding {}};
-    }
+    case PageId::Song: return {}; // Found OS 0.10.10: no Shift row (a block plays at its sequence's tempo; the tempo lane is drawn from them)
     case PageId::StepEdit: { // Shift + K1 the pattern's length, Shift + K2 Q (the caret's step), Shift + K3 the time signature;
         // on a kit lane (EUCLID, or the pads on the steps) Shift + K1 the lane's own length, on TRIG Shift + K2 its pitch ramp
         int lane = steps_lane(track);
@@ -1117,12 +1111,12 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         if (ui.jam_sheet) // JAMS: the part of the picked jam, FROM and TO (bars from 1)
             return {Binding {Kind::JamFrom, 0, 1, std::max<int>(ui.jam_pick_bars, 2), ui.jam_from + 1},
                     Binding {Kind::JamTo, 0, 1, std::max<int>(ui.jam_pick_bars, 2), ui.jam_to}, Binding {}};
-        int clip = project.song.clip_at(ui.track, ui.song_cursor);
-        int pattern_value = clip >= 0 ? project.song.clips[size_t(clip)].pattern : ui.song_pattern;
-        int length_value = clip >= 0 ? project.song.clips[size_t(clip)].bars : ui.song_length;
-        return {Binding {Kind::SongZoom, 0, 0, int(sizeof(song_zooms) / sizeof(song_zooms[0])) - 1, ui.song_zoom},
-                Binding {Kind::SongPattern, int16_t(clip), 0, int(pattern_count) - 1, pattern_value},
-                Binding {Kind::SongLength, int16_t(clip), 1, 16, length_value}};
+        // Found OS 0.10.10 (the mockup's screen 6): K1 SEQUENCE and K2 REPEATS, the picked block's (id); none on an empty song.
+        const auto& song = project.song;
+        if (ui.song_export || !song.blocks_on || !song.block_count) return {};
+        const unsigned b = std::min<unsigned>(ui.song_block, song.block_count - 1u);
+        return {Binding {Kind::SongPattern, int16_t(b), 0, int(pattern_count) - 1, song.blocks[b].sequence % int(pattern_count)},
+                Binding {Kind::SongLength, int16_t(b), 1, int(block_repeats_most), std::max<int>(song.blocks[b].repeats, 1)}, Binding {}};
     }
     case PageId::Rack:
     case PageId::Bus:

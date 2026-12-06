@@ -58,6 +58,7 @@ static void hand_over(ProjectStore& store, bool live, const std::string& path, s
 
 void Context::song_export_soft(int key) {
     ui.song_export = false;
+    flush_song(); // Found OS 0.10.10: the lanes as the blocks lay out now, the audio thread told, before a render or the pattern
     if (key == 1) { // roadmap P4: the wheel picked what (a MIDI file needs no song: the patterns playing then)
         if (!project.song.length() && ui.export_kind < export_kinds::midi) { notice("Mixdown: the song is empty"); return; }
         open_name(NameTarget::Mixdown, project.name[0] ? project.name : "Song", sizeof(project.name) - 1, false);

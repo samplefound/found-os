@@ -85,9 +85,9 @@ To save only when you choose, turn **Autosave** off in
 
 The header shows **UNSAVED** in amber while the project has changes.
 
-A sample's chop is saved in the sample's WAV file, as the MPC saves slices:
-the slices, the chop type and the cuts made by hand. The chop comes back
-with the sample in any project.
+A sample's chop is saved in the project: the slices, the chop type and the
+cuts made by hand. The sample's own file is never changed, and another
+project using it keeps a chop of its own.
 
 ![The project list](../images/screens/projectlist.png)
 

@@ -599,17 +599,17 @@ An MPC 3 export puts each slice that is played on a free pad of the kit and
 moves its notes there, as TO PADS would. If the kit has no free pad left, the
 notes play the whole pad, and Found OS says how many.
 
-### Slices in the WAV file
+### Slices stay in the project
 
-As on the MPC, slices belong to the sample and are stored in its WAV file.
-Found OS also stores the chop type, its amount and your hand cuts there, so
-they are kept after a restart. When you change the slices, Found OS writes
-them back into the WAV file, so the MPC and other projects using the file
-see the same slices. Slices made on an MPC load with the file, from an MPC
-project or from the sample browser. They open as a Manual chop, with every
-cut a hand cut. **CHOP** on any pad of a chopped sample shows its slices,
-with the pad's slice selected. A sample that is not a WAV file keeps its
-slices only while the project is open.
+A chop belongs to the project, not to the sample. Found OS saves the slices,
+the chop type, its amount and your hand cuts in the project file and never
+writes into the sample's WAV file, so the sample stays as it was and another
+project using the same file keeps its own chop. The first time a project uses
+a WAV file that already has slices (made on an MPC, or by an earlier Found OS
+build), those slices become the project's chop. They open as a Manual chop,
+with every cut a hand cut. **CHOP** on any pad of a chopped sample shows its
+slices, with the pad's slice selected. An MPC 3 export writes the project's
+slices into the copies of the samples it makes, so Chop on the MPC finds them.
 
 Each slice has its own start and end, so gaps between slices stay.
 **K1** or **K2** moves an edge alone across a gap, and moves both slices

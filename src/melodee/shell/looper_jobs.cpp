@@ -132,9 +132,9 @@ static void loop_to_shift(Context& c) {
     ui.loop_shift_held = true; ui.shift_used = true;
 }
 
-// Loop's printed job, on release: on Song the brace on the clip's bars, elsewhere the last pad's loop.
+// Loop's printed job, on release: on Song the picked block's bars (Found OS 0.10.10), elsewhere the last pad's loop.
 static void loop_tap(Context& c) {
-    if (c.ui.loop_on_song) song_loop(c);
+    if (c.ui.loop_on_song) c.toggle_block_loop(); // Found OS 0.10.10: the picked block's bars
     else if (c.track().engine == EngineKind::Sampler && c.pad().used()) loop_button(c);
     else c.notice("Loop: a kit pad's");
 }

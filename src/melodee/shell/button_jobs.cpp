@@ -22,14 +22,8 @@ bool button_has_job(const Project& project, const UiState& ui, SurfaceButton but
     bool kit = track.engine == EngineKind::Sampler;
     if (ui.page == PageId::Song && ui.jam_sheet && (button == B::Chop || button == B::Erase || button == B::NoteRepeat || button == B::Loop))
         return button == B::Erase && ui.jam_count; // JAMS: Erase deletes the picked jam
-    if (ui.page == PageId::Song && !ui.song_export && (button == B::Chop || button == B::Erase || button == B::NoteRepeat)) { // the clip under the cursor
-        int at = project.song.clip_at(ui.track % track_count, ui.song_cursor);
-        if (at < 0) return button == B::Erase && ui.copying != UiState::Copying::Off;
-        const auto& clip = project.song.clips[size_t(at)];
-        if (button == B::Chop) return ui.song_cursor > clip.bar;
-        if (button == B::NoteRepeat) return project.song.next_marker(clip.bar) > clip.end();
-        return true;
-    }
+    if (ui.page == PageId::Song && !ui.song_export && (button == B::Chop || button == B::Erase || button == B::NoteRepeat)) // Found OS 0.10.10:
+        return button == B::Erase && ((project.song.blocks_on && project.song.block_count) || ui.copying != UiState::Copying::Off); // the picked block
     switch (button) {
     case B::Chop: return kit && track.pads[track.last_pad % sampler_pads].used(); // the last pad's sample
     case B::Loop: return true;         // the last pad's loop (a kit); held, the loop grid; with 16 Levels, the Looper

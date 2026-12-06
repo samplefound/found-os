@@ -106,7 +106,7 @@ void open_chop(Context& c, bool manual) {
     if (c.refuse_instrument("Chop")) return;
     const auto& pad = c.pad();
     if (ui.chop_sample != pad.sample || ui.chop_from != pad.start || ui.chop_to != pad.end) {
-        c.keep_chop(); // the slices left into their sample's WAV file, if they changed
+        c.keep_chop(); // the slices left kept as their sample's chop in the project, if they changed (Found OS 0.10.10)
         ui.chop_sample = pad.sample; ui.chop_from = pad.start; ui.chop_to = pad.end;
         ui.chop_slice = 0; ui.chop_zoom = 0; ui.chop_zoom_auto = false; ui.chop_focus = 0; ui.chop_fine = false; ui.chop_view = {}; ui.chop_heard_at = 0;
         ui.chop_hand.clear(); // another region: none of the last one's hand cuts

@@ -165,7 +165,7 @@ private:
     bool record_track_keys() const; // Record: a synth track source plays the pads (Minus / Plus: its octave)
     bool kit_pads() const; // the pads play the kit here: Erase + pad deletes, Shift + Erase copies
     bool key_pads() const; // the pads play a synth's keys here: Erase + pad erases the key's notes, Shift + Erase copies them
-    bool song_buttons() const { return ui_.page == PageId::Song && !ui_.song_export && !ui_.shift; } // Chop, Erase, Note Repeat work on the clip
+    bool song_buttons() const { return ui_.page == PageId::Song && !ui_.song_export && !ui_.shift; } // Erase takes the picked block out (Found OS 0.10.10); Chop and Note Repeat have no job there
     void end_copy_away();  // copying stops away from the pads it copies
 
     EngineHost& host;

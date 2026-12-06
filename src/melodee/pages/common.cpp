@@ -520,8 +520,14 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     }
     case Kind::SongZoom: c.label = "ZOOM"; c.value = juce::String(song_zooms[b.value]); c.unit = "bars"; break;
-    case Kind::SongPattern: c.label = "PATTERN"; c.value = "P" + juce::String(b.value + 1); break;
-    case Kind::SongLength: c.label = "LENGTH"; c.value = juce::String(b.value); c.unit = b.value == 1 ? "bar" : "bars"; break;
+    case Kind::SongPattern: { // Found OS 0.10.10, Song's K1: the picked block's sequence, "2 Verse" (the mockup's screen 6)
+        const unsigned n = unsigned(b.value) % pattern_count;
+        c.label = "SEQUENCE";
+        c.value = juce::String(n + 1);
+        c.unit = s.project.scenes[n].name[0] ? juce::String(s.project.scenes[n].name) : juce::String();
+        break;
+    }
+    case Kind::SongLength: c.label = "REPEATS"; c.value = juce::String::fromUTF8("\xc3\x97") + juce::String(b.value); break; // K2: "x2"
     case Kind::RegionGain: { // freeze plan F3: Stage on an audio track's pattern's take
         c.label = "LEVEL";
         juce::String sign = b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : b.value > 0 ? juce::String("+") : juce::String();
