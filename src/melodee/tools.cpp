@@ -28,6 +28,7 @@
 #include "melodee/shell/generate_source.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/seq_layer.h"
+#include "melodee/engine/arp.h"
 #include "melodee/engine/auto_probe.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/effect_info.h"
@@ -1254,6 +1255,11 @@ const Preview previews[] {
     {"stagearpheld", [](Shell&, Snapshot& s) { // keys held: the notes it plays from them, up and down
          on_stage(s, 0, StageKind::Arp); s.playing = true; auto& t = s.project.tracks[0]; t.arp = true; t.arp_mode = 2;
          s.held_keys.fill(-1); s.held_keys[0] = 50; s.held_keys[4] = 53; s.held_keys[9] = 57;
+     }},
+    {"stagearplong", [](Shell&, Snapshot& s) { // Found OS 0.10.18: a long mode name on K1, keys held
+         on_stage(s, 0, StageKind::Arp); s.playing = true; auto& t = s.project.tracks[0]; t.arp = true;
+         t.arp_mode = uint8_t(ArpMode::DownUpEnds); t.arp_octaves = 2;
+         s.held_keys.fill(-1); s.held_keys[0] = 48; s.held_keys[4] = 52; s.held_keys[9] = 55; s.held_keys[11] = 59;
      }},
     {"stagefx", [](Shell&, Snapshot& s) { on_stage(s, 2, StageKind::Fx); s.playing = true; s.ui.fx_cursor[2] = 1; }},
     {"stagefxempty", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Fx); s.playing = true; }},

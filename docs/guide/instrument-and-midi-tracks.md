@@ -56,7 +56,7 @@ knob sets one back to off.
 
 The track's level, pan and sends are on the [mixer](mixer-and-effects.md#the-mixer).
 
-**ARP** (**B3**): **K1** mode (Up, Down, Up-down, Random, Order), **K2** rate (1/4 to
+**ARP** (**B3**): **K1** mode (25 of them, below), **K2** rate (1/4 to
 1/64T), **K3** octaves (1–4). **SHIFT** + **K1** gate, **SHIFT** + **K2**
 turns the arpeggiator on or off, **SHIFT** + **K3** hold. While it is on,
 the header says **ARP**. Render's chords play through it too; see
@@ -64,6 +64,27 @@ the header says **ARP**. Render's chords play through it too; see
 **NOTE REPEAT**: Note Repeat plays every pad held together on each step.
 
 ![ARP](../images/screens/stagearp.png)
+
+The modes are MPC 3's, in its order. Each plays the keys you hold, lowest
+first, over the octaves **K3** sets (one octave on a kit, whatever **K3**
+says):
+
+- **Up**, **Down**: lowest to highest, or highest to lowest.
+- **Up Down**, **Down Up**: up and back down, or down and back up, the top
+  and bottom notes once each.
+- **Up Down Rpt**, **Down Up Rpt** (MPC 3's Up Down Repeat Ends and Down Up
+  Repeat Ends): the same, with the top and bottom notes twice in a row.
+- **Random**: any held note on each step.
+- **Thumb Up**, **Thumb Down**, **Thumb Up Down**, **Thumb Down Up**: the
+  lowest note between every other note, the others going up, down, or both.
+- **Pinky Up**, **Pinky Down**, **Pinky Up Down**, **Pinky Down Up**: the
+  highest note after every other note.
+- **Skip Up**, **Skip Down**, **Skip Up Down**, **Skip Down Up**: two notes
+  on, one back, so the run moves in skips.
+- **Converge**, **Diverge**, **Converge Diverge**, **Diverge Converge**:
+  from the outside notes in, from the middle out, or one and then the other.
+- **As Played**, **As Played Reverse**: in the order the keys went down, or
+  the last one first.
 
 **FX** (**B3**, after **ARP**): the track's effect chain. Turn the encoder
 to move between the effects. After the last effect comes the **+**. The
@@ -344,7 +365,7 @@ play through the arpeggiator. Hold a pad and the arp plays its chord one
 note at a time, in its **MODE** and at its **RATE**. Let go and it stops.
 With **HOLD** on, it plays on after you let go, and the next pad you press
 replaces the chord. A strummed chord's notes join the arp as they come, so
-**Order** plays them in **DIRECTION**'s order. Recording writes the arp's
+**As Played** plays them in **DIRECTION**'s order. Recording writes the arp's
 notes, not the chord. Turning **ARP** on or off stops whatever is sounding.
 With **NOTE REPEAT** on, Render's chords play straight.
 

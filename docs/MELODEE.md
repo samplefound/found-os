@@ -310,8 +310,8 @@ beat; the meters show the mix.
     EDIT: its own values as a list (the wheel and −/+ the rows); on these
     three B1 pages Shift + B1-B3 are PLUG-INS, PRESETS and TRANSPORT. (MIX and
     SENDS are passed over since the mixer, docs/MIXER_PLAN.md step 6: the track's
-    level, pan and sends are the mixer's.) ARP: mode (Up,
-    Down, Up-down, Random, Order), rate 1/4 .. 1/32T, octaves, Shift + K1
+    level, pan and sends are the mixer's.) ARP: mode (MPC 3's
+    25, engine/arp.h, Found OS 0.10.18), rate 1/4 .. 1/32T, octaves, Shift + K1
     gate, Shift + K2 on or off, Shift + K3 hold; the header says whether it
     is on (Note Repeat is separate and does not turn it on); its picture is a keyboard along the foot with the keys
     held filled and the notes to come hanging over their keys, the next one

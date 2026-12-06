@@ -299,17 +299,22 @@ void arp_picture(Paint& p, const Snapshot& s) {
     if (example) held = {48, 52, 55};
     std::sort(held.begin(), held.end());
     held.erase(std::unique(held.begin(), held.end()), held.end());
-    std::vector<int> notes;
-    for (unsigned o = 0; o < std::max<unsigned>(t.arp_octaves, 1); ++o) for (int k : held) notes.push_back(k + int(o) * 12);
-    std::vector<int> order = notes;
-    switch (ArpMode(t.arp_mode % unsigned(ArpMode::Count))) {
-    case ArpMode::Down: std::reverse(order.begin(), order.end()); break;
-    case ArpMode::UpDown: for (int n = int(notes.size()) - 2; n > 0; --n) order.push_back(notes[size_t(n)]); break;
-    case ArpMode::Random: for (size_t n = 0; n < order.size(); ++n) std::swap(order[n], order[(n * 7 + 3) % order.size()]); break;
-    default: break;
-    }
+    // Found OS 0.10.18: the run is the engine's own (engine/arp.h Arp::next), so each of the 25 modes draws as it
+    // plays, octaves as the engine takes them (one on a kit). Melodee drew its own guess of the order here. The keys
+    // go in as the pads hold them (lowest pad first): the snapshot doesn't keep the order they went down, so As Played
+    // draws in pad order. Random draws the engine's first notes.
+    const unsigned octaves = t.engine == EngineKind::Sampler ? 1 : std::clamp<unsigned>(t.arp_octaves, 1, 4);
+    Arp arp;
+    arp.mode = ArpMode(t.arp_mode % unsigned(ArpMode::Count));
+    arp.octaves = octaves;
+    if (example) for (int k : held) arp.press(k, 100);
+    else for (auto k : s.held_keys) if (k >= 0 && k <= 127) arp.press(k, 100);
+    constexpr unsigned ahead = 8;
+    std::array<int, ahead> order {};
+    for (auto& key : order) { int velocity = 100; key = std::clamp(arp.next(velocity) & 0xff, 0, 127); }
+    int high = held.back() + 12 * int(octaves - 1);
     // Two octaves of white keys from the held notes' lowest octave (three when the run climbs further).
-    int from = held.front() / 12 * 12, span = notes.back() - from >= 24 ? 3 : 2;
+    int from = held.front() / 12 * 12, span = high - from >= 24 ? 3 : 2;
     static const int whites[] {0, 2, 4, 5, 7, 9, 11};
     unsigned white_keys = unsigned(7 * span + 1);
     float ky = bottom - 36, kh = 34, ww = pw / white_keys;
@@ -332,12 +337,11 @@ void arp_picture(Paint& p, const Snapshot& s) {
         p.fill(px + (k + 1) * ww - ww * 0.3f, ky, ww * 0.6f, kh * 0.58f, is_held(key) ? fill : colour::bg, 2);
     }
     // The next eight notes over their keys, the next lowest (nearest the keys), joined in their order.
-    constexpr unsigned ahead = 8;
     float step = (ky - top - 14) / ahead;
     juce::Path run;
     std::array<juce::Point<float>, ahead> at {};
     for (unsigned k = 0; k < ahead; ++k) {
-        int key = order[k % order.size()];
+        int key = order[k];
         at[k] = {x_of(key), ky - 10 - k * step};
         if (k == 0) run.startNewSubPath(at[k]); else run.lineTo(at[k]);
     }

@@ -648,7 +648,8 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
     }
     case SK::Arp:
         if (shift_row) return {Binding {Kind::ArpGate, 0, 5, 100, track.arp_gate}, Binding {Kind::ArpOn, 0, 0, 1, track.arp}, Binding {Kind::ArpHold, 0, 0, 1, track.arp_latch}};
-        return {Binding {Kind::ArpMode, 0, 0, 4, track.arp_mode}, Binding {Kind::ArpRate, 0, 0, int(arp_rates) - 1, track.arp_rate},
+        // Found OS 0.10.18: K1 runs MPC 3's 25 modes (engine/arp.h)
+        return {Binding {Kind::ArpMode, 0, 0, int(ArpMode::Count) - 1, track.arp_mode}, Binding {Kind::ArpRate, 0, 0, int(arp_rates) - 1, track.arp_rate},
                 Binding {Kind::ArpOctaves, 0, 1, 4, track.arp_octaves}};
     case SK::Fx: {
         unsigned slot = ui.fx_cursor[UiState::cursor_of(t)];
