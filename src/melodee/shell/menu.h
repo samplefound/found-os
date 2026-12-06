@@ -97,6 +97,7 @@ enum class MenuJob : uint8_t {
     Chords, ChordFile, Stems, // Found OS: Melodee's CHORDS, CHORD FILE and STEMS, never listed now
     TrackName,
     SequenceCopy, // Found OS 0.10: COPY on Sequences (SequenceCapture and SequenceFollowAll are cut, never listed now)
+    SlicesAs,     // Found OS 0.10.23: Chop's TO PADS AS, the POLY, MONO, THRU, KIT and NOTES cards B3 used to ask
 };
 struct MenuItem {
     MenuJob job = MenuJob::None;
@@ -141,6 +142,9 @@ inline unsigned menu_here(const Project& project, const UiState& ui, std::array<
         add(J::PatternHalf, "HALF SEQ", "SHIFT + PAD 2");
         freeze();
         add(J::PatternClear, "CLEAR NOTES", "", true); // the track's, in the sequence in hand (Found OS 0.10)
+        break;
+    case PageId::Chop: // Found OS 0.10.23: B3 lays the slices the stock way; the other layouts and NOTES here
+        if (ui.slices.count) add(J::SlicesAs, "TO PADS AS", "");
         break;
     case PageId::ModPage: // MOD and MACRO: the lane last turned onto the modulator or macro in hand
         add(J::ModAdd, "ADD TARGET", "SHIFT + B3");

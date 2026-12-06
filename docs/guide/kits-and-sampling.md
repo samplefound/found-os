@@ -422,7 +422,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
-| **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with their notes when the **NOTES** card is on. |
+| **B3** (**TO PADS**) | Put each slice on its own pad, from A01 on a Sample track, all in mute group 1 (or the first free group when the track already uses 1), the chopped pad taken off. No notes are written. The MENU's **TO PADS AS** has Poly, Thru, Kit and notes. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `FoundOS/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
 | **SHIFT** + **B3** (**MERGE**) | Join the slice to the one before. |
@@ -535,37 +535,52 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
 
 ### Slices on pads
 
-1. Press **B3** (**TO PADS**). The sheet shows the number of slices and the
-   first empty pad they go on, such as **from A05**. It starts on your last
-   choice.
-2. Turn the encoder to **POLY**, **MONO**, **THRU** or **KIT**:
-   - **POLY**: slices play over each other.
-   - **MONO**: one slice at a time. The slices share a mute group.
-   - **THRU**: one slice at a time, and each plays on to the end of the
-     region, so a slice's pad carries the loop on from there.
-   - **KIT**: one pad for each sound. Slices that sound the same (the kicks
-     of a break, say) share one pad, which gets the longest of them. Kicks
-     come first, then snares, hats and the rest. The hats share a mute group.
-     The card shows how many sounds there are.
-3. Push the encoder. The slices go on the empty pads from that pad on, and
-   Stage opens.
+Press **B3** (**TO PADS**). Each slice goes on its own pad, from the first
+empty pad on, and Stage opens on slice 1:
+
+- The pad you chopped is taken off first, so on a Sample track the slices
+  start on **A01**. Slice 17 goes on **B01**, and so on.
+- Every slice is in **mute group 1**, so one stops the one before. If
+  another pad on the same track already uses group 1 (a kit's hats, say), the
+  slices take the first free group, and the notice says which. A group only
+  ever cuts pads on its own track. Change a pad's group on **PLAYBACK**
+  (**K2**).
+- No notes are written. Play the pads to record them.
+- Each slice keeps the chopped pad's tune, Warp and other settings. Set its
+  start and end on **TRIM**, its tune on **TUNE** and its effects on **FX**,
+  pad by pad.
+- Undo (**SHIFT** + **−**) puts the chopped pad back and takes the slices off
+  in one step.
+
+The cuts stay with the sample in the project. To chop the whole sample again,
+load it onto a pad: Chop opens on the same cuts.
+
+**Other ways to lay them:** hold the encoder for the MENU and pick **TO PADS
+AS**. Turn the encoder to **POLY**, **MONO**, **THRU** or **KIT** and push it:
+
+- **POLY**: slices play over each other.
+- **MONO**: one slice at a time. The slices share a mute group.
+- **THRU**: one slice at a time, and each plays on to the end of the region,
+  so a slice's pad carries the loop on from there.
+- **KIT**: one pad for each sound. Slices that sound the same (the kicks of a
+  break, say) share one pad, which gets the longest of them. Kicks come
+  first, then snares, hats and the rest. The hats share a mute group. The
+  card shows how many sounds there are.
 
 **B1** (**BACK**) closes the sheet. MONO, THRU and KIT's hats use the chopped
-pad's mute group, or the first free one. Slices put on pads keep the chopped pad's
-tune, Warp, mute group and other settings. With Warp on Seq and a number of
+pad's mute group, or the first free one. With Warp on Seq and a number of
 beats set, each slice keeps the tempo those beats give the chopped pad, so it
 plays at the same speed.
 
-The **NOTES** card turns the notes on or off (push the encoder on it). When
-it is on, TO PADS also writes a note for each slice where it falls, so
-**PLAY** gives you the loop back, now on pads you can change.
-With KIT, each slice's note plays the pad of its sound. The notes go into the
-track in the sequence in hand when it has none there; a longer loop makes
-the sequence longer on every track. When the track already has notes in the
-sequence, no notes are written and the notice says so. The notes follow how
-the pads play: with Warp or Follow at the loop's own tempo, else as it was
-recorded. Undo takes back the pads and the notes in one step. If Seq Record is on, TO PADS
-turns it off first, so the recording is a step of its own before it.
+The sheet's **NOTES** card, off until you turn it on (push the encoder on
+it), also writes a note for each slice where it falls, so **PLAY** gives you
+the loop back on pads you can change. With KIT, each slice's note plays the
+pad of its sound. The notes go into the track in the sequence in hand when it
+has none there; a longer loop makes the sequence longer on every track. When
+the track already has notes in the sequence, no notes are written and the
+notice says so. Undo takes back the pads and the notes in one step. If Seq
+Record is on, TO PADS turns it off first, so the recording is a step of its
+own before it.
 
 ### Recording slices
 

@@ -6152,12 +6152,17 @@ void zero_snap() {
         longer.whole(0, 132300); // a bar and a half
         CHECK(slice_pattern(longer, 132300, keys, per, 384, 384 * 64).length == 768);
         CHECK(slice_pattern(longer, 132300, keys, per, 384, 384).length == 384);
-        // PATTERN on at first, off kept.
-        Settings none; none.slice_pattern = false;
-        back.read(none.text());
-        CHECK(fresh.slice_pattern && !back.slice_pattern);
+        // Found OS 0.10.23 REVERSES "PATTERN on at first" (Worn PK, 2026-12-06: "chopping a sample only sets the chop
+        // points. no notes are written until played"): NOTES off at first, on kept, under "slice_notes"; a
+        // "slice_pattern" line saved before 0.10.23 is not read, so an old "on" comes back off.
+        Settings on; on.slice_pattern = true;
+        back.read(on.text());
+        CHECK(!fresh.slice_pattern && back.slice_pattern && on.text().find("slice_notes=1") != std::string::npos);
         back.read(fresh.text());
-        CHECK(back.slice_pattern);
+        CHECK(!back.slice_pattern);
+        Settings old_file;
+        old_file.read("slice_pattern=1\n");
+        CHECK(!old_file.slice_pattern);
     }
     // Chop's K3: the type picked last is kept with the settings, Threshold at first; a sample with no chop opens on it.
     {

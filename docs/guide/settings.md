@@ -44,7 +44,7 @@ choices made outside Settings are kept there too:
 - Input Config
 - Your starred sounds
 - **PREVIEW** in the sample browser, on or off
-- How Chop's **TO PADS** plays the slices: **POLY**, **MONO**, **THRU** or **KIT**
+- The layout picked last in Chop's **TO PADS AS** (**POLY**, **MONO**, **THRU** or **KIT**), and its **NOTES** card
 - The Chop type picked last (**K3** on Chop)
 
 ## Headphones

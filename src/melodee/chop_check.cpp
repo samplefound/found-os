@@ -166,6 +166,61 @@ public:
                "the MPC 3 export's copy holds the project's five slices (" + why + ")");
         expect(sha256(wav) == hash, "and the original is as it was");
 
+        // Found OS 0.10.23 (Worn PK, 2026-12-06: "create a Sample track, load a sample, chop it and it gets assigned to
+        // pads"; "no notes are written until played"; "the original sample goes away once it is chopped"; "all sample
+        // chops to default to Mute Group 1"): on Chop, B3 lays each slice on its own pad from A01, the chopped pad gone,
+        // all in group 1, no notes, Stage opening on slice 1; one undo puts it back; the chop stays with the sample, so
+        // the file loaded again finds the same slot and its cuts.
+        store->load(a.string());
+        pump();
+        {
+            auto& t = c.project.tracks[0];
+            ui.track = 0; t.last_pad = 0;
+            for (int n = 0; n < 100; ++n) { pump(); std::this_thread::sleep_for(std::chrono::milliseconds(5)); } // the WAV read in, as Chop needs
+            if (!c.project.samples[0].frames) c.project.samples.edit(0).frames = frames; // its length, as the unit's light pass sets it
+            t.pads[0].group = 3; // the pad chopped in group 3: left to pick, TO PADS would keep 3; B3 takes group 1
+            t.last_pad = 0;
+            tap(SurfaceButton::Chop); // CHOP: the last pad, as on the unit
+            pump();
+            expect(ui.page == PageId::Chop && ui.chop_sample == 0 && ui.slices.count == 5, "Chop open on A01: its five slices (" + std::to_string(ui.slices.count) + ")");
+            const auto& notes = c.patterns.at[0][c.project.scene % pattern_count];
+            const size_t notes_before = notes.events.size();
+            tap(SurfaceButton::TopRight); // B3 TO PADS
+            pump();
+            bool laid = true, grouped = true;
+            for (unsigned n = 0; n < 5; ++n) {
+                laid = laid && t.pads[n].used() && t.pads[n].sample == 0 && t.pads[n].start == (n ? ui.slices.start[n] : 0u);
+                grouped = grouped && t.pads[n].group == 1;
+            }
+            expect(laid && !t.pads[5].used(), "B3: slices 1 to 5 on A01 to A05, A06 empty");
+            expect(t.pads[0].end && t.pads[0].end <= 11025u, "A01 is slice 1, not the whole sample (the original gone)");
+            expect(grouped, "every slice in mute group 1");
+            expect(notes.events.size() == notes_before, "no notes written");
+            expect(ui.page == PageId::Stage && t.last_pad == 0, "Stage opens on slice 1");
+            expect(c.project.chops[0].slices.count == 5, "the chop kept with the sample");
+            expect(c.sample_slot(wav.string(), "Break") == 0, "the file loaded again finds the same slot, so its cuts");
+            c.undo();
+            pump();
+            bool cleared = true;
+            for (unsigned n = 1; n < 5; ++n) cleared = cleared && !t.pads[n].used();
+            expect(t.pads[0].used() && t.pads[0].start == 0 && t.pads[0].end == 0 && cleared, "one undo: the whole sample back on A01, the slices gone");
+            expect(!c.ui.settings.slice_pattern, "the MENU's NOTES card starts off");
+            // The fallback: another pad on this track (A16) already in group 1: the slices take the first free group, 2.
+            t.pads[0].group = 0;
+            t.pads[15] = t.pads[0]; t.pads[15].group = 1;
+            t.last_pad = 0;
+            tap(SurfaceButton::Chop);
+            pump();
+            tap(SurfaceButton::TopRight);
+            pump();
+            bool second = true;
+            for (unsigned n = 0; n < 5; ++n) second = second && t.pads[n].used() && t.pads[n].group == 2;
+            expect(second && t.pads[15].group == 1, "group 1 taken on this track (A16): the slices in group 2, A16 left in 1");
+            c.undo();
+            pump();
+            t.pads[15] = PadSound {};
+        }
+
         std::printf("MELODEE_CHOP_CHECK checks=%u failed=%u\n", checks, failures);
         fs::remove_all(folder, error);
         return failures;
@@ -200,6 +255,16 @@ private:
         shell->set_library(library.get());
         shell->load_engine();
         shell->ui().settings.autosave = false;
+    }
+    void tap(SurfaceButton b) {
+        for (bool pressed : {true, false}) {
+            SurfaceEvent e;
+            e.input.kind = SurfaceInput::Kind::Button;
+            e.input.index = uint8_t(b);
+            e.input.pressed = pressed;
+            now += 50;
+            shell->surface(e, now);
+        }
     }
     void expect(bool ok, const std::string& what) {
         ++checks;

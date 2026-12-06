@@ -401,7 +401,11 @@ void soft(Context& c, int key) {
         return;
     }
     if (key == 0) c.back();
-    if (key == 2 && ui.slices.count) { ui.sheet_open = true; ui.sheet_row = uint8_t(ui.settings.slice_play % unsigned(SlicePlay::Count)); } // asks: POLY, MONO, THRU or KIT
+    // Found OS 0.10.23 (Worn PK, 2026-12-06: "create a Sample track, load a sample, chop it and it gets assigned to pads";
+    // "chopping a sample only sets the chop points. no notes are written until played"; "all sample chops to default to
+    // Mute Group 1"): B3 lays every slice on its own pad at once, the chopped pad gone, all in mute group 1, no notes,
+    // and Stage opens on slice 1 for its start, end, tune and FX. POLY, THRU, KIT and NOTES are the MENU's TO PADS AS.
+    if (key == 2 && ui.slices.count) { c.chop_to_pads(SlicePlay::Mono, false, 1); c.open(PageId::Stage); }
 }
 } // namespace
 

@@ -2187,7 +2187,7 @@ void Context::follow_tempos() {
 
 bool Context::host_recording() const { return host.recorder().state() != TakeRecorder::State::Idle; }
 
-void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
+void Context::chop_to_pads(SlicePlay play, bool with_pattern, uint8_t forced_group) {
     auto& t = track();
     uint32_t frames = ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].frames : 0;
     if (!frames || (play == SlicePlay::Kit && !library)) return;
@@ -2197,9 +2197,21 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
     PadSound parent;
     parent.sample = ui.chop_sample;
     const auto& last = t.pads[t.last_pad % sampler_pads];
-    if (last.used() && last.sample == ui.chop_sample) parent = last;
-    else for (const auto& p : t.pads) if (chopped(p)) { parent = p; break; }
-    const uint8_t group = slice_group(parent, t.pads); // MONO and THRU: one at a time; KIT: the hats
+    // Found OS 0.10.23 (Worn PK, 2026-12-06: "I'd prefer the original sample goes away once it is chopped"): the pad
+    // chopped goes, so the slices start where it was (A01 on a Sample track). Its chop stays with the sample in the
+    // project (CHP2): loaded again, onto any pad, the sample opens Chop on the same cuts (sample_slot() finds its slot).
+    int chopped_pad = -1;
+    if (last.used() && last.sample == ui.chop_sample) { parent = last; chopped_pad = int(t.last_pad % sampler_pads); }
+    else for (unsigned n = 0; n < sampler_pads; ++n) if (chopped(t.pads[n])) { parent = t.pads[n]; chopped_pad = int(n); break; }
+    uint8_t group = forced_group ? forced_group : slice_group(parent, t.pads); // MONO and THRU: one at a time; KIT: the hats
+    if (forced_group) { // Found OS 0.10.23 (Worn PK, 2026-12-06: "Keep group 1 with the fallback"): another pad on this
+        // track in that group already (a kit's hats, say; a group never reaches another track): the first free one.
+        uint32_t taken = 0;
+        for (unsigned n = 0; n < sampler_pads; ++n)
+            if (int(n) != chopped_pad && t.pads[n].used() && t.pads[n].group) taken |= 1u << (t.pads[n].group % 32);
+        if (taken & (1u << forced_group))
+            for (uint8_t g = 1; g <= 16; ++g) if (!(taken & (1u << g))) { group = g; break; }
+    }
     std::array<int, max_slices> keys; // each slice's note, for the pattern
     keys.fill(-1);
     // A Seq Record take ends first, as Undo ends it: kept open, it would go into the history after this step, with the
@@ -2213,6 +2225,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
         send_pad(ui.track, pad);
         edit.pads_after.emplace_back(uint8_t(pad), pad_state(t, pad));
     };
+    if (chopped_pad >= 0) lay(unsigned(chopped_pad), PadSound {}); // Found OS 0.10.23: the original goes, in the same undo
     unsigned pad = 0, laid = 0;
     std::string said;
     if (play == SlicePlay::Kit) { // one pad a sound, kicks first; the hats in one mute group
@@ -2237,14 +2250,20 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern) {
             if (sound_of[n] >= 0) keys[n] = note[size_t(sound_of[n])];
         if (laid) said = "Kit: " + std::to_string(laid) + (laid == 1 ? " sound" : " sounds") + (hats ? ", hat group " + std::to_string(group) : "");
     } else {
+        int first = -1;
         for (unsigned n = 0; n < ui.slices.count && n < max_slices; ++n) {
             while (pad < sampler_pads && t.pads[pad].used()) ++pad; // from the first free pad on
             if (pad >= sampler_pads) break;
             lay(pad, slice_pad(parent, ui.slices, n, frames, play, group));
             keys[n] = int(sampler_first_note + pad);
+            if (first < 0) first = int(pad);
             ++laid;
         }
-        if (play != SlicePlay::Poly && laid) said = std::string(play == SlicePlay::Thru ? "Thru" : "Mono") + ": mute group " + std::to_string(group);
+        if (forced_group && laid) // Found OS 0.10.23, B3: "16 slices, A01, group 1" (31 characters at most)
+            said = std::to_string(laid) + (laid == 1 ? " slice, " : " slices, ") + char('A' + first / 16) +
+                   (first % 16 < 9 ? "0" : "") + std::to_string(first % 16 + 1) + ", group " + std::to_string(group);
+        else if (play != SlicePlay::Poly && laid) said = std::string(play == SlicePlay::Thru ? "Thru" : "Mono") + ": mute group " + std::to_string(group);
+        if (first >= 0) t.last_pad = uint8_t(first); // Stage opens on slice 1
     }
     // The pattern (Live's Slice to New MIDI Track): Found OS 0.10, into the track's pattern in the sequence in hand when
     // it holds nothing (a longer one lengthens the sequence on every track, place_pattern()), else none: a track plays

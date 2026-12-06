@@ -103,6 +103,9 @@ void run(Context& c, MenuJob job) {
     case J::Looper: c.open(PageId::Looper); break;
     case J::Freeze: c.open_print_sheet(); break;
     case J::ModAdd: mod_add(c); break;
+    case J::SlicesAs: // Found OS 0.10.23: the cards B3 used to ask, on the layout picked last
+        if (c.ui.page == PageId::Chop && c.ui.slices.count) { c.ui.sheet_open = true; c.ui.sheet_row = uint8_t(c.ui.settings.slice_play % unsigned(SlicePlay::Count)); }
+        break;
     default: break;
     }
 }
