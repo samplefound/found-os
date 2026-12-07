@@ -21,31 +21,56 @@
 //   8 draw      the Roll page drawn: B3 filled in the opposite and hatched, the rows in and out of the key PANEL and
 //               RAISED, a note in the key in the track's color, a kit's rows as before;
 //   8 chromatic a Chromatic sequence's rows in the black keys' shade, B3 in the track's color.
+// Found OS 0.10.25, Fix's second build (shell/roll_chord.h; mockups/fix-roll c1 to c4): a chord as one element. Track 4
+// a keygroup on Render's pads (Strum Wide), recorded into; track 5 a MIDI track holding chords as written:
+//   9 record    a Render chord played 18 ticks late with Rec quantize on stays 18 ticks late, its strum as played, all
+//               its notes one chord number; a pad on a MIDI track still lands on the grid.
+//  10 walk      the wheel lands once on a chord (its first note), passes the step of its later notes, lands once on a
+//               keyboard's chord (one step, no number); the whole chord heard on landing; Minus / Plus inside low to
+//               high, past the top a semitone as before; the wheel from inside goes on, and back lands on it whole; a
+//               kit's hits on one tick are not a chord.
+//  11 controls  on a chord in focus: K1 every length by as much, K2 velocities together ("88-104", stopping at 127),
+//               K3 a step in the key each, SHIFT + K3 a semitone, one leaving 0..127 moving none, SHIFT + K1 NUDGE
+//               the whole chord, ERASE the whole chord, ERASE + the encoder pulling its first note to the grid with
+//               the spread kept, each one undo; inside, K2 one note; SHIFT + encoder marks it whole; a catch focuses
+//               it whole; the note sheet's ACCENT on all of it.
+//  12 strum     ROLL again: K2 STRUM and K3 DIRECTION As played; Wide re-times it from its first tick in Render's
+//               order with every velocity and end kept; Down reverses it; Wide, Roll, Wide comes back the same; Off
+//               stacks it; DIRECTION alone hands the played onsets out; As played puts it back; each turn one undo.
+//  13 file      CHRD saved and read back (only where a note has a number), through the card too; Double Seq and a
+//               paste leave no number naming two chords.
 // Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "drivers/platform.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/engine_info.h"
 #include "melodee/engine/midi_engine.h"
+#include "melodee/model/project_file.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/project_store.h"
+#include "melodee/shell/render_pads.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
 #include "melodee/shell/settings.h"
 #include "melodee/shell/shell.h"
 #include "melodee/ui/paint.h"
+#include "runtime/app.h"
 #include "surface/controls.h"
 #include "surface/leds.h"
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -55,6 +80,15 @@ namespace {
 namespace fs = std::filesystem;
 
 struct Heard { unsigned track = 0, key = 0; };
+
+// MIDI out with no port open: the shell's pass sends a Render strum's later notes as they come due (render_check.cpp's).
+struct QuietOut final : MidiOutput {
+    std::vector<MidiPortInfo> no_ports;
+    const std::vector<MidiPortInfo>& ports() const override { return no_ports; }
+    bool send(const std::string&, const MidiPacket&) override { return false; }
+    bool sync(bool) override { return false; }
+    void wake_at(Clock::time_point) override {}
+};
 
 class FixCheck {
 public:
@@ -69,6 +103,13 @@ public:
         settings();
         catches();
         drawn();
+        chords_setup(); // Found OS 0.10.25
+        chord_record();
+        chord_walk();
+        chord_controls();
+        chord_down_pitch(); // Found OS 0.10.26: the crash Worn PK found on 0.10.25-test
+        chord_strum();
+        chord_file();
         std::printf("MELODEE_FIX_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);
@@ -361,6 +402,7 @@ private:
         expect(c().edits.size() == before + 1, "1 semitone: that turn is one undo step");
         undo();
         expect(key_at(192) == 71, "1 semitone: one undo puts B3 back (" + std::to_string(key_at(192)) + ")");
+        expect(focus_tick() == 192 && ui().roll_key == 71, "1 semitone: the cursor back on B3 with it, so the next control has a note (0.10.26)");
     }
 
     // ---- 2: marked notes ---------------------------------------------------------------------------------------------
@@ -701,6 +743,578 @@ private:
             if (!near(px, shade ? quiet : panel, 3)) { ++wrong; why += " " + std::to_string(key - int(first_pad) + 1) + " " + hex(px); }
         }
         expect(seen >= 8 && !wrong, "8 draw: a kit's rows as before, pads in fours (" + std::to_string(wrong) + " wrong:" + why + ")");
+    }
+
+    // ---- 9 to 13: chords (Found OS 0.10.25, shell/roll_chord.h) ---------------------------------------------------------
+    static constexpr unsigned render_track = 3, chord_track = 4;
+    static uint64_t steady_ns() {
+        return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+    }
+    // Track 4 a keygroup on Render's pads, Strum Wide; track 5 a MIDI track on channel 5 for the chords as written.
+    void chords_setup() {
+        stop();
+        load_sound(c().project.tracks[render_track], EngineKind::Keygroup, 0);
+        c().project.tracks[render_track].layout = PadLayout::Render;
+        c().project.tracks[render_track].render.strum = 3; // Wide
+        load_sound(c().project.tracks[chord_track], EngineKind::Midi, 0);
+        c().project.tracks[chord_track].params[midi_track::Port] = midi_track::UsbC;
+        c().project.tracks[chord_track].params[midi_track::Channel] = 5;
+        shell->load_engine();
+        settle();
+        chords();
+        c().edits.clear();
+        expect(render_pads(c().project.tracks[render_track]) && melody_roll(c().project.tracks[chord_track]) && pattern_of(chord_track).length == 2 * bar,
+               "9 record: track 4 plays Render's chords, track 5 a melody track two bars long");
+    }
+    // Track 5 as written: chord 1, a Render press's (G3 A#3 C4 D#4 strummed up from 1.1.1 + 18 ticks, velocities 88 to
+    // 104, each ending at 168); a keyboard's chord at 2.1.1 (C3 D#3 G3 in one step, no number); chord 3 at 2.2.1 (C9 D#9
+    // G9, the last at the top of the key); A#3 alone at 2.3.1.
+    void chords() {
+        auto& p = pattern_of(chord_track);
+        p.events.clear();
+        struct N { uint32_t tick; uint8_t key, velocity; uint16_t length, chord; };
+        const N notes[] {{18, 67, 88, 150, 1},   {22, 70, 92, 146, 1},   {26, 72, 98, 142, 1},   {30, 75, 104, 138, 1},
+                         {386, 60, 100, 90, 0},  {389, 63, 100, 90, 0},  {393, 67, 100, 90, 0},  {480, 120, 90, 48, 3},
+                         {482, 123, 90, 48, 3},  {484, 127, 90, 48, 3},  {576, 70, 100, 48, 0}};
+        for (const auto& n : notes) {
+            Event e;
+            e.tick = n.tick; e.key = n.key; e.velocity = n.velocity; e.length = n.length; e.chord = n.chord;
+            p.add(e);
+        }
+        c().sync_pattern(chord_track, c().project.tracks[chord_track].pattern);
+    }
+    // The stamp a hit heard at `tick` of track `t`'s pattern carries, by the engine's own clock (EngineHost::heard_place,
+    // as Seq Record places a note): the earliest that reads there.
+    uint64_t stamp_for(unsigned t, int tick) {
+        int64_t lo = int64_t(steady_ns()) - 8'000'000'000LL, hi = int64_t(steady_ns()) + 1'000'000'000LL;
+        for (int n = 0; n < 90 && hi - lo > 1; ++n) {
+            const int64_t mid = lo + (hi - lo) / 2;
+            int position = 0;
+            uint32_t ticks = 0;
+            if (host.heard_place(t, uint64_t(mid), position, ticks) && position >= tick) hi = mid;
+            else lo = mid;
+        }
+        return uint64_t(hi);
+    }
+    int heard_at(unsigned t, uint64_t ns) {
+        int position = -1;
+        uint32_t ticks = 0;
+        return host.heard_place(t, ns, position, ticks) ? position : -1;
+    }
+    // A pad down with a stamp, as the panel stamps it; then up.
+    void pad_down(unsigned p, uint64_t ns) {
+        SurfaceEvent e;
+        e.pad = int(p);
+        e.midi.status = 0x90; e.midi.key = uint8_t(p); e.midi.value = 100;
+        e.timestamp_ns = ns;
+        shell->surface(e, now);
+    }
+    void pad_up(unsigned p) {
+        SurfaceEvent e;
+        e.pad = int(p);
+        e.midi.status = 0x80; e.midi.key = uint8_t(p); e.midi.value = 0;
+        now += 50;
+        shell->surface(e, now);
+    }
+    // MIDI out's pass now: a strum's notes that are due go out (and Seq Record writes them).
+    void midi_pass() {
+        QuietOut out;
+        shell->midi_output(out, MidiOutput::Clock::time_point(std::chrono::nanoseconds(int64_t(steady_ns()))), now);
+    }
+
+    // ---- 9: a Render chord recorded as played ----------------------------------------------------------------------
+    void chord_record() {
+        select(render_track);
+        open_roll();
+        expect(ui().settings.rec_quantize, "9 record: Rec quantize (SHIFT + Pad 10) on at first");
+        tap(SurfaceButton::SeqRecord); // armed; PLAY records
+        const int late = 4 * 24 + 18;  // 1.2.1, 18 ticks late (on the grid it would be 1.2.2)
+        expect(play_to(uint32_t(late) + 40) && ui().recording, "9 record: SEQ RECORD and PLAY, recording past 1.2.1");
+        const uint64_t ns = stamp_for(render_track, late);
+        expect(heard_at(render_track, ns) == late, "9 record: a stamp heard at 1.2.1 + 18 ticks (" + std::to_string(heard_at(render_track, ns)) + ")");
+        const auto chord = c().render_grid(render_track).pad[0];
+        pad_down(0, ns); // pad 1's chord, its first note now
+        midi_pass();     // the strum's later notes, due already, from MIDI out's pass
+        pad_up(0);
+        // A pad on a MIDI track in the same pass, 18 ticks past 1.3.1: on the grid, as ever.
+        select(2);
+        expect(play_to(8 * 24 + 18 + 40) && ui().recording, "9 record: still recording past 1.3.1");
+        const uint64_t pad_ns = stamp_for(2, 8 * 24 + 18);
+        pad_down(5, pad_ns);
+        pad_up(5);
+        tap(SurfaceButton::SeqRecord);
+        stop();
+        const auto& p = pattern_of(render_track);
+        uint32_t first = UINT32_MAX, last = 0;
+        std::set<uint16_t> numbers;
+        std::string ticks;
+        for (const auto& e : p.events) {
+            first = std::min(first, e.tick); last = std::max(last, e.tick);
+            numbers.insert(e.chord);
+            ticks += " " + std::to_string(e.tick);
+        }
+        expect(chord.n >= 3 && p.events.size() == chord.n, "9 record: every note of the chord written (" + std::to_string(p.events.size()) + " of " +
+                                                               std::to_string(chord.n) + ")");
+        expect(first == uint32_t(late), "9 record: its first note where it was played, 18 ticks late with Rec quantize on (" + std::to_string(first) + ")");
+        expect(last > first && last - first < chord_reach, "9 record: its strum as played, Wide, inside a beat (ticks" + ticks + ")");
+        expect(numbers.size() == 1 && *numbers.begin() != 0, "9 record: all its notes one chord number (" + std::to_string(numbers.size()) + " numbers)");
+        const Event* plain = nullptr;
+        for (const auto& e : pattern_of(2).events) plain = &e;
+        expect(plain && plain->tick == 9 * 24 && !plain->chord, "9 record: a pad on a MIDI track 18 ticks late still lands on the grid, 1.3.2 (" +
+                                                                    std::to_string(plain ? int(plain->tick) : -1) + ")");
+        select(render_track);
+        open_roll();
+        expect(walk_to(4, p.events.front().key), "9 record: the wheel onto the recorded chord's first note");
+        expect(roll_chord(c().pattern(), c().track(), ui()).size() == chord.n, "9 record: the recorded chord in focus whole");
+        pattern_of(2).events.clear(); // as it was for the cases after
+        c().sync_pattern(2, c().project.tracks[2].pattern);
+    }
+
+    // ---- 10: the wheel, Minus / Plus, landing heard -----------------------------------------------------------------
+    std::string at_cursor() {
+        const int at = roll_focus(c().pattern(), ui(), -1);
+        return std::to_string(int(ui().step_cursor)) + ":" + std::to_string(int(ui().roll_key)) + (at < 0 ? "" : "*");
+    }
+    RollChord chord_now() { RollChord r; roll_chord_at(c().pattern(), c().track(), ui(), r); return r; }
+    // The wheel back to the start, onto chord 1 whole (from inside it, on and back: the wheel going back from a chord
+    // at the start stays there).
+    void to_start() {
+        wheel(-64);
+        if (!chord_now().whole) { wheel(1); wheel(-1); }
+        rest(300);
+    }
+    void chord_walk() {
+        select(chord_track);
+        open_roll();
+        chords();
+        to_start();
+        expect(ui().step_cursor == 0 && ui().roll_key == 67 && chord_now().whole && chord_now().notes.size() == 4,
+               "10 walk: back to the start, the wheel lands on chord 1 whole, on its first note G3 (" + at_cursor() + ")");
+        // On through the sequence: every place the wheel stops, and whether a note is in focus there.
+        std::string walked;
+        unsigned chord_notes_alone = 0;
+        for (int n = 0; n < 24 && ui().step_cursor < 24; ++n) {
+            wheel(1);
+            walked += " " + at_cursor();
+            const auto r = chord_now();
+            if (!r.notes.empty() && !r.whole) ++chord_notes_alone;
+        }
+        expect(walked.rfind(" 2:67 3:67", 0) == 0 && walked.find(" 16:60*") != std::string::npos && walked.find(" 20:120*") != std::string::npos &&
+                   walked.find(" 24:70*") != std::string::npos && walked.find(" 1:") == std::string::npos && !chord_notes_alone,
+               "10 walk: past chord 1's later notes (step 2 next), the keyboard's chord once at 2.1.1, chord 3 at 2.2.1, A#3 at 2.3.1, no chord's "
+               "note alone (" + walked + ")");
+        to_start();
+        rest(600);
+        ons.clear();
+        wheel(1);
+        wheel(-1);
+        rest(600);
+        unsigned heard_chord = 0;
+        for (const auto& h : ons) heard_chord += h.track == chord_track && (h.key == 67 || h.key == 70 || h.key == 72 || h.key == 75);
+        expect(heard_chord == 4 && ons.size() == 4, "10 walk: landing on chord 1 plays the whole chord once (" + std::to_string(ons.size()) + " notes)");
+        // Minus / Plus inside, low to high.
+        tap(SurfaceButton::Plus);
+        auto r = chord_now();
+        expect(!r.whole && r.place == 0 && ui().roll_key == 67, "10 walk: Plus steps inside onto its lowest, G3, 1 OF 4 (" + at_cursor() + ")");
+        tap(SurfaceButton::Plus); tap(SurfaceButton::Plus); tap(SurfaceButton::Plus);
+        r = chord_now();
+        expect(!r.whole && r.place == 3 && ui().roll_key == 75 && ui().step_cursor == 1, "10 walk: up to its highest, D#4, 4 OF 4 (" + at_cursor() + ")");
+        tap(SurfaceButton::Plus);
+        expect(ui().roll_key == 76 && roll_focus(c().pattern(), ui(), -1) < 0, "10 walk: past the top, Plus a semitone as before (" + at_cursor() + ")");
+        tap(SurfaceButton::Minus);
+        r = chord_now();
+        expect(!r.whole && r.place == 3, "10 walk: Minus back onto D#4, inside (" + at_cursor() + ")");
+        wheel(1);
+        expect(ui().step_cursor == 2 && chord_now().notes.empty(), "10 walk: the wheel from inside goes on past the chord (" + at_cursor() + ")");
+        wheel(-1);
+        expect(chord_now().whole && ui().roll_key == 67, "10 walk: and back lands on it whole (" + at_cursor() + ")");
+        tap(SurfaceButton::Minus);
+        r = chord_now();
+        expect(!r.whole && r.place == 3, "10 walk: Minus from whole steps inside onto its highest (" + at_cursor() + ")");
+        // A keyboard's chord: notes with no number in one step are one chord.
+        wheel(1);
+        for (int n = 0; n < 20 && ui().step_cursor < 16; ++n) wheel(1);
+        r = chord_now();
+        expect(r.whole && r.notes.size() == 3 && ui().roll_key == 60, "10 walk: the keyboard's chord at 2.1.1 one chord, whole (" + at_cursor() + ")");
+        // A kit's hits on one tick are not a chord: the wheel walks each.
+        select(1);
+        open_roll();
+        kit_notes();
+        note(1, 0, first_pad + 2, 24);
+        c().sync_pattern(1, c().project.tracks[1].pattern);
+        expect(walk_to(0, first_pad), "10 walk: the kit's A01 at 1.1.1");
+        wheel(1);
+        RollChord none;
+        expect(ui().step_cursor == 0 && ui().roll_key == first_pad + 2 && roll_focus(c().pattern(), ui(), -1) >= 0 &&
+                   !roll_chord_at(c().pattern(), c().track(), ui(), none),
+               "10 walk: a kit's A01 and A03 on one tick: the wheel walks each, no chord (" + at_cursor() + ")");
+        kit_notes();
+        c().sync_pattern(1, c().project.tracks[1].pattern);
+    }
+
+    // ---- 11: the controls on a chord -------------------------------------------------------------------------------
+    std::string field(std::initializer_list<uint32_t> ticks, int which) { // keys (0), velocities (1), lengths (2) at ticks
+        std::string out;
+        for (auto t : ticks) {
+            const Event* e = event_at(t);
+            out += (out.empty() ? "" : " ") + (e ? std::to_string(which == 0 ? e->key : which == 1 ? e->velocity : e->length) : std::string("-"));
+        }
+        return out;
+    }
+    std::string card_text(unsigned n) {
+        auto snap = std::make_unique<Snapshot>();
+        shell->snapshot(*snap, now);
+        ui::KnobCard shown;
+        describe_card(*snap, card(n), shown);
+        return shown.label.toStdString() + " " + shown.value.toStdString();
+    }
+    void chord_controls() {
+        select(chord_track);
+        open_roll();
+        chords();
+        to_start();
+        rest(2500);
+        size_t depth = c().edits.size();
+        // K1 LENGTH: the first note's 150 ticks read 6 steps; to 7, every note 18 longer.
+        expect(card(0).kind == Binding::Kind::EventLength && card(0).value == 6 && card_text(0) == "LENGTH 6", "11 controls: K1 LENGTH the first note's, 6 steps (" + card_text(0) + ")");
+        turn(0, 7);
+        expect(field({18, 22, 26, 30}, 2) == "168 164 160 156", "11 controls: K1 every note's length 18 longer (" + field({18, 22, 26, 30}, 2) + ")");
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "11 controls: K1's turn one undo");
+        undo();
+        expect(field({18, 22, 26, 30}, 2) == "150 146 142 138", "11 controls: K1 undone");
+        rest(2500);
+        // K2 VELOCITY: lowest to highest, together; it stops when the highest reaches 127.
+        expect(card_text(1) == "VELOCITY 88-104", "11 controls: K2 reads 88-104 (" + card_text(1) + ")");
+        depth = c().edits.size();
+        turn(1, 98);
+        expect(field({18, 22, 26, 30}, 1) == "98 102 108 114", "11 controls: K2 every velocity 10 up (" + field({18, 22, 26, 30}, 1) + ")");
+        turn(1, card(1).max);
+        expect(field({18, 22, 26, 30}, 1) == "111 115 121 127" && card(1).max == 111, "11 controls: K2 stops at 127, the spread kept (" +
+                                                                                       field({18, 22, 26, 30}, 1) + ")");
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "11 controls: K2's gesture one undo");
+        undo();
+        expect(field({18, 22, 26, 30}, 1) == "88 92 98 104", "11 controls: K2 undone");
+        rest(2500);
+        // K3 PITCH: each a step in C minor from its own pitch; the card the lowest.
+        expect(card(2).kind == Binding::Kind::EventPitch && card(2).id == 67 && card_text(2) == "PITCH G3", "11 controls: K3 PITCH reads the lowest, G3 (" +
+                                                                                                              card_text(2) + ")");
+        depth = c().edits.size();
+        turn(2, 8);
+        expect(field({18, 22, 26, 30}, 0) == "68 72 74 77" && chord_now().whole, "11 controls: K3 a place up, each a step in the key: G#3 C4 D4 F4, still whole (" +
+                                                                                     field({18, 22, 26, 30}, 0) + ")");
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "11 controls: K3's turn one undo");
+        undo();
+        expect(field({18, 22, 26, 30}, 0) == "67 70 72 75", "11 controls: K3 undone");
+        to_start();
+        expect(chord_now().whole, "11 controls: the wheel onto chord 1 again");
+        rest(2500);
+        button(SurfaceButton::Shift, true);
+        expect(card(2).kind == Binding::Kind::EventSemitone && card(2).id == 67, "11 controls: SHIFT + K3 SEMITONE on the chord");
+        turn(2, 13);
+        button(SurfaceButton::Shift, false);
+        expect(field({18, 22, 26, 30}, 0) == "68 71 73 76", "11 controls: SHIFT + K3 a semitone each (" + field({18, 22, 26, 30}, 0) + ")");
+        rest(2500);
+        undo();
+        // One that would leave 0..127: none move.
+        for (int n = 0; n < 30 && !(ui().step_cursor == 20 && chord_now().whole); ++n) wheel(1);
+        expect(chord_now().whole && ui().roll_key == 120, "11 controls: the wheel onto chord 3 at 2.2.1");
+        turn(2, 8);
+        expect(field({480, 482, 484}, 0) == "120 123 127" && notice_shown() == "No room to move the notes",
+               "11 controls: K3 up with G9 at the top: none move, NO ROOM TO MOVE THE NOTES (" + field({480, 482, 484}, 0) + ", " + notice_shown() + ")");
+        rest(2500);
+        // SHIFT + K1 NUDGE: the whole chord, off its first note's grid line.
+        to_start();
+        rest(2500);
+        depth = c().edits.size();
+        button(SurfaceButton::Shift, true);
+        expect(card(0).kind == Binding::Kind::EventNudge && card(0).value == -6, "11 controls: SHIFT + K1 NUDGE the first note's, -6 ticks");
+        turn(0, 0);
+        button(SurfaceButton::Shift, false);
+        expect(event_at(24) && event_at(28) && event_at(32) && event_at(36) && !event_at(18) && chord_now().whole,
+               "11 controls: NUDGE to 0 moves all four 6 ticks, the chord still whole (" + field({24, 28, 32, 36}, 0) + ")");
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "11 controls: NUDGE one undo");
+        undo();
+        expect(field({18, 22, 26, 30}, 0) == "67 70 72 75", "11 controls: NUDGE undone");
+        // ERASE: the whole chord, one undo.
+        to_start();
+        expect(chord_now().whole, "11 controls: chord 1 in focus");
+        rest(2500);
+        depth = c().edits.size();
+        const size_t count = pattern_of(chord_track).events.size();
+        tap(SurfaceButton::Erase);
+        expect(pattern_of(chord_track).events.size() == count - 4 && !event_at(18) && !event_at(30), "11 controls: ERASE deletes the whole chord");
+        expect(c().edits.size() == depth + 1, "11 controls: ERASE one undo");
+        undo();
+        expect(pattern_of(chord_track).events.size() == count, "11 controls: ERASE undone");
+        // ERASE + the encoder: the first note toward the grid, a quarter of the way a click, the spread kept.
+        to_start();
+        expect(chord_now().whole, "11 controls: chord 1 in focus for the pull");
+        rest(2500);
+        depth = c().edits.size();
+        button(SurfaceButton::Erase, true);
+        wheel(1);
+        expect(field({19, 23, 27, 31}, 0) == "67 70 72 75", "11 controls: the pull, one click: every note a tick toward 1.1.2 (" +
+                                                               field({19, 23, 27, 31}, 0) + ")");
+        for (int n = 0; n < 6; ++n) wheel(1);
+        button(SurfaceButton::Erase, false);
+        expect(field({24, 28, 32, 36}, 0) == "67 70 72 75" && pattern_of(chord_track).events.size() == count,
+               "11 controls: pulled on, its first note on the grid and the strum's spread kept, nothing erased (" + field({24, 28, 32, 36}, 0) + ")");
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "11 controls: the pull one undo");
+        undo();
+        expect(field({18, 22, 26, 30}, 0) == "67 70 72 75", "11 controls: the pull undone");
+        // Inside: K2 one note.
+        to_start();
+        expect(chord_now().whole, "11 controls: chord 1 again");
+        tap(SurfaceButton::Plus); tap(SurfaceButton::Plus);
+        expect(card(1).kind == Binding::Kind::EventVelocity && card(1).value == 92, "11 controls: inside on A#3, K2 its own velocity");
+        turn(1, 50);
+        expect(field({18, 22, 26, 30}, 1) == "88 50 98 104", "11 controls: inside, K2 one note (" + field({18, 22, 26, 30}, 1) + ")");
+        rest(2500);
+        undo();
+        // SHIFT + encoder marks a chord whole.
+        to_start();
+        expect(chord_now().whole, "11 controls: chord 1 whole to mark");
+        button(SurfaceButton::Shift, true);
+        wheel(1);
+        button(SurfaceButton::Shift, false);
+        expect(roll_marked_events(c().pattern(), ui()).size() == 4, "11 controls: SHIFT + encoder marks its four notes together (" +
+                                                                        std::to_string(roll_marked_events(c().pattern(), ui()).size()) + ")");
+        tap(SurfaceButton::Shift);
+        rest(2500);
+        // The catch lands on it whole.
+        expect(play_to(60), "11 controls: playing past chord 1");
+        push_while(1);
+        expect(!host.playing() && chord_now().whole && ui().roll_key == 67 && notice_shown() == "Caught chord at 1.1.1",
+               "11 controls: a catch on its note focuses the whole chord, CAUGHT CHORD AT 1.1.1 (" + at_cursor() + ", " + notice_shown() + ")");
+        // The note sheet on all of it.
+        tap(SurfaceButton::WheelPush);
+        expect(ui().sheet_open, "11 controls: a push opens the sheet on the chord");
+        tap(SurfaceButton::WheelPush); // ACCENT
+        bool all = true;
+        for (auto t : {18u, 22u, 26u, 30u}) all = all && event_at(t) && (event_at(t)->flags & step_accent);
+        expect(all, "11 controls: the sheet's ACCENT on all four notes");
+        tap(SurfaceButton::WheelPush);
+        all = true;
+        for (auto t : {18u, 22u, 26u, 30u}) all = all && event_at(t) && !(event_at(t)->flags & step_accent);
+        expect(all, "11 controls: again, off on all four");
+        tap(SurfaceButton::TopLeft);
+        rest(2500);
+    }
+
+    // ---- 11b: K3 on a chord strummed down (Found OS 0.10.26) -------------------------------------------------------------
+    // 0.10.25-test crashed on the unit (Worn PK, 2026-12-07, test step 3): K3 turned to its lowest place on a chord whose
+    // lowest note isn't its earliest. The chord's notes are listed low to high, and K3 took them out of the pattern in
+    // that list's reverse, as if it were the pattern's order: the wrong notes went, then a place past the end. Here a
+    // chord strummed down, the last notes of the pattern, as his was.
+    void chord_down_pitch() {
+        select(chord_track);
+        open_roll();
+        chords();
+        auto& p = pattern_of(chord_track);
+        struct N { uint32_t tick; uint8_t key; };
+        for (const N n : {N {700, 75}, N {704, 72}, N {708, 70}, N {712, 67}}) { // D#4 C4 A#3 G3, high first, chord 5
+            Event e;
+            e.tick = n.tick; e.key = n.key; e.velocity = 100; e.length = 40; e.chord = 5;
+            p.add(e);
+        }
+        c().sync_pattern(chord_track, c().project.tracks[chord_track].pattern);
+        const size_t count = p.events.size();
+        to_start();
+        for (int n = 0; n < 60 && !(chord_now().whole && ui().roll_key == 75); ++n) wheel(1);
+        expect(chord_now().whole && ui().roll_key == 75 && chord_now().notes.size() == 4, "11b down: the wheel onto the chord strummed down, whole, on D#4 at 2.4.2");
+        rest(2500);
+        const size_t depth = c().edits.size();
+        turn(2, 0); // K3 at its lowest place: seven steps down in C minor, each from its own pitch
+        expect(pattern_of(chord_track).events.size() == count && field({700, 704, 708, 712}, 0) == "63 60 58 55",
+               "11b down: K3 at its lowest moves every note seven steps down, none lost: D#3 C3 A#2 G2 (" + field({700, 704, 708, 712}, 0) + ", " +
+                   std::to_string(pattern_of(chord_track).events.size()) + " notes)");
+        expect(chord_now().whole && chord_now().notes.size() == 4, "11b down: still one chord of four, in focus whole");
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "11b down: one undo");
+        undo();
+        expect(pattern_of(chord_track).events.size() == count && field({700, 704, 708, 712}, 0) == "75 72 70 67", "11b down: undone (" +
+                                                                                                                 field({700, 704, 708, 712}, 0) + ")");
+        expect(chord_now().whole && ui().roll_key == 75 && card(2).kind == Binding::Kind::EventPitch,
+               "11b down: after the undo the cursor is on the chord again, whole, K3 PITCH (0.10.26: it was left on an empty row)");
+        rest(2500);
+        // And to its highest place, as his third crash was (K3 79 on the unit).
+        turn(2, pitch_places - 1);
+        expect(pattern_of(chord_track).events.size() == count && field({700, 704, 708, 712}, 0) == "87 84 82 79",
+               "11b down: K3 at its highest moves every note seven steps up, none lost: D#5 C5 A#4 G4 (" + field({700, 704, 708, 712}, 0) + ", " +
+                   std::to_string(pattern_of(chord_track).events.size()) + " notes)");
+        rest(2500);
+        undo();
+        // SHIFT + K3 SEMITONE takes the same road: a semitone down.
+        rest(2500);
+        button(SurfaceButton::Shift, true);
+        turn(2, semitone_center - 1);
+        button(SurfaceButton::Shift, false);
+        expect(pattern_of(chord_track).events.size() == count && field({700, 704, 708, 712}, 0) == "74 71 69 66",
+               "11b down: SHIFT + K3 a semitone down, none lost (" + field({700, 704, 708, 712}, 0) + ")");
+        rest(2500);
+        undo();
+        rest(2500);
+    }
+
+    // ---- 12: ROLL again, STRUM and DIRECTION -----------------------------------------------------------------------
+    std::vector<uint32_t> chord_ticks() { // chord 1's notes' ticks, low to high, -1 for one gone
+        std::vector<uint32_t> out;
+        for (uint8_t k : {67, 70, 72, 75}) {
+            uint32_t at = UINT32_MAX;
+            for (const auto& e : pattern_of(chord_track).events) if (e.key == k && e.chord == 1 && e.tick < 96) at = e.tick;
+            out.push_back(at);
+        }
+        return out;
+    }
+    static std::string list(const std::vector<uint32_t>& v) { std::string s; for (auto t : v) s += (s.empty() ? "" : " ") + std::to_string(t); return s; }
+    bool kept() { // velocities and ends as written
+        const uint8_t v[] {88, 92, 98, 104};
+        const uint8_t k[] {67, 70, 72, 75};
+        for (unsigned n = 0; n < 4; ++n) {
+            bool found = false;
+            for (const auto& e : pattern_of(chord_track).events)
+                if (e.key == k[n] && e.chord == 1 && e.tick < 96) found = e.velocity == v[n] && e.tick + e.length == 168;
+            if (!found) return false;
+        }
+        return true;
+    }
+    void chord_strum() {
+        select(chord_track);
+        open_roll();
+        chords();
+        to_start();
+        rest(2500);
+        tap(SurfaceButton::TopMiddle); // ROLL again
+        expect(ui().trig_cards && !card(0).bound() && card_text(1) == "STRUM As played" && card_text(2) == "DIRECTION As played",
+               "12 strum: ROLL again on a chord: K1 empty, K2 STRUM and K3 DIRECTION As played (" + card_text(1) + ", " + card_text(2) + ")");
+        size_t depth = c().edits.size();
+        turn(1, 4); // Wide
+        const auto wide = chord_ticks();
+        bool up = wide[0] == 18 && wide[0] < wide[1] && wide[1] < wide[2] && wide[2] < wide[3];
+        // Wide at 120 BPM: 120 ms, shorter the harder (104), give or take 15 %: 16 to 22 ticks across.
+        expect(up && wide[3] - wide[0] >= 14 && wide[3] - wide[0] <= 24 && kept(),
+               "12 strum: Wide re-times it from its first tick, up as played, velocities and ends kept (" + list(wide) + ")");
+        expect(card_text(1) == "STRUM Wide" && chord_now().whole && ui().roll_key == 67, "12 strum: the card reads Wide, the chord in focus whole");
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "12 strum: one undo a turn");
+        turn(2, 2); // Down
+        const auto down = chord_ticks();
+        expect(down[3] == 18 && down[3] < down[2] && down[2] < down[1] && down[1] < down[0] && kept() && ui().roll_key == 75,
+               "12 strum: DIRECTION Down: D#4 first at its tick, down to G3, the cursor on the new first note (" + list(down) + ")");
+        turn(2, 1); // Up
+        expect(chord_ticks() == wide, "12 strum: Up again, the same as Wide was (" + list(chord_ticks()) + ")");
+        turn(1, 5); // Roll
+        const auto roll = chord_ticks();
+        expect(roll[0] == 18 && roll[3] - roll[0] > wide[3] - wide[0] && kept(), "12 strum: Roll spreads it wider (" + list(roll) + ")");
+        turn(1, 4); // Wide again
+        expect(chord_ticks() == wide, "12 strum: Wide, Roll, Wide comes back the same (" + list(chord_ticks()) + ")");
+        turn(1, 1); // Off
+        const auto off = chord_ticks();
+        expect(off == (std::vector<uint32_t> {18, 18, 18, 18}) && kept(), "12 strum: Off puts every note on its first tick (" + list(off) + ")");
+        turn(1, 0); // As played, DIRECTION Up
+        expect(chord_ticks() == (std::vector<uint32_t> {18, 22, 26, 30}) && kept(), "12 strum: As played puts it back (" + list(chord_ticks()) + ")");
+        turn(2, 2); // DIRECTION Down with STRUM As played: the played onsets handed out down
+        expect(chord_ticks() == (std::vector<uint32_t> {30, 26, 22, 18}) && kept(), "12 strum: DIRECTION alone hands the played onsets out, D#4 first (" +
+                                                                                       list(chord_ticks()) + ")");
+        turn(2, 0);
+        expect(chord_ticks() == (std::vector<uint32_t> {18, 22, 26, 30}), "12 strum: both As played: as it was played");
+        rest(2500);
+        // Leaving and coming back: As played again.
+        turn(1, 4);
+        rest(2500);
+        wheel(1); wheel(-1);
+        expect(card_text(1) == "STRUM As played" && chord_ticks() == wide, "12 strum: the wheel away and back: the card As played, the notes as left (" +
+                                                                              card_text(1) + ")");
+        undo();
+        expect(chord_ticks() == (std::vector<uint32_t> {18, 22, 26, 30}), "12 strum: one undo puts the last turn back");
+        // A note alone: ROLL again is the TRIG row as before.
+        for (int n = 0; n < 30 && !(ui().step_cursor == 24); ++n) wheel(1);
+        expect(card(0).kind == Binding::Kind::EventRatchet && card(2).kind == Binding::Kind::EventCondition,
+               "12 strum: on A#3 alone, ROLL again is the TRIG row as before");
+        tap(SurfaceButton::TopMiddle);
+        rest(2500);
+    }
+
+    // ---- 13: the file, Double Seq and a paste ------------------------------------------------------------------------
+    // Whether any chord number names notes more than a beat apart (two chords).
+    bool one_chord_a_number(const Pattern& p) {
+        std::map<uint16_t, std::pair<uint32_t, uint32_t>> spans;
+        for (const auto& e : p.events) {
+            if (!e.chord) continue;
+            auto [it, made] = spans.try_emplace(e.chord, e.tick, e.tick);
+            if (!made) { it->second.first = std::min(it->second.first, e.tick); it->second.second = std::max(it->second.second, e.tick); }
+        }
+        for (const auto& [number, span] : spans) if (span.second - span.first >= chord_reach) return false;
+        return true;
+    }
+    void chord_file() {
+        select(chord_track);
+        open_roll();
+        chords();
+        pattern_of(render_track).events.clear(); // only track 5 holds chord numbers now
+        c().sync_pattern(render_track, c().project.tracks[render_track].pattern);
+        const auto bytes = save_project(c().project, c().patterns);
+        const std::string raw(bytes.begin(), bytes.end());
+        unsigned tags = 0;
+        for (size_t at = raw.find("CHRD"); at != std::string::npos; at = raw.find("CHRD", at + 4)) ++tags;
+        expect(tags == 1, "13 file: CHRD written for the one pattern with chord numbers, none for the rest (" + std::to_string(tags) + ")");
+        auto back = std::make_unique<Project>();
+        auto back_bank = std::make_unique<PatternBank>();
+        const unsigned seq = c().project.tracks[chord_track].pattern % pattern_count;
+        expect(load_project(bytes, *back, *back_bank).empty() && back_bank->at[chord_track][seq] == pattern_of(chord_track),
+               "13 file: read back, the chord numbers as they were");
+        const std::string path = (root / "Chord Check.mldp").string();
+        c().save_project_to(path);
+        for (int n = 0; n < 40; ++n) { store->service(*platform); now += 1; shell->lights(*lights, now); }
+        settle();
+        c().new_project();
+        settle();
+        store->load(path);
+        for (int n = 0; n < 40; ++n) { store->service(*platform); now += 1; shell->lights(*lights, now); }
+        settle();
+        bool same = false;
+        for (const auto& e : pattern_of(chord_track).events) if (e.tick == 30) same = e.chord == 1;
+        expect(same && c().project_path == path, "13 file: saved to the card and opened again, chord 1's numbers there");
+        select(chord_track);
+        open_roll();
+        chords();
+        rest(2500);
+        // Double Seq (SHIFT + Pad 3): the new half's chords numbered afresh.
+        button(SurfaceButton::Shift, true);
+        pad(2);
+        button(SurfaceButton::Shift, false);
+        const auto& doubled = pattern_of(chord_track);
+        std::set<uint16_t> second;
+        for (const auto& e : doubled.events) if (e.tick >= 2 * bar && e.chord) second.insert(e.chord);
+        expect(doubled.length == 4 * bar && one_chord_a_number(doubled) && second.size() == 2 && !second.count(1) && !second.count(3),
+               "13 file: Double Seq leaves no number naming two chords, the copies their own (" + std::to_string(second.size()) + ")");
+        undo();
+        expect(pattern_of(chord_track).length == 2 * bar, "13 file: Double Seq undone");
+        // A paste of chord 1 marked: the copies a number of their own. Marking walks the cursor on to 1.1.3, where
+        // the copies go.
+        to_start();
+        button(SurfaceButton::Shift, true);
+        wheel(1);
+        button(SurfaceButton::Shift, false);
+        button(SurfaceButton::Shift, true); // SHIFT + ERASE copies the marked notes
+        tap(SurfaceButton::Erase);
+        button(SurfaceButton::Shift, false);
+        expect(ui().step_cursor == 2 && roll_marked_events(c().pattern(), ui()).size() == 4, "13 file: chord 1 marked and copied, the cursor at 1.1.3");
+        tap(SurfaceButton::WheelPush); // pasted at the cursor
+        std::set<uint16_t> numbers;
+        unsigned copies = 0;
+        for (const auto& e : pattern_of(chord_track).events)
+            if (e.tick >= 48 && e.tick < 96 && e.chord) { numbers.insert(e.chord); ++copies; }
+        expect(copies == 4 && numbers.size() == 1 && !numbers.count(1) && one_chord_a_number(pattern_of(chord_track)),
+               "13 file: a paste of chord 1 gives the copies a number of their own (" + std::to_string(copies) + " copies)");
+        rest(2500);
+        tap(SurfaceButton::Shift);
+        chords();
     }
 };
 

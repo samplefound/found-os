@@ -65,8 +65,10 @@ bool roll_is_marked(const Pattern& pattern, const UiState& ui, size_t n);
 // The marked notes still in the pattern: their indexes in pattern.events, in order.
 std::vector<size_t> roll_marked_events(const Pattern& pattern, const UiState& ui);
 // Shift + wheel: `way` detents of the wheel's walk, the note in focus marked before the first and at each one, for
-// track `track`'s pattern `pattern` (marks of another pattern are dropped first).
-void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane = -1);
+// track `track`'s pattern `pattern` (marks of another pattern are dropped first). Found OS 0.10.25: with `chords` (a
+// melody track) the walk is roll_walk()'s, a chord at a time, and a chord in focus whole is marked whole
+// (shell/roll_chord.h).
+void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane = -1, bool chords = false);
 // The marked notes `way` steps of Q later (earlier), hopping over notes of the same row in their way; false when one
 // would leave the pattern. The cursor goes with them.
 bool roll_marks_move(Pattern& pattern, UiState& ui, int way);

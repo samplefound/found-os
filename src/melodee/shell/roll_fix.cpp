@@ -4,9 +4,12 @@
 // landing. Each pot turn is one undo (Context::apply's gesture, shell/undo_scope.cpp).
 #include "melodee/shell/roll_fix.h"
 #include "melodee/engine/engine_host.h"
+#include "melodee/model/note_edits.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_chord.h"
 #include "melodee/shell/step_edit.h"
+#include "melodee/shell/undo_scope.h"
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -29,8 +32,12 @@ void roll_pitch_turn(Context& c, int place, bool in_key) {
     const unsigned edited = track.pattern;
     const KeyLock lock = key_lock(c.project, track);
     const bool marks = window_marks(ui, edited);
-    const auto notes = window_notes(pattern, ui, edited);
+    const auto notes = window_notes(pattern, track, ui);
     if (notes.empty()) return;
+    // Found OS 0.10.25: a chord in focus whole moves as marked notes do, each from its own pitch, all or none
+    const bool group = marks || notes.size() > 1;
+    const int at = roll_focus(pattern, ui, -1);
+    const bool inside = !group && at >= 0 && roll_inside_on(ui, edited, pattern.events[size_t(at)]); // a chord's first note taken alone
     const auto anchors = window_anchors(pattern, ui, edited, notes, in_key);
     const int center = in_key ? pitch_center : semitone_center;
     place = std::clamp(place, 0, (in_key ? pitch_places : semitone_places) - 1);
@@ -40,7 +47,7 @@ void roll_pitch_turn(Context& c, int place, bool in_key) {
     for (size_t i = 0; i < notes.size(); ++i) {
         Event e = pattern.events[notes[i]];
         int key = window_key(in_key, lock, anchors[i], place);
-        if (marks) {
+        if (group) {
             key = in_key ? key_steps(lock, anchors[i], place - center) : anchors[i] + place - center;
             if (key < 0 || key > 127) { c.notice("No room to move the notes"); return; }
         }
@@ -52,11 +59,13 @@ void roll_pitch_turn(Context& c, int place, bool in_key) {
     // Out of the pattern, then back at their new pitches, unless a note staying put (or another of them) holds a place.
     const int focus = roll_focus(pattern, ui, -1);
     const Event focused = focus >= 0 ? pattern.events[size_t(focus)] : Event {};
+    // `was` in the order of `notes`, as `moved` is; they leave the pattern by place (take_events sorts them), since a
+    // chord's notes are listed low to high, not in the pattern's order. Found OS 0.10.26: 0.10.25-test erased them in
+    // the list's reverse, which took the wrong notes, then a place past the end, on a chord whose lowest note isn't its
+    // earliest (Worn PK's crash, 2026-12-07; fix_check.cpp 11b).
     std::vector<Event> was;
-    for (auto n = notes.rbegin(); n != notes.rend(); ++n) {
-        was.insert(was.begin(), pattern.events[*n]);
-        pattern.events.erase(pattern.events.begin() + long(*n));
-    }
+    for (auto n : notes) was.push_back(pattern.events[n]);
+    take_events(pattern, notes);
     bool room = true;
     for (size_t i = 0; i < moved.size() && room; ++i) {
         room = !taken(pattern, moved[i]);
@@ -64,7 +73,7 @@ void roll_pitch_turn(Context& c, int place, bool in_key) {
     }
     if (!room) { // as they were; the window stays, so the next place may well be free
         for (const auto& e : was) pattern.add(e);
-        if (marks) c.notice("No room to move the notes");
+        if (group) c.notice("No room to move the notes");
         return;
     }
     for (const auto& e : moved) pattern.add(e);
@@ -79,10 +88,13 @@ void roll_pitch_turn(Context& c, int place, bool in_key) {
     if (marks) roll_remark(ui, moved);
     for (size_t i = 0; i < was.size() && focus >= 0; ++i) // the cursor with the note it was on, so it stays in focus
         if (was[i].tick == focused.tick && was[i].key == focused.key) ui.roll_key = moved[i].key;
+    if (inside) roll_inside_set(ui, edited, moved.front()); // still taken alone at its new pitch
     roll_follow(pattern, ui);
     roll_select(pattern, ui, -1);
-    if (marks) roll_hear_marks(c, true); // at their new pitch, once the knob rests
-    else c.preview_notes({moved.front()}, true);
+    if (marks) { roll_hear_marks(c, true); return; } // at their new pitch, once the knob rests
+    std::vector<Event> heard = moved; // a chord: all of it at once
+    for (auto& e : heard) e.tick = moved.front().tick;
+    c.preview_notes(heard, true);
 }
 
 void roll_catch_press(Context& c) {
@@ -115,7 +127,9 @@ bool roll_catch(Context& c) {
     roll_unanchor(ui); // the window centers afresh on the caught note
     const int pick = started >= 0 ? started : last; // none yet in this pass: the pass before's last
     if (pick < 0) { c.notice("No notes to catch"); return true; }
-    const auto& e = pattern.events[size_t(pick)];
+    // Found OS 0.10.25: a chord's note caught, the whole chord in focus, on its first note
+    const auto chord = chord_notes(pattern, size_t(pick), melody_roll(track) && lane < 0);
+    const auto& e = pattern.events[chord.empty() ? size_t(pick) : chord_first(pattern, chord)];
     const unsigned q = std::max(pattern.q(), 1u), step = e.tick / q;
     ui.sheet_open = false;
     ui.step_cursor = int16_t(std::min(step, 0x7fffu));
@@ -123,7 +137,7 @@ bool roll_catch(Context& c) {
     ui.roll_key = uint8_t(roll_row(e, lane));
     roll_follow(pattern, ui);
     roll_select(pattern, ui, lane);
-    const std::string name = lane >= 0 ? note_name(roll_row(e, lane) + levels_root_shift(c.project, track)) : key_label(track, e.key);
+    const std::string name = !chord.empty() ? std::string("chord") : lane >= 0 ? note_name(roll_row(e, lane) + levels_root_shift(c.project, track)) : key_label(track, e.key);
     c.notice("Caught " + name + " at " + roll_position(e.tick, c.project.bar_ticks(), c.project.beat_ticks(), q));
     return true;
 }
@@ -131,9 +145,208 @@ bool roll_catch(Context& c) {
 void roll_hear_landing(Context& c) {
     if (c.host.playing()) return;
     const auto& pattern = c.pattern();
+    if (const auto chord = roll_chord(pattern, c.track(), c.ui); !chord.empty()) { c.preview_notes(chord_heard(pattern, chord), true); return; }
     const int at = roll_focus(pattern, c.ui, roll_lane(c.track()));
     if (at < 0) return;
     c.preview_notes({pattern.events[size_t(at)]}, true);
+}
+
+void roll_follow_undo(Context& c, const Pattern& left) {
+    auto& ui = c.ui;
+    if (ui.page != PageId::Roll) return;
+    const int lane = roll_lane(c.track());
+    const auto& now = c.pattern();
+    if (now.events.empty() || roll_focus(now, ui, lane) >= 0) return; // still on a note: it stays
+    const int was = roll_focus(left, ui, lane);                         // the note it was on a moment ago
+    if (was < 0) return;
+    const Event& from = left.events[size_t(was)];
+    auto in_left = [&](const Event& e) {
+        for (size_t n = left.lower(e.tick); n < left.events.size() && left.events[n].tick == e.tick; ++n)
+            if (left.events[n] == e) return true;
+        return false;
+    };
+    int best = -1;
+    int64_t nearest = INT64_MAX;
+    for (size_t n = 0; n < now.events.size(); ++n) { // the notes that came back: in time first, then in pitch
+        const Event& e = now.events[n];
+        if (e.tick >= now.length || roll_row(e, lane) < 0 || in_left(e)) continue;
+        const int64_t d = std::abs(int64_t(e.tick) - int64_t(from.tick)) * 256 + std::abs(roll_row(e, lane) - roll_row(from, lane));
+        if (d < nearest) { nearest = d; best = int(n); }
+    }
+    if (best < 0) return;
+    const Event& to = now.events[size_t(best)];
+    const unsigned step = to.tick / std::max(now.q(), 1u);
+    ui.step_cursor = int16_t(std::min<unsigned>(step, 0x7fff));
+    ui.steps_bar = uint8_t(std::min<unsigned>(step / bar_steps, 255));
+    ui.roll_key = uint8_t(roll_row(to, lane));
+    roll_follow(now, ui);
+    roll_select(now, ui, lane);
+}
+
+namespace {
+// The chord in focus whole on Roll, low to high; empty with none.
+std::vector<size_t> focused_chord(Context& c) {
+    if (c.ui.page != PageId::Roll) return {};
+    return roll_chord(c.pattern(), c.track(), c.ui);
+}
+// A keyboard's chord (no number) about to move in time: one number for all its notes, so it stays one chord when
+// they no longer start in one step.
+void number_chord(Pattern& p, const std::vector<size_t>& notes) {
+    if (notes.empty() || p.events[notes.front()].chord) return;
+    const uint16_t number = next_chord(p);
+    for (auto n : notes) p.events[n].chord = number;
+}
+// The cursor onto the first of `notes` (the earliest, the lowest on that tick), so the chord stays in focus whole.
+void focus_first(Context& c, const std::vector<Event>& notes) {
+    if (notes.empty()) return;
+    const Event* first = &notes.front();
+    for (const auto& e : notes) if (e.tick < first->tick || (e.tick == first->tick && e.key < first->key)) first = &e;
+    auto& ui = c.ui;
+    const auto& p = c.pattern();
+    const unsigned step = first->tick / std::max(p.q(), 1u);
+    ui.step_cursor = int16_t(std::min(step, 0x7fffu));
+    ui.steps_bar = uint8_t(std::min(step / bar_steps, 255u));
+    ui.roll_key = first->key;
+    roll_follow(p, ui);
+    roll_select(p, ui, -1);
+}
+// ROLL again's chord as played (UiState::roll_played) is chord `number` of the selected track's pattern `pattern`.
+bool played_for(const UiState& ui, unsigned pattern, uint16_t number) {
+    return ui.roll_played_count && number && ui.roll_played_track == ui.track && ui.roll_played_pattern == pattern && ui.roll_played_chord == number;
+}
+// The chord's notes `by` ticks later (earlier), as they are; false when one would leave the pattern. ROLL again's
+// chord as played goes with them, so STRUM and DIRECTION still re-time it from where it starts.
+bool move_chord(Context& c, const std::vector<size_t>& notes, int64_t by) {
+    auto& p = c.pattern();
+    for (auto n : notes) {
+        const int64_t tick = int64_t(p.events[n].tick) + by;
+        if (tick < 0 || tick >= int64_t(p.length)) return false;
+    }
+    number_chord(p, notes);
+    auto& ui = c.ui;
+    if (played_for(ui, c.track().pattern, p.events[notes.front()].chord))
+        for (unsigned k = 0; k < ui.roll_played_count; ++k) ui.roll_played[k].tick = uint32_t(std::max<int64_t>(0, int64_t(ui.roll_played[k].tick) + by));
+    auto moved = take_events(p, notes);
+    for (auto& e : moved) e.tick = uint32_t(int64_t(e.tick) + by);
+    put_events(p, moved); // a note of the same key on its new tick is replaced, as a nudge does
+    c.sync_pattern(c.ui.track, c.track().pattern);
+    focus_first(c, moved);
+    return true;
+}
+} // namespace
+
+void roll_chord_length(Context& c, int steps) {
+    const auto notes = focused_chord(c);
+    if (notes.empty()) return;
+    auto& p = c.pattern();
+    const int64_t q = p.q(), by = int64_t(std::max(steps, 1)) * q - int64_t(p.events[chord_first(p, notes)].length);
+    if (!by) return;
+    for (auto n : notes) p.events[n].length = uint16_t(std::clamp<int64_t>(int64_t(p.events[n].length) + by, 1, 0xffff));
+    auto& ui = c.ui; // ROLL again's chord as played ends as much later (earlier)
+    if (played_for(ui, c.track().pattern, p.events[notes.front()].chord))
+        for (unsigned k = 0; k < ui.roll_played_count; ++k)
+            ui.roll_played[k].length = uint16_t(std::clamp<int64_t>(int64_t(ui.roll_played[k].length) + by, 1, 0xffff));
+    c.sync_pattern(c.ui.track, c.track().pattern);
+}
+
+void roll_chord_velocity(Context& c, int low) {
+    const auto notes = focused_chord(c);
+    if (notes.empty()) return;
+    auto& p = c.pattern();
+    int now = 127, high = 1;
+    for (auto n : notes) {
+        const int v = std::clamp<int>(p.events[n].velocity, 1, 127);
+        now = std::min(now, v); high = std::max(high, v);
+    }
+    const int by = std::clamp(low, 1, 127 - (high - now)) - now;
+    if (!by) return;
+    for (auto n : notes) p.events[n].velocity = uint8_t(std::clamp(int(p.events[n].velocity) + by, 1, 127));
+    c.sync_pattern(c.ui.track, c.track().pattern);
+}
+
+void roll_chord_nudge(Context& c, int offset) {
+    const auto notes = focused_chord(c);
+    if (notes.empty()) return;
+    const auto& p = c.pattern();
+    const auto& e = p.events[chord_first(p, notes)];
+    int64_t lowest = INT64_MAX, highest = 0;
+    for (auto n : notes) { lowest = std::min<int64_t>(lowest, p.events[n].tick); highest = std::max<int64_t>(highest, p.events[n].tick); }
+    const int64_t by = std::clamp<int64_t>(int64_t(nudge_base(p, e)) + offset - int64_t(e.tick), -lowest, int64_t(p.length) - 1 - highest);
+    if (by) move_chord(c, notes, by);
+}
+
+bool roll_chord_pull(Context& c, int way) {
+    if (!way || focused_chord(c).empty()) return false;
+    c.touch_scope(pattern_scope(c.project, c.ui), 0x5E1EC7A1u); // the clicks one undo until another control
+    const int64_t q = std::max(c.pattern().q(), 1u);
+    for (int n = std::abs(way); n > 0; --n) { // as marked notes are pulled (model/note_edits.h quantize_events), by the first note
+        const auto notes = focused_chord(c);
+        if (notes.empty()) break;
+        const auto& e = c.pattern().events[chord_first(c.pattern(), notes)];
+        const int64_t grid = (int64_t(e.tick) + q / 2) / q * q, off = grid - int64_t(e.tick);
+        if (!off) break;
+        int64_t move = off * 25 / 100;
+        if (!move) move = off > 0 ? 1 : -1;
+        if (!move_chord(c, notes, move)) break;
+    }
+    c.notice("Quantize");
+    return true;
+}
+
+void roll_chord_strum(Context& c, unsigned which, int value) {
+    auto& ui = c.ui;
+    auto notes = focused_chord(c);
+    if (notes.empty() || notes.size() > UiState::roll_played_max) return;
+    auto& p = c.pattern();
+    const auto& track = c.track();
+    const unsigned edited = track.pattern;
+    number_chord(p, notes); // a keyboard's chord strummed stays one chord
+    const uint16_t number = p.events[notes.front()].chord;
+    if (!number) return; // every number in use: it can't be kept as one
+    if (!played_for(ui, edited, number) || ui.roll_played_count != notes.size()) {
+        ui.roll_played_count = uint8_t(notes.size()); // the first turn: the chord as it was played, low to high
+        ui.roll_played_track = ui.track;
+        ui.roll_played_pattern = uint16_t(edited);
+        ui.roll_played_chord = number;
+        for (size_t i = 0; i < notes.size(); ++i) {
+            const auto& e = p.events[notes[i]];
+            ui.roll_played[i] = {e.tick, e.length, e.key};
+        }
+        ui.roll_strum = ui.roll_direction = -1;
+    }
+    (which == chord_direction_id ? ui.roll_direction : ui.roll_strum) = int8_t(std::clamp(value, 0, 5) - 1);
+    int velocity = 1; // the sweep's "harder is shorter": the chord's highest
+    for (auto n : notes) velocity = std::max<int>(velocity, p.events[n].velocity);
+    const Speed sp = speed_of(track.speed); // ticks as written at the sequence's tempo and the track's speed
+    const double per_second = double(c.project.scene_tempo(edited)) / 10.0 / 60.0 * ticks_per_quarter * sp.num / sp.den;
+    const std::vector<UiState::RollPlayed> played(ui.roll_played.begin(), ui.roll_played.begin() + ui.roll_played_count);
+    const auto times = roll_strum_times(played, ui.roll_strum, ui.roll_direction, velocity, per_second, roll_strum_seed(ui.track, edited, number));
+    // The notes as they are now, low to high as the chord was taken (K3 keeps their order), velocities and the rest kept.
+    std::vector<Event> out;
+    for (auto n : notes) out.push_back(p.events[n]);
+    take_events(p, notes);
+    uint32_t start = UINT32_MAX;
+    for (const auto& t : times) start = std::min(start, t.tick);
+    for (size_t i = 0; i < out.size() && i < times.size(); ++i) {
+        auto& e = out[i];
+        // Within a beat of its first, so it stays one chord (shell/roll_chord.h chord_reach), and inside the pattern.
+        e.tick = std::min({times[i].tick, start + chord_reach - 1, p.length - 1});
+        const uint32_t end = played[i].tick + played[i].length; // its end as played stays
+        e.length = end > e.tick ? uint16_t(std::min<uint32_t>(end - e.tick, 0xffff)) : played[i].length;
+    }
+    put_events(p, out);
+    c.sync_pattern(ui.track, edited);
+    focus_first(c, out);
+}
+
+void roll_note_nudge(Context& c, int offset) {
+    auto& ui = c.ui;
+    RollChord chord;
+    const bool inside = ui.page == PageId::Roll && roll_chord_at(c.pattern(), c.track(), ui, chord) && !chord.whole;
+    set_event_nudge(c, offset);
+    if (!inside) return;
+    const int at = roll_focus(c.pattern(), ui, -1);
+    if (at >= 0) roll_inside_set(ui, c.track().pattern, c.pattern().events[size_t(at)]);
 }
 
 } // namespace melodee

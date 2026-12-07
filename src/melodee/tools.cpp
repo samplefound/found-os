@@ -27,6 +27,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/render_pads.h"
+#include "melodee/shell/roll_chord.h"
 #include "melodee/shell/generate_source.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/seq_layer.h"
@@ -581,6 +582,46 @@ void roll_melody(Shell& shell, Snapshot& s, bool fixed) {
         pattern.add(e);
     }
     s.ui.roll_view = 16; s.ui.roll_top = 77;
+}
+
+// Found OS 0.10.25, Fix (mockups/fix-roll c1, c3, c4): track 2's chords on SEQ 1 in C minor at 90 BPM, as Render
+// recorded them: Cm7 over G (chord 1) 18 ticks late and strummed up, Fm7 (chord 2) strummed up at 1.3. `strum`: Cm7
+// pulled to 1.1.1 with its spread kept, then ROLL again's STRUM Wide and DIRECTION Down, timed as the build times it
+// (shell/roll_chord.h roll_strum_times()).
+void roll_chords(Shell& shell, Snapshot& s, bool strum) {
+    s.ui.page = PageId::Roll; s.ui.track = 1;
+    auto& t = s.project.tracks[1];
+    t.pattern = 0;
+    t.set_name("CHORDS");
+    s.project.scenes[0].root = 0; s.project.scenes[0].scale = 1; s.project.scenes[0].tempo = 900; // C minor, 90 BPM
+    s.project.root = 0; s.project.scale = 1; s.project.tempo = 900; s.tempo = 900;
+    play_in_hand(s);
+    auto& pattern = shell.patterns().at[1][0];
+    pattern = Pattern {};
+    pattern.length = 4 * 4 * ticks_per_quarter;
+    const struct { uint32_t tick; uint16_t length; uint8_t key, velocity; uint16_t chord; } notes[] {
+        {18, 166, 67, 88, 1},  {22, 162, 70, 92, 1},  {26, 158, 72, 98, 1},  {30, 154, 75, 104, 1},
+        {196, 160, 68, 90, 2}, {202, 154, 72, 94, 2}, {208, 148, 75, 99, 2}, {214, 142, 77, 103, 2},
+    };
+    std::vector<UiState::RollPlayed> played;
+    for (const auto& n : notes) {
+        Event e;
+        e.tick = n.tick; e.length = n.length; e.key = n.key; e.velocity = n.velocity; e.chord = n.chord;
+        if (strum && n.chord == 1) { e.tick -= 18; played.push_back({e.tick, e.length, e.key}); continue; } // on the grid, the spread kept
+        pattern.add(e);
+    }
+    if (strum) {
+        const auto times = roll_strum_times(played, 3, 1, 104, 900 / 10.0 / 60.0 * ticks_per_quarter, roll_strum_seed(1, 0, 1)); // Wide, Down
+        for (size_t k = 0; k < played.size(); ++k) {
+            Event e;
+            e.tick = times[k].tick; e.length = times[k].length; e.key = played[k].key; e.velocity = notes[k].velocity; e.chord = 1;
+            pattern.add(e);
+        }
+        s.ui.roll_played_count = uint8_t(played.size()); s.ui.roll_played_track = 1; s.ui.roll_played_pattern = 0; s.ui.roll_played_chord = 1;
+        for (size_t k = 0; k < played.size(); ++k) s.ui.roll_played[k] = played[k];
+        s.ui.roll_strum = 3; s.ui.roll_direction = 1;
+    }
+    s.ui.roll_view = 0; s.ui.roll_top = 78;
 }
 
 // Motion on the kit: pad A09's level and tune recorded over pattern 1, and
@@ -3124,7 +3165,7 @@ const Preview previews[] {
          s.ui.ask = UiState::Ask::EraseLane; s.ui.ask_target = motion_lane(motion_pad_param(PadParam::Level), 8);
      }},
     // Roll R1 (shell/roll.h): track 1's pattern rewritten, so last of all.
-    {"roll", [](Shell& shell, Snapshot& s) { // the chord at 2.2.3, C4 in focus, K2 turning
+    {"roll", [](Shell& shell, Snapshot& s) { // the chord at 2.2.3 in focus (Found OS 0.10.25: whole, two notes in one step), K2 turning
          roll_bass(shell, s, 22, 60);
          s.playing = true; s.position = 26 * sixteenth_ticks; s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
@@ -3317,6 +3358,19 @@ const Preview previews[] {
     {"rollpitch", [](Shell& shell, Snapshot& s) { // K3 PITCH turned a click up: B3 to C4, the next pitch in C minor
          roll_melody(shell, s, true);
          s.ui.step_cursor = 24; s.ui.roll_key = 72; s.ui.turning = 2; s.ui.turned_at = s.now;
+     }},
+    // Found OS 0.10.25, Fix's chords (mockups/fix-roll c1, c3, c4): track 2's Render chords in C minor.
+    {"rollchord", [](Shell& shell, Snapshot& s) { // Cm7 in focus whole: one outline, CHORD 4, K1 to K3 on all of it
+         roll_chords(shell, s, false);
+         s.ui.step_cursor = 0; s.ui.roll_key = 67;
+     }},
+    {"rollchordinside", [](Shell& shell, Snapshot& s) { // Minus / Plus inside it: D#4 alone, 4 OF 4, the outline thinner
+         roll_chords(shell, s, false);
+         s.ui.step_cursor = 1; s.ui.roll_key = 75;
+     }},
+    {"rollchordstrum", [](Shell& shell, Snapshot& s) { // ROLL again: STRUM Wide, DIRECTION Down, from where it starts
+         roll_chords(shell, s, true);
+         s.ui.step_cursor = 0; s.ui.roll_key = 75; s.ui.trig_cards = true; s.ui.turning = 2; s.ui.turned_at = s.now;
      }},
 };
 

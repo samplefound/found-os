@@ -35,8 +35,10 @@ inline unsigned render_last_pad(int chord_pad) { return chord_pad >= 0 ? unsigne
 
 class RenderPads {
 public:
-    // A note to start (`on`) or stop, on `track`, at `at` (ns).
-    struct Note { uint8_t track = 0; bool on = false; uint8_t key = 0, velocity = 0; uint64_t at = 0; };
+    // A note to start (`on`) or stop, on `track`, at `at` (ns). Found OS 0.10.25: a note started is tied to the press
+    // that played it (`press`, a number no other press of this session has) and how many notes that press's chord has
+    // (`notes`), so Seq Record keeps a chord's notes together however presses overlap (Context::record).
+    struct Note { uint8_t track = 0; bool on = false; uint8_t key = 0, velocity = 0; uint64_t at = 0; uint32_t press = 0; uint8_t notes = 0; };
     static constexpr uint64_t none = UINT64_MAX;    // next_due(): nothing waits
     static constexpr double per_second = 1e9;       // the player's times are nanoseconds
 
@@ -90,9 +92,14 @@ private:
         render::Player player {per_second};
         bool filled = false, built = false;
         unsigned fills = 0, builds = 0;
+        std::array<uint32_t, 16> pressed {}; // Found OS 0.10.25: each pad's last press, and its chord's notes
+        std::array<uint8_t, 16> notes {};
     };
     std::array<std::unique_ptr<TrackState>, track_count> tracks; // made on first use: the takes are 32 KB a track
+    uint32_t presses = 0;
     TrackState& state(unsigned track);
+    // What the player gives `emit` on track `t`, into `out`: a note started tied to its pad's press.
+    void put(unsigned t, bool on, uint8_t key, uint8_t velocity, uint64_t at);
     void rows(Project& project, unsigned track, unsigned which, int way); // `which`: a bit a row, top row bit 0
 };
 

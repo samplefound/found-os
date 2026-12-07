@@ -970,8 +970,15 @@ private:
     }
     std::array<uint32_t, 4> taps {};
     unsigned tap_count = 0;
-    void record(int key, int velocity, int cutoff = -1); // cutoff: 16 Levels Filter's, kept with the note (roadmap P3)
+    // cutoff: 16 Levels Filter's, kept with the note (roadmap P3). Found OS 0.10.25: `press` a Render press's number
+    // (render_out(), 0 for any other note) and `notes` how many its chord has: written where it was heard, Rec quantize
+    // or not (Worn PK, 2026-12-06), and a chord of two or more given one chord number in the pattern it goes into
+    // (press_chords), its notes all within a beat of its first (shell/roll_chord.h chord_reach).
+    void record(int key, int velocity, int cutoff = -1, uint32_t press = 0, unsigned notes = 0);
     void record_release(int key);
+    struct PressChord { uint32_t press = 0, first = 0; uint8_t track = 0; uint16_t pattern = 0, chord = 0; };
+    std::array<PressChord, 16> press_chords {}; // the presses recorded lately, the oldest given up first
+    unsigned press_chords_next = 0;
     // Found OS: Render's notes (shell/render_jobs.cpp).
     uint64_t render_now() const;          // the control's stamp, or now: the player's clock (CLOCK_MONOTONIC ns)
     void render_press(unsigned pad, uint8_t velocity);

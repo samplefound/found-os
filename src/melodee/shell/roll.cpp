@@ -166,17 +166,29 @@ std::vector<size_t> roll_marked_events(const Pattern& pattern, const UiState& ui
     return out;
 }
 
-void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane) {
+void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned pattern_index, int lane, bool chords) {
     if (ui.roll_mark_track != ui.track || ui.roll_mark_pattern != pattern_index) ui.roll_marked = 0;
     ui.roll_mark_track = ui.track; ui.roll_mark_pattern = uint16_t(pattern_index);
+    auto mark_one = [&](size_t n) {
+        if (roll_is_marked(pattern, ui, n) || ui.roll_marked >= UiState::roll_marks_max) return;
+        ui.roll_marks[ui.roll_marked++] = mark_of(pattern.events[n]);
+    };
     auto mark = [&] {
         int at = roll_focus(pattern, ui, lane);
-        if (at < 0 || roll_is_marked(pattern, ui, size_t(at)) || ui.roll_marked >= UiState::roll_marks_max) return;
-        ui.roll_marks[ui.roll_marked++] = mark_of(pattern.events[size_t(at)]);
+        if (at < 0) return;
+        if (chords) { // Found OS 0.10.25: a chord in focus whole, all its notes (shell/roll_chord.h)
+            auto chord = chord_notes(pattern, size_t(at));
+            if (!chord.empty() && chord_first(pattern, chord) == size_t(at) && !roll_inside_on(ui, pattern_index, pattern.events[size_t(at)])) {
+                for (auto n : chord) mark_one(n);
+                return;
+            }
+        }
+        mark_one(size_t(at));
     };
     if (!ui.roll_marking) { ui.roll_marking = true; mark(); } // the note the walk starts on
     for (int n = std::abs(way); n > 0; --n) {
-        roll_step(pattern, ui, way > 0 ? 1 : -1, lane);
+        if (chords) roll_walk(pattern, ui, way > 0 ? 1 : -1);
+        else roll_step(pattern, ui, way > 0 ? 1 : -1, lane);
         mark();
     }
 }

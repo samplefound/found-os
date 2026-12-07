@@ -232,7 +232,10 @@ On Chop, the slice pads record too (see
   recording).
 - **SHIFT** + **Pad 10**: **Rec Quantize** on or off, as on the stock MPC.
   Notes land on the track's Q (**SHIFT** + **K2** on Step Edit, **K1** on
-  [Time Correct](#time-correct)).
+  [Time Correct](#time-correct)). A chord from Render's pads is always
+  written where you played it, its first note and its strum, Rec Quantize
+  on or off. On Roll, **ERASE** + encoder pulls it to the grid afterward
+  (see **Chords** under [Roll](#the-editors)).
 - Hold **PLAY** while playing: Fill. Notes with a FILL condition play.
 - **ERASE** + **SEQ RECORD** on a kit: erase all notes of the selected pad
   (asks first).
@@ -293,8 +296,9 @@ Roll is a piano roll. On a kit, each row is a pad.
 ![Roll](../images/screens/roll.png)
 
 - Turn the encoder to walk through the notes of a step, low to high, then
-  on to the next step. **−** / **+** walk the chord in the step, then move
-  the cursor's pitch a semitone.
+  on to the next step. On a melody track a chord is one stop (see
+  **Chords** below). **−** / **+** walk the notes in the step (on a melody
+  track, the notes of a chord), then move the cursor's pitch a semitone.
 - The note under the cursor is white and named in the header. With
   **Note preview** on, each note the encoder lands on is heard once the
   encoder stops, not while the sequence plays.
@@ -340,6 +344,65 @@ note is in the key, and the rows keep the black keys' shade):
 - On a kit nothing changes: its rows are pads.
 
 ![K3 PITCH on Roll](../images/screens/rollpitch.png)
+
+**Chords**: on a melody track, a chord is one stop for the encoder and one
+thing for the controls:
+
+![A chord on Roll](../images/screens/rollchord.png)
+
+- A chord is the notes of one Render pad press. Notes from a MIDI keyboard,
+  Scaler or two pads that start in the same step of the track's Q are a
+  chord too. A kit has no chords.
+- The encoder lands on a chord once, on its first note. One outline goes
+  round its notes and the header reads **CHORD 4** (how many notes). With
+  **Note preview** on, the whole chord is heard once.
+- **K1** changes every note's length by the same amount. The card shows the
+  first note's length.
+- **K2** moves the velocities together. The card shows the lowest and the
+  highest (**88-104**). It stops when the highest reaches 127 or the
+  lowest 1.
+- **K3** (**PITCH**) moves every note through the key, each from its own
+  pitch, up to seven steps each way. The card shows the lowest note.
+  **SHIFT** + **K3** moves them by semitones. If one would go past the
+  lowest or highest note, none move.
+- **SHIFT** + **K1** nudges the whole chord.
+- **ERASE** deletes the whole chord. **ERASE** + encoder pulls its first
+  note toward the grid, a quarter of the way for each click, and moves
+  every note by as much, so the strum stays as played.
+- The note sheet (push the encoder) sets accent, slide or tie on every
+  note, or deletes the chord.
+- **SHIFT** + encoder marks a chord's notes together.
+- Each change is one undo.
+
+**Inside a chord**: press **−** or **+** to step through its notes, low to
+high:
+
+![Inside a chord on Roll](../images/screens/rollchordinside.png)
+
+- **+** starts on the lowest note, **−** on the highest. The header names
+  the note and counts it (**4 OF 4**). The chord's outline stays, thinner.
+- The controls act on that note alone, as on any note.
+- Past the highest or the lowest note, **−** / **+** go on as before.
+- Turn the encoder to go on from the chord. Back on it, the encoder lands
+  on the whole chord again.
+
+**Strum**: on a chord, press **ROLL** again for Render's **K2** (**STRUM**)
+and **K3** (**DIRECTION**):
+
+![STRUM and DIRECTION on Roll](../images/screens/rollchordstrum.png)
+
+- **STRUM**: Off, Tight, Medium, Wide or Roll. **DIRECTION**: Up, Down,
+  Outside-in, Inside-out or Random. The chord is timed as Render times a
+  press, at the sequence's tempo, harder notes strumming shorter.
+- Both cards read **As played** when the encoder lands on the chord. Turn
+  a card back to **As played** to put the chord back as you played it.
+- The chord still starts where it started. Every note keeps its velocity
+  and where it ends.
+- **STRUM** **Off** puts every note on the first note's tick. Turning only
+  **DIRECTION** hands out the timing you played in the new order.
+- One setting always gives the same timing: Wide, then Roll, then Wide
+  again comes back as it was.
+- On a single note, **ROLL** again shows the **TRIG** cards, as before.
 
 **Marked notes**: hold **SHIFT** and turn the encoder to mark notes one by
 one. Let go of **SHIFT**, and the controls act on all the marked notes:
@@ -401,7 +464,8 @@ note you just heard:
 ![A note caught on Roll](../images/screens/rollcaught.png)
 
 - It stops, and the cursor goes to the last note the track started before
-  the push. The header names it: **CAUGHT B3 AT 2.3.1**.
+  the push. The header names it: **CAUGHT B3 AT 2.3.1**. A note of a chord
+  brings the whole chord: **CAUGHT CHORD AT 1.1.1**.
 - Before the first note of a pass, that is the last note of the pass
   before. On a kit, it is the last hit of any pad.
 - With no notes, the header says **NO NOTES TO CATCH**.
@@ -414,10 +478,11 @@ once:
 
 - Step Edit in STEPS mode: a step you set with a pad, and a held step after
   you turn the encoder (its new pitch, or on a kit the pad it moved to).
-- Roll: each note the encoder lands on (not while the sequence plays), a
-  note moved with **K3** or **SHIFT** + **K3**, and the marked notes after
-  you move them up or down (**SHIFT** + encoder, **K3**, **−** / **+** an
-  octave) or paste them (push the encoder).
+- Roll: each note or chord the encoder lands on (a chord all at once, not
+  while the sequence plays), a note or chord moved with **K3** or
+  **SHIFT** + **K3**, and the marked notes after you move them up or down
+  (**SHIFT** + encoder, **K3**, **−** / **+** an octave) or paste them (push
+  the encoder).
 
 A move with the encoder is heard when the encoder stops. Pads and MIDI keys
 are heard as you play them, with the setting on or off.

@@ -359,6 +359,37 @@ Render is the only way to chords. On a keygroup or plug-in track, hold
 Render's chords in the project's key, and a tap of **SAMPLE** opens the
 Chords page. **PAD BANK** does not change Render's chords.
 
+![The Chords page](../images/screens/keysrender.png)
+
+**The Chords page** shows the pads as Render has them, the top row pads 13
+to 16: each chord's name, its numeral in its row, and a stripe in its
+family's color (major, minor, sus, dominant, augmented). The last pad
+played is outlined and a held pad is filled. The header names the key and
+scale Render plays in, and its genre.
+
+- **K1** (**VOICING**): the last pad played, voiced higher or lower, in
+  steps either way of the chord as Render made it (**P13 +2**).
+- **K2** (**STRUM**): Off, Tight, Medium, Wide or Roll. A harder press
+  strums quicker.
+- **K3** (**DIRECTION**): the order a strum plays the notes in: Up, Down,
+  Outside-in, Inside-out or Random.
+- Turn the encoder to deal all four rows a new take. Hold pads and turn it
+  to deal only their rows.
+- **SHIFT** + **K1** (**GENRE**): Ambient, Gospel, House, Lo-fi / Boom Bap,
+  Neo-Soul / R&B, Pop / Rock or Trap. A new genre also sets **SIZE** and
+  **BASS** to its own, until you set either by hand.
+- **SHIFT** + **K2** (**SIZE**): Triad, 7th or 9th.
+- **SHIFT** + **K3** (**BASS**): Off, Root or Chord tone.
+- Hold **−** and turn the encoder for **DEVIATION**: Tight, Balanced or
+  Loose. Tight deals the genre's signature chords only; Loose brings in
+  the most color chords.
+- Hold **+** and turn the encoder for **HUMANIZE**: Mechanical, Rigid,
+  Loose, Sloppy or Drunk, how far each chord you play wanders in timing
+  and velocity. A tap of **−** or **+** alone does nothing here.
+- Each change is one undo.
+
+![HUMANIZE, with + held](../images/screens/keysrenderplus.png)
+
 With **ARP** on (Stage's **ARP** page, **SHIFT** + **K2**), Render's chords
 play through the arpeggiator. Hold a pad and the arp plays its chord one
 note at a time, in its **MODE** and at its **RATE**. Let go and it stops.

@@ -310,6 +310,12 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     // window round the anchor (`id`), as the header's chip names it (C3 is 60), not the place
     case Kind::EventPitch: c.label = "PITCH"; c.value = juce::String(note_name(pitch_at(key_lock(s.project, track), b.id, b.value))); break;
     case Kind::EventSemitone: c.label = "SEMITONE"; c.value = juce::String(note_name(semitone_at(b.id, b.value))); break;
+    // Found OS 0.10.25: ROLL again on a chord (shell/roll_chord.h), Render's own words, As played until turned
+    case Kind::ChordRoll:
+        c.label = b.id == int32_t(chord_direction_id) ? "DIRECTION" : "STRUM";
+        c.value = b.value <= 0 ? juce::String("As played")
+                : juce::String(b.id == int32_t(chord_direction_id) ? render::dir_word[std::clamp(b.value - 1, 0, 4)] : render::strum_word[std::clamp(b.value - 1, 0, 4)]);
+        break;
     case Kind::EntryLength: c.label = "LENGTH"; c.value = juce::String(b.value); c.unit = b.value == 1 ? "step" : "steps"; break;
     case Kind::EntryVelocity: c.label = "VELOCITY"; c.value = b.value ? juce::String(b.value) : juce::String("Played"); break;
     case Kind::EntryChance: c.label = "CHANCE"; c.value = juce::String(b.value); c.unit = "%"; break;

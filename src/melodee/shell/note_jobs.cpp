@@ -6,6 +6,8 @@
 #include "melodee/model/note_edits.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_chord.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/undo_scope.h"
@@ -91,8 +93,19 @@ bool note_chop(Context& c) {
     if (!note_editor_open(c)) return false;
     unsigned split = 0;
     const unsigned q = c.pattern().q();
-    apply(c, "Split notes", targets(c, Scope::Note), [&](std::vector<Event>& notes, Pattern&) {
+    apply(c, "Split notes", targets(c, Scope::Note), [&](std::vector<Event>& notes, Pattern& rest) {
+        const std::vector<Event> was = notes;
         split = split_events(notes, q);
+        // Found OS 0.10.25: a chord's second halves are a chord of their own, so a number never names two chords
+        std::vector<size_t> halves;
+        for (size_t n = 0; n < notes.size(); ++n)
+            if (notes[n].chord && std::none_of(was.begin(), was.end(), [&](const Event& e) { return e.tick == notes[n].tick && e.key == notes[n].key; }))
+                halves.push_back(n);
+        std::vector<Event> second;
+        for (auto n : halves) second.push_back(notes[n]);
+        uint16_t high = std::max(highest_chord(rest.events), highest_chord(notes));
+        renumber_chords(second, high);
+        for (size_t k = 0; k < halves.size(); ++k) notes[halves[k]].chord = second[k].chord;
         return split > 0;
     });
     c.notice(split ? "Split " + count_of(split, "note", "notes") : std::string("Notes at one step"));
@@ -196,6 +209,8 @@ bool roll_paste(Context& c) {
         e.tick = uint32_t(tick);
         copies.push_back(e);
     }
+    uint16_t high = highest_chord(p.events); // Found OS 0.10.25: the copies' chords numbered afresh
+    renumber_chords(copies, high);
     c.edit_pattern(ui.track, c.track().pattern, "Paste notes", [&] {
         put_events(p, copies);
         c.sync_pattern(ui.track, c.track().pattern);
@@ -226,8 +241,40 @@ bool roll_marks_quantize(Context& c, int way) {
     const unsigned q = c.pattern().q();
     const uint32_t length = c.pattern().length;
     auto& p = c.pattern();
+    // Found OS 0.10.25: a chord marked whole moves by its first note, so its strum's spread stays (shell/roll_chord.h);
+    // each other marked note goes on its own, as before.
+    const auto at = roll_marked_events(p, ui);
+    const bool melody = melody_roll(c.track());
+    std::vector<int> group(at.size(), -1); // the chord each marked note moves with (its first note's place in `at`)
+    for (size_t i = 0; i < at.size(); ++i) {
+        const auto chord = chord_notes(p, at[i], melody);
+        if (chord.empty() || !std::all_of(chord.begin(), chord.end(), [&](size_t n) { return std::find(at.begin(), at.end(), n) != at.end(); }))
+            continue;
+        group[i] = int(std::find(at.begin(), at.end(), chord_first(p, chord)) - at.begin());
+    }
+    for (size_t i = 0; i < at.size(); ++i) // a keyboard's chord moved as one gets a number, so it stays one
+        if (group[i] == int(i) && !p.events[at[i]].chord) {
+            const uint16_t number = next_chord(p);
+            for (size_t k = 0; k < at.size(); ++k) if (group[k] == int(i)) p.events[at[k]].chord = number;
+        }
     auto notes = roll_take_marked(p, ui);
-    for (int n = std::abs(way); n > 0; --n) quantize_events(notes, q, length, 25);
+    for (int n = std::abs(way); n > 0; --n) {
+        std::vector<Event> alone;
+        for (size_t i = 0; i < notes.size(); ++i) if (group[i] < 0) alone.push_back(notes[i]);
+        quantize_events(alone, q, length, 25);
+        for (size_t i = 0, k = 0; i < notes.size(); ++i) if (group[i] < 0) notes[i] = alone[k++];
+        for (size_t i = 0; i < notes.size(); ++i) {
+            if (group[i] != int(i)) continue;
+            std::vector<Event> first {notes[i]};
+            quantize_events(first, q, length, 25);
+            const int64_t by = int64_t(first.front().tick) - int64_t(notes[i].tick);
+            bool fits = true;
+            for (size_t k = 0; k < notes.size(); ++k)
+                if (group[k] == int(i)) fits = fits && int64_t(notes[k].tick) + by >= 0 && int64_t(notes[k].tick) + by < int64_t(length);
+            for (size_t k = 0; k < notes.size() && fits && by; ++k)
+                if (group[k] == int(i)) notes[k].tick = uint32_t(int64_t(notes[k].tick) + by);
+        }
+    }
     put_events(p, notes);
     roll_remark(ui, notes);
     c.sync_pattern(ui.track, c.track().pattern);

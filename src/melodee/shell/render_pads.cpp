@@ -82,28 +82,39 @@ unsigned RenderPads::takes(const Project& project, unsigned t, unsigned row) {
     return unsigned(std::max(state(t).takes.count[3 - row % 4], 1));
 }
 
+void RenderPads::put(unsigned t, bool on, uint8_t key, uint8_t velocity, uint64_t at) {
+    const auto& st = *tracks[t];
+    const int pad = st.player.from_pad();
+    Note n {uint8_t(t), on, key, velocity, at};
+    if (on && pad >= 0) { n.press = st.pressed[size_t(pad) % 16]; n.notes = st.notes[size_t(pad) % 16]; }
+    out.push_back(n);
+}
+
 void RenderPads::press(const Project& project, unsigned t, unsigned pad, uint8_t velocity, uint64_t at) {
     t %= track_count;
     const render::Grid& g = grid(project, t); // the first press after a change plays the chords as they are now
-    state(t).player.press(g, int(pad % 16), int(velocity), at,
-                          [&](bool on, uint8_t key, uint8_t v, uint64_t when) { out.push_back({uint8_t(t), on, key, v, when}); });
+    auto& st = state(t);
+    if (!++presses) ++presses; // Found OS 0.10.25: this press's number, never 0 (none)
+    st.pressed[pad % 16] = presses;
+    st.notes[pad % 16] = g.pad[pad % 16].n;
+    st.player.press(g, int(pad % 16), int(velocity), at, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { put(t, on, key, v, when); });
 }
 
 void RenderPads::release(unsigned t, unsigned pad, uint64_t at) {
     t %= track_count;
     if (!tracks[t]) return;
-    tracks[t]->player.release(int(pad % 16), at, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { out.push_back({uint8_t(t), on, key, v, when}); });
+    tracks[t]->player.release(int(pad % 16), at, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { put(t, on, key, v, when); });
 }
 
 void RenderPads::due(uint64_t until) {
     for (unsigned t = 0; t < track_count; ++t)
-        if (tracks[t]) tracks[t]->player.due(until, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { out.push_back({uint8_t(t), on, key, v, when}); });
+        if (tracks[t]) tracks[t]->player.due(until, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { put(t, on, key, v, when); });
 }
 
 void RenderPads::all_off(unsigned t, uint64_t at) {
     t %= track_count;
     if (!tracks[t]) return;
-    tracks[t]->player.all_off(at, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { out.push_back({uint8_t(t), on, key, v, when}); });
+    tracks[t]->player.all_off(at, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { put(t, on, key, v, when); });
 }
 
 uint64_t RenderPads::next_due() const {

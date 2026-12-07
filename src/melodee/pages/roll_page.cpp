@@ -29,6 +29,11 @@
 // K3 is PITCH (steps in the key; Shift + K3 SEMITONE) and CHANCE moves to the
 // TRIG row's Shift + K3. While it plays, Push stops it
 // on the last note started (the catch); the note the wheel lands on is heard.
+// Found OS 0.10.25 (Fix, shell/roll_chord.h): on a melody track a chord is one
+// element. The wheel lands on it once, drawn as one outline round its notes
+// with CHORD 4 in the header (mockup c1), and the cards and jobs act on all of
+// it; Minus / Plus step inside it low to high (c3: the note named, N OF M, the
+// outline thinner); ROLL again on it is K2 STRUM and K3 DIRECTION (c4).
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
@@ -37,6 +42,7 @@
 #include "melodee/shell/erase_copy.h"
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_lane.h"
@@ -69,6 +75,11 @@ void draw(Paint& p, const Snapshot& s) {
     const int named_by = lane >= 0 ? levels_root_shift(s.project, track) : 0; // its rows named from its sample's note
     int focus = roll_focus(pattern, ui, lane), top_key = ui.roll_top;
     const Event* focused = focus >= 0 ? &pattern.events[size_t(focus)] : nullptr;
+    // Found OS 0.10.25: the chord the note in focus is one of, whole (c1) or that note alone inside it (c3)
+    RollChord chord;
+    const bool in_chord = roll_chord_at(pattern, track, ui, chord);
+    const bool whole = in_chord && chord.whole;
+    auto chord_has = [&](size_t n) { return in_chord && std::find(chord.notes.begin(), chord.notes.end(), n) != chord.notes.end(); };
 
     const bool marks = roll_selection(ui, track.pattern); // Shift + wheel's marks (shell/roll.h)
     bool kit = lane < 0 && (track.engine == EngineKind::Sampler || drum_pads(track)); // lanes of pads, not keys (Drums pads too: 36 is A01)
@@ -81,10 +92,16 @@ void draw(Paint& p, const Snapshot& s) {
     h.left.push_back(edit_pattern_chip(s));
     if (!ui.recording) {
         if (focused && ui.held_note >= 0) h.left.push_back(pill("LOCK", c)); // its pad held: the pots lock it (roadmap P1)
-        if (focused) // where it sits: the place bar's; a slice hit's slice after its pad (issue 24)
+        if (whole) h.left.push_back(chip(Icon::Note, "CHORD " + juce::String(int(chord.notes.size())), c)); // Found OS 0.10.25 (c1)
+        else if (focused) // where it sits: the place bar's; a slice hit's slice after its pad (issue 24)
             h.left.push_back(chip(Icon::Note, juce::String(lane >= 0 ? note_name(roll_row(*focused, lane) + named_by) : key_label(track, focused->key)) +
                                                   (focused->slice ? juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(int(focused->slice)) : juce::String()), c));
         else h.left.push_back(pill("BAR " + juce::String(cursor * q / bar + 1) + " / " + juce::String((pattern.length + bar - 1) / bar)));
+        if (in_chord && !whole) { // inside a chord (c3): which of its notes, low to high, as a third item when there is room
+            auto counter = pill(juce::String(int(chord.place) + 1) + " OF " + juce::String(int(chord.notes.size())));
+            counter.third = true;
+            h.left.push_back(counter);
+        }
     }
     if (marks) { // how many are marked; grey while Shift still marks
         unsigned n = unsigned(roll_marked_events(pattern, ui).size());
@@ -164,7 +181,7 @@ void draw(Paint& p, const Snapshot& s) {
         }
         float x = std::max(x_of(e.tick), gutter) + 1, xe = std::min(x_of(end), right + 1), y = top + r * row_h + 1;
         float w = std::max(xe - x - 1, 2.0f), hgt = row_h - 2.5f;
-        bool on = int(n) == focus, muted = e.flags & step_mute, marked = marks && roll_is_marked(pattern, ui, n);
+        bool on = int(n) == focus || (whole && chord_has(n)), muted = e.flags & step_mute, marked = marks && roll_is_marked(pattern, ui, n);
         // Found OS 0.10.24: a note out of the key in the track's opposite, hatched (Worn PK, 2026-12-06: "fitted and hatched")
         const bool out = melody && !lock.in(e.key);
         const juce::Colour own = out ? opposite : c;
@@ -186,7 +203,7 @@ void draw(Paint& p, const Snapshot& s) {
                 hatch(hx, std::max(hxe - hx, 1.0f), 1.0f);
             }
         }
-        if (on) p.ring(x - 1, y - 1, w + 2, hgt + 2, own, 3, 1.2f); // out of the key: its ring the opposite too
+        if (on && !whole) p.ring(x - 1, y - 1, w + 2, hgt + 2, own, 3, 1.2f); // out of the key: its ring the opposite too (a chord: one outline, below)
         else if (marked) p.ring(x - 1, y - 1, w + 2, hgt + 2, colour::text, 3, 1.2f);
         bool kit_lane = track.engine == EngineKind::Sampler;
         if (w > 6 && lock_in(pattern, e.tick, e.tick + 1, kit_lane ? int(e.key) - int(sampler_first_note) : -1)) // a Motion lock on it
@@ -194,6 +211,19 @@ void draw(Paint& p, const Snapshot& s) {
         if (e.condition != trig_always && w > 8) // a trig condition: a ring at its end
             p.ring(x + w - 6, y + hgt / 2 - 2.5f, 5, 5, on ? c : colour::bg, 2.5f, 1.2f);
         if ((e.flags & step_accent) && w > 6) p.fill(x + 1.5f, y + 1.5f, 2, hgt - 3, on ? c : colour::bg, 1);
+    }
+    if (in_chord) { // Found OS 0.10.25: one outline round the chord's notes, in the track's color (c1); inside it, thinner and gray (c3)
+        float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+        for (auto n : chord.notes) {
+            const auto& e = pattern.events[n];
+            const uint32_t end = std::min<uint32_t>(e.tick + e.length, pattern.length);
+            const int r = top_key - roll_row(e, lane);
+            x0 = std::min(x0, x_of(e.tick)); x1 = std::max(x1, x_of(end));
+            y0 = std::min(y0, top + float(r) * row_h); y1 = std::max(y1, top + float(r + 1) * row_h);
+        }
+        x0 = std::max(x0 - 2, gutter); x1 = std::min(x1 + 2, right + 1);
+        y0 = std::max(y0 - 1.5f, top); y1 = std::min(y1 + 1.0f, top + height);
+        if (x1 - x0 > 2 && y1 - y0 > 2) p.ring(x0, y0, x1 - x0, y1 - y0, whole ? c : colour::mid, 3, whole ? 1.2f : 0.8f);
     }
     for (unsigned k = 0; k < columns; ++k) {
         float cx = gutter + k * column + column / 2;
@@ -220,15 +250,21 @@ void draw(Paint& p, const Snapshot& s) {
 
     if (sheet) { // the note's jobs as cards: the wheel moves, Push does it (Accent first)
         CardSheet m;
-        m.chip = "NOTE"; m.chip_colour = c; m.accent = c;
-        m.title = juce::String(lane >= 0 ? note_name(roll_row(*focused, lane) + named_by) : key_label(track, focused->key)) + juce::String::fromUTF8(" \xc2\xb7 ") +
-                  (focused->slice ? juce::String(int(focused->slice)) + juce::String::fromUTF8(" \xc2\xb7 ") : juce::String()) + where(s, focused->tick);
-        auto flag = [&](uint8_t f) { return bool(focused->flags & f); };
+        m.chip = whole ? "CHORD" : "NOTE"; m.chip_colour = c; m.accent = c;
+        if (whole) m.title = "CHORD " + juce::String(int(chord.notes.size())) + juce::String::fromUTF8(" \xc2\xb7 ") + where(s, focused->tick); // Found OS 0.10.25: all of it
+        else
+            m.title = juce::String(lane >= 0 ? note_name(roll_row(*focused, lane) + named_by) : key_label(track, focused->key)) + juce::String::fromUTF8(" \xc2\xb7 ") +
+                      (focused->slice ? juce::String(int(focused->slice)) + juce::String::fromUTF8(" \xc2\xb7 ") : juce::String()) + where(s, focused->tick);
+        auto flag = [&](uint8_t f) { // a chord's: on when on all of its notes
+            if (!whole) return bool(focused->flags & f);
+            for (auto n : chord.notes) if (!(pattern.events[n].flags & f)) return false;
+            return true;
+        };
         auto state = [&](uint8_t f) { return juce::String(flag(f) ? "ON" : "OFF"); };
         m.items[RowAccent] = card_item(Icon::Accent, "ACCENT", state(step_accent), flag(step_accent));
         m.items[RowSlide] = card_item(Icon::Slide, "SLIDE", state(step_slide), flag(step_slide));
         m.items[RowTie] = card_item(Icon::Tie, "TIE TO NEXT", state(step_tie), flag(step_tie));
-        m.items[RowDelete] = card_item(Icon::Trash, "DELETE NOTE", "", false, true);
+        m.items[RowDelete] = card_item(Icon::Trash, whole ? "DELETE CHORD" : "DELETE NOTE", "", false, true);
         m.count = sheet_rows; m.current = ui.sheet_row % sheet_rows;
         card_sheet(p, m);
     }
@@ -271,7 +307,8 @@ void wheel(Context& c, int delta) {
     if (seq_following(c)) return;               // Settings > SEQ > Follow has the cursor while it plays
     const auto step = c.ui.step_cursor;
     const auto key = c.ui.roll_key;
-    roll_step(c.pattern(), c.ui, delta, roll_lane(c.track()));
+    if (melody_roll(c.track())) roll_walk(c.pattern(), c.ui, delta); // Found OS 0.10.25: a chord once (shell/roll_chord.h)
+    else roll_step(c.pattern(), c.ui, delta, roll_lane(c.track()));
     if (c.ui.step_cursor != step || c.ui.roll_key != key) roll_hear_landing(c); // Found OS 0.10.24: heard once the wheel rests
 }
 
@@ -304,10 +341,14 @@ void soft(Context& c, int key) {
 }
 
 void pitch(Context& c, int way) {
+    // Found OS 0.10.25: the chord the cursor is on, as it was before the press (a chord's first note taken alone or not)
+    RollChord chord;
+    const bool in_chord = !c.ui.sheet_open && !roll_selected(c.ui, c.track().pattern) && roll_chord_at(c.pattern(), c.track(), c.ui, chord);
     roll_unanchor(c.ui); // Found OS 0.10.24: K3's window centers afresh
     if (c.ui.sheet_open) { wheel(c, way); return; }
     if (roll_marks_octave(c, way)) return; // the marked notes an octave
-    roll_pitch(c.pattern(), c.ui, way, roll_lane(c.track()));
+    if (in_chord && roll_inside_step(c.pattern(), c.ui, c.track().pattern, chord, way)) return; // inside it, low to high
+    roll_pitch(c.pattern(), c.ui, way, roll_lane(c.track())); // past its ends, as before
 }
 } // namespace
 

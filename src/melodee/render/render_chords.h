@@ -202,6 +202,51 @@ inline constexpr int hum_amt[5] = {0, 22, 50, 80, 125};    // Humanize's Feel st
 inline constexpr int min_hold_ms = 40;
 enum { dir_up, dir_down, dir_outin, dir_inout, dir_random };
 
+// Render's random draws (render_vst.c): a xorshift32 step of `x`, and a draw in [0, 1) from its top 24 bits.
+inline uint32_t draw_next(uint32_t& x) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
+inline double draw01(uint32_t& x) { return (draw_next(x) >> 8) * (1.0 / 16777216.0); }
+
+// The order a chord of `n` notes (low to high) starts in for Direction `dir`, an index into them for each turn: Random
+// shuffles with `rand01`'s draws (render_vst.c, strum_order).
+template <class Rand> inline void strum_order(int n, int dir, int* order, Rand&& rand01) {
+    int k = 0;
+    if (dir == dir_down) for (int i = n - 1; i >= 0; i--) order[k++] = i;
+    else if (dir == dir_outin) { int lo = 0, hi = n - 1; bool flip = true; while (lo <= hi) { order[k++] = flip ? lo++ : hi--; flip = !flip; } }
+    else if (dir == dir_inout) {
+        int mid = (n - 1) / 2;
+        order[k++] = mid;
+        for (int o = 1; k < n; o++) {
+            if (mid - o >= 0) order[k++] = mid - o;
+            if (k < n && mid + o <= n - 1) order[k++] = mid + o;
+        }
+    } else {
+        for (int i = 0; i < n; i++) order[k++] = i;
+        if (dir == dir_random)
+            for (int i = n - 1; i > 0; i--) { int j = int(rand01() * (i + 1)); if (j > i) j = i; int t = order[i]; order[i] = order[j]; order[j] = t; }
+    }
+}
+
+// Found OS 0.10.25: Render's strum, taken out of Player::press so the player and Roll's ROLL again on a recorded chord
+// (shell/roll_chord.cpp) time a chord the same way. For a chord of `n` notes (low to high) struck at `vel` with Strum
+// `strum` and Direction `dir`: `order[k]` the note starting k-th, `onset[k]` its start in seconds after the first, the
+// sweep shorter the harder the press; the random draws from `rand01`, in Render's order (Direction's shuffle, then the
+// sweep, then each gap), so the player's own draws after these (its velocity weights, Humanize) come where they did.
+// `n` at most strum_notes.
+inline constexpr int strum_notes = 32;
+template <class Rand> inline void strum_timing(int n, int strum, int dir, int vel, int* order, double* onset, Rand&& rand01) {
+    strum_order(n, dir, order, rand01);
+    for (int k = 0; k < n; k++) onset[k] = 0;
+    if (strum && n > 1) {
+        double sweep = sweep_ms[strum] / 1000.0 * (1.3 - 0.6 * vel / 127.0) * (1 + (rand01() * 2 - 1) * 0.15);
+        double gap[strum_notes], total = 0;
+        for (int k = 1; k < n; k++) {
+            gap[k] = (std::pow(double(k) / (n - 1), sweep_curve) - std::pow(double(k - 1) / (n - 1), sweep_curve)) * (1 + (rand01() * 2 - 1) * 0.25);
+            total += gap[k];
+        }
+        for (int k = 1; k < n; k++) onset[k] = onset[k - 1] + gap[k] / total * sweep;
+    }
+}
+
 class Player {
 public:
     explicit Player(double sample_rate, uint32_t seed = 0x5346526eu) : sr(sample_rate), rng(seed ? seed : 1) {}
@@ -213,20 +258,13 @@ public:
         Play& pp = play[pad];
         double amt = hum_amt[g.hum] / 100.0;
         int order[max_notes], n = c.n;
-        strum_order(n, g.dir, order);
+        double onset[max_notes] = {0}, weight[max_notes];
+        strum_timing(n, g.strum, g.dir, vel, order, onset, [this] { return rand01(); });
         pp.n = n;
         pp.down = true;
         pp.pressed_at = at;
-        double onset[max_notes] = {0}, weight[max_notes];
         for (int k = 0; k < n; k++) weight[k] = 1;
         if (g.strum && n > 1) {
-            double sweep = sweep_ms[g.strum] / 1000.0 * (1.3 - 0.6 * vel / 127.0) * (1 + (rand01() * 2 - 1) * 0.15);
-            double gap[max_notes], total = 0;
-            for (int k = 1; k < n; k++) {
-                gap[k] = (std::pow(double(k) / (n - 1), sweep_curve) - std::pow(double(k - 1) / (n - 1), sweep_curve)) * (1 + (rand01() * 2 - 1) * 0.25);
-                total += gap[k];
-            }
-            for (int k = 1; k < n; k++) onset[k] = onset[k - 1] + gap[k] / total * sweep;
             for (int k = 0; k < n; k++) {
                 int idx = order[k];
                 weight[k] = (1 - 0.15 * k / (n - 1)) * (idx == 0 || idx == n - 1 ? 1 : inner_weight) * (1 + (rand01() * 2 - 1) * 0.05);
@@ -253,6 +291,7 @@ public:
     // their turn and are held as long as the pad was.
     template <class Emit> void release(int pad, uint64_t at, Emit&& emit) {
         Play& pp = play[pad];
+        sending = pad;
         if (!pp.down) return;
         pp.down = false;
         uint64_t hold = at - pp.pressed_at, least = uint64_t(sr * min_hold_ms / 1000);
@@ -265,13 +304,19 @@ public:
     }
     // Everything due before `until` goes out.
     template <class Emit> void due(uint64_t until, Emit&& emit) {
-        for (auto& pp : play)
+        for (int p = 0; p < 16; p++) {
+            Play& pp = play[p];
+            sending = p;
             for (int k = 0; k < pp.n; k++) {
                 Voice& v = pp.v[k];
                 if (v.state == waiting && v.on < until) on(v, v.on, emit);
                 if (v.state == sounding && v.off < until) off(v, v.off, emit);
             }
+        }
     }
+    // Found OS 0.10.25: the pad whose notes `emit` is being given now (-1 before any), so a caller can tie each note to
+    // the press it belongs to. Only read: what the player sends and when is as above.
+    int from_pad() const { return sending; }
     // Every note stops now: a pad mode left, the track changed.
     template <class Emit> void all_off(uint64_t at, Emit&& emit) { for (int p = 0; p < 16; p++) silence(p, at, emit); }
     bool busy() const { for (const auto& pp : play) for (int k = 0; k < pp.n; k++) if (pp.v[k].state != idle) return true; return false; }
@@ -294,8 +339,7 @@ private:
     struct Voice { uint8_t note = 0, vel = 0; State state = idle; uint64_t on = 0, off = 0; };
     struct Play { int n = 0; bool down = false; uint64_t pressed_at = 0; Voice v[max_notes]; };
 
-    uint32_t rng_next() { uint32_t x = rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return rng = x; }
-    double rand01() { return (rng_next() >> 8) * (1.0 / 16777216.0); }
+    double rand01() { return draw01(rng); }
     template <class Emit> void on(Voice& v, uint64_t at, Emit& emit) {
         uint8_t m = v.note;
         if (sounding_count[m]) emit(false, m, uint8_t(0), at);
@@ -310,30 +354,15 @@ private:
     }
     template <class Emit> void silence(int pad, uint64_t at, Emit& emit) {
         Play& pp = play[pad];
+        sending = pad;
         for (int k = 0; k < pp.n; k++) off(pp.v[k], at, emit);
         pp.n = 0;
         pp.down = false;
     }
-    void strum_order(int n, int dir, int order[max_notes]) {
-        int k = 0;
-        if (dir == dir_down) for (int i = n - 1; i >= 0; i--) order[k++] = i;
-        else if (dir == dir_outin) { int lo = 0, hi = n - 1; bool flip = true; while (lo <= hi) { order[k++] = flip ? lo++ : hi--; flip = !flip; } }
-        else if (dir == dir_inout) {
-            int mid = (n - 1) / 2;
-            order[k++] = mid;
-            for (int o = 1; k < n; o++) {
-                if (mid - o >= 0) order[k++] = mid - o;
-                if (k < n && mid + o <= n - 1) order[k++] = mid + o;
-            }
-        } else {
-            for (int i = 0; i < n; i++) order[k++] = i;
-            if (dir == dir_random)
-                for (int i = n - 1; i > 0; i--) { int j = int(rand01() * (i + 1)); if (j > i) j = i; int t = order[i]; order[i] = order[j]; order[j] = t; }
-        }
-    }
 
     double sr;
     uint32_t rng;
+    int sending = -1; // from_pad()
     Play play[16];
     uint8_t sounding_count[128] {};
 };

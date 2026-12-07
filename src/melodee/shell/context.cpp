@@ -29,6 +29,7 @@
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/record_place.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
@@ -585,7 +586,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
 // MIDI thread sees it the playhead has moved on), or with Rec Quantize on
 // (Shift + Pad 10) on the nearest step of the pattern's Q. A note moved ahead of the playhead is skipped
 // once by the audio thread, as it was heard live.
-void Context::record(int key, int velocity, int cutoff) {
+void Context::record(int key, int velocity, int cutoff, uint32_t press, unsigned notes) {
     if (!ui.recording || !host.playing()) return;
     // The count-in's last sixteenth: a hit meant for the first beat, a little early (or seen before the count-in's
     // end reached this thread), goes on the take's first tick, and is not played again there.
@@ -607,7 +608,10 @@ void Context::record(int key, int velocity, int cutoff) {
     const bool lane = loop < p.length;
     uint32_t at = lane_tick(position, pass, p.length, loop);
     bool ahead = early;
-    if (ui.settings.rec_quantize) {
+    // Found OS 0.10.25: a Render chord goes where it was played, its first note and its strum, Rec quantize or not
+    // (Worn PK, 2026-12-06: "sometimes you want to play in chords that come in early or late"); to the grid only by
+    // Roll's pull or TAKE afterward. Pads, kits and MIDI keys keep Rec quantize.
+    if (ui.settings.rec_quantize && !press) {
         uint32_t snapped = quantise_tick(p, at); // past the last step: the first, next time round
         if (snapped >= loop) snapped = 0;              // its lane's last step too
         ahead = early || still_ahead(at, snapped, lane ? int(lane_tick(playhead, pass, p.length, loop)) : playhead, lane ? loop : p.length);
@@ -617,6 +621,17 @@ void Context::record(int key, int velocity, int cutoff) {
     e.tick = at; e.length = uint16_t(p.q()); e.key = uint8_t(key); e.pitch = int8_t(key >> 8); e.velocity = uint8_t(std::clamp(velocity, 1, 127));
     if (cutoff >= 0 && track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, 100) + 1); // roadmap P3
     if (note_slice(key) >= 0 && track().engine == EngineKind::Sampler) e.slice = uint8_t(note_slice(key) + 1); // issue 24: a slice hit
+    if (press && notes >= 2 && melody_roll(track())) { // Found OS 0.10.25: the press's chord number in this pattern
+        PressChord* had = nullptr;
+        for (auto& pc : press_chords)
+            if (pc.press == press && pc.track == ui.track && pc.pattern == track().pattern) had = &pc;
+        if (!had) {
+            had = &press_chords[press_chords_next++ % press_chords.size()];
+            *had = PressChord {press, at, ui.track, uint16_t(track().pattern), next_chord(p)};
+        }
+        // A note of it past a beat from its first (or round the loop before it) stands alone: a number names one chord.
+        if (at >= had->first && at - had->first < chord_reach) e.chord = had->chord;
+    }
     if (!p.add(e)) { notice("No room for more notes"); return; }
     sync_pattern(ui.track, track().pattern);
     if (ahead) { Command c {Type::Recorded, ui.track, track().pattern, uint16_t(key)}; c.position = at; send(c); }
@@ -1092,7 +1107,10 @@ void Context::apply(const Binding& b, int value) {
     case Kind::RecLength: ui.settings.input.length = uint8_t(value); input_changed(); break;
     case Kind::RecGain: ui.settings.input.gain = int8_t(value); input_changed(); break;
     case Kind::EventVelocity: set_event_velocity(*this, value); break;
-    case Kind::EventLength: set_event_length(*this, value); break;
+    case Kind::EventLength: // Found OS 0.10.25: K1 on Roll's chord in focus (shell/roll_chord.h), every note by as much
+        if (b.id == chord_card) roll_chord_length(*this, value);
+        else set_event_length(*this, value);
+        break;
     case Kind::EventChance: set_event_chance(*this, value); break;
     case Kind::EventRatchet: set_event_ratchet(*this, value); break;
     case Kind::EventRamp: set_event_ramp(*this, value); break;
@@ -1101,9 +1119,13 @@ void Context::apply(const Binding& b, int value) {
     case Kind::EntryLength: ui.entry_length = uint8_t(std::clamp(value, 1, 16)); break;     // step entry: what a pad writes
     case Kind::EntryVelocity: ui.entry_velocity = uint8_t(std::clamp(value, 0, 127)); break;
     case Kind::EntryChance: ui.entry_chance = uint8_t(std::clamp(value, 0, 100)); break;
-    case Kind::EventNudge: set_event_nudge(*this, value); break;
-    case Kind::MarksVelocity: // Roll's K2, marked notes: their velocities moved together
-        if (ui.page == PageId::Roll && roll_selected(ui, t.pattern) && roll_marks_velocity(pattern(), ui, value)) sync_pattern(ui.track, t.pattern);
+    case Kind::EventNudge: // Found OS 0.10.25: the chord in focus whole moves with its first note
+        if (b.id == chord_card) roll_chord_nudge(*this, value);
+        else roll_note_nudge(*this, value);
+        break;
+    case Kind::MarksVelocity: // Roll's K2, marked notes: their velocities moved together (Found OS 0.10.25: or a chord's)
+        if (b.id == chord_card) roll_chord_velocity(*this, value);
+        else if (ui.page == PageId::Roll && roll_selected(ui, t.pattern) && roll_marks_velocity(pattern(), ui, value)) sync_pattern(ui.track, t.pattern);
         break;
     case Kind::MarksRamp: roll_marks_ramp(*this, value); break;                              // Roll's Shift + K2, marked notes                             // Roll's Shift + K1
     case Kind::EuclidHits: case Kind::EuclidSteps: case Kind::EuclidRotate: set_euclid(b.kind, value); break;
@@ -1118,6 +1140,7 @@ void Context::apply(const Binding& b, int value) {
     // Found OS 0.10.24, Fix (shell/roll_fix.h): a melody track's Roll, K3 PITCH a step in the key, Shift + K3 a semitone
     case Kind::EventPitch: roll_pitch_turn(*this, value, true); break;
     case Kind::EventSemitone: roll_pitch_turn(*this, value, false); break;
+    case Kind::ChordRoll: roll_chord_strum(*this, unsigned(b.id), value); break; // Found OS 0.10.25: ROLL again on a chord
     // Found OS 0.10, the new project sheet: its answers, kept on the sheet until B3 START (pages/new_project_page.cpp)
     case Kind::NewTempo: ui.new_sheet.tempo = uint16_t(std::clamp(value, 30, 300) * 10); break;
     case Kind::NewRoot: ui.new_sheet.root = uint8_t(std::clamp(value, 0, 11)); break;
@@ -1911,6 +1934,8 @@ void Context::undo() {
     if (!e) { notice("Nothing to undo"); return; }
     apply_edit(*e, false);
     swap_plugin(*e, false);
+    if (e->pattern >= 0 && e->pattern_after && e->track == ui.track && unsigned(e->pattern) == track().pattern % pattern_count)
+        roll_follow_undo(*this, *e->pattern_after); // Found OS 0.10.26: Roll's cursor back on the note it was on (shell/roll_fix.h)
     lay_song(); // Found OS 0.10.10: the song's lanes as its blocks lay out now, the pick on its loop if it has one
     pick_back_on_loop();
     usage.undo(now, false, e->what, ui.page);
@@ -1930,6 +1955,8 @@ void Context::redo() {
     if (!e) { notice("Nothing to redo"); return; }
     apply_edit(*e, true);
     swap_plugin(*e, true);
+    if (e->pattern >= 0 && e->pattern_before && e->track == ui.track && unsigned(e->pattern) == track().pattern % pattern_count)
+        roll_follow_undo(*this, *e->pattern_before); // Found OS 0.10.26: Roll's cursor on the note again (shell/roll_fix.h)
     lay_song(); // Found OS 0.10.10, as undo()
     pick_back_on_loop();
     usage.undo(now, true, e->what, ui.page);

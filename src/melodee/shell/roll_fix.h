@@ -5,6 +5,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_chord.h"
 #include "melodee/shell/ui_state.h"
 #include <algorithm>
 #include <cstdint>
@@ -105,11 +106,12 @@ inline int window_place(bool in_key, const KeyLock& k, int anchor, int key) {
             if (window_key(in_key, k, anchor, p) == key) return p;
     return center;
 }
-// The notes the window moves, as indexes in `p`: the marked ones (Shift + wheel's, let go) in order, else the note in
-// focus; none, empty.
+// The notes the window moves, as indexes in `p`: the marked ones (Shift + wheel's, let go) in order, else the chord in
+// focus whole, low to high (Found OS 0.10.25, shell/roll_chord.h), else the note in focus; none, empty.
 inline bool window_marks(const UiState& ui, unsigned pattern_index) { return roll_selected(ui, pattern_index) && ui.held_note < 0; }
-inline std::vector<size_t> window_notes(const Pattern& p, const UiState& ui, unsigned pattern_index) {
-    if (window_marks(ui, pattern_index)) return roll_marked_events(p, ui);
+inline std::vector<size_t> window_notes(const Pattern& p, const Track& track, const UiState& ui) {
+    if (window_marks(ui, track.pattern)) return roll_marked_events(p, ui);
+    if (auto chord = roll_chord(p, track, ui); !chord.empty()) return chord;
     const int at = roll_focus(p, ui, -1);
     return at < 0 ? std::vector<size_t> {} : std::vector<size_t> {size_t(at)};
 }
@@ -130,12 +132,18 @@ inline std::vector<int> window_anchors(const Pattern& p, const UiState& ui, unsi
     if (!kept) { out.clear(); for (auto n : notes) out.push_back(p.events[n].key); }
     return out;
 }
-// The cursor or the marks moved some other way than a turn: the next card centers afresh.
-inline void roll_unanchor(UiState& ui) { ui.roll_anchored = 0; }
+// The cursor or the marks moved some other way than a turn: the next card centers afresh. Found OS 0.10.25: and a
+// chord's first note taken alone, or ROLL again's STRUM and DIRECTION, are let go (shell/roll_chord.h).
+inline void roll_unanchor(UiState& ui) {
+    ui.roll_anchored = 0;
+    ui.roll_inside = false;
+    ui.roll_played_count = 0;
+    ui.roll_strum = ui.roll_direction = -1;
+}
 // K3 PITCH's card (`in_key`) or Shift + K3 SEMITONE's on a melody track's Roll: its anchor in `id`, the place of the
-// note in focus (or the first marked) in the window; none without a note.
+// note in focus (or the first marked, or a chord's lowest) in the window; none without a note.
 inline Binding window_card(const Project& project, const Track& track, const Pattern& p, const UiState& ui, bool in_key) {
-    const auto notes = window_notes(p, ui, track.pattern);
+    const auto notes = window_notes(p, track, ui);
     if (notes.empty()) return {};
     const int anchor = window_anchors(p, ui, track.pattern, notes, in_key).front();
     const int place = window_place(in_key, key_lock(project, track), anchor, p.events[notes.front()].key);
@@ -153,7 +161,32 @@ void roll_catch_press(Context& c);
 // Roll's Push after a press that took a place: the transport stops and the cursor goes onto the last note started at or
 // before it, "Caught B3 at 2.3.1" ("No notes to catch" with none). False when the press took no place.
 bool roll_catch(Context& c);
-// The wheel walked the cursor onto a note: heard once it rests (Note preview), not while playing.
+// The wheel walked the cursor onto a note: heard once it rests (Note preview), not while playing. Found OS 0.10.25:
+// onto a chord, the whole chord at once.
 void roll_hear_landing(Context& c);
+// Found OS 0.10.26: an undo or redo on Roll, the selected track's pattern just put back from `left` (the edit's other
+// side). Undo put the notes back but left the cursor where its note had gone (K3's new pitch), so nothing was in focus
+// and the next control had nothing to act on (Worn PK's test step 3 on 0.10.25-test, 2026-12-07). When the cursor's
+// note is gone, the cursor goes to the nearest note that came back, in time and then in pitch; still on a note, it stays.
+void roll_follow_undo(Context& c, const Pattern& left);
+
+// Found OS 0.10.25, the chord in focus whole on a melody track's Roll (shell/roll_chord.h), each a pot's gesture or a
+// press, one undo:
+// - K1 LENGTH to `steps` of Q for its first note, every note's length changed by as much;
+// - K2 VELOCITY: every velocity moved by as much, its lowest to `low`, stopping at 1 and 127 (as marked notes' K2);
+// - Shift + K1 NUDGE: the whole chord moved so its first note sits `offset` ticks off its grid line;
+// - ERASE + the encoder: its first note `way` clicks toward the grid, a quarter of the way each, every note moved by
+//   as much, so the strum's spread stays (false with no chord in focus);
+// - ROLL again's STRUM (`which` 0) or DIRECTION (1) to card `value` (0 As played): re-timed from where it starts by
+//   Render's own strum, its velocities kept (shell/roll_chord.h roll_strum_times()).
+// A chord from a keyboard (no number) moved in time is given a number first, so it stays one chord.
+void roll_chord_length(Context& c, int steps);
+void roll_chord_velocity(Context& c, int low);
+void roll_chord_nudge(Context& c, int offset);
+bool roll_chord_pull(Context& c, int way);
+void roll_chord_strum(Context& c, unsigned which, int value);
+// Shift + K1 NUDGE on the note in focus alone: as Step Edit's set_event_nudge(), and a chord's first note taken alone
+// stays taken alone where it lands.
+void roll_note_nudge(Context& c, int offset);
 
 } // namespace melodee

@@ -339,18 +339,28 @@ class FoundTests(unittest.TestCase):
         kit's K3 still CHANCE; CHANCE on ROLL again + SHIFT + K3; the note the wheel lands on and a pitch move heard once;
         a settings file that saved Follow Off opens on Page, Follow kept as roll_follow; the catch mid-pass, at the wrap,
         on a kit, with no notes and at the press's place; the page drawn, B3 in the opposite and hatched, the rows RAISED
-        out of the key. And the three previews of it draw clean."""
+        out of the key. And the three previews of it draw clean. Found OS 0.10.25, Fix's second build: a Render chord
+        recorded as played (18 ticks late stays 18 ticks late with Rec quantize on, one chord number); a chord as one
+        element (the wheel once, Minus / Plus inside, K1 to K3, NUDGE, ERASE and the pull on all of it, each one undo);
+        ROLL again's STRUM and DIRECTION re-timing it from where it starts with its velocities kept; CHRD in the file;
+        Double Seq and a paste leaving no number on two chords. And its three previews draw clean in every face."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
         done = subprocess.run([str(binary), "--melodee-fix-check"], capture_output=True, text=True, timeout=300)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_FIX_CHECK checks=\d+ failed=0")
-        names = ["rollkeylock", "rollcaught", "rollpitch", "rollmarksedge"]
+        names = ["rollkeylock", "rollcaught", "rollpitch", "rollmarksedge", "rollchord", "rollchordinside", "rollchordstrum"]
         with tempfile.TemporaryDirectory() as temp:
             done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(names), done.stdout)
+            chords = ["rollchord", "rollchordinside", "rollchordstrum"]
+            for face in range(9):  # Found OS 0.10.25: the chord headers fit in every one of Settings' faces
+                done = subprocess.run([str(binary), "--melodee-preview", temp, *chords], capture_output=True, text=True, timeout=300,
+                                      env=dict(os.environ, MELODEE_FONT=str(face)))
+                self.assertEqual(done.returncode, 0, "face %d: " % face + done.stdout + done.stderr)
+                self.assertIn("MELODEE_PREVIEW pages=3 text_issues=0 control_breaks=0", done.stdout, "face %d" % face)
 
     def test_song_screens_previews(self):
         """Found OS 0.10.10, the Song as blocks (the mockup's screen 6): its previews draw with every string inside its box

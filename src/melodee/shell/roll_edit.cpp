@@ -4,6 +4,7 @@
 // release (Context::open_hold); erasing keeps its own (Step Edit's
 // erase_event); the sheet's flags are a press on the page (PageEdit).
 #include "melodee/shell/roll.h"
+#include "melodee/model/note_edits.h"
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll_fix.h"
@@ -52,6 +53,15 @@ bool roll_erase(Context& c) {
     }
     roll_select(c.pattern(), c.ui, lane);
     if (roll_focus(c.pattern(), c.ui, lane) < 0) return false;
+    if (const auto chord = roll_chord(c.pattern(), c.track(), c.ui); !chord.empty()) { // Found OS 0.10.25: a chord in focus goes whole
+        c.edit_pattern(c.ui.track, c.track().pattern, "Erase chord", [&] {
+            take_events(c.pattern(), chord);
+            c.sync_pattern(c.ui.track, c.track().pattern);
+        });
+        roll_select(c.pattern(), c.ui, lane);
+        c.notice("Erase chord");
+        return true;
+    }
     erase_event(c); // one undo, or part of a take; it says what went
     roll_select(c.pattern(), c.ui, lane);
     return true;
@@ -59,6 +69,13 @@ bool roll_erase(Context& c) {
 
 void roll_flag(Context& c, uint8_t flag) {
     auto& pattern = c.pattern();
+    if (const auto chord = roll_chord(pattern, c.track(), c.ui); !chord.empty()) { // Found OS 0.10.25: on all of a chord in focus
+        bool all = true; // on all of them already: off, else on
+        for (auto n : chord) all = all && (pattern.events[n].flags & flag);
+        for (auto n : chord) pattern.events[n].flags = all ? uint8_t(pattern.events[n].flags & ~flag) : uint8_t(pattern.events[n].flags | flag);
+        c.sync_pattern(c.ui.track, c.track().pattern);
+        return;
+    }
     int at = roll_focus(pattern, c.ui, roll_lane(c.track()));
     if (at < 0) return;
     pattern.events[size_t(at)].flags ^= flag;
@@ -75,6 +92,7 @@ bool roll_selection_wheel(Context& c, int way) {
     auto& ui = c.ui;
     const int lane = roll_lane(c.track());
     if (selected(c) && ui.erase) return roll_marks_quantize(c, way); // Erase + wheel: toward the grid
+    if (ui.erase && ui.page == PageId::Roll && roll_chord_pull(c, way)) return true; // Found OS 0.10.25: a chord in focus, by its first note
     if (selected(c)) {
         if (ui.shift) ui.shift_used = true;
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
@@ -92,7 +110,7 @@ bool roll_selection_wheel(Context& c, int way) {
     }
     if (!ui.shift) return false;
     ui.shift_used = true;
-    roll_mark_walk(c.pattern(), ui, way, c.track().pattern, lane);
+    roll_mark_walk(c.pattern(), ui, way, c.track().pattern, lane, melody_roll(c.track())); // Found OS 0.10.25: a chord at a time
     return true;
 }
 

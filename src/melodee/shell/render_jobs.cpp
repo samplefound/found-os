@@ -74,7 +74,8 @@ void Context::render_out() {
             if (n.on || !t.arp_latch) send({Command::Type::ArpKey, ui.track, 0, n.key, int16_t(n.on ? n.velocity : 0)});
         } else {
             note(n.track, n.key, n.on ? n.velocity : 0);
-            if (n.on && (render_writes >> n.track & 1)) record(n.key, n.velocity);
+            // Found OS 0.10.25: written where it was heard, Rec quantize or not, with its press's chord (Context::record)
+            if (n.on && (render_writes >> n.track & 1)) record(n.key, n.velocity, -1, n.press, n.notes);
         }
         if (!n.on) record_release(n.key);
         keep_played(n.track, n.key, n.velocity, n.on);

@@ -144,6 +144,8 @@ void header(Paint& p, const Header& h) {
     x += p.text(h.bpm, x, zone::header_y, 50, zone::header_h, plain(colour::text, type::bpm, Weight::Medium)) + 5;
     // Two chips at most: the state chips come first (header_of), a page's own after them.
     std::vector<HeaderItem> left(h.left.begin(), h.left.begin() + std::min<size_t>(h.left.size(), 2));
+    for (size_t n = 2; n < h.left.size(); ++n) // Found OS 0.10.25: a page's third, when there is room (HeaderItem::third)
+        if (h.left[n].third) { left.push_back(h.left[n]); left.back().spare = true; break; }
     float left_end = x;
     for (const auto& it : left) left_end += item(p, it, 0, true) + 4;
     auto right_items = h.right;

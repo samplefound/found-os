@@ -263,6 +263,21 @@ struct UiState {
     uint8_t roll_anchored = 0, roll_anchor_track = 0;
     uint16_t roll_anchor_pattern = 0;
     bool roll_anchor_pitch = false, roll_anchor_marks = false; // PITCH's (else SEMITONE's); the marked notes' (else the note in focus)
+    // Found OS 0.10.25, a chord on Roll (shell/roll_chord.h): the first note of a chord taken alone, after Minus / Plus
+    // stepped inside onto it (its track, pattern, tick and key); the cursor moving any other way lets it go.
+    bool roll_inside = false;
+    uint8_t roll_inside_track = 0, roll_inside_key = 0;
+    uint16_t roll_inside_pattern = 0;
+    uint32_t roll_inside_tick = 0;
+    // ROLL again on the chord in focus (c4): STRUM and DIRECTION as turned (-1: As played) and the chord as it was
+    // played, taken at the first turn (its number, track and pattern; each note's key, tick and length, low to high),
+    // so every card value gives its own timing from the same start. The cursor moving any other way lets it go.
+    struct RollPlayed { uint32_t tick = 0; uint16_t length = 0; uint8_t key = 0; };
+    static constexpr unsigned roll_played_max = 16;
+    std::array<RollPlayed, roll_played_max> roll_played {};
+    uint8_t roll_played_count = 0, roll_played_track = 0;
+    uint16_t roll_played_pattern = 0, roll_played_chord = 0;
+    int8_t roll_strum = -1, roll_direction = -1;
     // Loop tapped on Roll, Steps or Step Edit (shell/note_jobs.h): the track's pattern plays only these ticks while
     // the editor stays open on it.
     bool edit_loop = false;

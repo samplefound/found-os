@@ -126,6 +126,7 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
 #include "melodee/shell/meter_lights.h"
 #include "melodee/shell/shift_pad_jobs.h"
@@ -6025,6 +6026,115 @@ void roll_marks_velocity_shift() {
     CHECK(page_bindings(project, ui, p)[1].kind == Binding::Kind::EventVelocity);
     ui.roll_marking = false; ui.held_note = 2;    // a pad held: its locks, not the marks
     CHECK(page_bindings(project, ui, p)[1].kind != Binding::Kind::MarksVelocity);
+}
+
+// Found OS 0.10.25 (Fix, shell/roll_chord.h): a chord is one element on a melody track's Roll. A Render press's notes
+// share a number and start within a beat of the first; notes with no number starting in one step of Q are one too;
+// the wheel lands on a chord once, on its first note; Minus / Plus step inside it low to high; its cards act on all of
+// it; and ROLL again's STRUM and DIRECTION time it exactly as Render's own player does.
+void roll_chords() {
+    Pattern p;
+    p.length = 2 * 4 * ticks_per_quarter; // two bars at 1/16
+    auto add = [&](uint32_t tick, uint8_t key, uint16_t chord, uint8_t velocity = 100, uint16_t length = 96) {
+        Event e; e.tick = tick; e.key = key; e.chord = chord; e.velocity = velocity; e.length = length; CHECK(p.add(e));
+    };
+    add(18, 67, 1, 88); add(22, 70, 1, 92); add(26, 72, 1, 98); add(30, 75, 1, 104); // a Render chord, strummed up, 18 ticks late
+    add(96, 60, 0); add(100, 64, 0); add(103, 67, 0); // a keyboard's: no number, one step (1.2.1)
+    add(192, 62, 0);                                  // a note alone
+    add(300, 65, 2); add(400, 69, 2);                 // a number's second note a beat past its first: neither is a chord
+    auto at = [&](uint32_t tick) { size_t n = 0; while (n < p.events.size() && p.events[n].tick != tick) ++n; return n; };
+    const auto render = chord_notes(p, at(26));
+    CHECK(render.size() == 4 && p.events[render.front()].key == 67 && p.events[render.back()].key == 75 && chord_first(p, render) == at(18));
+    CHECK(chord_notes(p, at(100)).size() == 3 && chord_first(p, chord_notes(p, at(103))) == at(96));
+    CHECK(chord_notes(p, at(192)).empty() && chord_notes(p, at(300)).empty() && chord_notes(p, at(400)).empty());
+    CHECK(chord_notes(p, at(26), false).empty()); // a kit's: none
+    {
+        const auto heard = chord_heard(p, render); // Note preview: the chord at once
+        CHECK(heard.size() == 4 && std::all_of(heard.begin(), heard.end(), [](const Event& e) { return e.tick == 18; }));
+    }
+    Project project;
+    synth(project.tracks[0], 0);
+    project.tracks[0].pattern = 0;
+    const Track& track = project.tracks[0];
+    UiState ui;
+    ui.page = PageId::Roll; ui.track = 0; ui.step_cursor = 0; ui.roll_key = 40;
+    // The wheel: onto the Render chord whole; past the step where only its later notes start; empty steps keep the
+    // pitch; the keyboard's chord once; the note alone; and back.
+    std::vector<int> steps, keys;
+    for (int n = 0; n < 8; ++n) { roll_walk(p, ui, 1); steps.push_back(ui.step_cursor); keys.push_back(ui.roll_key); }
+    CHECK((steps == std::vector<int> {0, 2, 3, 4, 5, 6, 7, 8}) && (keys == std::vector<int> {67, 67, 67, 60, 60, 60, 60, 62}));
+    for (int n = 0; n < 4; ++n) roll_walk(p, ui, -1);
+    CHECK(ui.step_cursor == 4 && ui.roll_key == 60 && roll_chord(p, track, ui).size() == 3);
+    roll_walk(p, ui, -3);
+    CHECK(ui.step_cursor == 0 && ui.roll_key == 67 && roll_chord(p, track, ui).size() == 4); // step 1 passed going back too
+    RollChord chord;
+    CHECK(roll_chord_at(p, track, ui, chord) && chord.whole && chord.first == at(18));
+    // Minus / Plus inside: Plus onto its lowest (its first note, now alone), up to its highest, then out.
+    CHECK(roll_inside_step(p, ui, 0, chord, 1) && ui.roll_key == 67 && roll_chord(p, track, ui).empty());
+    CHECK(roll_chord_at(p, track, ui, chord) && !chord.whole && chord.place == 0);
+    for (unsigned k = 1; k < 4; ++k) {
+        CHECK(roll_chord_at(p, track, ui, chord) && roll_inside_step(p, ui, 0, chord, 1));
+        CHECK(roll_chord_at(p, track, ui, chord) && chord.place == k && !chord.whole);
+    }
+    CHECK(ui.roll_key == 75 && ui.step_cursor == 1 && !roll_inside_step(p, ui, 0, chord, 1)); // past the top
+    roll_walk(p, ui, 1); roll_walk(p, ui, -1); // the wheel on and back: the chord whole again
+    CHECK(roll_chord(p, track, ui).size() == 4 && ui.roll_key == 67);
+    CHECK(roll_chord_at(p, track, ui, chord) && roll_inside_step(p, ui, 0, chord, -1) && ui.roll_key == 75); // Minus: its highest
+    // Its cards, whole: K1 the first note's length (4 steps), K2 lowest to highest, K3 PITCH round the lowest; Shift +
+    // K1 NUDGE off the first note's grid line (-6), Shift + K3 SEMITONE; ROLL again: STRUM and DIRECTION As played.
+    ui.step_cursor = 0; ui.roll_key = 67; ui.roll_inside = false;
+    auto cards = page_bindings(project, ui, p);
+    CHECK(cards[0].kind == Binding::Kind::EventLength && cards[0].id == chord_card && cards[0].value == 4 && cards[0].min == 1);
+    CHECK(cards[1].kind == Binding::Kind::MarksVelocity && cards[1].id == chord_card && cards[1].value == 88 && cards[1].max == 111);
+    CHECK(cards[2].kind == Binding::Kind::EventPitch && cards[2].id == 67 && cards[2].value == 7);
+    auto shifted = shift_bindings(project, ui, p);
+    CHECK(shifted[0].kind == Binding::Kind::EventNudge && shifted[0].id == chord_card && shifted[0].value == -6 && !shifted[1].bound());
+    CHECK(shifted[2].kind == Binding::Kind::EventSemitone && shifted[2].id == 67);
+    ui.trig_cards = true;
+    cards = page_bindings(project, ui, p);
+    CHECK(!cards[0].bound() && cards[1].kind == Binding::Kind::ChordRoll && cards[1].id == int(chord_strum_id) && cards[1].value == 0 && cards[1].max == 5);
+    CHECK(cards[2].kind == Binding::Kind::ChordRoll && cards[2].id == int(chord_direction_id) && cards[2].value == 0);
+    CHECK(binding_scope(project, ui, cards[1]).kind == UndoScope::Kind::Pattern);
+    ui.trig_cards = false;
+    // One note inside: its own cards, as before.
+    ui.roll_key = 70; ui.step_cursor = 0;
+    cards = page_bindings(project, ui, p);
+    CHECK(cards[0].id == 0 && cards[1].kind == Binding::Kind::EventVelocity && cards[1].value == 92 && cards[2].id == 70);
+    // A kit's notes on one tick: no chord.
+    Project kit_project;
+    load_sound(kit_project.tracks[0], EngineKind::Sampler, 0);
+    UiState kit_ui = ui; kit_ui.step_cursor = 4; kit_ui.roll_key = 60;
+    CHECK(roll_chord(p, kit_project.tracks[0], kit_ui).empty());
+    // ROLL again's timing is Render's: for every Strum and Direction, the onsets Render's own player sends.
+    std::vector<UiState::RollPlayed> played;
+    const uint8_t chord_keys[] {60, 63, 67, 70, 74};
+    for (auto k : chord_keys) played.push_back({1000, 60000, k});
+    for (int strum = 0; strum < 5; ++strum)
+        for (int dir = 0; dir < 5; ++dir) {
+            const uint32_t seed = roll_strum_seed(0, 0, uint16_t(strum * 5 + dir + 1));
+            const auto times = roll_strum_times(played, strum, dir, 100, 1e6, seed);
+            render::Grid g;
+            g.pad[0].n = 5;
+            for (unsigned k = 0; k < 5; ++k) g.pad[0].notes[k] = chord_keys[k];
+            g.strum = strum; g.dir = dir; g.hum = 0;
+            render::Player player(1e6, seed);
+            std::map<int, uint64_t> sent;
+            auto emit = [&](bool on, uint8_t key, uint8_t, uint64_t when) { if (on) sent[key] = when; };
+            player.press(g, 0, 100, 1000, emit);
+            player.due(UINT64_MAX - 1, emit);
+            bool same = sent.size() == 5;
+            for (unsigned k = 0; k < 5 && same; ++k) same = sent[chord_keys[k]] == times[k].tick;
+            CHECK(same);
+        }
+    // As played: DIRECTION hands the onsets it was played with out in its order; both As played, as it was.
+    std::vector<UiState::RollPlayed> up {{18, 150, 67}, {22, 146, 70}, {26, 142, 72}, {30, 138, 75}};
+    auto down = roll_strum_times(up, -1, 1, 100, 192, 7);
+    CHECK(down[3].tick == 18 && down[2].tick == 22 && down[1].tick == 26 && down[0].tick == 30);
+    CHECK(down[0].length == 138 && down[3].length == 150); // each note's end where it was played: 168
+    auto same = roll_strum_times(up, -1, -1, 100, 192, 7);
+    CHECK(same[0].tick == 18 && same[3].tick == 30 && same[3].length == 138);
+    auto off = roll_strum_times(up, 0, -1, 100, 192, 7);
+    CHECK(std::all_of(off.begin(), off.end(), [](const StrumNote& n) { return n.tick == 18; }) && off[3].length == 150);
 }
 
 // Roll on a kit with 16 Levels on: a row for each pitch of the levels pad (60 + its semitones, as Seq Record keeps
@@ -12840,6 +12950,7 @@ int main() {
     roll_marks_velocity_shift();
     roll_opens_on_notes();
     roll_levels();
+    roll_chords(); // Found OS 0.10.25
     stage();
     midi_tracks();
     device_rates();

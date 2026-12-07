@@ -51,6 +51,9 @@ struct HeaderItem {
     Glyph glyph = Glyph::Led;          // Sign: which, in `colour`
     Icon icon = Icon::None;            // Pill, Chip: a glyph before the text (or alone)
     bool spare = false;                // a page's item that is left out when a long name leaves it no room
+    // Found OS 0.10.25: a third item past the two chips (Roll's "4 OF 4" inside a chord), shown when there is room and
+    // left out first when there is none, after the track tag has given up its engine and its sound name.
+    bool third = false;
 };
 inline HeaderItem pill(juce::String text, juce::Colour c = colour::mid) { return {HeaderItem::Kind::Pill, text, c, 0, {}}; }
 inline HeaderItem chip(juce::String text, juce::Colour c) { return {HeaderItem::Kind::Chip, text, c, 0, {}}; }

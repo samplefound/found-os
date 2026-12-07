@@ -851,7 +851,11 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         // main row's K3. Both read the first marked note when notes are marked, else the note in focus. A kit's Shift
         // row stays as it was.
         if (melody_roll(track)) {
-            const auto notes = window_notes(pattern, ui, track.pattern);
+            // Found OS 0.10.25 (Fix, shell/roll_chord.h): the chord in focus whole, unless notes are marked: Shift + K1
+            // NUDGE moves all of it, Shift + K3 SEMITONE; nothing on ROLL again's row
+            if (!window_marks(ui, track.pattern))
+                if (const auto chord = roll_chord(pattern, track, ui); !chord.empty()) return roll_chord_shift_cards(project, track, pattern, ui, chord);
+            const auto notes = window_notes(pattern, track, ui);
             if (notes.empty()) return {Binding {}, ramp, Binding {}};
             if (ui.trig_cards) return {Binding {}, Binding {}, Binding {Kind::EventChance, 0, 0, 100, pattern.events[notes.front()].chance}};
             return {at < 0 ? Binding {} : nudge_card(pattern, pattern.events[size_t(at)]), ramp, window_card(project, track, pattern, ui, false)};
@@ -1218,6 +1222,10 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         if (at < 0) return {};
         const auto& e = pattern.events[size_t(at)];
         if (ui.held_note >= 0) return lock_cards(project, ui, pattern, e.tick); // its pad held: locks there (roadmap P1)
+        // Found OS 0.10.25 (Fix, shell/roll_chord.h): the chord in focus whole, unless notes are marked: its LENGTH,
+        // VELOCITY and PITCH, or on ROLL again's row its STRUM and DIRECTION
+        if (!marks)
+            if (const auto chord = roll_chord(pattern, track, ui); !chord.empty()) return roll_chord_cards(project, track, pattern, ui, chord);
         if (ui.trig_cards) return trig_cards(e, false); // B2 again: its ratchet and ramp
         unsigned q = pattern.q(), steps = std::max(1u, (e.length + q / 2) / q);
         Binding velocity {Kind::EventVelocity, 0, 1, 127, e.velocity};
