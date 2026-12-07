@@ -6,6 +6,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/undo_scope.h"
@@ -64,6 +65,7 @@ bool select_key(Context& c, int key) {
 
 bool seq_following(const Context& c) {
     const auto& ui = c.ui;
+    if (ui.roll_caught_at && c.now - ui.roll_caught_at < roll_catch_hold_ms) return false; // Found OS 0.10.24: a catch's cursor stays
     return ui.settings.seq_follow % 3 && (ui.page == PageId::Roll || ui.page == PageId::StepEdit) && c.host.playing() &&
            c.host.position_of(ui.track) >= 0;
 }
@@ -100,6 +102,7 @@ void seq_follow(Context& c) {
     ui.steps_bar = uint8_t(std::min(to / bar_steps, 255u));
     ui.step_event = 0;
     ui.spare_step = -1;
+    roll_unanchor(ui); // Found OS 0.10.24: Roll's K3 window centers afresh
     if (roll) { roll_follow(pattern, ui); roll_select(pattern, ui, roll_lane(c.track())); }
 }
 

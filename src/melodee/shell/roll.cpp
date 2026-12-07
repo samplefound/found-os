@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // Roll's cursor and view (shell/roll.h): pure, on the pattern and the UI state.
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -201,8 +202,9 @@ bool roll_marks_move(Pattern& pattern, UiState& ui, int way) {
     return true;
 }
 
-bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_key, int hop) {
+bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_key, int hop, const KeyLock* lock) {
     if (!way) return false;
+    if (lane >= 0) lock = nullptr; // a lane's rows are a pad's pitches: no key there
     auto moved = take_marked(pattern, ui);
     if (moved.empty()) return false;
     int rows = 0;
@@ -213,7 +215,7 @@ bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_
                                  if (pitch < -48 || pitch > 48) return false;
                                  e.pitch = int8_t(pitch);
                              } else {
-                                 int key = int(e.key) + by;
+                                 int key = lock ? key_steps(*lock, int(e.key), by) : int(e.key) + by; // Found OS 0.10.24: in the key
                                  if (key < 0 || key > max_key) return false;
                                  e.key = uint8_t(key);
                              }
@@ -223,7 +225,8 @@ bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_
                          [&](const Event& e) { return roll_row(e, lane) >= 0; }, std::max(hop, 1));
     if (!done) return false;
     remark(ui, moved);
-    ui.roll_key = uint8_t(std::clamp(int(ui.roll_key) + rows, 0, 255));
+    const int cursor = lock ? key_steps(*lock, int(ui.roll_key), rows) : int(ui.roll_key) + rows; // the cursor as far in the key
+    ui.roll_key = uint8_t(std::clamp(cursor < 0 && lock ? int(ui.roll_key) : cursor, 0, 255));
     roll_follow(pattern, ui);
     return true;
 }

@@ -26,6 +26,7 @@ To add a colorway (Worn PK, 2026-11-25: "I want to have the ability to add new c
      from src/melodee/ui/palettes.h, so the new colorway shows there too. Then try it on the unit.
 """
 from pathlib import Path
+import colorsys
 import math
 import re
 
@@ -199,6 +200,28 @@ def mark_ink(p, key, inks):
     return max(inks, key=lambda k: contrast(p[key], p[k]))
 
 
+# Found OS 0.10.24 (Fix, mockups/fix-roll; Worn PK, 2026-12-06: "the opposite color (via the color wheel) of the track
+# color so it stands out", then "fitted and hatched"): a note out of the key on Roll is filled in its track's opposite.
+# The hue turned half way round the wheel in HLS with the saturation kept, then the lightness searched until the color
+# stands off PANEL as strongly as the track color itself does: darker on a light palette, lighter on a dark one. A plain
+# flip keeps HLS lightness, not darkness, and on CANDY leaves track 13's opposite at 1.44:1 on the rows
+# (mockups/fix-roll/make/opposite.py, whose fitted() this is).
+def fit_opposite(track, panel, light):
+    hh, _, s = colorsys.rgb_to_hls(*(x / 255 for x in track))
+    hh = (hh + 0.5) % 1
+    want = contrast(track, panel)
+    def at(l):
+        return tuple(round(x * 255) for x in colorsys.hls_to_rgb(hh, l, s))
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        l = (lo + hi) / 2
+        if (contrast(at(l), panel) < want) == light:  # not strong enough yet: darker on a light ground, lighter on a dark one
+            hi = l
+        else:
+            lo = l
+    return at((lo + hi) / 2)
+
+
 def neutral_at(bg, text, start, ground, need):
     t = start
     c = mix(bg, text, t)
@@ -283,6 +306,7 @@ def main():
     for name, p in all_:
         for key, rgb, inks in MARKS:
             p[key] = p["text"] if name == "LCD" else fit_mark(rgb, p, inks) # LCD: every mark in its ink
+        p["opposite"] = [fit_opposite(row[0], p["panel"], p["light"]) for row in p["tracks"]]
         (w, which), tr = weakest(p)
         print(f"{name:9} weakest {which} {w:.2f}  tracks min {tr:.2f}{'' if name in KEEP else '  (not offered)'}")
         if name in KEEP:
@@ -290,6 +314,10 @@ def main():
                 ink = mark_ink(p, key, inks)
                 print(f"{'':9} {key} #{rgbhex(p[key]):06X} on BG {contrast(p[key], p['bg']):.2f}, its label in {ink.upper()} "
                       f"{contrast(p[key], p[ink]):.2f}")
+            rows = (p["panel"], p["raised"])
+            low = min(contrast(o, g) for o in p["opposite"] for g in rows)
+            off = max(abs(contrast(o, g) - contrast(t[0], g)) for o, t in zip(p["opposite"], p["tracks"]) for g in rows)
+            print(f"{'':9} opposites min {low:.2f} on PANEL and RAISED, at most {off:.2f} off their tracks'")
     built = dict(all_)
     all_ = [(name, built[name]) for name in KEEP]
 
@@ -319,6 +347,9 @@ def main():
              "    // Found OS 0.10.21 (tools/gen_palettes.py MARKS): Song's punch-in FX amber and its loop blue, after the rest so",
              "    // the tools that read this file's first line of each palette (the mockups') still find what they did.",
              "    uint32_t fx, looping;",
+             "    // Found OS 0.10.24 (tools/gen_palettes.py fit_opposite): each track color's opposite, a note out of the key on",
+             "    // Roll; on a line of its own after FX and LOOPING, so the line before still reads as it did.",
+             "    std::array<uint32_t, 16> opposite;",
              "};",
              "",
              f"constexpr std::array<PaletteSpec, {len(all_)}> palettes {{{{"]
@@ -327,7 +358,8 @@ def main():
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["tracks"]) + "}},")
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["loops"]) + "}},")
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["subs"]) + "}},")
-        lines.append(f"     {'true' if p['light'] else 'false'}, {FACE.get(name, -1)}, {h(p['fx'])}, {h(p['looping'])}}},")
+        lines.append(f"     {'true' if p['light'] else 'false'}, {FACE.get(name, -1)}, {h(p['fx'])}, {h(p['looping'])},")
+        lines.append("     {{" + ", ".join(h(c) for c in p["opposite"]) + "}}},")
     lines += ["}};", "", "} // namespace melodee::ui", ""]
     (ROOT / "src/melodee/ui/palettes.h").write_text("\n".join(lines))
 

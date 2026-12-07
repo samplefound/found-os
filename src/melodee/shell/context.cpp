@@ -29,6 +29,7 @@
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/record_place.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/sound_list.h"
@@ -1114,6 +1115,9 @@ void Context::apply(const Binding& b, int value) {
     // Found OS 0.10.5, Copy Tracks: kept on the sheet until B3 COPY (pages/scenes_page.cpp)
     case Kind::CopyFrom: ui.track_copy.from = uint8_t(std::clamp(value, b.min, b.max) % int(pattern_count)); break;
     case Kind::CopyInto: ui.track_copy.into = uint8_t(std::clamp(value, b.min, b.max) % int(pattern_count)); break;
+    // Found OS 0.10.24, Fix (shell/roll_fix.h): a melody track's Roll, K3 PITCH a step in the key, Shift + K3 a semitone
+    case Kind::EventPitch: roll_pitch_turn(*this, value, true); break;
+    case Kind::EventSemitone: roll_pitch_turn(*this, value, false); break;
     // Found OS 0.10, the new project sheet: its answers, kept on the sheet until B3 START (pages/new_project_page.cpp)
     case Kind::NewTempo: ui.new_sheet.tempo = uint16_t(std::clamp(value, 30, 300) * 10); break;
     case Kind::NewRoot: ui.new_sheet.root = uint8_t(std::clamp(value, 0, 11)); break;
@@ -1898,6 +1902,7 @@ void Context::undo() {
     end_take();                             // a Chop take is the step undone, whole
     close_gesture();                        // a pot's turns just made are the step undone
     close_hold(hold.pad);                   // so is a held pad's note
+    roll_unanchor(ui);                      // Found OS 0.10.24: Roll's K3 window centers afresh on the notes as they come back
     if (ui.recording) set_recording(false); // a take in progress ends, and is the edit undone
     if (const Edit* last = edits.last(); last && last->swap_a >= 0) // a track move waits for a take that hears it
         if (auto why = swap_waits(*this, unsigned(last->swap_a), unsigned(last->swap_b)); !why.empty()) { notice("Undo: " + why); return; }
@@ -1915,6 +1920,7 @@ void Context::undo() {
 void Context::redo() {
     put_block_down(); // Found OS 0.10.10
     close_gesture();
+    roll_unanchor(ui); // Found OS 0.10.24: Roll's K3 window centers afresh on the notes as they come back
     close_hold(hold.pad);
     if (ui.recording) return; // a take in progress would be lost under it
     if (const Edit* next = edits.next(); next && next->swap_a >= 0)

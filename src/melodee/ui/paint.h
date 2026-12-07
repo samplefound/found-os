@@ -50,6 +50,9 @@ public:
     void fill(float x, float y, float w, float h, juce::Colour c, float radius = 0);
     void ring(float x, float y, float w, float h, juce::Colour c, float radius, float thickness = 1);
     void circle(float cx, float cy, float r, juce::Colour c);
+    // Found OS 0.10.24 (Fix, mockups/fix-roll): diagonal lines rising to the right, `gap` apart and `thickness` wide,
+    // clipped to the rounded box (a note out of the key on Roll).
+    void hatch(float x, float y, float w, float h, juce::Colour c, float radius = 0, float gap = 3, float thickness = 1);
     // Lays BG over a zone, as if what is there had CSS opacity 1 - amount.
     void dim_zone(int y, int h, float amount = behind_overlay);
 };

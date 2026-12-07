@@ -31,6 +31,7 @@
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/mix_hub.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/stage_map.h"
@@ -47,6 +48,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace melodee {
 namespace {
@@ -352,10 +354,13 @@ void Shell::press(Button b, bool pressed) {
     if (b == Button::Sample && !pressed) { sample_button(context_, false); return; } // always heard, so Sample is never left held
     if (b == Button::WheelPush && !pressed) { // the encoder let go: a tap is the page's Push; held, it opened the MENU
         bool tap = encoder_release(enc);
+        const int32_t catch_at = std::exchange(ui.roll_catch, -1); // Found OS 0.10.24: the place this push's press took (Roll's catch)
         if (ui.lesson && !lesson_takes_push(ui)) return; // a lesson: Push acts only as its step
         if (tap && ui.history) { history_go(context_); return; } // the undo list: to the state under the cursor
         if (tap && !ui.menu && ui.ask == UiState::Ask::None && !ui.name.open() && !ui.exit_open && !card_owns_controls(ui)) {
+            ui.roll_catch = catch_at;
             page_spec(ui.page).push(context_);
+            ui.roll_catch = -1;
             if (ui.lesson) lesson_push(ui, context_.now);
         }
         return;
@@ -623,7 +628,10 @@ void Shell::press(Button b, bool pressed) {
         }
         else if (ui.shift && ((ui.page == PageId::Mixer && ui.mixer_bank == 0) || ui.page == PageId::Overview) && context_.track().used()) page.push(context_); // the Name sheet (pages/mixer_page.cpp, overview_page.cpp)
         else if (ui.shift) context_.back();
-        else encoder_press(enc, context_.now); // its job waits for the release: held, it opens the MENU (shell/menu.h)
+        else { // its job waits for the release: held, it opens the MENU (shell/menu.h)
+            roll_catch_press(context_); // Found OS 0.10.24: on Roll while playing, the place a catch takes is the press's
+            encoder_press(enc, context_.now);
+        }
         break;
     default: break;
     }

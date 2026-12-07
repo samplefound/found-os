@@ -556,6 +556,33 @@ void roll_bass(Shell& shell, Snapshot& s, unsigned step, uint8_t key) {
     s.ui.step_cursor = int16_t(step); s.ui.roll_key = key; s.ui.roll_view = 16; s.ui.roll_top = 67;
 }
 
+// Found OS 0.10.24, Fix (mockups/fix-roll): track 5's melody on SEQ 2, four bars in C minor played by hand (the mockup's),
+// bar 2 in view; B3 at 2.3.1 is a semitone off, out of the key (`fixed`: moved up to C4, as K3 PITCH does).
+void roll_melody(Shell& shell, Snapshot& s, bool fixed) {
+    s.ui.page = PageId::Roll; s.ui.track = 4;
+    auto& t = s.project.tracks[4];
+    t.pattern = 1;
+    t.set_name("MELODY");
+    s.project.scenes[1].root = 0; s.project.scenes[1].scale = 1; // C minor
+    s.project.root = 0; s.project.scale = 1;                     // in hand, so the project's key is SEQ 2's (Context::take_live)
+    play_in_hand(s);
+    auto& pattern = shell.patterns().at[4][1];
+    pattern = Pattern {};
+    pattern.length = 4 * 4 * ticks_per_quarter;
+    const struct { uint32_t tick; uint16_t length; uint8_t key, velocity; } notes[] {
+        {2, 44, 72, 96}, {51, 38, 75, 84}, {94, 90, 79, 104}, {199, 40, 77, 80}, {244, 36, 75, 88}, {291, 86, 72, 98},
+        {390, 44, 70, 82}, {437, 40, 72, 92}, {491, 84, 67, 101}, {580, 40, 71, 78}, {627, 44, 72, 90}, {675, 90, 75, 106},
+        {772, 180, 74, 99}, {970, 40, 72, 74}, {1058, 44, 70, 86}, {1155, 170, 72, 94},
+    };
+    for (const auto& n : notes) {
+        Event e;
+        e.tick = n.tick; e.length = n.length; e.velocity = n.velocity;
+        e.key = fixed && n.tick == 580 ? 72 : n.key;
+        pattern.add(e);
+    }
+    s.ui.roll_view = 16; s.ui.roll_top = 77;
+}
+
 // Motion on the kit: pad A09's level and tune recorded over pattern 1, and
 // A01's level (not shown: A09 is the last pad hit).
 void pad_motion_kit(Shell& shell, Snapshot& s) {
@@ -3132,6 +3159,16 @@ const Preview previews[] {
              s.ui.roll_marks[s.ui.roll_marked++] = {e.tick, e.key, e.pitch};
          }
      }},
+    {"rollmarksedge", [](Shell& shell, Snapshot& s) { // Found OS 0.10.25: the marks at the sequence's edge, the encoder refused (Worn PK's words)
+         roll_bass(shell, s, 24, 57);
+         auto& p = shell.patterns().at[0][s.project.tracks[0].pattern % pattern_count];
+         s.ui.roll_marked = 0; s.ui.roll_mark_track = 0; s.ui.roll_mark_pattern = s.project.tracks[0].pattern;
+         for (auto& e : p.events) {
+             if (e.tick < 24 * sixteenth_ticks || s.ui.roll_marked >= 4) continue;
+             s.ui.roll_marks[s.ui.roll_marked++] = {e.tick, e.key, e.pitch};
+         }
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Notes selected, can't scroll"); s.ui.notice_at = s.now;
+     }},
     {"stepsratchet", [](Shell& shell, Snapshot& s) { // Steps' TRIG row on the kit, the hat's lane: step 5 a ratchet of three rising
          step_edit_kit(shell, s);
          s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
@@ -3265,6 +3302,21 @@ const Preview previews[] {
     {"stepeditshift", [](Shell& shell, Snapshot& s) { // Shift held on Step Edit: PADS, TIE, INSERT; the pattern's length, Q, time signature
          step_edit_kit(shell, s);
          s.ui.shift = true;
+     }},
+    // Found OS 0.10.24, Fix (mockups/fix-roll m2d, m4, m6): track 5's melody in C minor. These rewrite the shell's patterns
+    // too, so they come last.
+    {"rollkeylock", [](Shell& shell, Snapshot& s) { // key lock: rows out of C minor RAISED, B3 in the opposite and hatched, C4 in focus
+         roll_melody(shell, s, false);
+         s.ui.step_cursor = 18; s.ui.roll_key = 72;
+     }},
+    {"rollcaught", [](Shell& shell, Snapshot& s) { // a push while it played: stopped on B3, its ring the opposite, the notice
+         roll_melody(shell, s, false);
+         s.ui.step_cursor = 24; s.ui.roll_key = 71;
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Caught B3 at 2.3.1"); s.ui.notice_at = s.now;
+     }},
+    {"rollpitch", [](Shell& shell, Snapshot& s) { // K3 PITCH turned a click up: B3 to C4, the next pitch in C minor
+         roll_melody(shell, s, true);
+         s.ui.step_cursor = 24; s.ui.roll_key = 72; s.ui.turning = 2; s.ui.turned_at = s.now;
      }},
 };
 
@@ -4191,6 +4243,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-overview-check")) return overview_check(); // Found OS 0.10: the Mixer's OVERVIEW
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-song-check")) return song_check(); // Found OS 0.10.10: Song as blocks
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-chop-check")) return chop_check(); // Found OS 0.10.10: chops in the project
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-fix-check")) return fix_check(); // Found OS 0.10.24: Fix on Roll
     if (argc == 4 && !std::strcmp(argv[1], "--sequence-convert")) return sequence_convert(argv[2], argv[3]); // Found OS 0.10: an older project, on the Mac
     if (argc == 3 && !std::strcmp(argv[1], "--sequence-play")) return sequence_play(argv[2]); // Found OS 0.10: what each track plays, SEQ 2 then 1
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-kit-check")) return kit_check(); // Found OS 0.9.1: Drum and Sample kits

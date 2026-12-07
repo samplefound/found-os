@@ -23,6 +23,12 @@
 // (drawn hollow; again plays them), Note Repeat steps their ratchet, K1 and
 // K3 set all of them, K2 moves their velocities together; a Shift tap clears
 // the marks.
+// Found OS 0.10.24 (Fix, shell/roll_fix.h): on a melody track the rows out of
+// the sequence's key are RAISED and a note out of it is filled in the track's
+// opposite and hatched (a scale of all 12 notes keeps the black keys' shade);
+// K3 is PITCH (steps in the key; Shift + K3 SEMITONE) and CHANCE moves to the
+// TRIG row's Shift + K3. While it plays, Push stops it
+// on the last note started (the catch); the note the wheel lands on is heard.
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
@@ -31,6 +37,7 @@
 #include "melodee/shell/erase_copy.h"
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/ui/widgets.h"
@@ -65,6 +72,11 @@ void draw(Paint& p, const Snapshot& s) {
 
     const bool marks = roll_selection(ui, track.pattern); // Shift + wheel's marks (shell/roll.h)
     bool kit = lane < 0 && (track.engine == EngineKind::Sampler || drum_pads(track)); // lanes of pads, not keys (Drums pads too: 36 is A01)
+    // Found OS 0.10.24 (Fix, mockups/fix-roll): a melody track's rows and notes against the key of the sequence it edits;
+    // a scale of all 12 notes keeps the black keys' shade, so the rows still show where they are
+    const KeyLock lock = key_lock(s.project, track);
+    const bool melody = melody_roll(track) && lock.mask != 0xFFF;
+    const juce::Colour opposite = colour::opposite(s.ui.track);
     Header h = header_of(s);
     h.left.push_back(edit_pattern_chip(s));
     if (!ui.recording) {
@@ -101,6 +113,10 @@ void draw(Paint& p, const Snapshot& s) {
     for (unsigned r = 0; r < rows; ++r) {
         int key = top_key - int(r);
         bool shade = kit ? (key - int(sampler_first_note)) / 4 % 2 != 0 : key + named_by >= 0 && black(key + named_by); // a kit: pads in fours
+        if (melody) { // Found OS 0.10.24: out of the key, RAISED (Worn PK: "Yes for C to see the scale"), the black keys' shade gone
+            p.fill(0, top + r * row_h, zone::width, row_h - 0.5f, key >= 0 && !lock.in(key) ? colour::raised : colour::panel);
+            continue;
+        }
         p.fill(0, top + r * row_h, zone::width, row_h - 0.5f, shade ? colour::quiet : colour::panel);
     }
     if (kit) { // the pads' numbers in their bank, every other lane so each has room, the cursor's always
@@ -149,11 +165,16 @@ void draw(Paint& p, const Snapshot& s) {
         float x = std::max(x_of(e.tick), gutter) + 1, xe = std::min(x_of(end), right + 1), y = top + r * row_h + 1;
         float w = std::max(xe - x - 1, 2.0f), hgt = row_h - 2.5f;
         bool on = int(n) == focus, muted = e.flags & step_mute, marked = marks && roll_is_marked(pattern, ui, n);
+        // Found OS 0.10.24: a note out of the key in the track's opposite, hatched (Worn PK, 2026-12-06: "fitted and hatched")
+        const bool out = melody && !lock.in(e.key);
+        const juce::Colour own = out ? opposite : c;
+        auto hatch = [&](float hx, float hw, float radius) { if (out) p.hatch(hx + 0.5f, y + 0.5f, hw - 1, hgt - 1, colour::bg.withAlpha(0.85f), radius); };
         unsigned hits = e.hits();
         if (muted) { // kept, not played: hollow
-            p.ring(x, y, w, hgt, on ? colour::text : c.withAlpha(0.6f), 2.5f, 1.0f);
+            p.ring(x, y, w, hgt, on ? colour::text : own.withAlpha(0.6f), 2.5f, 1.0f);
         } else if (hits == 1) {
-            p.fill(x, y, w, hgt, on ? colour::text : c.withAlpha(0.4f + e.velocity / 127.0f * 0.6f), 2.5f);
+            p.fill(x, y, w, hgt, on ? colour::text : own.withAlpha(0.4f + e.velocity / 127.0f * 0.6f), 2.5f);
+            hatch(x, w, 2.0f);
         } else { // a ratchet: its hits along the note, each as strong as it plays (the ramp)
             float each = float(e.length) / float(hits) / float(q) * column;
             for (unsigned k = 0; k < hits; ++k) {
@@ -161,10 +182,11 @@ void draw(Paint& p, const Snapshot& s) {
                 if (hxe <= gutter || hx >= right + 1) continue;
                 hx = std::max(hx, gutter + 1);
                 float v = e.hit_velocity(e.velocity, k) / 127.0f;
-                p.fill(hx, y, std::max(hxe - hx, 1.0f), hgt, on ? colour::text : c.withAlpha(0.4f + v * 0.6f), 1.5f);
+                p.fill(hx, y, std::max(hxe - hx, 1.0f), hgt, on ? colour::text : own.withAlpha(0.4f + v * 0.6f), 1.5f);
+                hatch(hx, std::max(hxe - hx, 1.0f), 1.0f);
             }
         }
-        if (on) p.ring(x - 1, y - 1, w + 2, hgt + 2, c, 3, 1.2f);
+        if (on) p.ring(x - 1, y - 1, w + 2, hgt + 2, own, 3, 1.2f); // out of the key: its ring the opposite too
         else if (marked) p.ring(x - 1, y - 1, w + 2, hgt + 2, colour::text, 3, 1.2f);
         bool kit_lane = track.engine == EngineKind::Sampler;
         if (w > 6 && lock_in(pattern, e.tick, e.tick + 1, kit_lane ? int(e.key) - int(sampler_first_note) : -1)) // a Motion lock on it
@@ -213,6 +235,7 @@ void draw(Paint& p, const Snapshot& s) {
 }
 
 void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
+    if (down) roll_unanchor(c.ui); // Found OS 0.10.24: K3's window centers afresh on what the pad focuses
     if (down && c.ui.erase) { // Erase + pad: every note of its key, once B3 says so (as on Step Edit)
         c.ui.sheet_open = false;
         if (render_no_key(c)) return; // Found OS: a Render pad is a chord
@@ -239,13 +262,17 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
 }
 
 void wheel(Context& c, int delta) {
+    roll_unanchor(c.ui); // Found OS 0.10.24: the cursor or the marks move, so K3's window centers afresh
     if (c.ui.sheet_open) {
         c.ui.sheet_row = uint8_t(std::clamp<int>(c.ui.sheet_row + delta, 0, int(sheet_rows) - 1));
         return;
     }
     if (roll_selection_wheel(c, delta)) return; // Shift: marks notes; marked, the wheel moves them (Shift: their pitch)
     if (seq_following(c)) return;               // Settings > SEQ > Follow has the cursor while it plays
+    const auto step = c.ui.step_cursor;
+    const auto key = c.ui.roll_key;
     roll_step(c.pattern(), c.ui, delta, roll_lane(c.track()));
+    if (c.ui.step_cursor != step || c.ui.roll_key != key) roll_hear_landing(c); // Found OS 0.10.24: heard once the wheel rests
 }
 
 void do_row(Context& c) {
@@ -261,6 +288,7 @@ void do_row(Context& c) {
 void push(Context& c) {
     if (c.ui.sheet_open) { do_row(c); return; }
     if (roll_paste(c)) return; // Shift + Erase copied the marked notes: here they go
+    if (roll_catch(c)) return; // Found OS 0.10.24: pushed while it played, it stops on the last note started (the catch)
     if (roll_focus(c.pattern(), c.ui, roll_lane(c.track())) < 0) { c.notice("No note here"); return; }
     c.ui.sheet_open = true;
     c.ui.sheet_row = RowAccent; // the likely job lit
@@ -276,6 +304,7 @@ void soft(Context& c, int key) {
 }
 
 void pitch(Context& c, int way) {
+    roll_unanchor(c.ui); // Found OS 0.10.24: K3's window centers afresh
     if (c.ui.sheet_open) { wheel(c, way); return; }
     if (roll_marks_octave(c, way)) return; // the marked notes an octave
     roll_pitch(c.pattern(), c.ui, way, roll_lane(c.track()));

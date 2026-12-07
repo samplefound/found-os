@@ -153,6 +153,10 @@ struct Binding {
         // Found OS 0.10.5, Copy Tracks (UiState::track_copy): K1 the sequence the tracks come FROM, K2 the one they go
         // INTO (0..127, shown + 1).
         CopyFrom, CopyInto,
+        // Found OS 0.10.24, Fix (shell/roll_fix.h): a melody track's Roll, K3 PITCH and Shift + K3 SEMITONE: the note in
+        // focus (else the marked notes, read off the first) in a window round its anchor (id, the note it was), PITCH 15
+        // places a step in the sequence's key each (the anchor at 7), SEMITONE 25 a semitone each (the anchor at 12).
+        EventPitch, EventSemitone,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
@@ -172,8 +176,9 @@ struct Binding {
         return min + (position * (max - min) + 63) / 127;
     }
 };
-// Kind is a byte and Binding::key() keeps it in one: 255 kinds of 256 so far (2026-11-30); new ones go on the end.
-static_assert(unsigned(Binding::Kind::NewScale) < 255, "Binding::Kind outgrows its byte");
+// Kind is a byte and Binding::key() keeps it in one: 254 kinds of 256 so far (Found OS 0.10.24, 2026-12-06); new ones go
+// on the end.
+static_assert(unsigned(Binding::Kind::EventSemitone) < 255, "Binding::Kind outgrows its byte");
 
 // Found OS, the Render layout on Keys (shell/render_pads.h): its cards for `track` (K1 the last pad's voicing, K2
 // Strum, K3 Direction; while Minus is held Deviation alone on K1, while Plus is held Humanize alone on K1), its Shift

@@ -59,6 +59,11 @@ inline juce::Colour loop_colour(unsigned loop) { return hex(palette().loops[loop
 inline juce::Colour loop_shade(unsigned loop, unsigned knob) { return hex(palette().loops[loop % 4][knob % 3]); }
 inline juce::Colour sub_colour(unsigned sub) { return hex(palette().subs[sub % 8][0]); } // the mixer's submixes S1-S8
 inline juce::Colour sub_shade(unsigned sub, unsigned knob) { return hex(palette().subs[sub % 8][knob % 3]); }
+// Found OS 0.10.24 (Fix, mockups/fix-roll): track `track`'s opposite, a note out of the key on Roll: the hue half way
+// round the wheel, its lightness fitted to the track color's own contrast (tools/gen_palettes.py fit_opposite).
+namespace colour {
+inline juce::Colour opposite(unsigned track) { return hex(palette().opposite[track % 16]); }
+}
 // A colour of the pads' own (ui/shades.h, a kit pad's COLOUR) as this palette shows it: the track colour it is, else as it is.
 inline juce::Colour screen_colour(uint32_t rgb) {
     for (unsigned t = 0; t < 16; ++t) if (track_shades[t][0] == rgb) return track_colour(t);

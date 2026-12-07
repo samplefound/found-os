@@ -33,6 +33,7 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/generators.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/pad_context.h"
 #include <algorithm>
@@ -845,6 +846,16 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
             for (auto n : roll_marked_events(pattern, ui)) notes.push_back(pattern.events[n]);
             if (notes.size() >= 2) ramp = Binding {Kind::MarksRamp, 0, -100, 100, ramp_of(notes)};
         }
+        // Found OS 0.10.24 (Fix, Worn PK 2026-12-06), on a melody track: Shift + K3 is SEMITONE, a window of semitones
+        // round the note (shell/roll_fix.h window_card()), and on the TRIG row Shift + K3 is CHANCE, moved there off the
+        // main row's K3. Both read the first marked note when notes are marked, else the note in focus. A kit's Shift
+        // row stays as it was.
+        if (melody_roll(track)) {
+            const auto notes = window_notes(pattern, ui, track.pattern);
+            if (notes.empty()) return {Binding {}, ramp, Binding {}};
+            if (ui.trig_cards) return {Binding {}, Binding {}, Binding {Kind::EventChance, 0, 0, 100, pattern.events[notes.front()].chance}};
+            return {at < 0 ? Binding {} : nudge_card(pattern, pattern.events[size_t(at)]), ramp, window_card(project, track, pattern, ui, false)};
+        }
         if (at < 0) return {Binding {}, ramp, Binding {}};
         const auto& e = pattern.events[size_t(at)];
         if (!ui.trig_cards) return {nudge_card(pattern, e), ramp, Binding {}};
@@ -1212,7 +1223,10 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         Binding velocity {Kind::EventVelocity, 0, 1, 127, e.velocity};
         int low = 0, high = 0; // marked notes: K2 moves every velocity by as much, the card their lowest
         if (marks && roll_marks_span(pattern, ui, low, high)) velocity = Binding {Kind::MarksVelocity, 0, 1, 127 - (high - low), low};
-        return {Binding {Kind::EventLength, 0, 1, 64, int(std::min(steps, 64u))}, velocity, Binding {Kind::EventChance, 0, 0, 100, e.chance}};
+        // Found OS 0.10.24 (Fix): on a melody track K3 is PITCH, a window of steps in the sequence's key round the note
+        // (shell/roll_fix.h window_card()), and CHANCE moves to the TRIG row's Shift + K3. A kit keeps K3 CHANCE.
+        const Binding third = melody_roll(track) ? window_card(project, track, pattern, ui, true) : Binding {Kind::EventChance, 0, 0, 100, e.chance};
+        return {Binding {Kind::EventLength, 0, 1, 64, int(std::min(steps, 64u))}, velocity, third};
     }
     case PageId::Stage: return stage_bindings(project, ui, pattern, false);
     // System pages: their rows take the wheel; no pots, so no cards (never the synth's favourites there). The Fader

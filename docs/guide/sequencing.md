@@ -295,11 +295,14 @@ Roll is a piano roll. On a kit, each row is a pad.
 - Turn the encoder to walk through the notes of a step, low to high, then
   on to the next step. **−** / **+** walk the chord in the step, then move
   the cursor's pitch a semitone.
-- The note under the cursor is white and named in the header.
+- The note under the cursor is white and named in the header. With
+  **Note preview** on, each note the encoder lands on is heard once the
+  encoder stops, not while the sequence plays.
 - A pad writes a note at the cursor, one step long. **PAD BANK** moves the
   pads up an octave (**SHIFT**: down).
-- **K1** length, **K2** velocity, **K3** chance of the note under the cursor.
-  **SHIFT** + **K1**: nudge the note early or late.
+- **K1** length and **K2** velocity of the note under the cursor. **K3** is
+  **PITCH** on a melody track (see **Key lock** below) and **CHANCE** on a
+  kit. **SHIFT** + **K1**: nudge the note early or late.
 - Hold a pad on the note under the cursor and turn **K1**–**K3** to lock
   Motion lanes on it. Hold **ERASE** too and turn a knob to clear that
   knob's lock. The note stays.
@@ -308,19 +311,50 @@ Roll is a piano roll. On a kit, each row is a pad.
 - Push the encoder for the note sheet: accent, slide, tie and delete as
   cards. Turn the encoder to pick one and push it. **B1** closes it.
 - Press **ROLL** again for the note's **TRIG** cards: **K1** ratchet, **K2**
-  ramp, **K3** trig condition, as on Step Edit. Press **ROLL** again to go
-  back.
+  ramp, **K3** trig condition, as on Step Edit. On a melody track,
+  **SHIFT** + **K3** there is the note's **CHANCE**. Press **ROLL** again to
+  go back.
 - On a kit with 16 Levels on, Roll shows the 16 Levels pad, a row for each
   pitch. The rows are named from the sample's own note when it has one.
+
+**Key lock**: on a melody track (a keygroup, plug-in or MIDI track), Roll
+follows the key and scale of the sequence it edits (in Chromatic, every
+note is in the key, and the rows keep the black keys' shade):
+
+![Key lock on Roll](../images/screens/rollkeylock.png)
+
+- Rows out of the key are shaded darker.
+- A note out of the key is hatched, in the opposite color of the track's.
+  In focus, its ring is in that color too.
+- **K3** (**PITCH**) moves the note under the cursor through the key, up
+  to seven steps each way from the pitch it had when the cursor landed on
+  it. The middle of the knob's card is that pitch. A note out of the key
+  moves to the nearest pitch in the key that way. It stops at the lowest
+  and highest notes.
+- **SHIFT** + **K3** (**SEMITONE**) moves it by semitones, in the key or
+  not, up to 12 each way.
+- With **Note preview** on, the note is heard at its new pitch once the
+  knob stops. Each turn is one undo.
+- A note keeps its pitch when the sequence's key changes, so a note left
+  out of the new key shows up hatched.
+- On a kit nothing changes: its rows are pads.
+
+![K3 PITCH on Roll](../images/screens/rollpitch.png)
 
 **Marked notes**: hold **SHIFT** and turn the encoder to mark notes one by
 one. Let go of **SHIFT**, and the controls act on all the marked notes:
 
 ![Marked notes on Roll](../images/screens/rollmarks.png)
 
-- The encoder moves them a step. **SHIFT** + encoder moves them a row.
+- The encoder moves them a step. **SHIFT** + encoder moves them a row. On
+  a melody track a row is a step in the key, from each note's own pitch.
 - **−** / **+** move them an octave.
-- **K1** and **K3** set their length and chance.
+- **K1** sets their length.
+- **K3** on a melody track moves them all by the same number of steps in
+  the key, up to seven each way, each from its own pitch; the card shows
+  the first marked note. **SHIFT** + **K3** moves them by semitones, up to
+  12 each way. If one would go past the lowest or highest note, none move.
+  On a kit, **K3** sets their chance.
 - **K2** moves their velocities together: 60, 85 and 100 turned up by 10
   become 70, 95 and 110. The card shows the lowest and the highest
   (**60-100**). It stops when the highest reaches 127 or the lowest 1.
@@ -354,12 +388,25 @@ cursor. They work on Step Edit too:
 Step Edit and Roll move with the playhead while the sequence plays:
 
 - **Off**: the view stays where you left it.
-- **Page**: when the playhead leaves the bar in view, the next bar comes into
-  view. The caret keeps its place in the bar.
+- **Page** (at first): when the playhead leaves the bar in view, the next bar
+  comes into view. The caret keeps its place in the bar.
 - **Step**: the caret goes to each step as it plays.
 
 While it follows, the encoder does not move the caret. Stop to move it. While
 you hold a step or a note, or a sheet is open, the view stays still.
+
+**Catch**: while the sequence plays on Roll, push the encoder to stop on a
+note you just heard:
+
+![A note caught on Roll](../images/screens/rollcaught.png)
+
+- It stops, and the cursor goes to the last note the track started before
+  the push. The header names it: **CAUGHT B3 AT 2.3.1**.
+- Before the first note of a pass, that is the last note of the pass
+  before. On a kit, it is the last hit of any pad.
+- With no notes, the header says **NO NOTES TO CATCH**.
+- Held, the encoder opens the MENU and the sequence plays on. Stopped, a
+  push opens the note sheet as before.
 
 **Note preview**: with **Note preview** on in [Settings](settings.md)
 (**SEQ**, on at first), a note you write or move without playing it is heard
@@ -367,8 +414,10 @@ once:
 
 - Step Edit in STEPS mode: a step you set with a pad, and a held step after
   you turn the encoder (its new pitch, or on a kit the pad it moved to).
-- Roll: the marked notes after you move them up or down (**SHIFT** + encoder,
-  **−** / **+** an octave) or paste them (push the encoder).
+- Roll: each note the encoder lands on (not while the sequence plays), a
+  note moved with **K3** or **SHIFT** + **K3**, and the marked notes after
+  you move them up or down (**SHIFT** + encoder, **K3**, **−** / **+** an
+  octave) or paste them (push the encoder).
 
 A move with the encoder is heard when the encoder stops. Pads and MIDI keys
 are heard as you play them, with the setting on or off.

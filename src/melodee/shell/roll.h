@@ -18,6 +18,7 @@
 namespace melodee {
 
 class Context;
+struct KeyLock; // shell/roll_fix.h
 
 constexpr unsigned roll_columns = 16, roll_rows = 12;
 constexpr unsigned roll_margin = 2; // steps kept in view beside the cursor
@@ -70,8 +71,10 @@ void roll_mark_walk(const Pattern& pattern, UiState& ui, int way, unsigned patte
 // would leave the pattern. The cursor goes with them.
 bool roll_marks_move(Pattern& pattern, UiState& ui, int way);
 // The marked notes `way` rows up (down), hopping over notes in their way; false when one would leave the rows
-// (0..max_key, or with a lane -48..48 semitones). The cursor's pitch goes with them.
-bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_key, int hop = 1); // hop 12: by octaves
+// (0..max_key, or with a lane -48..48 semitones). The cursor's pitch goes with them. Found OS 0.10.24 (Fix): with
+// `lock` (a melody track, no lane), `way` steps in that key instead, each note from its own pitch (shell/roll_fix.h).
+bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_key, int hop = 1, // hop 12: by octaves
+                      const KeyLock* lock = nullptr);
 // The marked notes out of the pattern, in order; and the marks onto a list of notes (their new place).
 std::vector<Event> roll_take_marked(Pattern& pattern, const UiState& ui);
 void roll_remark(UiState& ui, const std::vector<Event>& events);

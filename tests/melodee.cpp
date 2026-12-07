@@ -126,6 +126,7 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/meter_lights.h"
 #include "melodee/shell/shift_pad_jobs.h"
 #include "melodee/shell/mute_mode.h"
@@ -1082,13 +1083,17 @@ void settings() {
     { Settings back; back.read(c.text()); CHECK(back.capture_bars == 1 && back.capture_quantise == 0); }
     { Settings odd; odd.read("capture_bars=5\ncapture_quantize=9\n"); CHECK(odd.capture_bars == 4 && odd.capture_quantise == 2); }
     { Settings none; none.read("capture_bars=0\n"); CHECK(none.capture_bars == 0); }
-    // SEQ > Follow: Off, Page, Step, stopping at the ends; kept in the text.
-    CHECK(c.seq_follow == 0 && c.value_text(Settings::SeqFollow) == "Off" && std::string(Settings::row_name(Settings::SeqFollow)) == "Follow");
+    // SEQ > Follow: Off, Page, Step, stopping at the ends; kept in the text. Found OS 0.10.24 (Fix, Worn PK 2026-12-06):
+    // Page at first, kept as roll_follow, so a file from before that saved Off opens on Page once.
+    CHECK(c.seq_follow == 1 && c.value_text(Settings::SeqFollow) == "Page" && std::string(Settings::row_name(Settings::SeqFollow)) == "Follow");
+    c.step(Settings::SeqFollow, -1); CHECK(c.seq_follow == 0 && c.value_text(Settings::SeqFollow) == "Off");
     c.step(Settings::SeqFollow, -1); CHECK(c.seq_follow == 0);
     c.step(Settings::SeqFollow, 1); CHECK(c.value_text(Settings::SeqFollow) == "Page");
     c.step(Settings::SeqFollow, 1); c.step(Settings::SeqFollow, 1); CHECK(c.seq_follow == 2 && c.value_text(Settings::SeqFollow) == "Step");
     { Settings back; back.read(c.text()); CHECK(back.seq_follow == 2); }
-    { Settings odd; odd.read("seq_follow=7\n"); CHECK(odd.seq_follow == 2); }
+    { Settings odd; odd.read("roll_follow=7\n"); CHECK(odd.seq_follow == 2); }
+    { Settings old; old.read("seq_follow=0\n"); CHECK(old.seq_follow == 1); } // the old key: not read, so Page
+    CHECK(c.text().find("seq_follow=") == std::string::npos && c.text().find("roll_follow=2") != std::string::npos);
     CHECK(std::string(Settings::row_name(Settings::CaptureQuantize)) == "Capture quantize" && Settings::CaptureQuantize + 1 == Settings::Screen);
     // Favourites: starred sounds by engine, kept in the text; the Sounds page's FAVOURITES lists them.
     static_assert(Settings::engines == unsigned(EngineKind::Count), "a favourites row per engine");
@@ -5892,11 +5897,39 @@ void roll() {
     synth(project.tracks[0], 0);
     ui.page = PageId::Roll; ui.track = 0;
     auto cards = page_bindings(project, ui, p);
-    CHECK(cards[0].kind == Binding::Kind::EventLength && cards[1].kind == Binding::Kind::EventVelocity && cards[2].kind == Binding::Kind::EventChance);
-    CHECK(cards[1].value == 100 && cards[2].value == 100 && cards[0].value == 1);
+    // Found OS 0.10.24 (Fix): a melody track's K3 is PITCH, a window of 15 places round its note (the anchor, in `id`) at
+    // place 7; Shift + K3 SEMITONE 25 places, the anchor at 12 (CHANCE moved to the TRIG row's Shift + K3)
+    CHECK(cards[0].kind == Binding::Kind::EventLength && cards[1].kind == Binding::Kind::EventVelocity && cards[2].kind == Binding::Kind::EventPitch);
+    CHECK(cards[1].value == 100 && cards[2].id == 64 && cards[2].value == 7 && cards[2].min == 0 && cards[2].max == 14 && cards[0].value == 1);
+    {
+        auto semitone = shift_bindings(project, ui, p)[2];
+        CHECK(semitone.kind == Binding::Kind::EventSemitone && semitone.id == 64 && semitone.value == 12 && semitone.max == 24);
+    }
+    ui.trig_cards = true;
+    CHECK(shift_bindings(project, ui, p)[2].kind == Binding::Kind::EventChance && shift_bindings(project, ui, p)[2].value == 100);
+    ui.trig_cards = false;
     ui.roll_key = 63; CHECK(!page_bindings(project, ui, p)[0].bound());
     Binding chance; chance.kind = Binding::Kind::EventChance;
     CHECK(binding_scope(project, ui, chance).kind == UndoScope::Kind::Pattern);
+    Binding pitch; pitch.kind = Binding::Kind::EventPitch;
+    Binding semitone; semitone.kind = Binding::Kind::EventSemitone;
+    CHECK(binding_scope(project, ui, pitch).kind == UndoScope::Kind::Pattern && binding_scope(project, ui, semitone).kind == UndoScope::Kind::Pattern);
+    // Key lock (shell/roll_fix.h), C minor: B3 (71) is out of it; a step up is C4, a step down A#3; K3 asking 73 from C4
+    // lands on D4 (C#4 is out); the ends stop.
+    KeyLock minor; minor.root = 0; minor.mask = scales()[1].mask;
+    CHECK(!minor.in(71) && minor.in(72) && minor.in(70) && !minor.in(64) && minor.in(63));
+    CHECK(key_step(minor, 71, 1) == 72 && key_step(minor, 71, -1) == 70 && key_step(minor, 72, -1) == 70);
+    CHECK(key_steps(minor, 60, 7) == 72 && key_steps(minor, 60, -2) == 56 && key_steps(minor, 127, 1) == -1);
+    CHECK(key_toward(minor, 72, 73) == 74 && key_toward(minor, 72, 71) == 70 && key_toward(minor, 71, 72) == 72 && key_toward(minor, 60, 60) == 60);
+    CHECK(key_distance(minor, 60, 72) == 7 && key_distance(minor, 71, 72) == 1);
+    CHECK(melody_roll(project.tracks[0]));
+    // The windows: from B3, PITCH's place 8 is C4, 6 A#3, 14 seven steps up (A#4), and past 127 the last pitch there;
+    // SEMITONE's place 13 is C4, held to 0..127; the place a note shows, the nearest the center.
+    CHECK(pitch_at(minor, 71, 7) == 71 && pitch_at(minor, 71, 8) == 72 && pitch_at(minor, 71, 6) == 70 && pitch_at(minor, 71, 14) == 82);
+    CHECK(pitch_at(minor, 125, 9) == 127 && pitch_at(minor, 125, 14) == 127 && pitch_at(minor, 2, 0) == 0);
+    CHECK(semitone_at(71, 13) == 72 && semitone_at(120, 24) == 127 && semitone_at(3, 0) == 0);
+    CHECK(window_place(true, minor, 71, 82) == 14 && window_place(true, minor, 71, 70) == 6 && window_place(true, minor, 125, 127) == 8);
+    CHECK(window_place(false, minor, 71, 72) == 13 && window_place(true, minor, 71, 40) == 7);
 }
 
 // Roll's selection: Shift + wheel marks notes along the wheel's walk; the marks then move, change pitch, mute,
@@ -5983,7 +6016,7 @@ void roll_marks_velocity_shift() {
     project.tracks[0].pattern = 0;
     ui.roll_key = 70;                             // no note in focus
     auto cards = page_bindings(project, ui, p);
-    CHECK(cards[0].kind == Binding::Kind::EventLength && cards[2].kind == Binding::Kind::EventChance);
+    CHECK(cards[0].kind == Binding::Kind::EventLength && cards[2].kind == Binding::Kind::EventPitch && cards[2].id == 60 && cards[2].value == 7); // Found OS 0.10.24: a melody's K3 PITCH, round the first marked
     CHECK(cards[1].kind == Binding::Kind::MarksVelocity && cards[1].value == 60 && cards[1].min == 1 && cards[1].max == 87);
     ui.roll_key = 64;                             // a marked note in focus: K2 still moves them all
     CHECK(page_bindings(project, ui, p)[1].kind == Binding::Kind::MarksVelocity);

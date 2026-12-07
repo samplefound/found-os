@@ -274,6 +274,16 @@ void Paint::circle(float cx, float cy, float r, juce::Colour c) {
     g.fillEllipse(cx - r, cy - r, 2 * r, 2 * r);
 }
 
+void Paint::hatch(float x, float y, float w, float h, juce::Colour c, float radius, float gap, float thickness) {
+    if (w <= 0 || h <= 0 || gap <= 0) return;
+    juce::Graphics::ScopedSaveState keep(g);
+    juce::Path box;
+    box.addRoundedRectangle(x, y, w, h, radius);
+    g.reduceClipRegion(box);
+    g.setColour(c);
+    for (float at = x - h; at < x + w; at += gap) g.drawLine(at, y + h, at + h, y, thickness);
+}
+
 void Paint::dim_zone(int y, int h, float amount) { fill(0, float(y), float(zone::width), float(h), colour::bg.withAlpha(amount)); }
 
 } // namespace melodee::ui

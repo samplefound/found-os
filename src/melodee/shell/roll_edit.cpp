@@ -6,6 +6,7 @@
 #include "melodee/shell/roll.h"
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/roll_fix.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/undo_scope.h"
 #include <algorithm>
@@ -78,8 +79,12 @@ bool roll_selection_wheel(Context& c, int way) {
         if (ui.shift) ui.shift_used = true;
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
         const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
-        bool moved = ui.shift ? roll_marks_pitch(c.pattern(), ui, way, lane, max_key) : roll_marks_move(c.pattern(), ui, way);
-        if (!moved) { c.notice(ui.shift ? "No room to move the notes" : "Notes at the sequence's edge"); return true; }
+        const KeyLock lock = key_lock(c.project, c.track()); // Found OS 0.10.24 (Fix): a melody track's rows step in the key
+        bool moved = ui.shift ? roll_marks_pitch(c.pattern(), ui, way, lane, max_key, 1, melody_roll(c.track()) ? &lock : nullptr)
+                              : roll_marks_move(c.pattern(), ui, way);
+        // Found OS 0.10.25: a mark at the first or last step, so the wheel neither moves them nor scrolls. Worded by
+        // Worn PK 2026-12-06 ("Note selected, can't scroll"), "Notes" for more than one; it was "Notes at the sequence's edge".
+        if (!moved) { c.notice(ui.shift ? "No room to move the notes" : ui.roll_marked == 1 ? "Note selected, can't scroll" : "Notes selected, can't scroll"); return true; }
         c.sync_pattern(ui.track, c.track().pattern);
         roll_select(c.pattern(), ui, lane);
         if (ui.shift) roll_hear_marks(c, true); // at their new pitch, once the wheel rests

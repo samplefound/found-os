@@ -1,0 +1,714 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
+// --melodee-fix-check: Found OS 0.10.24, Fix's first build, finding and fixing one note on Roll (shell/roll_fix.h;
+// mockups/fix-roll, settled by Worn PK 2026-12-06), through the shell as a hand plays it: buttons, pots, the encoder and
+// pads, the transport run block by block and MIDI out listened to; never a call into Roll's own functions to make a
+// change. A project in C minor: track 1 a MIDI track playing a melody with B3 out of the key, track 2 a kit, track 3 a
+// MIDI track with no notes. Each expectation names its case:
+//   1 pitch     K3 PITCH a window of 15 places round the note (B3 at place 7; a place up C4, down A#3, place 14 seven
+//   1 window    steps up), the card naming the note, the window kept while it turns and centered afresh after the
+//   1 semitone  wheel; a pot back and forth over a place boundary ends on its place; SHIFT + K3 SEMITONE 25 places, a
+//               place up B3 to C4; each turn one undo.
+//   2 marks     marked notes step in the key on K3 (each from its own pitch), a semitone on SHIFT + K3, in the key on
+//               SHIFT + the encoder; a move that would leave 0..127 refused with a notice.
+//   3 kit       a kit's K3 is still CHANCE, no SEMITONE on SHIFT + K3.
+//   4 chance    on a melody track CHANCE is ROLL again + SHIFT + K3.
+//   5 heard     the note the wheel lands on heard once it rests, a pitch move heard, nothing with Note preview off
+//               (the engine's NoteOn out of MIDI out).
+//   6 settings  a settings file that saved seq_follow=0 opens on Page; Follow saved and read back as roll_follow.
+//   7 catch     a push while playing stops it on the last note started: mid-pass, at the wrap, on a kit, none, the
+//               press's place and not the release's; a held push the MENU; stopped, the note sheet.
+//   8 draw      the Roll page drawn: B3 filled in the opposite and hatched, the rows in and out of the key PANEL and
+//               RAISED, a note in the key in the track's color, a kit's rows as before;
+//   8 chromatic a Chromatic sequence's rows in the black keys' shade, B3 in the track's color.
+// Run by tests/test_found.py.
+#include "melodee/tools.h"
+#include "drivers/platform.h"
+#include "melodee/engine/engine_host.h"
+#include "melodee/engine/engine_info.h"
+#include "melodee/engine/midi_engine.h"
+#include "melodee/model/scales.h"
+#include "melodee/pages/common.h"
+#include "melodee/pages/page.h"
+#include "melodee/shell/bindings.h"
+#include "melodee/shell/project_store.h"
+#include "melodee/shell/roll.h"
+#include "melodee/shell/roll_fix.h"
+#include "melodee/shell/settings.h"
+#include "melodee/shell/shell.h"
+#include "melodee/ui/paint.h"
+#include "surface/controls.h"
+#include "surface/leds.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <unistd.h>
+#include <vector>
+
+namespace melodee {
+namespace {
+namespace fs = std::filesystem;
+
+struct Heard { unsigned track = 0, key = 0; };
+
+class FixCheck {
+public:
+    unsigned run() {
+        start();
+        project();
+        pitch();
+        marks();
+        kit();
+        chance();
+        heard();
+        settings();
+        catches();
+        drawn();
+        std::printf("MELODEE_FIX_CHECK checks=%u failed=%u\n", checks, failures);
+        std::error_code error;
+        fs::remove_all(folder, error);
+        return failures;
+    }
+
+private:
+    EngineHost host;
+    std::unique_ptr<ProjectStore> store; // before the shell, which holds it, so the shell goes first
+    std::unique_ptr<Platform> platform;
+    std::unique_ptr<Shell> shell;
+    std::unique_ptr<SurfaceLights> lights = std::make_unique<SurfaceLights>();
+    std::vector<int32_t> audio = std::vector<int32_t>(256 * 2);
+    std::vector<Heard> ons;
+    fs::path folder, root;
+    unsigned checks = 0, failures = 0;
+    uint32_t now = 1000, bar = 384;
+    // The melody, track 1 (C minor): C4 at 1.1.3, D#4 at 1.2.1, B3 at 1.3.1 (out of the key), G3 at 1.4.1, C4 at
+    // 2.1.1, A#3 at 2.3.1 (the last). The kit, track 2: A01 at 1.1.1, A03 at 1.2.1, A02 at 1.3.1, A01 at 2.1.1.
+    static constexpr uint8_t first_pad = uint8_t(sampler_first_note);
+
+    Context& c() { return shell->context(); }
+    UiState& ui() { return shell->ui(); }
+    void expect(bool ok, const std::string& what) {
+        ++checks;
+        if (!ok && ++failures <= 30) std::printf("MELODEE_FIX_CHECK failed: %s\n", what.c_str());
+    }
+
+    // ---- The hand and the clock -------------------------------------------------------------------------------------
+    // The engine a block at a time, the MIDI thread's and the screen's passes between; NoteOns out of MIDI out kept.
+    void blocks(unsigned n) {
+        for (unsigned k = 0; k < n; ++k) {
+            host.render(audio.data(), 128, 0.7f);
+            MidiOutEvent e;
+            while (host.take_midi(e))
+                if (e.kind == MidiOutEvent::Kind::NoteOn && e.b) ons.push_back({e.track, e.a});
+            now += 3;
+            shell->lights(*lights, now);
+        }
+    }
+    void rest(uint32_t ms) { // hands off: the clock runs on (an undo step closes, a preview plays)
+        const uint32_t until = now + ms;
+        while (int32_t(now - until) < 0) { blocks(1); store->service(*platform); }
+    }
+    void settle() { for (unsigned n = 0; n < 4000 && (ui().loading || c().reloading.pack); ++n) blocks(1); }
+    void button(SurfaceButton b, bool pressed) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Button;
+        e.input.index = uint8_t(b);
+        e.input.pressed = pressed;
+        now += 50;
+        shell->surface(e, now);
+    }
+    void tap(SurfaceButton b) { button(b, true); button(b, false); }
+    void pad(unsigned p) {
+        for (bool down : {true, false}) {
+            SurfaceEvent e;
+            e.pad = int(p);
+            e.midi.status = uint8_t(down ? 0x90 : 0x80);
+            e.midi.key = uint8_t(p);
+            e.midi.value = down ? 100 : 0;
+            now += 50;
+            shell->surface(e, now);
+        }
+    }
+    void wheel(int delta) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(SurfaceControl::Wheel);
+        e.input.delta = int8_t(delta);
+        now += 50;
+        shell->surface(e, now);
+    }
+    // K1-K3 (n 0-2) to a pot position, as the hand moves it.
+    void knob(unsigned n, int position) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(n == 0 ? SurfaceControl::K1 : n == 1 ? SurfaceControl::K2 : SurfaceControl::K3);
+        e.input.value = uint8_t(position);
+        now += 20;
+        shell->surface(e, now);
+    }
+    Binding card(unsigned n) { return page_bindings(c().project, ui(), c().pattern())[n]; }
+    // K1-K3 turned to the card's `value`. The pot is first reported sitting where the card shows its value now (a
+    // syncing report, as the panel gives where its pots sit), so under Scaled takeover a turn of one place is one place;
+    // then it turns a position at a time to the first position of `value`.
+    void turn(unsigned n, int value) {
+        const auto b = card(n);
+        if (!b.bound()) { expect(false, "K" + std::to_string(n + 1) + " has a card"); return; }
+        int to = -1;
+        for (int p = 0; p <= 127 && to < 0; ++p) if (b.at(p) == value) to = p;
+        if (to < 0) { expect(false, "K" + std::to_string(n + 1) + " reaches " + std::to_string(value)); return; }
+        const int seat = int(b.fraction() * 127 + 0.5f);
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(n == 0 ? SurfaceControl::K1 : n == 1 ? SurfaceControl::K2 : SurfaceControl::K3);
+        e.input.value = uint8_t(seat);
+        e.syncing = true;
+        shell->surface(e, now);
+        for (int p = seat; p != to;) { p += to > p ? 1 : -1; knob(n, p); }
+    }
+    // SHIFT + Minus tapped: one undo.
+    void undo() { button(SurfaceButton::Shift, true); tap(SurfaceButton::Minus); button(SurfaceButton::Shift, false); }
+    // PAD BANK held + pad: that track.
+    void select(unsigned t) {
+        button(SurfaceButton::PadBank, true);
+        pad(t);
+        button(SurfaceButton::PadBank, false);
+        expect(ui().track == t, "track " + std::to_string(t + 1) + " selected with PAD BANK held + pad");
+    }
+    // SEQ, then B2 ROLL where it opened another page of the hub.
+    void open_roll() {
+        tap(SurfaceButton::Seq);
+        if (ui().page != PageId::Roll) tap(SurfaceButton::TopMiddle);
+        expect(ui().page == PageId::Roll, "Roll open with SEQ and B2");
+    }
+    // The wheel walks the cursor to `step` and `key` (a note there in focus), a detent at a time.
+    bool walk_to(unsigned step, int key) {
+        for (int n = 0; n < 96; ++n) {
+            const int at = int(unsigned(std::max<int>(ui().step_cursor, 0))), k = ui().roll_key;
+            if (at == int(step) && k == key && roll_focus(c().pattern(), ui(), roll_lane(c().track())) >= 0) return true;
+            wheel(at < int(step) || (at == int(step) && k < key) ? 1 : -1);
+        }
+        return false;
+    }
+    // Where a note of the selected track's pattern starts at `tick`: its key, -1 none (the first by key).
+    int key_at(uint32_t tick, int lane = -1) {
+        for (const auto& e : c().pattern().events) if (e.tick == tick && roll_row(e, lane) >= 0) return e.key;
+        return -1;
+    }
+    const Event* event_at(uint32_t tick) {
+        for (const auto& e : c().pattern().events) if (e.tick == tick) return &e;
+        return nullptr;
+    }
+    int focus_tick() {
+        const int at = roll_focus(c().pattern(), ui(), roll_lane(c().track()));
+        return at < 0 ? -1 : int(c().pattern().events[size_t(at)].tick);
+    }
+    std::string notice_shown() const { return shell->ui().notice; }
+    unsigned heard(unsigned key) const { unsigned n = 0; for (const auto& h : ons) n += h.key == key; return n; }
+    // PLAY, then the engine on until the selected track plays at `tick` or past it in pass `pass`.
+    bool play_to(uint32_t tick, unsigned pass = 0) {
+        if (!host.playing()) tap(SurfaceButton::Play);
+        for (unsigned n = 0; n < 20000; ++n) {
+            blocks(1);
+            const int at = host.position_of(ui().track);
+            if (host.playing() && at >= 0 && host.pass_of(ui().track) >= pass && uint32_t(at) >= tick) return true;
+        }
+        return false;
+    }
+    void stop() { if (host.playing()) tap(SurfaceButton::Stop); blocks(8); }
+
+    // ---- The project ------------------------------------------------------------------------------------------------
+    void start() {
+        folder = fs::temp_directory_path() / ("found-os-fix-check-" + std::to_string(getpid()));
+        std::error_code error;
+        fs::remove_all(folder, error);
+        root = folder / "Projects";
+        for (const auto& f : {root, folder / "sys", folder / "proc"}) fs::create_directories(f, error);
+        // Case 6: a settings file from before 0.10.24 that saved Follow Off under its old key (and Autosave Off, so the
+        // check can see the file was read).
+        std::ofstream(folder / "settings") << "seq_follow=0\nautosave=0\n";
+        setenv("MELODEE_PROJECTS", root.c_str(), 1);
+        platform = std::make_unique<Platform>(folder / "sys", folder / "proc");
+        store = std::make_unique<ProjectStore>();
+        shell = std::make_unique<Shell>(host);
+        shell->set_store(store.get());
+        shell->load_engine();
+        for (int n = 0; n < 400 && ui().settings.autosave; ++n) { store->service(*platform); now += 5; shell->lights(*lights, now); }
+        expect(!ui().settings.autosave, "6 settings: the card's settings file read (its autosave=0)");
+        expect(ui().settings.seq_follow == 1, "6 settings: a file that saved seq_follow=0 opens on Follow Page (" +
+                                                   std::to_string(ui().settings.seq_follow) + ")");
+    }
+    void project() {
+        ui().settings.new_tempo = 1200; ui().settings.new_root = 0; ui().settings.new_scale = 1; // C minor
+        c().new_project();
+        settle();
+        bar = c().project.bar_ticks();
+        for (unsigned t : {0u, 2u}) { // MIDI tracks, heard through MIDI out
+            load_sound(c().project.tracks[t], EngineKind::Midi, 0);
+            c().project.tracks[t].params[midi_track::Port] = midi_track::UsbC;
+            c().project.tracks[t].params[midi_track::Channel] = int16_t(t + 1);
+        }
+        load_sound(c().project.tracks[1], EngineKind::Sampler, 0);
+        shell->load_engine();
+        settle();
+        c().set_length(2 * bar);
+        c().close_gesture();
+        melody();
+        kit_notes();
+        c().edits.clear();
+        const auto lock = key_lock(c().project, c().project.tracks[0]);
+        expect(lock.root == 0 && lock.mask == scales()[1].mask && !lock.in(71) && lock.in(72) && lock.in(70),
+               "1 pitch: SEQ 1 is in C minor, B3 out of it");
+        expect(melody_roll(c().project.tracks[0]) && !melody_roll(c().project.tracks[1]), "1 pitch: track 1 a melody track, track 2 a kit");
+    }
+    Pattern& pattern_of(unsigned t) { return c().patterns.at[t][c().project.tracks[t].pattern % pattern_count]; }
+    void note(unsigned t, uint32_t tick, uint8_t key, uint16_t length = 48) {
+        Event e;
+        e.tick = tick; e.key = key; e.velocity = 127; e.length = length;
+        pattern_of(t).add(e);
+    }
+    void melody() { // set up as written, not played: the cases start from it
+        auto& p = pattern_of(0);
+        p.events.clear();
+        note(0, 48, 72); note(0, 96, 75); note(0, 192, 71); note(0, 288, 67); note(0, 384, 72); note(0, 576, 70);
+        c().sync_pattern(0, c().project.tracks[0].pattern);
+    }
+    void kit_notes() {
+        auto& p = pattern_of(1);
+        p.events.clear();
+        note(1, 0, first_pad, 24); note(1, 96, first_pad + 2, 24); note(1, 192, first_pad + 1, 24); note(1, 384, first_pad, 24);
+        c().sync_pattern(1, c().project.tracks[1].pattern);
+    }
+
+    // ---- 1: K3 PITCH and SHIFT + K3 SEMITONE on the note in focus: windows round the note --------------------------
+    // The pot position for window place `place` of card `n`, the first one there.
+    int position_of(unsigned n, int place) {
+        const auto b = card(n);
+        for (int p = 0; p <= 127; ++p) if (b.at(p) == place) return p;
+        return -1;
+    }
+    void pitch() {
+        select(0);
+        open_roll();
+        expect(walk_to(8, 71) && focus_tick() == 192, "1 pitch: the wheel walks onto B3 at 1.3.1");
+        auto k3 = card(2);
+        expect(k3.kind == Binding::Kind::EventPitch && k3.min == 0 && k3.max == 14 && k3.value == 7 && k3.id == 71,
+               "1 window: K3 PITCH is a card of 15 places, B3 the anchor at place 7 (" + std::to_string(k3.max + 1) + " places, at " + std::to_string(k3.value) + ")");
+        {
+            auto snap = std::make_unique<Snapshot>();
+            shell->snapshot(*snap, now);
+            ui::KnobCard shown;
+            describe_card(*snap, k3, shown);
+            expect(shown.label == "PITCH" && shown.value == "B3", "1 pitch: the card reads PITCH B3 (" + shown.label.toStdString() + " " + shown.value.toStdString() + ")");
+        }
+        const size_t depth = c().edits.size();
+        turn(2, 8);
+        expect(key_at(192) == 72, "1 window: one place up from B3 is C4 (" + std::to_string(key_at(192)) + ")");
+        expect(ui().roll_key == 72 && focus_tick() == 192, "1 pitch: the cursor goes with it, C4 in focus");
+        expect(card(2).value == 8 && card(2).id == 71, "1 window: the window stays on B3 while it turns, C4 at place 8");
+        {
+            auto snap = std::make_unique<Snapshot>();
+            shell->snapshot(*snap, now);
+            ui::KnobCard shown;
+            describe_card(*snap, card(2), shown);
+            expect(shown.value == "C4", "1 window: the card names the note, not the place (" + shown.value.toStdString() + ")");
+        }
+        rest(2500);
+        expect(c().edits.size() == depth + 1, "1 pitch: that turn is one undo step (" + std::to_string(c().edits.size() - depth) + ")");
+        turn(2, 6);
+        expect(key_at(192) == 70, "1 window: one place down from B3 is A#3 (" + std::to_string(key_at(192)) + ")");
+        rest(2500);
+        expect(c().edits.size() == depth + 2, "1 pitch: the second turn one more undo step");
+        undo();
+        expect(key_at(192) == 72, "1 pitch: one undo puts C4 back (" + std::to_string(key_at(192)) + ")");
+        undo();
+        expect(key_at(192) == 71 && pattern_of(0).events.size() == 6, "1 pitch: one more, B3 as it was, nothing else changed");
+        expect(walk_to(8, 71), "1 window: the wheel back onto B3 (an undo leaves the cursor where it was)");
+        expect(card(2).value == 7 && card(2).id == 71, "1 window: after the undos the window centers on B3 again");
+        turn(2, 14);
+        expect(key_at(192) == 82, "1 window: place 14 is seven steps up in C minor, A#4 (" + std::to_string(key_at(192)) + ")");
+        // A pot going back and forth over the boundary between places 13 and 14 ends on the note for where it stops.
+        const int at13 = position_of(2, 13), at14 = position_of(2, 14);
+        int edge = -1; // the last position of place 13
+        for (int p = at14 - 1; p >= 0 && edge < 0; --p) if (card(2).at(p) == 13) edge = p;
+        for (int n = 0; n < 4; ++n) { knob(2, edge); knob(2, edge + 1); }
+        knob(2, edge);
+        expect(at13 >= 0 && edge >= 0 && card(2).at(edge + 1) == 14 && key_at(192) == 80 && card(2).value == 13,
+               "1 window: back and forth over a place boundary, it stops on place 13's note, G#4, never further (" + std::to_string(key_at(192)) + ")");
+        // The wheel away and back: the window centers afresh on the note as it is.
+        expect(walk_to(12, 67) && walk_to(8, 80), "1 window: the wheel away to G3 and back onto the note");
+        expect(card(2).value == 7 && card(2).id == 80, "1 window: back on it, the card centers at place 7 on G#4 (at " + std::to_string(card(2).value) + ")");
+        turn(2, 8);
+        expect(key_at(192) == 82, "1 window: from there one place up is A#4 (" + std::to_string(key_at(192)) + ")");
+        rest(2500);
+        // SHIFT + K3 SEMITONE, one place: B3 to C4.
+        melody();
+        expect(walk_to(8, 71), "1 semitone: the wheel onto B3 again");
+        rest(2500);
+        const size_t before = c().edits.size();
+        button(SurfaceButton::Shift, true);
+        const auto shifted = card(2);
+        expect(shifted.kind == Binding::Kind::EventSemitone && shifted.max == 24 && shifted.value == 12 && shifted.id == 71,
+               "1 semitone: SHIFT + K3 is SEMITONE, 25 places, B3 at place 12");
+        turn(2, 13);
+        button(SurfaceButton::Shift, false);
+        expect(key_at(192) == 72, "1 semitone: one place up from B3 is C4, a semitone (" + std::to_string(key_at(192)) + ")");
+        rest(2500);
+        expect(c().edits.size() == before + 1, "1 semitone: that turn is one undo step");
+        undo();
+        expect(key_at(192) == 71, "1 semitone: one undo puts B3 back (" + std::to_string(key_at(192)) + ")");
+    }
+
+    // ---- 2: marked notes ---------------------------------------------------------------------------------------------
+    std::string keys_of(std::initializer_list<uint32_t> ticks) {
+        std::string out;
+        for (auto t : ticks) out += (out.empty() ? "" : " ") + std::to_string(key_at(t));
+        return out;
+    }
+    void marks() {
+        melody();
+        note(0, 240, 125); // F8, near the top: two steps up would leave 0..127
+        c().sync_pattern(0, c().project.tracks[0].pattern);
+        expect(walk_to(2, 72), "2 marks: the wheel onto C4 at 1.1.3");
+        button(SurfaceButton::Shift, true); // SHIFT + encoder marks along the walk: C4, D#4, B3, F8
+        for (int n = 0; n < 8; ++n) wheel(1);
+        button(SurfaceButton::Shift, false);
+        const auto marked = roll_marked_events(c().pattern(), ui());
+        expect(marked.size() == 4 && roll_selected(ui(), c().track().pattern), "2 marks: SHIFT + encoder marked four notes (" + std::to_string(marked.size()) + ")");
+        expect(card(2).kind == Binding::Kind::EventPitch && card(2).id == 72 && card(2).value == 7, "2 marks: K3 PITCH centers on the first marked, C4");
+        turn(2, 8);
+        const std::string all = keys_of({48, 96, 192, 240});
+        expect(all == "74 77 72 127", "2 marks: K3 a place up moves each a step of its own in C minor: C4 D4, D#4 F4, B3 C4, F8 G8 (" + all + ")");
+        expect(roll_marked_events(c().pattern(), ui()).size() == 4, "2 marks: still marked");
+        knob(2, position_of(2, 9)); // F8 would go past 127: none moves
+        expect(keys_of({48, 96, 192, 240}) == "74 77 72 127" && notice_shown() == "No room to move the notes",
+               "2 marks: K3 a place further refused with a notice, F8 would leave 0..127 (" + keys_of({48, 96, 192, 240}) + ", " + notice_shown() + ")");
+        rest(2500);
+        button(SurfaceButton::Shift, true);
+        expect(card(2).kind == Binding::Kind::EventSemitone && card(2).id == 74 && card(2).value == 12, "2 marks: SHIFT + K3 SEMITONE centers on the first, D4");
+        turn(2, 11);
+        button(SurfaceButton::Shift, false);
+        expect(keys_of({48, 96, 192, 240}) == "73 76 71 126", "2 marks: SHIFT + K3 a place down moves each a semitone down (" + keys_of({48, 96, 192, 240}) + ")");
+        rest(2500);
+        button(SurfaceButton::Shift, true);
+        wheel(-1);
+        button(SurfaceButton::Shift, false);
+        expect(keys_of({48, 96, 192, 240}) == "72 75 70 125",
+               "2 marks: SHIFT + encoder down moves each a step in the key: C#4 C4, E4 D#4, B3 A#3, F#8 F8 (" + keys_of({48, 96, 192, 240}) + ")");
+        // The encoder moves the marks a step; at the sequence's first step it says why it neither moves them nor scrolls
+        // (0.10.25, worded by Worn PK 2026-12-06).
+        wheel(-1); wheel(-1); // C4 from 1.1.3 to 1.1.1
+        expect(keys_of({0, 48, 144, 192}) == "72 75 70 125", "2 marks edge: the encoder moved them two steps earlier (" + keys_of({0, 48, 144, 192}) + ")");
+        wheel(-1);
+        expect(keys_of({0, 48, 144, 192}) == "72 75 70 125" && notice_shown() == "Notes selected, can't scroll" && roll_selected(ui(), c().track().pattern),
+               "2 marks edge: one more refused, NOTES SELECTED, CAN'T SCROLL, still marked (" + keys_of({0, 48, 144, 192}) + ", " + notice_shown() + ")");
+        wheel(1); wheel(1);
+        expect(keys_of({48, 96, 192, 240}) == "72 75 70 125", "2 marks edge: two steps later puts them back (" + keys_of({48, 96, 192, 240}) + ")");
+        rest(2500);
+        tap(SurfaceButton::Shift); // a Shift tap clears the marks
+        expect(!roll_selected(ui(), c().track().pattern), "2 marks: a SHIFT tap clears them");
+        rest(2500);
+    }
+
+    // ---- 3: a kit keeps K3 CHANCE -------------------------------------------------------------------------------------
+    void kit() {
+        select(1);
+        open_roll();
+        expect(walk_to(4, first_pad + 2) && focus_tick() == 96, "3 kit: the wheel onto A03's hit at 1.2.1");
+        expect(card(2).kind == Binding::Kind::EventChance && card(2).value == 100, "3 kit: K3 is still CHANCE on a kit");
+        button(SurfaceButton::Shift, true);
+        expect(card(2).kind == Binding::Kind::EventChance, "3 kit: SHIFT + K3 no SEMITONE on a kit");
+        button(SurfaceButton::Shift, false);
+        turn(2, 50);
+        expect(event_at(96) && event_at(96)->chance == 50 && event_at(96)->key == first_pad + 2, "3 kit: K3 sets the hit's chance to 50, the hit on A03 still");
+        rest(2500);
+    }
+
+    // ---- 4: CHANCE on ROLL again + SHIFT + K3 ------------------------------------------------------------------------
+    void chance() {
+        select(0);
+        open_roll();
+        melody();
+        expect(walk_to(8, 71), "4 chance: the wheel onto B3");
+        tap(SurfaceButton::TopMiddle); // ROLL again: the TRIG row
+        expect(ui().trig_cards && card(2).kind == Binding::Kind::EventCondition, "4 chance: ROLL again, K3 the trig condition");
+        button(SurfaceButton::Shift, true);
+        expect(card(2).kind == Binding::Kind::EventChance && card(2).value == 100, "4 chance: ROLL again + SHIFT + K3 is CHANCE on a melody track");
+        turn(2, 40);
+        button(SurfaceButton::Shift, false);
+        expect(event_at(192) && event_at(192)->chance == 40 && event_at(192)->key == 71, "4 chance: turned to 40, B3's chance, its pitch kept");
+        tap(SurfaceButton::TopMiddle);
+        expect(!ui().trig_cards && card(2).kind == Binding::Kind::EventPitch, "4 chance: ROLL again goes back, K3 PITCH");
+        rest(2500);
+    }
+
+    // ---- 5: heard on landing and on a move (Settings > SEQ > Note preview) -----------------------------------------
+    void heard() {
+        melody();
+        expect(ui().settings.note_preview, "5 heard: Note preview on at first");
+        expect(walk_to(2, 72), "5 heard: the wheel onto C4");
+        rest(600);
+        ons.clear();
+        wheel(1); // step 3: nothing there
+        wheel(1); // step 4: D#4
+        blocks(4);
+        expect(ui().step_cursor == 4 && ui().roll_key == 75 && heard(75) == 0, "5 heard: nothing while the wheel turns");
+        rest(600);
+        expect(heard(75) == 1 && ons.size() == 1, "5 heard: D#4, landed on, heard once the wheel rests (" + std::to_string(ons.size()) + " notes)");
+        expect(walk_to(8, 71), "5 heard: the wheel onto B3");
+        rest(600);
+        ons.clear();
+        turn(2, 8);
+        rest(600);
+        expect(heard(72) == 1 && ons.size() == 1, "5 heard: K3 PITCH's move to C4 heard once (" + std::to_string(ons.size()) + " notes)");
+        ui().settings.note_preview = false; // the control: with the setting off, nothing
+        rest(600);
+        ons.clear();
+        expect(walk_to(4, 75), "5 heard: the wheel back onto D#4");
+        rest(600);
+        expect(ons.empty(), "5 heard: with Note preview off, landing on a note plays nothing (" + std::to_string(ons.size()) + " notes)");
+        ui().settings.note_preview = true;
+        melody();
+    }
+
+    // ---- 6: Follow's key -------------------------------------------------------------------------------------------
+    void settings() {
+        button(SurfaceButton::Shift, true); // SHIFT + Pad 8: Settings' doors
+        pad(7);
+        button(SurfaceButton::Shift, false);
+        expect(ui().page == PageId::SettingsPage && !ui().settings_in, "6 settings: SHIFT + Pad 8 opens Settings");
+        wheel(-8);
+        wheel(1); // the SEQ door
+        tap(SurfaceButton::WheelPush);
+        wheel(1); // Rec quantize, then Follow
+        expect(ui().settings_in && ui().settings_cursor == Settings::SeqFollow, "6 settings: SEQ's Follow row");
+        expect(ui().settings.seq_follow == 1, "6 settings: Follow reads Page");
+        tap(SurfaceButton::Plus); // Page to Step
+        rest(300);
+        std::ifstream in(folder / "settings");
+        const std::string saved {std::istreambuf_iterator<char>(in), {}};
+        expect(ui().settings.seq_follow == 2 && saved.find("roll_follow=2") != std::string::npos && saved.find("seq_follow=") == std::string::npos,
+               "6 settings: Step saved as roll_follow=2, the old key gone from the file");
+        Settings back;
+        back.read(saved);
+        expect(back.seq_follow == 2, "6 settings: the file read back is Step");
+        tap(SurfaceButton::Minus); // Step back to Page, for the catches
+        rest(300);
+        expect(ui().settings.seq_follow == 1, "6 settings: Page again");
+    }
+
+    // ---- 7: the catch ------------------------------------------------------------------------------------------------
+    // The encoder pushed while it plays, `between` blocks from the press to the release.
+    void push_while(unsigned between) {
+        button(SurfaceButton::WheelPush, true);
+        blocks(between);
+        button(SurfaceButton::WheelPush, false);
+        blocks(8);
+    }
+    void catches() {
+        select(0);
+        open_roll();
+        melody();
+        expect(walk_to(2, 72), "7 catch: the cursor on C4 before it plays");
+        // Mid-pass: after B3 (1.3.1) started, before G3 (1.4.1).
+        expect(play_to(200), "7 catch mid-pass: playing past B3");
+        push_while(1);
+        expect(!host.playing(), "7 catch mid-pass: the push stopped it");
+        expect(focus_tick() == 192 && ui().roll_key == 71 && ui().step_cursor == 8, "7 catch mid-pass: the cursor on B3, the last note started (" +
+                                                                                        std::to_string(focus_tick()) + ")");
+        expect(notice_shown() == "Caught B3 at 1.3.1", "7 catch mid-pass: the notice reads CAUGHT B3 AT 1.3.1 (" + notice_shown() + ")");
+        expect(!ui().sheet_open && !ui().menu && ui().page == PageId::Roll, "7 catch mid-pass: no note sheet, no MENU");
+        blocks(200);
+        expect(focus_tick() == 192 && ui().step_cursor == 8, "7 catch mid-pass: Follow leaves the caught note in focus");
+        // The press's place, not the release's: pressed before G3 started, let go after.
+        expect(play_to(250), "7 catch press: playing again, before G3");
+        button(SurfaceButton::WheelPush, true);
+        const int pressed = host.position_of(0);
+        for (unsigned n = 0; n < 80 && host.position_of(0) < 300; ++n) blocks(1);
+        const int released = host.position_of(0);
+        button(SurfaceButton::WheelPush, false);
+        blocks(8);
+        expect(pressed >= 192 && pressed < 288 && released >= 288, "7 catch press: pressed at " + std::to_string(pressed) + " before G3, let go at " +
+                                                                        std::to_string(released) + " after it");
+        expect(focus_tick() == 192 && notice_shown() == "Caught B3 at 1.3.1" && !host.playing(), "7 catch press: the press's place counts, B3, not G3 (" + notice_shown() + ")");
+        // At the wrap: the second pass before its first note (C4 at 1.1.3): the pass before's last, A#3 at 2.3.1.
+        expect(play_to(8, 1) && host.position_of(0) < 48, "7 catch wrap: the second pass, before its first note");
+        push_while(1);
+        expect(focus_tick() == 576 && ui().roll_key == 70 && notice_shown() == "Caught A#3 at 2.3.1" && !host.playing(),
+               "7 catch wrap: none started in this pass, the pass before's last, A#3 (" + notice_shown() + ")");
+        // A held push while it plays: the MENU, and it plays on.
+        expect(play_to(100), "7 catch hold: playing");
+        button(SurfaceButton::WheelPush, true);
+        blocks(130);
+        button(SurfaceButton::WheelPush, false);
+        blocks(4);
+        expect(ui().menu && host.playing() && notice_shown() != "Caught C4 at 1.1.3", "7 catch hold: a held push opens the MENU and it plays on");
+        tap(SurfaceButton::Stop); // the transport with the MENU left open (shell/menu.cpp)
+        blocks(8);
+        expect(ui().menu && !host.playing(), "7 catch hold: STOP stops it, the MENU left open");
+        tap(SurfaceButton::TopLeft); // B1 BACK
+        expect(!ui().menu, "7 catch hold: B1 closes the MENU");
+        // Stopped: Push opens the note sheet, as before.
+        expect(walk_to(8, 71), "7 catch stopped: the wheel onto B3");
+        tap(SurfaceButton::WheelPush);
+        expect(ui().sheet_open && !host.playing(), "7 catch stopped: a push opens the note sheet, as before");
+        tap(SurfaceButton::TopLeft); // B1 BACK
+        expect(!ui().sheet_open, "7 catch stopped: B1 closes the sheet");
+        // A kit: the last hit of any pad (A02 at 1.3.1, the last pad hit A01).
+        select(1);
+        open_roll();
+        expect(play_to(200), "7 catch kit: playing past A02's hit");
+        push_while(1);
+        expect(focus_tick() == 192 && ui().roll_key == first_pad + 1 && notice_shown() == "Caught A02 at 1.3.1" && !host.playing(),
+               "7 catch kit: the last hit of any pad, A02 (" + notice_shown() + ")");
+        // No notes: stopped, and the notice.
+        select(2);
+        open_roll();
+        expect(play_to(200), "7 catch none: playing an empty track");
+        push_while(1);
+        expect(!host.playing() && notice_shown() == "No notes to catch", "7 catch none: stopped, NO NOTES TO CATCH (" + notice_shown() + ")");
+        select(0);
+        open_roll();
+    }
+
+    // ---- 8: the page as drawn -----------------------------------------------------------------------------------------
+    std::unique_ptr<juce::Image> draw_page() {
+        auto snap = std::make_unique<Snapshot>();
+        shell->snapshot(*snap, now);
+        shown = snap->ui;
+        roll_follow(snap->pattern, shown);
+        auto image = std::make_unique<juce::Image>(juce::Image::ARGB, 640, 480, true);
+        juce::Graphics g(*image);
+        g.addTransform(juce::AffineTransform::scale(2.0f));
+        ui::use_palette(snap->ui.settings.palette);
+        ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : snap->ui.settings.font);
+        ui::Paint p(g);
+        g.fillAll(ui::colour::bg);
+        page_spec(snap->ui.page).draw(p, *snap);
+        draw_overlays(p, *snap);
+        return image;
+    }
+    static bool near(juce::Colour a, juce::Colour b, int tolerance) {
+        return std::abs(int(a.getRed()) - int(b.getRed())) <= tolerance && std::abs(int(a.getGreen()) - int(b.getGreen())) <= tolerance &&
+               std::abs(int(a.getBlue()) - int(b.getBlue())) <= tolerance;
+    }
+    static std::string hex(juce::Colour c) { char t[8]; std::snprintf(t, sizeof t, "#%06X", unsigned(c.getARGB() & 0xffffff)); return t; }
+    // Roll's layout (pages/roll_page.cpp), at 2x: a row's middle, a column's middle. `shown`: the view as the page drew
+    // it (it follows the cursor as it draws).
+    static constexpr float gutter = 23, row_h = 10.5f, column = 18.5f, top = 44 + 13;
+    UiState shown;
+    float row_top(int key) { return top + float(shown.roll_top - key) * row_h; }
+    float step_x(uint32_t tick) { return gutter + (float(tick) / 24 - float(roll_first(c().pattern(), shown))) * column; } // Q 1/16
+    float row_y(int key) { return 2 * (row_top(key) + 5); }
+    float column_x(unsigned step) { return 2 * (step_x(step * 24) + column / 2); }
+    void drawn() {
+        stop();
+        melody();
+        expect(walk_to(4, 75) && walk_to(2, 72) && ui().roll_top >= 76, "8 draw: the cursor on C4 at 1.1.3, D#4 to G3 in view");
+        rest(300);
+        const auto image = draw_page();
+        const auto& pal = ui::palettes[ui().settings.palette % ui::palettes.size()];
+        const juce::Colour panel = ui::hex(pal.panel), raised = ui::hex(pal.raised), quiet = ui::hex(pal.quiet), bg = ui::hex(pal.bg);
+        const juce::Colour own = ui::hex(pal.tracks[0][0]), opposite = ui::hex(pal.opposite[0]);
+        const juce::Colour hatch = opposite.interpolatedWith(bg, 0.85f);
+        const KeyLock lock = key_lock(c().project, c().track());
+        // The rows, at step 6 (no note there, not the cursor's step), the cursor's row aside.
+        unsigned in_rows = 0, out_rows = 0, wrong = 0;
+        std::string why;
+        for (int r = 0; r < int(roll_rows); ++r) {
+            const int key = shown.roll_top - r;
+            if (key == shown.roll_key || key < 0) continue;
+            const auto px = image->getPixelAt(int(column_x(6)), int(row_y(key)));
+            const bool in = lock.in(key);
+            (in ? in_rows : out_rows) += 1;
+            if (!near(px, in ? panel : raised, 3)) { ++wrong; why += " " + note_name(key) + " " + hex(px); }
+        }
+        expect(in_rows >= 4 && out_rows >= 3 && !wrong, "8 draw: rows in C minor PANEL " + hex(panel) + ", out of it RAISED " + hex(raised) + " (" +
+                                                           std::to_string(wrong) + " wrong:" + why + ")");
+        // B3 at 1.3.1, out of the key: filled in the opposite with the hatch over it, none of the track's own color.
+        // A note's inside (48 ticks long): 3 px in from its ends, 2 from its top and bottom, at 2x.
+        auto inside = [&](uint32_t tick, int key, juce::Colour fill, juce::Colour lines, unsigned& filled, unsigned& hatched, unsigned& own_px) {
+            const float x0 = 2 * (step_x(tick) + 1 + 3), x1 = 2 * (step_x(tick + 48) - 3), y0 = 2 * (row_top(key) + 1 + 2), y1 = 2 * (row_top(key) + 1 + 8 - 2);
+            filled = hatched = own_px = 0;
+            for (int y = int(y0); y <= int(y1); ++y)
+                for (int x = int(x0); x <= int(x1); ++x) {
+                    const auto px = image->getPixelAt(x, y);
+                    filled += near(px, fill, 6);
+                    hatched += near(px, lines, 10);
+                    own_px += near(px, own, 6);
+                }
+        };
+        unsigned filled = 0, hatched = 0, own_px = 0;
+        inside(192, 71, opposite, hatch, filled, hatched, own_px);
+        expect(filled >= 20 && hatched >= 20 && !own_px, "8 draw: B3 out of the key filled in the opposite " + hex(opposite) + " and hatched " + hex(hatch) +
+                                                              " (" + std::to_string(filled) + " filled, " + std::to_string(hatched) + " hatched, " +
+                                                              std::to_string(own_px) + " in the track's " + hex(own) + ")");
+        inside(96, 75, own, hatch, filled, hatched, own_px);
+        expect(own_px >= 40 && !hatched, "8 draw: D#4 in the key in the track's color, no hatch (" + std::to_string(own_px) + ", " + std::to_string(hatched) + ")");
+        // A sequence in a scale of all 12 notes (Chromatic): no key to lock to, so the rows keep the black keys' shade.
+        auto& sequence = c().project.scenes[c().track().pattern % pattern_count];
+        const uint8_t scale_was = sequence.scale;
+        sequence.scale = chromatic_scale; // set up as the sequence's own scale
+        rest(100);
+        const auto chromatic = draw_page();
+        unsigned black = 0, white = 0;
+        wrong = 0;
+        why.clear();
+        for (int r = 0; r < int(roll_rows); ++r) {
+            const int key = shown.roll_top - r;
+            if (key == shown.roll_key || key < 0) continue;
+            const bool is_black = (0x54A >> (key % 12)) & 1;
+            (is_black ? black : white) += 1;
+            const auto px = chromatic->getPixelAt(int(column_x(6)), int(row_y(key)));
+            if (!near(px, is_black ? quiet : panel, 3)) { ++wrong; why += " " + note_name(key) + " " + hex(px); }
+        }
+        expect(black >= 3 && white >= 4 && !wrong, "8 chromatic: a Chromatic sequence's rows keep the black keys' shade QUIET " + hex(quiet) +
+                                                         " (" + std::to_string(wrong) + " wrong:" + why + ")");
+        unsigned c_filled = 0, c_hatched = 0, c_own = 0;
+        {
+            // B3 is in a Chromatic key: the track's own color, no hatch.
+            const float x0 = 2 * (step_x(192) + 1 + 3), x1 = 2 * (step_x(240) - 3), y0 = 2 * (row_top(71) + 1 + 2), y1 = 2 * (row_top(71) + 1 + 8 - 2);
+            for (int y = int(y0); y <= int(y1); ++y)
+                for (int x = int(x0); x <= int(x1); ++x) {
+                    const auto px = chromatic->getPixelAt(x, y);
+                    c_filled += near(px, opposite, 6);
+                    c_hatched += near(px, hatch, 10);
+                    c_own += near(px, own, 6);
+                }
+        }
+        expect(c_own >= 40 && !c_hatched && !c_filled, "8 chromatic: B3 in the track's color there, not hatched (" + std::to_string(c_own) + ", " +
+                                                           std::to_string(c_hatched) + ")");
+        sequence.scale = scale_was;
+        // A kit's rows as before: its pads in fours, the second four QUIET.
+        select(1);
+        open_roll();
+        expect(walk_to(0, first_pad), "8 draw: the kit's cursor on A01 at 1.1.1");
+        rest(300);
+        const auto kit_image = draw_page();
+        unsigned seen = 0;
+        wrong = 0;
+        why.clear();
+        for (int r = 0; r < int(roll_rows); ++r) {
+            const int key = shown.roll_top - r;
+            if (key == shown.roll_key || key < int(first_pad)) continue;
+            const bool shade = (key - int(first_pad)) / 4 % 2 != 0;
+            const auto px = kit_image->getPixelAt(int(column_x(6)), int(row_y(key)));
+            ++seen;
+            if (!near(px, shade ? quiet : panel, 3)) { ++wrong; why += " " + std::to_string(key - int(first_pad) + 1) + " " + hex(px); }
+        }
+        expect(seen >= 8 && !wrong, "8 draw: a kit's rows as before, pads in fours (" + std::to_string(wrong) + " wrong:" + why + ")");
+    }
+};
+
+} // namespace
+
+int fix_check() {
+    auto check = std::make_unique<FixCheck>(); // its engine host is large: off the stack
+    return check->run() ? 1 : 0;
+}
+
+} // namespace melodee

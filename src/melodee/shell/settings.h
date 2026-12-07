@@ -89,8 +89,9 @@ struct Settings {
     bool autosave = true;
     // Step Edit and Roll while the pattern plays (shell/step_edit.cpp seq_follow): 0 Off, they stay where they are;
     // 1 Page, the caret goes to the same step of the bar that plays when a new bar starts; 2 Step, the caret on the
-    // step that plays.
-    uint8_t seq_follow = 0;
+    // step that plays. Found OS 0.10.24 (Fix, Worn PK 2026-12-06): Page at first, kept as "roll_follow" (an older
+    // "seq_follow" is not read, so a file that saved Off opens on Page once).
+    uint8_t seq_follow = 1;
     // Plug-in screens: a plug-in's own screen (shell/screen_view.h) and page files' skins (docs/PLUGIN_PAGES.md, Skins);
     // off, Melodee's own pages for every plug-in. Kept as plugin_skins, its first name.
     bool plugin_skins = true;
@@ -445,7 +446,7 @@ struct Settings {
             << "\nscreen=" << int(screen) << "\npalette=" << int(palette) << "\nfont=" << int(font) << "\nplace_bar=" << int(place_bottom) << "\ncount_in=" << int(count_in) << "\nrec_quantize=" << int(rec_quantize)
             << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_notes=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\npreview=" << int(preview) << "\ndouble_copies=" << int(double_copies) << "\nnew_tempo=" << int(new_tempo) << "\nnew_root=" << int(new_root) << "\nnew_scale=" << int(new_scale) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level)
             << "\ncapture_bars=" << int(capture_bars) << "\ncapture_quantize=" << int(capture_quantise)
-            << "\nresponse_before=" << int(response_before) << "\npressure=" << int(pressure) << "\nrepeat_pressure=" << int(repeat_pressure) << "\nseq_follow=" << int(seq_follow) << "\nnote_preview=" << int(note_preview) << "\nnote_mutes=" << int(note_mutes) << "\nplugin_skins=" << int(plugin_skins)
+            << "\nresponse_before=" << int(response_before) << "\npressure=" << int(pressure) << "\nrepeat_pressure=" << int(repeat_pressure) << "\nroll_follow=" << int(seq_follow) << "\nnote_preview=" << int(note_preview) << "\nnote_mutes=" << int(note_mutes) << "\nplugin_skins=" << int(plugin_skins)
             << "\ninput_source=" << int(input.source) << "\nmonitor=" << int(input.monitor) << "\nmonitor_before_mic=" << int(input.before_mic) << "\nthreshold=" << int(input.threshold)
             << "\nrec_length=" << int(input.length) << "\nrec_fx=" << int(input.fx) << "\nrec_gain=" << int(input.gain)
             << "\ninput_track=" << int(input.track) << "\ninput_tap=" << int(input.post)
@@ -492,7 +493,7 @@ struct Settings {
             else if (key == "fader_takeover") fader_takeover = takeover(value);
             else if (key == "pressure") pressure = value != 0;
             else if (key == "repeat_pressure") repeat_pressure = value != 0;
-            else if (key == "seq_follow") seq_follow = uint8_t(std::clamp(value, 0, 2));
+            else if (key == "roll_follow") seq_follow = uint8_t(std::clamp(value, 0, 2)); // Found OS 0.10.24: Page at first
             else if (key == "note_preview") note_preview = value != 0;
             else if (key == "note_mutes") note_mutes = value != 0;
             else if (key == "plugin_skins") plugin_skins = value != 0;

@@ -249,7 +249,8 @@ class FoundTests(unittest.TestCase):
             seen += 1
             v = re.findall(r"0x([0-9A-F]{6})", line)
             bg, text = v[0], v[6]
-            marks = re.match(r"\s+(true|false), -?\d+, 0x([0-9A-F]{6}), 0x([0-9A-F]{6})\},", lines[i + 4])
+            # Found OS 0.10.24: the line ends with a comma, the opposites on the next line (test_opposites_are_fitted below)
+            marks = re.match(r"\s+(true|false), -?\d+, 0x([0-9A-F]{6}), 0x([0-9A-F]{6}),$", lines[i + 4])
             self.assertIsNotNone(marks, m.group(1))
             fx, looping = marks.group(2), marks.group(3)
             self.assertGreaterEqual(ratio(fx, bg), 3.0, m.group(1) + " FX on BG")
@@ -268,6 +269,54 @@ class FoundTests(unittest.TestCase):
             subprocess.run([sys.executable, str(copy / "tools/gen_palettes.py")], check=True, capture_output=True, timeout=120)
             self.assertEqual((copy / "src/melodee/ui/palettes.h").read_text(), spec, "palettes.h is what tools/gen_palettes.py writes")
 
+    def test_opposites_are_fitted(self):
+        """Found OS 0.10.24, Fix (mockups/fix-roll, settled by Worn PK 2026-12-06: "fitted and hatched"): a note out of the
+        key on Roll is filled in its track's opposite (ui/palettes.h, written by tools/gen_palettes.py fit_opposite). In
+        every palette Settings offers, each of the 16 opposites reads on Roll's rows, PANEL (in the key) and RAISED (out of
+        it), at 4.0:1 or more, and stands within 0.15 of its own track color's contrast on each. A plain hue flip fails
+        this (CANDY track 13's is 1.44:1), which this test shows too, so it holds the fit, not just the flip."""
+        import colorsys
+        import re
+        spec = (ROOT / "src/melodee/ui/palettes.h").read_text()
+
+        def lum(v):
+            def lin(u):
+                u /= 255
+                return u / 12.92 if u <= 0.04045 else ((u + 0.055) / 1.055) ** 2.4
+            return 0.2126 * lin(v >> 16 & 255) + 0.7152 * lin(v >> 8 & 255) + 0.0722 * lin(v & 255)
+
+        def ratio(a, b):
+            x, y = lum(a), lum(b)
+            return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+        def fits(opposite, track, rows):
+            return all(ratio(opposite, g) >= 4.0 and abs(ratio(opposite, g) - ratio(track, g)) <= 0.15 for g in rows)
+        lines = spec.splitlines()
+        seen = {}
+        for i, line in enumerate(lines):
+            m = re.match(r'\s+\{"([^"]+)", 0x', line)
+            if not m:
+                continue
+            v = [int(x, 16) for x in re.findall(r"0x([0-9A-F]{6})", line)]
+            panel, raised = v[1], v[3]
+            tracks = [int(x, 16) for x in re.findall(r"\{0x([0-9A-F]{6}),", lines[i + 1])]
+            opposite = re.match(r"\s+\{\{((?:0x[0-9A-F]{6}, ){15}0x[0-9A-F]{6})\}\}\},$", lines[i + 5])
+            self.assertIsNotNone(opposite, m.group(1) + ": 16 opposites on the line after FX and LOOPING")
+            opposites = [int(x, 16) for x in re.findall(r"0x([0-9A-F]{6})", opposite.group(1))]
+            self.assertEqual(len(tracks), 16, m.group(1))
+            for n, (o, t) in enumerate(zip(opposites, tracks)):
+                self.assertTrue(fits(o, t, (panel, raised)), "%s track %d: opposite #%06X (%.2f, %.2f) against its track #%06X (%.2f, %.2f)" % (
+                    m.group(1), n + 1, o, ratio(o, panel), ratio(o, raised), t, ratio(t, panel), ratio(t, raised)))
+            seen[m.group(1)] = (panel, raised, tracks)
+        self.assertEqual(sorted(seen), ["CANDY", "NEON", "PHOS HI"])
+        # The plain flip, the hue turned with its HLS lightness kept, fails the same bounds: CANDY track 13 at 1.44:1.
+        panel, raised, tracks = seen["CANDY"]
+        hh, ll, ss = colorsys.rgb_to_hls(*((tracks[12] >> k & 255) / 255 for k in (16, 8, 0)))
+        r, g, b = (round(x * 255) for x in colorsys.hls_to_rgb((hh + 0.5) % 1, ll, ss))
+        flip = r << 16 | g << 8 | b
+        self.assertFalse(fits(flip, tracks[12], (panel, raised)), "CANDY track 13's plain flip #%06X would pass" % flip)
+        self.assertLess(min(ratio(flip, panel), ratio(flip, raised)), 1.5)
+
     def test_chops_stay_in_the_project(self):
         """Found OS 0.10.10 (Worn PK, 2026-12-01: "Sample chops should only exist within the project and not affect the main
         sample"): a WAV chopped before read once, chopped again and saved, its SHA-256 unchanged then and a moment after,
@@ -281,6 +330,27 @@ class FoundTests(unittest.TestCase):
         self.assertRegex(done.stdout, r"MELODEE_CHOP_CHECK checks=\d+ failed=0")
         for name in ("src/melodee/shell/chop_mode.cpp", "src/melodee/shell/lights.cpp", "src/melodee/shell/context.cpp"):
             self.assertNotIn("write_mpc_slices", (ROOT / name).read_text(), name + " writes into a sample's WAV file")
+
+    def test_fix_on_roll(self):
+        """Found OS 0.10.24, Fix's first build (mockups/fix-roll, settled by Worn PK 2026-12-06): finding and fixing one note
+        on Roll, through the shell as a hand plays it, listening to the engine (src/melodee/fix_check.cpp): K3 PITCH a step
+        in the sequence's key (B3 up is C4, C4 down is A#3 in C minor), SHIFT + K3 a semitone, each turn one undo; marked
+        notes stepping in the key on K3 and SHIFT + the encoder, a semitone on SHIFT + K3, a move off 0..127 refused; a
+        kit's K3 still CHANCE; CHANCE on ROLL again + SHIFT + K3; the note the wheel lands on and a pitch move heard once;
+        a settings file that saved Follow Off opens on Page, Follow kept as roll_follow; the catch mid-pass, at the wrap,
+        on a kit, with no notes and at the press's place; the page drawn, B3 in the opposite and hatched, the rows RAISED
+        out of the key. And the three previews of it draw clean."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-fix-check"], capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_FIX_CHECK checks=\d+ failed=0")
+        names = ["rollkeylock", "rollcaught", "rollpitch", "rollmarksedge"]
+        with tempfile.TemporaryDirectory() as temp:
+            done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(names), done.stdout)
 
     def test_song_screens_previews(self):
         """Found OS 0.10.10, the Song as blocks (the mockup's screen 6): its previews draw with every string inside its box

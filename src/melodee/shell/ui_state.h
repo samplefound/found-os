@@ -250,6 +250,19 @@ struct UiState {
     uint8_t roll_marked = 0, roll_mark_track = 0;
     uint16_t roll_mark_pattern = 0;
     bool roll_marking = false;
+    // Found OS 0.10.24, Roll's catch (shell/roll_fix.h): the place the selected track played when the encoder went down
+    // while playing, ticks into its pattern (-1 none), for that push's release; and when a catch stopped it, ms (0
+    // none), so Follow leaves the cursor on the caught note while the stop lands.
+    int32_t roll_catch = -1;
+    uint32_t roll_caught_at = 0;
+    // Found OS 0.10.24, K3 PITCH's and Shift + K3 SEMITONE's window (shell/roll_fix.h): the notes it is centered on, each
+    // as it is now (tick, key) with the pitch it had when the window was centered (anchor). Turns keep it; the cursor or
+    // the marks moving any other way let it go (roll_anchored 0), and the next card centers on the notes as they are.
+    struct RollAnchor { uint32_t tick = 0; uint8_t key = 0, anchor = 0; };
+    std::array<RollAnchor, roll_marks_max> roll_anchors {};
+    uint8_t roll_anchored = 0, roll_anchor_track = 0;
+    uint16_t roll_anchor_pattern = 0;
+    bool roll_anchor_pitch = false, roll_anchor_marks = false; // PITCH's (else SEMITONE's); the marked notes' (else the note in focus)
     // Loop tapped on Roll, Steps or Step Edit (shell/note_jobs.h): the track's pattern plays only these ticks while
     // the editor stays open on it.
     bool edit_loop = false;
