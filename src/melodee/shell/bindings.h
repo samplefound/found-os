@@ -164,6 +164,10 @@ struct Binding {
         // way to the track's Q), K2 EVEN (percent of the way to the notes' average velocity) and K3 LENGTH (a step of 5
         // percent, 20 = 100, as played); REDO BAR's K1 BARS (0, 1, 2: 1, 2 or 4 bars).
         TakeTighten, TakeEven, TakeLength, RedoBars,
+        // Found OS 0.10.31, Render versions on the Chords page (render/versions.h): a held pad's version, id the pad, 0 the
+        // chord as dealt, else 1 + family * 4 + step. B1 SUS, B2 COLOR and B3 FLIP set it (Context::render_version_key);
+        // no card.
+        RenderVersion,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
@@ -197,6 +201,7 @@ static_assert(unsigned(Binding::Kind::RedoBars) < 4096 && track_count <= 16, "Bi
 std::array<Binding, 3> render_cards(const Track& track, const UiState& ui);
 std::array<Binding, 3> render_shift_cards(const Track& track);
 Binding render_deal_card(unsigned rows);
+Binding render_version_card(const Track& track, unsigned pad); // Found OS 0.10.31: pad `pad`'s version, as it is
 // Found OS 0.9, the Generate layout on GENERATE (pages/generate_page.cpp): K1-K3 the Kick, Snare and Hats take (Plus
 // held: Feel alone on K1; Minus held: the Ghosts take alone on K1), the Shift row their densities, and the wheel's
 // Groove (Plus held: Feel; Minus held: the Ghosts take). Each the track's own (Track::generate).

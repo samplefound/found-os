@@ -9,23 +9,28 @@
 // and their undo, Sample held, the wheel's deal, Minus and Plus held for Deviation and Humanize (and their taps, and
 // Shift + Minus / Plus), and what the screen is given. Found OS 0.8.3: Render's chords through the track's arp (arp()).
 // Found OS 0.8.6: Render on a plug-in track, its chords into the plug-in and through the arp (plugin_track()).
+// Found OS 0.10.31: Render versions on the Chords page, through the buttons as a hand plays them (versions()).
 // Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
+#include "melodee/pages/page.h"
 #include "melodee/plugin/plugin_runner.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/pad_job.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/snapshot.h"
+#include "melodee/ui/paint.h"
 #include "surface/controls.h"
 #include "runtime/app.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -328,6 +333,7 @@ public:
 
         arp(out);
         plugin_track();
+        versions();
         std::printf("MELODEE_RENDER_CHECK checks=%u failed=%u\n", checks, failures);
         return failures;
     }
@@ -603,6 +609,154 @@ private:
         c.send({Command::Type::TrackPlugin, 1, 0, 0, int16_t(no_plugin)});
         host.offer_plugin(0, nullptr);
         blocks(4);
+    }
+
+    // Found OS 0.10.31, Render versions (render/versions.h; Worn PK, 2026-12-08, from mockups/render-versions, option A).
+    // On the Chords page a pad held turns B1 to B3 into SUS, COLOR and FLIP; each press steps the held pad to its next
+    // version and plays it at once while the pad stays down, one undo each, and after a family's last it is as dealt.
+    // Let go: the pad keeps it, and B1 to B3 are the track's own again. A new take on its row, the wheel with no pad held
+    // or Genre puts its pads back as dealt, while another row's stays; Strum leaves them. The screen is given each pad's
+    // version and its notes out of the key, and a take writes the version's notes as played.
+    void versions() {
+        using B = SurfaceButton;
+        auto& c = shell->context();
+        auto& project = shell->project();
+        auto& ui = shell->ui();
+        auto& rs = project.tracks[0].render;
+        c.select_track(0);
+        c.open(PageId::Keys);
+        rs = RenderSettings {};
+        c.render_grid(0);
+        expect(ui.page == PageId::Keys && render_pads(project.tracks[0]) && !project.tracks[0].arp && !ui.recording,
+               "versions: track 1 on the Chords page, Render as it starts");
+        const render::Grid dealt = c.render_grid(0);
+        uint64_t at = 300 * second;
+        auto press = [&](B b) { button(b, true, at); button(b, false, at + 20 * ms); at += 100 * ms; };
+        auto same_notes = [](const render::PadChord& a, const render::PadChord& b) {
+            return a.n == b.n && !std::memcmp(a.notes, b.notes, a.n);
+        };
+        auto heard = [&](unsigned before, const render::PadChord& chord) { // the newest notes Capture's ring saw: the chord's
+            if (c.capture_ring->written - before < chord.n) return false;
+            for (unsigned k = 0; k < chord.n; ++k)
+                if (c.capture_ring->newest(chord.n - 1 - k).key != chord.notes[k]) return false;
+            return true;
+        };
+        const std::string sus = "SUS / COLOR / FLIP";
+        expect(drawn_keys() != sus && !c.render_version_key(0), "no pad held: B1 to B3 as ever (" + drawn_keys() + ")");
+
+        // Pad 2 held: SUS, COLOR and FLIP; B1 steps it through SUS, each heard at once, each one undo.
+        pad(1, true, 90, at);
+        at += 50 * ms;
+        expect(drawn_keys() == sus, "pad 2 held: " + drawn_keys());
+        const unsigned sus_count = dealt.pad[1].counts[VER_SUS];
+        expect(sus_count >= 3 && dealt.pad[1].counts[VER_COLOR] == 4 && dealt.pad[1].counts[VER_FLIP] == 4, "pad 2's families: SUS, COLOR, FLIP");
+        const size_t kept = c.edits.size();
+        unsigned before = c.capture_ring->written;
+        press(B::TopLeft);
+        const render::PadChord first = c.render_grid(0).pad[1];
+        expect(rs.version[1] == 1 && first.version == 1 && first.cls == CL_SUS && !same_notes(first, dealt.pad[1]),
+               std::string("B1: SUS's first, ") + first.name);
+        expect(heard(before, first) && (c.render_held >> 1 & 1) && c.render_state->held(0, 1), "B1: the version heard at once, the pad still down");
+        bool ended = true; // the chord it played before, every note ended by the step
+        for (unsigned k = 0; k < dealt.pad[1].n; ++k) ended &= c.capture_ring->newest(first.n + k).length > 0;
+        expect(ended, "B1: the chord before it ended");
+        expect(c.edits.size() == kept + 1, "B1: one undo");
+        press(B::TopLeft);
+        expect(rs.version[1] == 2 && c.edits.size() == kept + 2 && std::string(c.render_grid(0).pad[1].name).find("sus4") != std::string::npos,
+               std::string("B1 again: the next, ") + c.render_grid(0).pad[1].name);
+        for (unsigned n = 2; n < sus_count; ++n) press(B::TopLeft);
+        expect(rs.version[1] == sus_count, "B1 to the family's last");
+        before = c.capture_ring->written;
+        press(B::TopLeft);
+        expect(rs.version[1] == 0 && same_notes(c.render_grid(0).pad[1], dealt.pad[1]) && heard(before, dealt.pad[1]),
+               "B1 after the last: the chord as dealt, heard");
+        // B3: FLIP's first, its other third out of the key and named; the screen given both.
+        press(B::TopRight);
+        const render::PadChord flip = c.render_grid(0).pad[1];
+        expect(rs.version[1] == 1 + 2 * 4 && flip.outside[0], std::string("B3: FLIP's first, ") + flip.name + ", naming " + flip.outside);
+        auto snap = std::make_unique<Snapshot>();
+        shell->snapshot(*snap, ms_of(at));
+        expect(snap->render_chords.version[1] == flip.version && std::string(snap->render_chords.outside[1].data()) == flip.outside
+               && snap->render_chords.counts[1][VER_SUS] == sus_count, "the screen: pad 2's version and the notes it names");
+        // Let go: the pad keeps it, and the keys are the track's again.
+        pad(1, false, 0, at);
+        at += 50 * ms;
+        expect(rs.version[1] == flip.version && drawn_keys() != sus && !c.render_version_key(2), "let go: pad 2 keeps it, B1 to B3 the track's");
+        before = c.capture_ring->written;
+        pad(1, true, 80, at);
+        pad(1, false, 0, at + 50 * ms);
+        at += 100 * ms;
+        expect(heard(before, flip), "pad 2 again: the version it kept");
+        // Undo: one step at a time, the last first.
+        c.undo();
+        expect(rs.version[1] == 0, "undo: B3's step");
+        c.undo();
+        expect(rs.version[1] == sus_count, "undo: B1's last step");
+        for (unsigned n = 0; n < sus_count; ++n) c.undo();
+        expect(rs.version[1] == 0 && c.edits.size() == kept, "undo every step: as dealt, nothing more kept");
+        c.redo();
+        expect(rs.version[1] == 1, "redo: B1's first again");
+
+        // Pad 14 (top row) on COLOR. The wheel with pad 14 held deals its row: its version goes, pad 2's (bottom row) stays.
+        pad(13, true, 90, at);
+        press(B::TopMiddle);
+        expect(rs.version[13] == 1 + 1 * 4 && std::string(c.render_grid(0).pad[13].name) != dealt.pad[13].name, "pad 14 held, B2: COLOR's first");
+        turn(1, at);
+        at += 50 * ms;
+        expect(rs.version[13] == 0 && rs.version[1] == 1, "the wheel with pad 14 held: its row dealt, its version gone, pad 2's kept");
+        pad(13, false, 0, at);
+        at += 50 * ms;
+        c.undo();
+        expect(rs.version[13] == 5 && rs.version[1] == 1, "undo: pad 14's version back with its row");
+        c.render_set_strum(0, 2);
+        expect(rs.version[13] == 5 && rs.version[1] == 1, "Strum leaves them");
+        c.render_set_strum(0, 0);
+        c.apply(render_shift_cards(project.tracks[0])[0], 0); // Genre: Ambient
+        expect(rs.version == decltype(rs.version) {}, "Genre deals every row again: every pad as dealt");
+        c.undo();
+        expect(rs.version[13] == 5 && rs.version[1] == 1, "undo: both back");
+        turn(1, at);
+        at += 50 * ms;
+        expect(rs.version == decltype(rs.version) {}, "the wheel with no pad held: every row dealt, every pad as dealt");
+        c.undo();
+
+        // A take writes what was heard: the version's notes as played.
+        auto keys_of = [&](const Pattern& p) { std::multiset<int> keys; for (const auto& e : p.events) keys.insert(e.key); return keys; };
+        c.play();
+        blocks(8);
+        c.set_recording(true);
+        blocks(8);
+        const auto had = keys_of(c.pattern());
+        pad(2, true, 100, 0);
+        blocks(20);
+        press(B::TopLeft); // pad 3: SUS's first
+        blocks(40);
+        pad(2, false, 0, 0);
+        blocks(8);
+        c.set_recording(false);
+        c.stop();
+        blocks(4);
+        const render::PadChord took = c.render_grid(0).pad[2];
+        auto now = keys_of(c.pattern());
+        for (int k : had) if (auto it = now.find(k); it != now.end()) now.erase(it);
+        bool all = took.version == 1;
+        for (unsigned k = 0; k < took.n; ++k) all &= now.count(took.notes[k]) > 0;
+        expect(all, std::string("a take: the version's notes written as played, ") + took.name);
+    }
+    // The soft keys as the page draws them now ("SUS / COLOR / FLIP").
+    std::string drawn_keys() {
+        auto snap = std::make_unique<Snapshot>();
+        shell->snapshot(*snap, 0);
+        juce::Image image(juce::Image::ARGB, 320, 240, true);
+        juce::Graphics g(image);
+        ui::use_palette(snap->ui.settings.palette);
+        ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : snap->ui.settings.font);
+        ui::Paint p(g);
+        ui::ControlsSeen seen;
+        ui::audit_controls(&seen);
+        page_spec(snap->ui.page).draw(p, *snap);
+        ui::audit_controls(nullptr);
+        return seen.keys[0].toStdString() + " / " + seen.keys[1].toStdString() + " / " + seen.keys[2].toStdString();
     }
 
     static constexpr uint64_t ms = 1000000, second = 1000 * ms;

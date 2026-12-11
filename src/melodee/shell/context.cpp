@@ -456,7 +456,7 @@ void Context::select_track(unsigned t) {
     if (ui.page == PageId::Overview) ui.overview_half = uint8_t(ui.track / 8); // Found OS 0.10: a track in the other half flips the view to it
     if (ui.page == PageId::Sounds) ui.sounds_cursor = track().preset;
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
-    if (ui.page == PageId::Keys && !render_pads(track())) open(PageId::Stage); // Found OS: the Chords page is Render's alone
+    if (ui.page == PageId::Keys && !render_engine(track())) open(PageId::Stage); // Found OS 0.10.31: the pad page is an instrument's
     if (ui.page == PageId::Generate && !generate_pads(track())) open(PageId::Stage); // Found OS 0.9: GENERATE is a Generate kit's alone
     if (ui.page == PageId::Samples) browse_for_track(); // Found OS 0.9.1: the browser lists what this track loads (a Drum kit's, a Sample kit's)
 }
@@ -815,6 +815,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::RenderDeviation: render_set_deviation(ui.track, value); break;
     case Kind::RenderHumanize: render_set_humanize(ui.track, value); break;
     case Kind::RenderDeal: render_deal_rows(ui.track, unsigned(b.id), value); break; // `value` takes on, round
+    case Kind::RenderVersion: render_set_version(ui.track, unsigned(b.id) % 16, value); break; // Found OS 0.10.31
     // Found OS 0.9, the Generate layout on GENERATE (shell/generate_jobs.cpp): the groove built again at once.
     case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity: generate_set(b, value); break;
     case Kind::Transpose: t.transpose = int8_t(std::clamp(value, -12, 12)); break; // a MIDI track's (an instrument has none)

@@ -261,10 +261,11 @@ Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
 
    ![The plug-in picker](images/screens/plugins.png)
 
-5. Press **SAMPLE** to open Stage on **INFO**: the plug-in's name, its
-   format and its maker. Play the pads. To set the key and
-   scale the pads play in, hold **SAMPLE** to see **Keys** and turn **K1**
-   for the root, **K2** for the scale and **K3** for the pad layout. A pad
+5. Press **SAMPLE** to open **Keys**, the pads and their notes, and press
+   **B1** for **INFO**: the plug-in's name, its format and its maker. Play
+   the pads. To set the key and scale the pads play in, turn **K1** on
+   **Keys** for the root, **K2** for the scale and **K3** for the pad
+   layout. A pad
    plays one note. Press **PAD BANK** to go up an octave and **SHIFT** +
    **PAD BANK** to go down: Bank A starts on the root in octave 0, and a new
    track starts on Bank C.

@@ -32,6 +32,13 @@ render::Settings render_settings_of(const Project& project, const Track& track);
 // The pad K1 VOICING turns, the Keys page rings and the pads light Mid: the last pad played (UiState::chord_pad),
 // pad 13 (top left, the first the page shows) before any.
 inline unsigned render_last_pad(int chord_pad) { return chord_pad >= 0 ? unsigned(chord_pad) % 16 : 12; }
+// Found OS 0.10.31, Render versions: the pad B1 SUS, B2 COLOR and B3 FLIP step, of the pads held (`held`, a bit each):
+// the last played (`last`, render_last_pad()) while it is held, else the first held; -1 with none held.
+inline int render_version_pad(uint16_t held, unsigned last) {
+    if (held >> (last % 16) & 1) return int(last % 16);
+    for (unsigned p = 0; p < 16; ++p) if (held >> p & 1) return int(p);
+    return -1;
+}
 
 class RenderPads {
 public:
@@ -74,6 +81,14 @@ public:
     void set_strum(Project& project, unsigned track, int strum);
     void set_direction(Project& project, unsigned track, int dir);
     void set_voicing(Project& project, unsigned track, unsigned pad, int steps);
+    // Found OS 0.10.31, Render versions (render/versions.h): pad `pad`'s version, 0 the chord as dealt. A deal (a new take
+    // on a row, or Genre, Size, Bass or Deviation, which deal every row again) puts the pads it deals back as dealt
+    // (Worn PK, 2026-12-08: a new take on its row puts it back to Render's chord).
+    void set_version(Project& project, unsigned track, unsigned pad, int code);
+    // Pad `pad`, still held, played again as its chord is now, at the velocity it was pressed with: a version stepped
+    // while the pad sounds. Nothing when it was let go.
+    void replay(const Project& project, unsigned track, unsigned pad, uint64_t at);
+    bool held(unsigned track, unsigned pad) const;
     void deal(Project& project, unsigned track, int way);                   // all four rows, `way` takes each
     void deal_row(Project& project, unsigned track, unsigned pad, int way); // the row pad `pad` is on
     void deal_rows(Project& project, unsigned track, unsigned which, int way); // `which`: a bit a row, the top row bit 0
@@ -94,6 +109,7 @@ private:
         unsigned fills = 0, builds = 0;
         std::array<uint32_t, 16> pressed {}; // Found OS 0.10.25: each pad's last press, and its chord's notes
         std::array<uint8_t, 16> notes {};
+        std::array<uint8_t, 16> velocity {}; // Found OS 0.10.31: each pad's last press, for replay()
     };
     std::array<std::unique_ptr<TrackState>, track_count> tracks; // made on first use: the takes are 32 KB a track
     uint32_t presses = 0;

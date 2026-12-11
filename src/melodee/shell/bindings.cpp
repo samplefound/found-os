@@ -700,6 +700,9 @@ std::array<Binding, 3> render_shift_cards(const Track& track) {
     return {Binding {Kind::RenderGenre, 0, 0, 6, r.genre}, Binding {Kind::RenderSize, 0, 0, 2, r.size}, Binding {Kind::RenderBass, 0, 0, 2, r.bass}};
 }
 Binding render_deal_card(unsigned rows) { return {Kind::RenderDeal, int32_t(rows & 0xf), -64, 64, 0}; }
+Binding render_version_card(const Track& track, unsigned pad) {
+    return {Kind::RenderVersion, int32_t(pad % 16), 0, int(RenderSettings::version_codes) - 1, track.render.version[pad % 16]};
+}
 
 // Found OS 0.9, the Generate layout on GENERATE: Generate's own ranges (model/project.h GenerateSettings).
 std::array<Binding, 3> generate_cards(const Track& track, const UiState& ui) {

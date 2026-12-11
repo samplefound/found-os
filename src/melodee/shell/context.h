@@ -880,6 +880,11 @@ public:
     void render_set_strum(unsigned track, int strum);
     void render_set_direction(unsigned track, int dir);
     void render_set_voicing(unsigned track, unsigned pad, int steps);
+    void render_set_version(unsigned track, unsigned pad, int code); // Found OS 0.10.31: 0 the chord as dealt
+    // Found OS 0.10.31, Render versions (Worn PK, 2026-12-08): on the Chords page with a pad held, B1 SUS, B2 COLOR and B3
+    // FLIP (`key` 0..2) step the held pad (render_version_pad()) to its next version in that family, after the last back
+    // as dealt, one undo each, and play it at once while the pad stays down. False (the key's own job) with none held.
+    bool render_version_key(int key);
     void render_deal(unsigned track, int way);                   // all four rows, each `way` takes on (round by its takes)
     void render_deal_row(unsigned track, unsigned pad, int way); // the row pad `pad` is on
     void render_deal_rows(unsigned track, unsigned rows, int way); // `rows`: a bit a row, the top row bit 0

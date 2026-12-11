@@ -27,6 +27,12 @@
 // Strum, K3 Direction; Shift: Genre, Size, Bass. The wheel deals all four rows a take on, or with pads held their
 // rows; with Minus held it sets Deviation, with Plus held Humanize (Worn PK, 2026-11-27), and a tap of either does
 // nothing, as on every instrument's Keys page (shell/shell.cpp).
+//
+// Found OS 0.10.31, Render versions (Worn PK, 2026-12-08, settled from ~/_MPCdev/mockups/render-versions/, option A):
+// while a pad is held, B1 SUS, B2 COLOR and B3 FLIP step it through its versions in place (render/versions.h), each key
+// with a dot for each version its family offers, the one playing lit; let go and the pad keeps it, and the keys are
+// INFO, PLUG-IN and ARP again. A pad playing a version has a folded corner, and names its notes out of the key on the
+// right of its second line in the track's opposite color (Claude's calls on the mockup, taste calls).
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
@@ -47,7 +53,18 @@ void draw_render(Paint& p, const Snapshot& s) {
     h.left.push_back(chip(juce::String(note_letter(s.project.root)) + " " + scales()[scale].name, c));
     h.left.push_back(pill(render::genre_word[std::min<unsigned>(track.render.genre, 6)]));
     h.right.push_back(tag_of(s, s.ui.track));
-    frame(p, s, sound_keys(s), h);
+    // Found OS 0.10.31: a pad held, its versions on B1 to B3, the family it plays lit and its dot.
+    const int held_pad = r.shown ? render_version_pad(r.held, r.last) : -1;
+    if (held_pad >= 0) {
+        const unsigned v = r.version[size_t(held_pad)];
+        ui::SoftKeys keys {{"SUS", "COLOR", "FLIP"}, v ? int((v - 1) / 4) : -1, c};
+        for (size_t f = 0; f < 3; ++f) keys.dots[f] = r.counts[size_t(held_pad)][f];
+        if (v) keys.dot_at[size_t((v - 1) / 4)] = uint8_t((v - 1) % 4);
+        frame(p, s, keys, h);
+    } else {
+        frame(p, s, sound_keys(s), h);
+    }
+    const juce::Colour opposite = colour::opposite(s.ui.track);
     // Render's bands (major, minor, dominant, sus, aug) in tracks 1, 2, 4, 3 and 5's colors: Render x FM-1's order.
     static constexpr unsigned band_track[5] {0, 1, 3, 2, 4};
     constexpr float gap = 4, top = zone::picture_y + 2, stripe = 3;
@@ -61,13 +78,25 @@ void draw_render(Paint& p, const Snapshot& s) {
         p.fill(x, y, w, ch, held ? band : colour::surf, 3);
         if (!held) p.fill(x, y, stripe, ch, band, 1.5f);
         if (last && !held) p.ring(x, y, w, ch, colour::text, 3, 1.5f);
+        const bool version = r.version[pad] != 0;
+        if (version) { // Found OS 0.10.31: a folded corner, this pad plays a version, not the chord Render dealt
+            const float fold = 8, in = last && !held ? 1.5f : 0;
+            juce::Path corner;
+            corner.addTriangle(x + w - in - fold, y + in, x + w - in, y + in, x + w - in, y + in + fold);
+            p.g.setColour(held ? colour::bg : band);
+            p.g.fillPath(corner);
+        }
+        const juce::String outside = juce::String::fromUTF8(r.outside[pad].data());
         juce::String name = juce::String::fromUTF8(r.name[pad].data()), bass;
-        if (int slash = name.indexOfChar('/'); slash > 0) { bass = name.substring(slash); name = name.substring(0, slash); }
-        const float tx = x + stripe + 5, tw = w - stripe - 9;
+        // A slash bass goes on the second line, unless that line names notes out of the key: then it stays in the name.
+        if (int slash = name.indexOfChar('/'); slash > 0 && outside.isEmpty()) { bass = name.substring(slash); name = name.substring(0, slash); }
+        const float tx = x + stripe + 5, tw = w - stripe - 9, nw = version ? tw - 7 : tw;
         const auto fg = held ? colour::bg : colour::text, under = held ? colour::bg.withAlpha(0.75f) : colour::mid;
-        p.text(name, tx, y + 1, tw, 18, p.fit(name, plain(fg, type::list, Weight::SemiBold), tw, type::floor));
+        p.text(name, tx, y + 1, nw, 18, p.fit(name, plain(fg, type::list, Weight::SemiBold), nw, type::floor));
         p.text(juce::String::fromUTF8(r.numeral[pad].data()), tx, y + 17, tw, 14, plain(under, type::small, Weight::Medium));
         if (bass.isNotEmpty()) p.text(bass, tx, y + 17, tw, 14, plain(under, type::small, Weight::Medium), juce::Justification::centredRight);
+        if (outside.isNotEmpty())
+            p.text(outside, tx, y + 17, tw, 14, plain(held ? colour::bg : opposite, type::small, Weight::Bold), juce::Justification::centredRight);
     }
 }
 

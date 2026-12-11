@@ -24,15 +24,14 @@ PadSound* kit_pad(Context& c, const char* job) {
 // Sample alone: Stage, the selected track's sound, from any page; on Stage, home (B1's first page; hubs plan R-a).
 void open_sample_page(Context& c) {
     auto& ui = c.ui;
-    // Found OS: on Render's pads the Chords page (Keys) is the sound's home, the mockup's first tab; Melodee only
-    // ever showed Keys while Sample was held, so nothing else reached it (Worn PK on the unit, 2026-11-27).
-    if (render_pads(c.track())) { if (ui.page != PageId::Keys) c.open(PageId::Keys); return; }
+    // Found OS 0.10.31: an instrument's home is its pad page (Keys), whatever the layout: the pad notes on Scale and
+    // Chromatic, the Chords page on Render; a second tap stays, and B1 INFO is one press from there (Worn PK,
+    // 2026-12-10: "I only want to click on SAMPLE to see the pads and not have to hold it down"). This REVERSES "A
+    // SAMPLE tap opens INFO" (2026-11-27), which only Render's Chords page escaped.
+    if (render_engine(c.track())) { if (ui.page != PageId::Keys) c.open(PageId::Keys); return; }
     // Found OS 0.9: on a Generate kit GENERATE is the sound's home, from any page; a second tap stays (Worn PK, 2026-11-28).
     // Its B2 KIT opens the kit's own Stage, and a tap there comes back here.
     if (generate_pads(c.track())) { if (ui.page != PageId::Generate) c.open(PageId::Generate); return; }
-    // Found OS: an instrument's home is its INFO (B1), whichever page it was left on (Worn PK, 2026-11-27, on the
-    // keygroup layout: "A SAMPLE tap opens INFO"; plug-in tracks alike).
-    if (render_engine(c.track())) { stage_go(ui, 0, 0); if (ui.page != PageId::Stage) c.open(PageId::Stage); return; }
     if (ui.page == PageId::Stage) { if (c.track().used()) stage_go(ui, 0, 0); return; }
     c.open(PageId::Stage);
 }

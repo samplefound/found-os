@@ -1635,6 +1635,12 @@ const Preview previews[] {
     {"keysrendershift", [](Shell&, Snapshot& s) { render_scene(s); s.ui.shift = true; }},
     {"keysrenderminus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = -1; }},
     {"keysrenderplus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = 1; }},
+    // Found OS 0.10.31, Render versions (mockups/render-versions a2 and a4): pad 2 held on SUS's second (Dsus4 from Dm7),
+    // pad 14 on SUS's first (Esus2 from Em7, its F# out of A minor named).
+    {"keysrenderversion", [](Shell&, Snapshot& s) {
+         s.project.tracks[0].render.version[1] = 2; s.project.tracks[0].render.version[13] = 1;
+         render_scene(s, 1);
+     }},
     // Found OS 0.9, GENERATE: as it plays (keys B), Shift held (the densities), + held (Feel, at Loose), - held (the Ghosts
     // take), a printed pattern, a take armed and running (REC), SAMPLE held (K3 LAYOUT, the roles on the pads), Pad FX
     // on its GENERATE bank (Roll snare held) and PAD FX held on GENERATE (the same, over the page).

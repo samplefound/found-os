@@ -139,6 +139,28 @@ void Context::render_set_humanize(unsigned t, int hum) { render_pads_now().set_h
 void Context::render_set_strum(unsigned t, int strum) { render_pads_now().set_strum(project, t, strum); changed(*this); }
 void Context::render_set_direction(unsigned t, int dir) { render_pads_now().set_direction(project, t, dir); changed(*this); }
 void Context::render_set_voicing(unsigned t, unsigned pad, int steps) { render_pads_now().set_voicing(project, t, pad, steps); changed(*this); }
+void Context::render_set_version(unsigned t, unsigned pad, int code) { render_pads_now().set_version(project, t, pad, code); changed(*this); }
+
+bool Context::render_version_key(int key) {
+    if (ui.page != PageId::Keys || !render_pads(track()) || key < 0 || key > 2) return false;
+    const int pad = render_version_pad(render_held_here(), render_last_pad(ui.chord_pad));
+    if (pad < 0) return false;
+    auto& r = render_pads_now();
+    const auto& chord = r.grid(project, ui.track).pad[pad];
+    const Binding b = render_version_card(track(), unsigned(pad));
+    const int next = render::version_step(b.value, key, chord.counts[key]);
+    if (next == b.value) return true; // a family with nothing to offer: nothing changes
+    apply(b, next);
+    close_gesture(); // each press its own undo
+    const uint16_t bit = uint16_t(1u << ui.track % track_count);
+    render_writes = uint16_t(ui.recording ? render_writes | bit : render_writes & ~bit);
+    r.replay(project, ui.track, unsigned(pad), render_now()); // the new chord sounds now, the pad still down
+    const auto& now = r.grid(project, ui.track).pad[pad];
+    if (now.n) track().last_note = now.notes[0];
+    ui.chord_pad = int8_t(pad);
+    render_out();
+    return true;
+}
 void Context::render_deal(unsigned t, int way) { render_pads_now().deal(project, t, way); changed(*this); }
 void Context::render_deal_row(unsigned t, unsigned pad, int way) { render_pads_now().deal_row(project, t, pad, way); changed(*this); }
 void Context::render_deal_rows(unsigned t, unsigned rows, int way) { render_pads_now().deal_rows(project, t, rows, way); changed(*this); }
@@ -182,6 +204,9 @@ void render_chords_of(const render::Grid& grid, RenderChords& out) {
         while (numerals[n] && numerals[n] != ' ' && n + 1 < out.numeral[p].size()) { out.numeral[p][n] = numerals[n]; ++n; }
         out.numeral[p][n] = 0;
         out.band[p] = uint8_t(std::clamp(c.cls, 0, 4));
+        out.version[p] = c.version; // Found OS 0.10.31
+        for (unsigned f = 0; f < 3; ++f) out.counts[p][f] = c.counts[f];
+        std::snprintf(out.outside[p].data(), out.outside[p].size(), "%s", c.outside);
     }
 }
 

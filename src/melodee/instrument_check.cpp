@@ -8,7 +8,8 @@
 // notes are named the Akai way (C3 is MIDI 60). The monkey test (src/melodee/monkey.cpp) holds the same rule across
 // random hands. Found OS 0.8.5, the instrument Stage (Worn PK, 2026-11-27): a keygroup track's B1 INFO, B2 TUNE,
 // AMP ENV, FILTER, FILT ENV, B3 ARP and FX, no ZONES or PLAY reached by any button or opener; a SAMPLE tap opens
-// INFO and Push there the browser; a plug-in track's ARP on B3 beside FX; a kit's first pages (Found OS 0.9.1); and INFO's facts for Book
+// the pad page (Keys) on Scale and on Chromatic, from any page, and B1 there INFO (Found OS 0.10.31, Worn PK 2026-12-10;
+// it opened INFO before), and Push on INFO the browser; a plug-in track's ARP on B3 beside FX; a kit's first pages (Found OS 0.9.1); and INFO's facts for Book
 // of Memories, read from its own file when .local/bom holds it (Worn PK's card, never in the repository). Found OS
 // 0.8.6: a plug-in track's layouts are a keygroup's (no Drums), one saved on Drums opens on Scale, and Stage's FX
 // moves between its effects by the wheel (stage_fx()). Run by tests/test_found.py.
@@ -312,7 +313,9 @@ private:
     void tap(SurfaceButton b) { button(b, true); button(b, false); }
 
     // The layout Worn PK settled on 2026-11-27, through the buttons: a keygroup's and a plug-in's pages, where a SAMPLE
-    // tap and Push on INFO go, what no opener reaches, and a kit's first pages.
+    // tap and Push on INFO go, what no opener reaches, and a kit's first pages. Found OS 0.10.31 (Worn PK, 2026-12-10: "I
+    // only want to click on SAMPLE to see the pads and not have to hold it down"): a SAMPLE tap opens the pad page on any
+    // layout, and B1 there is INFO. This REVERSES the tap opening INFO (2026-11-27).
     void stage_layout() {
         start();
         auto& c = shell->context();
@@ -321,9 +324,14 @@ private:
         c.load_sound(1, EngineKind::Plugin, 0);
         c.load_sound(2, EngineKind::Sampler, 0);
         c.select_track(0);
-        c.open(PageId::Keys);
+        c.open(PageId::Stage);
+        expect(c.track().layout == PadLayout::Scale, "a new keygroup plays Scale");
         tap(SurfaceButton::Sample);
-        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "a keygroup: a SAMPLE tap opens INFO");
+        expect(ui.page == PageId::Keys, "a keygroup on Scale: a SAMPLE tap opens its pads (Keys)");
+        tap(SurfaceButton::Sample);
+        expect(ui.page == PageId::Keys, "a second tap stays on them");
+        tap(SurfaceButton::TopLeft);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "B1 from the pads: INFO");
         // Every page B1-B3 reach, pressed round twice: INFO; TUNE, AMP ENV, FILTER, FILT ENV; ARP, FX.
         std::vector<StageKind> seen;
         for (SurfaceButton b : {SurfaceButton::TopLeft, SurfaceButton::TopMiddle, SurfaceButton::TopRight})
@@ -336,12 +344,15 @@ private:
         std::vector<StageKind> sorted = seen, wanted = want;
         std::sort(sorted.begin(), sorted.end()); std::sort(wanted.begin(), wanted.end());
         expect(sorted == wanted, "a keygroup's B1-B3: INFO / TUNE, AMP ENV, FILTER, FILT ENV / ARP, FX (" + std::to_string(seen.size()) + " pages)");
-        // Left on TUNE, another page, a tap: INFO again (an instrument's home).
+        // Left on TUNE, a tap: the pads again (an instrument's home), on Chromatic as on Scale; B1 there INFO.
         tap(SurfaceButton::TopMiddle);
         expect(stage_kind() == StageKind::Tune, "B2 from ARP: TUNE");
-        c.open(PageId::Keys);
+        c.track().layout = PadLayout::Chromatic;
         tap(SurfaceButton::Sample);
-        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "left on TUNE: a SAMPLE tap opens INFO");
+        expect(ui.page == PageId::Keys, "left on TUNE, on Chromatic: a SAMPLE tap opens its pads");
+        c.track().layout = PadLayout::Scale;
+        tap(SurfaceButton::TopLeft);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "and B1 INFO");
         // Push on INFO: the browser, to swap the instrument, as SAMPLE SELECT does.
         tap(SurfaceButton::WheelPush);
         expect(ui.page == PageId::Samples, "Push on INFO opens the sample browser");
@@ -352,11 +363,13 @@ private:
         expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "TRIM opened on a keygroup: INFO instead");
         c.open(PageId::PadPage);
         expect(ui.page == PageId::Stage && stage_kind() == StageKind::Tune, "Tune opened on a keygroup: its Stage TUNE");
-        // A plug-in track: INFO on a tap, ARP and FX on B3.
+        // A plug-in track: its pads on a tap, INFO on B1 from there, ARP and FX on B3.
         c.select_track(1);
-        c.open(PageId::Keys);
+        expect(ui.page == PageId::Stage, "another track from INFO: its Stage");
         tap(SurfaceButton::Sample);
-        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "a plug-in track: a SAMPLE tap opens INFO");
+        expect(ui.page == PageId::Keys, "a plug-in track: a SAMPLE tap opens its pads");
+        tap(SurfaceButton::TopLeft);
+        expect(ui.page == PageId::Stage && stage_kind() == StageKind::Info, "a plug-in track: B1 from the pads, INFO");
         tap(SurfaceButton::TopMiddle);
         expect(stage_kind() == StageKind::PluginSound, "a plug-in track's B2: PRESETS");
         tap(SurfaceButton::TopRight);

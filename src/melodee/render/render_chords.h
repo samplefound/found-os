@@ -18,6 +18,7 @@
 #include <cstring>
 
 #include "melodee/render/engine.h"
+#include "melodee/render/versions.h"
 
 namespace melodee::render {
 
@@ -39,6 +40,7 @@ struct Settings {
     int rows[4] {};              // each row's take, top row of pads first (Render's Row A13-16 first)
     int genre = 3, size = 1, dev = 1, bass = 1, hum = 0, strum = 0, dir = 0, voicelead = 0, scale = 1, key = 9, octave = 1;
     int voice[16] {};            // each pad's voicing, in steps from the chord as made (0 = as made)
+    int version[16] {};          // Found OS 0.10.31: each pad's version (versions.h): 0 as dealt, else 1 + family * 4 + step
     bool size_touched = false, bass_touched = false;
 };
 
@@ -58,7 +60,22 @@ struct PadChord {
     int steps = 0;               // the voicing taken, which may be fewer steps than asked near the range's ends
     int cls = 0, degree = 0;     // Render's band (major, minor, dominant, sus, aug) and the scale degree
     char name[32] {};            // the chord's letter name, and the voicing taken (" +2")
+    // Found OS 0.10.31, Render versions (versions.h): the version it plays (0 as dealt), how many each family offers
+    // the chord Render dealt here (SUS, COLOR, FLIP), and its notes out of the key by name ("F#"; a version's only).
+    uint8_t version = 0, counts[VER_FAMILIES] {};
+    char outside[16] {};
 };
+
+// A pad's next version when B1 SUS, B2 COLOR or B3 FLIP (`family`) is pressed on it: that family's first, or its next,
+// and after its last the chord as dealt (0). `count`: how many the family offers the pad (PadChord::counts).
+inline int version_step(int current, int family, int count) {
+    if (count <= 0) return current;
+    if (current >= 1 && (current - 1) / VER_STEPS == family) {
+        const int step = (current - 1) % VER_STEPS + 1;
+        return step < count ? 1 + family * VER_STEPS + step : 0;
+    }
+    return 1 + family * VER_STEPS;
+}
 struct Grid {
     PadChord pad[16];            // pad 0 is A01, bottom left
     char rownum[4][32] {};       // each row's numerals, top row first
@@ -178,13 +195,33 @@ inline Grid build(const Settings& s, Takes& takes) {
         int h = p / 4;
         const eng_chord_t& c = takes.takes[h][s.rows[3 - h] % takes.count[h]][p % 4];
         PadChord& o = out.pad[p];
-        o.n = uint8_t(c.n);
-        for (int k = 0; k < c.n; k++) o.notes[k] = uint8_t(c.midis[k] < 0 ? 0 : c.midis[k] > 127 ? 127 : c.midis[k]);
+        // Found OS 0.10.31: the versions each family offers this chord, and the one the pad plays (none: as dealt,
+        // untouched, so the check against Render's own code still holds).
+        const int8_t* scale = ENG_SCALE[e.scale];
+        const int root = eng_mod(e.tonic + scale[c.degree % 7], 12), first = e.bass != BASS_OFF ? 1 : 0;
+        unsigned dealt = 0;
+        for (int k = first; k < c.n; k++) dealt |= 1u << eng_mod(c.midis[k] - root, 12);
+        ver_shape_t family[VER_FAMILIES][VER_STEPS];
+        for (int f = 0; f < VER_FAMILIES; f++) o.counts[f] = uint8_t(ver_family(scale, c.degree, dealt, f, family[f]));
+        const int v = s.version[p], vf = (v - 1) / VER_STEPS, vs = (v - 1) % VER_STEPS;
+        int midis[8], n = c.n;
+        char letter[32];
+        std::memcpy(midis, c.midis, sizeof c.midis);
+        std::snprintf(letter, sizeof letter, "%s", c.letter);
+        int cls = c.cls < CL_DIM ? c.cls : CL_SUS; // the engine turns a bare dim into sus4
+        if (v >= 1 && v < VER_CODES && vs < o.counts[vf]) {
+            n = ver_voice(&c, first, scale, e.tonic, c.degree, &family[vf][vs], midis, letter, sizeof letter);
+            cls = ver_class(&family[vf][vs]);
+            ver_outside(midis, n, scale, e.tonic, root, o.outside, sizeof o.outside);
+            o.version = uint8_t(v);
+        }
+        o.n = uint8_t(n);
+        for (int k = 0; k < n; k++) o.notes[k] = uint8_t(midis[k] < 0 ? 0 : midis[k] > 127 ? 127 : midis[k]);
         std::qsort(o.notes, o.n, 1, detail::cmp_u8);
         o.steps = detail::voice(o, s.voice[p]);
-        std::snprintf(o.name, sizeof o.name, "%s", c.letter);
+        std::snprintf(o.name, sizeof o.name, "%s", letter);
         if (o.steps) { size_t l = std::strlen(o.name); std::snprintf(o.name + l, sizeof o.name - l, " %+d", o.steps); }
-        o.cls = c.cls < CL_DIM ? c.cls : CL_SUS; // the engine turns a bare dim into sus4
+        o.cls = cls;
         o.degree = c.degree;
     }
     out.hum = s.hum;
@@ -320,6 +357,8 @@ public:
     // Every note stops now: a pad mode left, the track changed.
     template <class Emit> void all_off(uint64_t at, Emit&& emit) { for (int p = 0; p < 16; p++) silence(p, at, emit); }
     bool busy() const { for (const auto& pp : play) for (int k = 0; k < pp.n; k++) if (pp.v[k].state != idle) return true; return false; }
+    // Found OS 0.10.31: pad `pad` pressed and not yet let go (Render versions step only a held pad).
+    bool held(int pad) const { return pad >= 0 && pad < 16 && play[pad].down; }
     // Found OS: when `due` next has a note to send (a waiting note's start, a sounding one's set end), UINT64_MAX
     // for none. Only reads: what the player sends and when is as above.
     uint64_t next_due() const {

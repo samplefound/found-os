@@ -943,6 +943,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::RenderDeviation: c.label = "DEVIATION"; c.value = render::dev_word[std::clamp(b.value, 0, 2)]; break;
     case Kind::RenderHumanize: c.label = "HUMANIZE"; c.value = render::hum_word[std::clamp(b.value, 0, 4)]; break;
     case Kind::RenderDeal: break; // the wheel's alone: no card
+    case Kind::RenderVersion: break; // Found OS 0.10.31: B1 to B3 on a held pad, no card
     // Found OS 0.9, the Generate layout: Generate's own words (shell/generate_source.h).
     case Kind::GenerateGroove: c.label = "GROOVE"; c.value = juce::String(b.value + 1); break;
     case Kind::GenerateFeel: c.label = "FEEL"; c.value = generate_feel_word(unsigned(std::max(b.value, 0))); break;

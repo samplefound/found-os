@@ -619,6 +619,7 @@ void Shell::press(Button b, bool pressed) {
             levels_key(context_, unsigned(key));
             break;
         }
+        if (context_.render_version_key(key)) break; // Found OS 0.10.31: a pad held on the Chords page, its versions
         ui.key_list_key = uint8_t(key); ui.key_list_at = context_.now; // a key of several pages names them for a moment
         if (!track_soft(context_, key) && !repeat_soft(context_, key)) page.soft(context_, key);
         break;

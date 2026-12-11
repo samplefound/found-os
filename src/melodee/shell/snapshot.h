@@ -47,6 +47,11 @@ struct RenderChords {
     std::array<uint8_t, 16> band {};
     uint16_t held = 0;
     uint8_t last = 12;
+    // Found OS 0.10.31, Render versions: each pad's (0 as dealt), how many each family offers it (SUS, COLOR, FLIP), and
+    // a version's notes out of the key by name.
+    std::array<uint8_t, 16> version {};
+    std::array<std::array<uint8_t, 3>, 16> counts {};
+    std::array<std::array<char, 16>, 16> outside {};
 };
 // The chords of `grid` into `out` (shell/render_jobs.cpp); `held` and `last` are the caller's.
 void render_chords_of(const render::Grid& grid, RenderChords& out);

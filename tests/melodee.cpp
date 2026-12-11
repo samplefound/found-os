@@ -15,6 +15,7 @@
 #include <limits>
 #include <memory>
 #include <map>
+#include <set>
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -9042,7 +9043,7 @@ void render_layout() {
         }
         // Every Render card is a step of undo, the track's own (its name on undo), and no print holds it.
         for (K kind : {K::RenderVoicing, K::RenderStrum, K::RenderDirection, K::RenderGenre, K::RenderSize, K::RenderBass, K::RenderDeviation,
-                       K::RenderHumanize, K::RenderDeal}) {
+                       K::RenderHumanize, K::RenderDeal, K::RenderVersion}) {
             Binding b; b.kind = kind; b.max = 4;
             auto scope = binding_scope(*project, on, b);
             CHECK(scope.kind == UndoScope::Kind::Render && scope.track == 0 && scope_name(*project, on, scope) == "T1 Render");
@@ -9235,10 +9236,193 @@ void render_layout() {
     CHECK(back->tracks[0].render.voice[15] == -7 && back->tracks[0].render.size_touched && back->tracks[0].render.bass_touched);
     size_t at_rndr = 0;
     while (std::memcmp(bytes.data() + at_rndr, "RNDR", 4)) ++at_rndr;
+    // Found OS 0.10.31: each pad's version, after every field an older build reads (it stops there and plays the pad as
+    // dealt), written only when a pad has one; a code past the last reads as dealt.
+    rs.version[4] = 6; rs.version[15] = 12;
+    const RenderSettings versioned = rs;
+    auto with = save_project(*project, *bank);
+    CHECK(with.size() == bytes.size() + 16);
+    back = std::make_unique<Project>();
+    CHECK(load_project(with, *back, *bank).empty() && back->tracks[0].render == versioned && back->tracks[0].render.version[15] == 12);
+    size_t at_versions = 0;
+    while (std::memcmp(with.data() + at_versions, "RNDR", 4)) ++at_versions;
+    CHECK(!std::memcmp(with.data() + at_versions + 8, bytes.data() + at_rndr + 8, 38 - 8)); // the fields before them as they were (after its name and size)
+    with[at_versions + 38 + 4] = 200;
+    back = std::make_unique<Project>();
+    CHECK(load_project(with, *back, *bank).empty() && back->tracks[0].render.version[4] == 0 && back->tracks[0].render.version[15] == 12);
+    rs.version = {};
     bytes[at_rndr + 9] = 0; // the section's version: a file that says 0 is not read
     back = std::make_unique<Project>();
     CHECK(load_project(bytes, *back, *bank).empty() && back->tracks[0].render == RenderSettings {});
     std::puts("render layout ok");
+}
+
+// Found OS 0.10.31, Render versions (render/versions.h; Worn PK, 2026-12-08): every chord Render deals, in every scale,
+// genre, size, bass and deviation and on every take, stepped through each version a family offers it. Each version is
+// the true shape its name says on the dealt chord's root (its notes exactly that shape's, held against a table written
+// here, not the code's), in its family (SUS a sus shape, COLOR the degree's own third, FLIP the other), never the chord
+// dealt and never twice in a family; the root and fifth Render placed stay where they were; a slash names a bass that isn't the root, and the bass stays lowest; the band follows the shape;
+// and the pad names exactly its notes out of the key. With no version, every pad is as Render dealt it.
+void render_versions() {
+    static const std::map<std::string, std::vector<int>> shapes {
+        {"sus2", {0, 2, 7}}, {"sus4", {0, 5, 7}}, {"7sus4", {0, 5, 7, 10}}, {"9sus4", {0, 2, 5, 7, 10}},
+        {"m", {0, 3, 7}}, {"m6", {0, 3, 7, 9}}, {"madd9", {0, 2, 3, 7}}, {"m7", {0, 3, 7, 10}}, {"m9", {0, 2, 3, 7, 10}},
+        {"mMaj7", {0, 3, 7, 11}}, {"mMaj9", {0, 2, 3, 7, 11}},
+        {"", {0, 4, 7}}, {"6", {0, 4, 7, 9}}, {"add9", {0, 2, 4, 7}}, {"7", {0, 4, 7, 10}}, {"9", {0, 2, 4, 7, 10}},
+        {"maj7", {0, 4, 7, 11}}, {"maj9", {0, 2, 4, 7, 11}}};
+    static const char* const names[12] {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    auto pc_of = [](const std::string& letter) { for (int k = 0; k < 12; ++k) if (letter == names[k]) return k; return -1; };
+    // "C#m7/E": its root's pitch class, its shape's name, its bass's pitch class (-1 none).
+    struct Named { int root = -1, bass = -1; std::string shape; };
+    auto parse = [&](std::string name) {
+        Named n;
+        if (auto space = name.find(' '); space != std::string::npos) name.resize(space); // a voicing's " +2"
+        if (auto slash = name.find('/'); slash != std::string::npos) { n.bass = pc_of(name.substr(slash + 1)); name.resize(slash); }
+        const size_t letter = name.size() > 1 && name[1] == '#' ? 2 : 1;
+        n.root = pc_of(name.substr(0, letter));
+        n.shape = name.substr(letter);
+        if (n.shape == "m(add9)") n.shape = "madd9"; // Render's own spelling of a dealt one
+        return n;
+    };
+    auto mask_of = [](const std::vector<int>& iv) { unsigned m = 0; for (int i : iv) m |= 1u << (i % 12); return m; };
+    // Every family steps round: its versions in order, then back as dealt.
+    for (int f = 0; f < VER_FAMILIES; ++f) {
+        int code = 0;
+        for (int k = 0; k < 4; ++k) { code = render::version_step(code, f, 4); CHECK(code == 1 + f * 4 + k); }
+        CHECK(render::version_step(code, f, 4) == 0 && render::version_step(1 + f * 4 + 2, f, 3) == 0);
+        CHECK(render::version_step(1 + ((f + 1) % 3) * 4 + 1, f, 4) == 1 + f * 4); // another family's: this one's first
+    }
+    unsigned versions = 0, dealt_pads = 0, outside_named = 0, kept_in_place = 0;
+    std::set<std::string> seen;
+    for (int scale = 0; scale < ENG_SCALES_N; ++scale)
+    for (int genre = 0; genre < 7; ++genre)
+    for (int size = 0; size < 3; ++size)
+    for (int bass = 0; bass < 3; ++bass)
+    for (int dev = 0; dev < 3; ++dev) {
+        render::Settings s;
+        s.scale = scale; s.genre = genre; s.size = size; s.bass = bass; s.dev = dev;
+        s.key = (scale * 5 + genre * 7 + size) % 12; // round the twelve keys
+        render::Takes takes;
+        takes.fill(render::engine_settings(s));
+        int most = 0;
+        for (int h = 0; h < 4; ++h) most = std::max(most, takes.count[h]);
+        unsigned in_key = 0;
+        for (int i = 0; i < 7; ++i) in_key |= 1u << ((s.key + ENG_SCALE[scale][i]) % 12);
+        for (int take = 0; take < most; take += genre % 2 ? 3 : 2) { // every second or third take, to keep the run short
+            for (auto& r : s.rows) r = take;
+            for (auto& v : s.version) v = 0;
+            const render::Grid dealt = render::build(s, takes);
+            for (int p = 0; p < 16; ++p) {
+                // How many each family offers: four, less the chord dealt when it is one of them (Render's own "sus2" on
+                // Harmonic minor's sixth degree is a minor triad, its second step an augmented second, so FLIP has three).
+                const auto& d = dealt.pad[p];
+                const Named dn = parse(d.name);
+                unsigned dm = 0;
+                for (int k = bass ? 1 : 0; k < d.n; ++k) dm |= 1u << ((d.notes[k] - dn.root + 120) % 12);
+                int t3[3];
+                build_chord(ENG_SCALE[scale], d.degree, 3, t3);
+                const bool minor = t3[1] - t3[0] == 3;
+                auto among = [&](std::initializer_list<const char*> list) { for (const char* n : list) if (mask_of(shapes.at(n)) == dm) return 1; return 0; };
+                CHECK(d.version == 0 && !d.outside[0] && d.counts[VER_COLOR] == 4);
+                CHECK(d.counts[VER_SUS] == 4 - among({"sus2", "sus4", "7sus4", "9sus4"}));
+                CHECK(d.counts[VER_FLIP] == 4 - (minor ? among({"", "6", "7", "9"}) : among({"m", "m6", "m7", "m9"})));
+                ++dealt_pads;
+            }
+            for (int f = 0; f < VER_FAMILIES; ++f) {
+                std::array<std::set<unsigned>, 16> family {};
+                for (int step = 0; step < 4; ++step) {
+                    for (auto& v : s.version) v = 1 + f * 4 + step;
+                    const render::Grid g = render::build(s, takes);
+                    for (int p = 0; p < 16; ++p) {
+                        const auto& d = dealt.pad[p];
+                        const auto& v = g.pad[p];
+                        if (step >= d.counts[f]) { // a family with fewer: the pad as dealt
+                            CHECK(v.version == 0 && v.n == d.n && !std::memcmp(v.notes, d.notes, sizeof v.notes) && !std::strcmp(v.name, d.name));
+                            continue;
+                        }
+                        ++versions;
+                        CHECK(v.version == 1 + f * 4 + step && v.steps == 0);
+                        const Named dn = parse(d.name), vn = parse(v.name);
+                        CHECK(vn.root == dn.root && vn.root >= 0 && shapes.count(vn.shape));
+                        seen.insert(vn.shape);
+                        const auto& iv = shapes.at(vn.shape);
+                        // Its notes: the shape's, each once, on the root; the bass first and lowest when Bass is on.
+                        const int first = bass ? 1 : 0;
+                        CHECK(int(v.n) == int(iv.size()) + first);
+                        unsigned got = 0;
+                        for (int k = first; k < v.n; ++k) got |= 1u << ((v.notes[k] - vn.root + 120) % 12);
+                        CHECK(got == mask_of(iv));
+                        if (bass) {
+                            CHECK(v.notes[0] < v.notes[1]);
+                            const int bpc = v.notes[0] % 12;
+                            CHECK((vn.bass >= 0) == (bpc != vn.root) && (vn.bass < 0 || vn.bass == bpc));
+                        } else {
+                            CHECK(vn.bass < 0);
+                        }
+                        // In its family; never the chord dealt; never twice.
+                        unsigned dealt_mask = 0;
+                        for (int k = first; k < d.n; ++k) dealt_mask |= 1u << ((d.notes[k] - dn.root + 120) % 12);
+                        CHECK(got != dealt_mask && family[size_t(p)].insert(got).second);
+                        int t3[3];
+                        build_chord(ENG_SCALE[scale], d.degree, 3, t3);
+                        const int own = t3[1] - t3[0];
+                        const bool sus = (got >> 2 & 1 || got >> 5 & 1) && !(got >> 3 & 1) && !(got >> 4 & 1);
+                        if (f == VER_SUS) CHECK(sus);
+                        if (f == VER_COLOR) CHECK(got >> own & 1);
+                        if (f == VER_FLIP) CHECK(got >> (7 - own) & 1);
+                        CHECK(v.cls == (sus ? CL_SUS : got >> 3 & 1 ? CL_MIN : got >> 10 & 1 ? CL_DOM : CL_MAJ));
+                        // In place: the root and a perfect fifth Render placed stay where they were (all moved an
+                        // octave together at most, when the range asks), so the chord's voicing and register are its own.
+                        int shift = 99;
+                        for (int k = first; k < d.n; ++k) {
+                            const int pc = (d.notes[k] - dn.root + 120) % 12;
+                            if (pc != 0 && pc != 7) continue;
+                            bool there = false;
+                            for (int j = first; j < v.n; ++j) {
+                                const int gap = int(v.notes[j]) - int(d.notes[k]);
+                                if (gap != 0 && std::abs(gap) != 12) continue;
+                                if (shift == 99) shift = gap;
+                                there |= gap == shift;
+                            }
+                            CHECK(there);
+                            ++kept_in_place;
+                        }
+                        // Its notes out of the key, by name, each once, and nothing else.
+                        unsigned outside = 0;
+                        for (int k = 0; k < v.n; ++k) if (!(in_key >> (v.notes[k] % 12) & 1)) outside |= 1u << (v.notes[k] % 12);
+                        unsigned named = 0;
+                        std::string list = v.outside;
+                        for (size_t at = 0; at < list.size();) {
+                            size_t end = list.find(' ', at);
+                            if (end == std::string::npos) end = list.size();
+                            const int pc = pc_of(list.substr(at, end - at));
+                            CHECK(pc >= 0 && !(named >> pc & 1));
+                            named |= 1u << pc;
+                            at = end + 1;
+                        }
+                        CHECK(named == outside);
+                        outside_named += named != 0;
+                        for (int k = 0; k < v.n; ++k) CHECK(v.notes[k] <= 127);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(kept_in_place > versions); // a root on every one, and most a fifth
+    CHECK(seen.size() == shapes.size() - 2 || seen.size() == shapes.size()); // mMaj7 and mMaj9 need a scale whose minor degree has a major seventh
+    // A voicing turns a version as it turns a dealt chord; the version keeps its name.
+    {
+        render::Settings s;
+        render::Takes takes;
+        s.version[1] = 1 + VER_SUS * 4 + 1; // pad 2, sus4
+        const render::Grid flat = render::build(s, takes);
+        s.voice[1] = 2;
+        const render::Grid up = render::build(s, takes);
+        CHECK(up.pad[1].steps == 2 && up.pad[1].version == flat.pad[1].version && up.pad[1].notes[up.pad[1].n - 1] > flat.pad[1].notes[flat.pad[1].n - 1]);
+        CHECK(std::string(up.pad[1].name) == std::string(flat.pad[1].name) + " +2");
+    }
+    std::printf("render versions ok: %u versions of %u dealt pads, %u naming notes out of the key, %zu shapes\n", versions, dealt_pads,
+                outside_named, seen.size());
 }
 
 // The Looper's way in and its loop sheet (docs/LOOPER.md): Loop and 16 Levels pressed together, in either order,
@@ -12978,6 +13162,7 @@ int main() {
     erase_copy_everywhere();
     drum_layout();
     render_layout();
+    render_versions(); // Found OS 0.10.31
     button_remap();
     looper_chord_and_sheet();
     parity_basics();

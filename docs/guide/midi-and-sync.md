@@ -105,7 +105,7 @@ writes at the cursor.
 
 #### Play the scale on the white keys
 
-1. Hold **SAMPLE** on an instrument track to see **Keys**. Set the root
+1. Tap **SAMPLE** on an instrument track to open **Keys**. Set the root
    with **K1**, the scale with **K2** and the layout to **Scale** with
    **K3**.
 2. On **MIDI Config**, set **Scale on white keys** to **On**.

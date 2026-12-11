@@ -15,8 +15,8 @@ A plug-in track's Stage is laid out as a keygroup track's: **INFO** on
 
 **INFO**: the plug-in's name, its format and its maker, when the plug-in
 names one. There is nothing to set on it. Push the encoder to pick another
-plug-in, as **SAMPLE SELECT** does. A tap of **SAMPLE** opens **INFO** from
-any page.
+plug-in, as **SAMPLE SELECT** does. A tap of **SAMPLE** opens the pads
+([Keys](#keys)) from any page, and **B1** there opens **INFO**.
 
 ![INFO on a plug-in track](../images/screens/stagepluginfo.png)
 
@@ -142,8 +142,8 @@ not play and that would change the sound, such as **FILTER NOT PLAYED**. A
 filter that is wide open is not named, since skipping it changes nothing.
 
 Push the encoder on **INFO** to open the browser and load another
-instrument, as **SAMPLE SELECT** does. A tap of **SAMPLE** opens **INFO**
-from any page.
+instrument, as **SAMPLE SELECT** does. A tap of **SAMPLE** opens the pads
+([Keys](#keys)) from any page, and **B1** there opens **INFO**.
 
 ![INFO on a keygroup track](../images/screens/keygroupinfo.png)
 
@@ -327,10 +327,12 @@ listening to the input again. Each sample starts where its sound starts.
 
 ## Keys
 
-Hold **SAMPLE** on an instrument track to see **Keys**. The 16 pads fill the
-screen. Each pad shows its note and its degree in the scale. Root notes are
-in the track's color. While you hold **SAMPLE**, **K1** sets the root, **K2**
-the scale and **K3** the pad layout.
+Tap **SAMPLE** on an instrument track to open **Keys**, from any page and
+in any layout. Hold **SAMPLE** to see it only while you hold. The 16 pads
+fill the screen. Each pad shows its note and its degree in the scale. Root
+notes are in the track's color. **K1** sets the root, **K2** the scale and
+**K3** the pad layout. In Render, **Keys** is the [Chords](#chords) page,
+and holding **SAMPLE** gives you the root, scale and layout.
 
 ![Keys](../images/screens/keys.png)
 
@@ -346,6 +348,8 @@ the scale and **K3** the pad layout.
   no 16 Levels or transpose. **−** / **+** do nothing here.
 - On a MIDI track, **−** / **+** set the octave and **SHIFT** + **K3**
   transposes the pads −12 to +12 semitones.
+- **B1** opens **INFO**. **B2** and **B3** open the track's other Stage
+  pages, as on Stage.
 - Encoder push: open Edit.
 
 The key and scale belong to the project. The layout belongs to each track.
@@ -354,10 +358,10 @@ To play the scale on a MIDI keyboard's white keys, see
 
 ## Chords
 
-Render is the only way to chords. On a keygroup or plug-in track, hold
-**SAMPLE** and turn **K3** to **Render**. Each pad then plays one of
-Render's chords in the project's key, and a tap of **SAMPLE** opens the
-Chords page. **PAD BANK** does not change Render's chords.
+Render is the only way to chords. On a keygroup or plug-in track, tap
+**SAMPLE** for **Keys** and turn **K3** to **Render**. Each pad then plays
+one of Render's chords in the project's key, and **Keys** becomes the Chords
+page. **PAD BANK** does not change Render's chords.
 
 ![The Chords page](../images/screens/keysrender.png)
 
@@ -389,6 +393,38 @@ scale Render plays in, and its genre.
 - Each change is one undo.
 
 ![HUMANIZE, with + held](../images/screens/keysrenderplus.png)
+
+### Versions
+
+Hold a pad and the **B** keys become **SUS**, **COLOR** and **FLIP**, with a
+dot under each for every version it has. Press one while you hold the pad
+and the pad plays its next version in that family, at once. After the last
+one, it plays the chord as Render dealt it again. The lit dot shows which
+version is playing. Let go and the pad keeps it, and the **B** keys are the
+track's own again.
+
+![Pad 2 held on its second SUS version, Dsus4](../images/screens/keysrenderversion.png)
+
+- **SUS** (**B1**): sus2, sus4, 7sus4 and 9sus4.
+- **COLOR** (**B2**): the chord with its own third, plain, with a 6, with an
+  added 9th, with a 7th or with a 9th: the four that aren't the chord Render
+  dealt. Dm7 gives Dm, Dm6, Dmadd9 and Dm9.
+- **FLIP** (**B3**): the other third, plain, 6, 7 and 9. Dm7 gives D, D6, D7
+  and D9.
+
+A family never offers the chord Render dealt, so it may have three versions
+instead of four. A version is the chord's true shape, so it can hold a note
+out of the key: the pad names that note on the right of its second line, in
+the track's opposite color (F# for Esus2 in A minor). A pad playing a
+version has a folded corner at its top right.
+
+A version keeps the chord's place: the root and the fifth stay where
+Render put them, and only the notes that change move, a step or two. **VOICING**,
+**STRUM** and **DIRECTION** work on a version as on any chord. Recording
+writes its notes as played, and the project saves it. A new take on the
+pad's row (the encoder), or a new **GENRE**, **SIZE**, **BASS** or
+**DEVIATION**, puts the pads it deals back as Render dealt them. Each step
+is one undo.
 
 With **ARP** on (Stage's **ARP** page, **SHIFT** + **K2**), Render's chords
 play through the arpeggiator. Hold a pad and the arp plays its chord one

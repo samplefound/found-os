@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstring>
 
+static_assert(VER_CODES == melodee::RenderSettings::version_codes, "a pad's version codes, in the project as in Render");
+
 namespace melodee {
 
 unsigned render_scale(unsigned scale) {
@@ -33,6 +35,7 @@ render::Settings render_settings_of(const Project& project, const Track& track) 
     for (unsigned p = 0; p < 16; ++p) s.voice[p] = std::clamp<int>(rs.voice[p], -render::voice_range, render::voice_range);
     s.size_touched = rs.size_touched;
     s.bass_touched = rs.bass_touched;
+    for (unsigned p = 0; p < 16; ++p) s.version[p] = rs.version[p] < VER_CODES ? rs.version[p] : 0;
     return s;
 }
 
@@ -40,7 +43,8 @@ namespace {
 bool same(const render::Settings& a, const render::Settings& b) {
     return std::equal(a.rows, a.rows + 4, b.rows) && std::equal(a.voice, a.voice + 16, b.voice) && a.genre == b.genre && a.size == b.size
         && a.dev == b.dev && a.bass == b.bass && a.hum == b.hum && a.strum == b.strum && a.dir == b.dir && a.voicelead == b.voicelead
-        && a.scale == b.scale && a.key == b.key && a.octave == b.octave && a.size_touched == b.size_touched && a.bass_touched == b.bass_touched;
+        && a.scale == b.scale && a.key == b.key && a.octave == b.octave && a.size_touched == b.size_touched && a.bass_touched == b.bass_touched
+        && std::equal(a.version, a.version + 16, b.version);
 }
 // The track's own part of `s` back into its settings.
 void keep(RenderSettings& rs, const render::Settings& s) {
@@ -48,7 +52,15 @@ void keep(RenderSettings& rs, const render::Settings& s) {
     rs.hum = uint8_t(s.hum); rs.strum = uint8_t(s.strum); rs.dir = uint8_t(s.dir);
     for (unsigned p = 0; p < 16; ++p) rs.voice[p] = int8_t(s.voice[p]);
     rs.size_touched = s.size_touched; rs.bass_touched = s.bass_touched;
+    for (unsigned p = 0; p < 16; ++p) rs.version[p] = uint8_t(s.version[p]);
 }
+// Found OS 0.10.31: after a change to the track's settings, every pad back as dealt when the engine deals anew (Genre,
+// Size, Bass, Deviation: the takes are made again, so every row is another row of chords).
+void dealt_anew(Project& project, unsigned t, const eng_t& before) {
+    const eng_t after = render::engine_settings(render_settings_of(project, project.tracks[t]));
+    if (std::memcmp(&before, &after, sizeof before)) project.tracks[t].render.version = {};
+}
+eng_t engine_now(const Project& project, unsigned t) { return render::engine_settings(render_settings_of(project, project.tracks[t])); }
 } // namespace
 
 RenderPads::TrackState& RenderPads::state(unsigned t) {
@@ -97,6 +109,7 @@ void RenderPads::press(const Project& project, unsigned t, unsigned pad, uint8_t
     if (!++presses) ++presses; // Found OS 0.10.25: this press's number, never 0 (none)
     st.pressed[pad % 16] = presses;
     st.notes[pad % 16] = g.pad[pad % 16].n;
+    st.velocity[pad % 16] = velocity;
     st.player.press(g, int(pad % 16), int(velocity), at, [&](bool on, uint8_t key, uint8_t v, uint64_t when) { put(t, on, key, v, when); });
 }
 
@@ -127,28 +140,36 @@ bool RenderPads::busy(unsigned t) const { return tracks[t % track_count] && trac
 
 void RenderPads::set_genre(Project& project, unsigned t, int genre) {
     t %= track_count;
+    const eng_t before = engine_now(project, t);
     auto s = render_settings_of(project, project.tracks[t]);
     render::set_genre(s, genre);
     keep(project.tracks[t].render, s);
+    dealt_anew(project, t, before);
     grid(project, t);
 }
 void RenderPads::set_size(Project& project, unsigned t, int size) {
     t %= track_count;
+    const eng_t before = engine_now(project, t);
     auto s = render_settings_of(project, project.tracks[t]);
     render::set_size(s, size);
     keep(project.tracks[t].render, s);
+    dealt_anew(project, t, before);
     grid(project, t);
 }
 void RenderPads::set_bass(Project& project, unsigned t, int bass) {
     t %= track_count;
+    const eng_t before = engine_now(project, t);
     auto s = render_settings_of(project, project.tracks[t]);
     render::set_bass(s, bass);
     keep(project.tracks[t].render, s);
+    dealt_anew(project, t, before);
     grid(project, t);
 }
 void RenderPads::set_deviation(Project& project, unsigned t, int dev) {
     t %= track_count;
+    const eng_t before = engine_now(project, t);
     project.tracks[t].render.dev = uint8_t(std::clamp(dev, 0, 2));
+    dealt_anew(project, t, before);
     grid(project, t);
 }
 void RenderPads::set_humanize(Project& project, unsigned t, int hum) {
@@ -171,6 +192,18 @@ void RenderPads::set_voicing(Project& project, unsigned t, unsigned pad, int ste
     project.tracks[t].render.voice[pad % 16] = int8_t(std::clamp(steps, -render::voice_range, render::voice_range));
     grid(project, t);
 }
+void RenderPads::set_version(Project& project, unsigned t, unsigned pad, int code) {
+    t %= track_count;
+    project.tracks[t].render.version[pad % 16] = uint8_t(code >= 0 && code < VER_CODES ? code : 0);
+    grid(project, t);
+}
+bool RenderPads::held(unsigned t, unsigned pad) const { return tracks[t % track_count] && tracks[t % track_count]->player.held(int(pad % 16)); }
+void RenderPads::replay(const Project& project, unsigned t, unsigned pad, uint64_t at) {
+    t %= track_count;
+    if (!held(t, pad)) return;
+    const uint8_t velocity = state(t).velocity[pad % 16];
+    press(project, t, pad, velocity ? velocity : 100, at); // the player stops what the pad sounded first
+}
 
 // A row's take, `way` takes on, round by the different rows it has (fewer than twenty when the settings are narrow).
 void RenderPads::rows(Project& project, unsigned t, unsigned which, int way) {
@@ -182,6 +215,7 @@ void RenderPads::rows(Project& project, unsigned t, unsigned which, int way) {
         if (!(which >> r & 1)) continue;
         const int count = std::max(takes.count[3 - r], 1); // Takes counts hardware rows, the bottom row (pads 1-4) first
         rs.rows[r] = uint8_t(((int(rs.rows[r]) % count + way % count) % count + count) % count);
+        if (way) for (unsigned k = 0; k < 4; ++k) rs.version[(3 - r) * 4 + k] = 0; // Found OS 0.10.31: a new take, its pads as dealt
     }
     grid(project, t);
 }

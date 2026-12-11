@@ -294,7 +294,7 @@ beat; the meters show the mix.
     2026-11-27: laid out as a keygroup track, B1 **INFO** (the plug-in's name, format and maker; Push picks another),
     B2 **PRESETS → PANEL → EDIT**, B3 **ARP → FX**; no CHORD. A keygroup track: B1 **INFO** (its name, layers,
     files, format, folder, keys and where it was sampled; Push opens the browser), B2 **TUNE → AMP ENV → FILTER →
-    FILT ENV**, B3 **ARP → FX**; no ZONES or PLAY. A SAMPLE tap opens INFO on either.) PRESETS: the plug-in's presets as a poster, the one
+    FILT ENV**, B3 **ARP → FX**; no ZONES or PLAY. A SAMPLE tap opened INFO on either until Found OS 0.10.31, which opens the pads (Keys) on either, B1 INFO from there.) PRESETS: the plug-in's presets as a poster, the one
     playing large with the plug-in and its format under it and the ones
     before and after small in the corners, the header n / count; the wheel
     walks them, the one turned to loading 250 ms after the last turn

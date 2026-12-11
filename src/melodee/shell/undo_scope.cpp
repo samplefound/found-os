@@ -103,6 +103,7 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     // plays, not a pattern (print_covers()).
     case Kind::RenderVoicing: case Kind::RenderStrum: case Kind::RenderDirection: case Kind::RenderGenre: case Kind::RenderSize:
     case Kind::RenderBass: case Kind::RenderDeviation: case Kind::RenderHumanize: case Kind::RenderDeal:
+    case Kind::RenderVersion: // Found OS 0.10.31: a held pad's version, each step one undo
         return of(S::Render, ui);
     // Found OS 0.9: the Generate layout's settings, the track's (Track::generate). No freeze holds them: a frozen track
     // never plays Generate (Freeze is refused while a pattern of it is live).
