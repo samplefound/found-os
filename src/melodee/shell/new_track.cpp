@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/new_track.h"
+#include "melodee/shell/instrument_swap.h"
 #include "melodee/engine/midi_engine.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/sample_mode.h"
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/track_copy.h"
+#include "melodee/shell/track_template.h"
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -71,6 +73,12 @@ void offer_new_track(Context& c) {
     if (!doors) ui.new_back = ui.page;
     ui.new_for = int8_t(ui.track % track_count);
     c.open(PageId::Stage);
+    // Found OS 0.10.32: a template track's types open on the one it is for (shell/track_template.h)
+    if (const auto* place = template_track(c.project, ui.track % track_count)) {
+        ui.new_sources = false;
+        ui.new_type = ui.new_pick = uint8_t(place->type);
+        if (doors) { ui.new_pick_from = float(ui.new_pick); ui.new_pick_at = c.now ? c.now : 1; }
+    }
     if (!doors) { // the types, the last one made in the middle; the cards slide in
         if (ui.new_sources) { ui.new_sources = false; ui.new_pick = uint8_t(ui.new_type % new_type_count); }
         ui.new_pick_from = float(ui.new_pick % new_type_count) + 0.9f; ui.new_pick_at = c.now ? c.now : 1;
@@ -112,13 +120,13 @@ void make_new_track(Context& c, NewChoice choice) {
     edit.track_before = std::make_unique<TrackState>(track_state(c, t));
     auto kit = [&](const char* name = "KIT", KitType kind = KitType::Drum) {
         c.load_sound(t, EngineKind::Sampler, 0);
-        c.track().set_name(name);
+        c.track().name_from(name); // Found OS 0.10.32: a template track keeps its name
         c.track().kit_kind = kind; // Found OS 0.9.1: saved with the track (model/project.h)
         stage_go(ui, 0, 0); // TRIM
     };
     auto keygroup = [&] { // one sound across the keys: its instrument (or WAV) from Samples
         c.load_sound(t, EngineKind::Keygroup, 0);
-        c.track().set_name("KEYS");
+        c.track().name_from("KEYS");
         c.track().last_pad = 0;
         stage_go(ui, 0, 0); // INFO (Found OS: what the instrument is, once one is on it)
     };
@@ -130,7 +138,7 @@ void make_new_track(Context& c, NewChoice choice) {
     };
     auto audio = [&] { // freeze plan F3: records into its patterns; Stage on INPUT, what it records from
         c.load_sound(t, EngineKind::Audio, 0);
-        c.track().set_name("AUDIO");
+        c.track().name_from("AUDIO");
         stage_go(ui, 1, 0);
     };
     switch (choice) {
@@ -178,6 +186,8 @@ void samples_cancel(Context& c) {
     const Edit* last = c.edits.latest();
     if (ui.new_kit == int8_t(t) && bare && last && last->track == t && !std::strcmp(last->what.c_str(), "New track"))
         c.undo(); // the kit made for its first sample: empty again
+    else if (bare && last && last->track == t && !std::strcmp(last->what.c_str(), swap_to_keygroup_what))
+        c.undo(); // Found OS 0.10.32: a plug-in track swapped to a keygroup, no instrument picked: the plug-in back
     ui.new_kit = -1;
     c.back();
 }

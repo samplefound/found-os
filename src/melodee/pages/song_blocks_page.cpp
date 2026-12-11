@@ -249,7 +249,7 @@ void pad(Context& c, unsigned pad, uint8_t, bool down) {
 }
 
 void wheel(Context& c, int delta) {
-    if (c.ui.song_export) { c.ui.export_kind = uint8_t(std::clamp(int(c.ui.export_kind) + delta, 0, export_kinds::count - 1)); return; } // what B2 makes
+    if (c.ui.song_export) { c.ui.export_kind = export_kinds::step(c.ui.export_kind, delta); return; } // what B2 makes (Found OS 0.10.32: the four offered)
     if (c.ui.song_moving) { c.move_block_by(delta); return; }
     c.pick_block(int(c.ui.song_block) + delta);
 }

@@ -34,7 +34,9 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
   track's **FX** on **B3**.
 - A track's type is kept: a **Drum** track loads MPC kits whole, a
   **Sample** track builds banks of samples (see
-  [Drum and Sample tracks](kits-and-sampling.md#drum-and-sample-tracks)).
+  [Drum and Sample tracks](kits-and-sampling.md#drum-and-sample-tracks)). A
+  plug-in track and a keygroup track can swap (see
+  [Swap a plug-in and a keygroup](instrument-and-midi-tracks.md#swap-a-plug-in-and-a-keygroup)).
 - MPC kits keep their pad colors.
 - Hold **SAMPLE** and press a pad to play and select that pad, so you can
   tune it by ear while the Pads page is open. On Step Edit and Roll it is

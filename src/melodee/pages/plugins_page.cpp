@@ -12,6 +12,7 @@
 // goes up a folder, past the Plugins folder as far as the card's top (a
 // plug-in anywhere on the card can be picked), and there back where it came
 // from. The pads play the track.
+#include "melodee/shell/instrument_swap.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/plugin/plugin_rack.h"
@@ -54,7 +55,9 @@ void draw(Paint& p, const Snapshot& s) {
     h.left.push_back(chip(target_text(s), c));
     h.left.push_back(pill(folder + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(int(v.files.size())), c));
     if (s.ui.plugin_target == UiState::PluginTarget::Instrument) h.right.push_back(tag_of(s, s.ui.track));
-    frame(p, s, {{v.top ? "CANCEL" : "BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h);
+    // Found OS 0.10.32 (shell/instrument_swap.h): on a plug-in track's picker, B3 KEYGROUP swaps the track to a keygroup
+    const bool swap = s.ui.plugin_target == UiState::PluginTarget::Instrument && s.track().engine == EngineKind::Plugin;
+    frame(p, s, {{v.top ? "CANCEL" : "BACK", "", swap ? "KEYGROUP" : ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h);
     if (v.files.empty()) { // a glyph and two words: no card, or an empty Plugins folder
         float mid = zone::width / 2.0f, y = zone::picture_y + 40;
         icon(p, v.root.empty() ? Icon::Card : Icon::Folder, mid - 14, y, 28, colour::dim, 1.4f);
@@ -101,6 +104,10 @@ void push(Context& c) {
 }
 
 void soft(Context& c, int key) {
+    if (key == 2 && c.ui.plugin_target == UiState::PluginTarget::Instrument && c.track().engine == EngineKind::Plugin) {
+        swap_to_keygroup(c); // Found OS 0.10.32: B3 KEYGROUP
+        return;
+    }
     if (key != 0 || !c.plugins) return;
     if (c.plugins->view().top) { // CANCEL: an instrument leaves the track as it was, on the page it came from
         c.open(c.ui.plugin_target == UiState::PluginTarget::Instrument ? c.ui.plugin_from : c.ui.plugin_back);

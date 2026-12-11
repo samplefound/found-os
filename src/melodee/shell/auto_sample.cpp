@@ -218,6 +218,9 @@ void Context::autosample_tick() {
 }
 
 int Context::first_empty_track() const {
+    // Found OS 0.10.32: an empty track with no name first, so a template track (named, shell/track_template.h) is left
+    // for what it is for; then any empty one.
+    for (unsigned k = 0; k < track_count; ++k) if (!project.tracks[k].used() && !project.tracks[k].name[0]) return int(k);
     for (unsigned k = 0; k < track_count; ++k) if (!project.tracks[k].used()) return int(k);
     return -1;
 }
@@ -239,6 +242,7 @@ void Context::autosample_landed(const AutoSampleResult& r) {
     TrackState after = track_state(*this, t);
     Track& made = after.track;
     made.set_name(r.name.c_str());
+    made.named = false; // Found OS 0.10.32: named after its program, as a loaded sound is, on a template track too
     made.mix = source.mix;
     made.mix.mute = false; made.mix.solo = false;
     made.pattern = source.pattern;

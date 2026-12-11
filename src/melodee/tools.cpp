@@ -7,6 +7,7 @@
 #include "melodee/plugin/vst2_instance.h"
 #include "melodee/plugin/plugin_pages.h"
 #include "melodee/plugin/plugin_skin.h"
+#include "melodee/shell/track_template.h"
 #include "melodee/shell/menu.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/history_list.h"
@@ -982,6 +983,18 @@ void overview_scene(Snapshot& s, unsigned selected, unsigned half, unsigned hand
     s.project.scene = uint8_t((hand - 1) % pattern_count); s.ui.seq_now = int16_t(s.project.scene); s.ui.seq_next = -1;
 }
 
+// Found OS 0.10.32: a new project's START on the OVERVIEW, the track template's 14 named and empty (shell/track_template.h).
+void template_new_scene(Snapshot& s) {
+    overview_scene(s, 1, 0, 1);
+    for (unsigned t = 0; t < track_count; ++t) {
+        s.project.tracks[t] = Track {};
+        for (unsigned n = 0; n < pattern_count; ++n) s.sketches[t][n].holds = false;
+    }
+    for (unsigned n = 0; n < pattern_count; ++n) s.project.scenes[n] = Scene {};
+    apply_track_template(s.project);
+    std::snprintf(s.project.name, sizeof(s.project.name), "%s", "Project 4");
+}
+
 // The mixer's second row (Pad Bank): submixes, buses, the input and the master, with the bass routed to submix 2.
 void mixer_other_scene(Snapshot& s, unsigned strip, unsigned block) {
     mixer_scene(s, block);
@@ -1567,6 +1580,7 @@ const Preview previews[] {
     // PAD BANK's 9-16, track 10 picked, six empty tracks; a new project after START (every track empty, sequence 1 made
     // blank); the longest it draws (names past their room, a 31-letter project name beside a tempo with a tenth).
     {"overview", [](Shell&, Snapshot& s) { overview_scene(s, 6, 0, 3); }},
+    {"overviewnew", [](Shell&, Snapshot& s) { template_new_scene(s); }}, // Found OS 0.10.32
     {"overviewhalf", [](Shell&, Snapshot& s) { overview_scene(s, 10, 1, 3); }},
     {"overviewmuted", [](Shell&, Snapshot& s) { // Found OS 0.10.21: track 5 muted in SEQ 3 (the Stage 3b mockup's 2B)
          overview_scene(s, 6, 0, 3);
@@ -4428,6 +4442,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-overview-check")) return overview_check(); // Found OS 0.10: the Mixer's OVERVIEW
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-song-check")) return song_check(); // Found OS 0.10.10: Song as blocks
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-chop-check")) return chop_check(); // Found OS 0.10.10: chops in the project
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-template-check")) return template_check(); // Found OS 0.10.32: the track template
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-fix-check")) return fix_check(); // Found OS 0.10.24: Fix on Roll
     if (argc == 4 && !std::strcmp(argv[1], "--sequence-convert")) return sequence_convert(argv[2], argv[3]); // Found OS 0.10: an older project, on the Mac
     if (argc == 3 && !std::strcmp(argv[1], "--sequence-play")) return sequence_play(argv[2]); // Found OS 0.10: what each track plays, SEQ 2 then 1

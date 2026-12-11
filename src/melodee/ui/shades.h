@@ -10,23 +10,29 @@
 namespace melodee::ui {
 
 // Track colours 1-16 with the three knob shades: knob 1 is the track's own
-// colour, knobs 2 and 3 turn 28 degrees each way round the hue
-// (.local/melodee-design/gen/lib16.py). The first five are Found OS's: drums, chords, sample, bass, melody, the same
-// on the screen and the pads (Worn PK, 2026-11-25). Two later ones moved so that no two names are the same.
+// color, knobs 2 and 3 turn 28 degrees each way around its OKLCH hue, lightness and chroma kept (lowered where sRGB
+// can't show it). Found OS 0.10.32 (Worn PK, 2026-12-11: "Yes, all three"): tracks 1 to 14 are his Logic template's
+// colors, read from his screenshot of it (Display P3, taken to sRGB), so a track looks the same on the Sample, the
+// Live 3 and in Logic; 1 and 2 the same red on purpose ("Keep them identical as indicated", 2026-11-26). 15 is the
+// old Pink and 16 the old Gray, hues the template doesn't use. This REVERSES the 11-25 five (drums red, chords teal,
+// sample orange, bass purple, melody green on tracks 1 to 5). The same on the screen (each palette fits the
+// lightness) and the pads (as here).
 constexpr std::array<std::array<uint32_t, 3>, 16> track_shades {{
-    {0xEF6152, 0xE95D90, 0xDE7602}, {0x4AC3CE, 0x59C6AC, 0x61BBE7}, {0xF7925A, 0xFD8889, 0xE2A233},
-    {0xC692DE, 0xA49EF2, 0xDE8ABE}, {0x9CD37B, 0xCBC659, 0x65DAA7}, {0xFF6FA8, 0xFF6FEB, 0xFF796F},
-    {0xA6E04A, 0xE0D44A, 0x60E04A}, {0xD77BFF, 0x997BFF, 0xFF7BE9}, {0x2FD0D6, 0x2FD68E, 0x2F82D6},
-    {0xE8D94A, 0xE88F4A, 0xADE84A}, {0xFF5C7A, 0xFF5CC6, 0xFF8A5C}, {0x5FD97A, 0x7DD95F, 0x5FD9B3},
-    {0x6F8CFF, 0x6FCFFF, 0x956FFF}, {0xFFC145, 0xFF9F5A, 0xE2D94A}, {0xF06FD8, 0xCC6FF0, 0xF06F9C},
+    {0xDB2900, 0xD62069, 0xB06303}, {0xDB2900, 0xD62069, 0xB06303}, {0xDA5200, 0xDC4761, 0xB67300},
+    {0xD77700, 0xE36854, 0xB68D05}, {0xDD00D1, 0xA84DFE, 0xF10382}, {0x00CE00, 0xA9B508, 0x02C79D},
+    {0x00CD79, 0x8CC126, 0x04C7B5}, {0x00CECC, 0x4FCFA0, 0x30C6F0}, {0x008AA6, 0x078E8A, 0x4281B7},
+    {0x4543E1, 0x0166A6, 0x7E26CB}, {0x633FDE, 0x0260CC, 0x9224BE}, {0x64CC00, 0xB9B502, 0x02CD93},
+    {0xC9C900, 0xF6B403, 0x84DA63}, {0x9D23D9, 0x6644FA, 0xBF009E}, {0xFF6FA8, 0xFF6FEB, 0xFF796F},
     {0xB8C2D6, 0xB8D0D6, 0xBCB8D6},
 }};
-// The sixteen by name, as Stage's COLOUR offers them to a kit pad (shell/pad_colour.h).
+// The sixteen by name, as Stage's COLOR offers them to a kit pad (shell/pad_colour.h). Tracks 1 and 2 share a
+// color, so the list has Red twice and a pad set to it reads as track 1's (Claude's call, 2026-12-11).
 constexpr std::array<const char*, 16> track_colour_names {
-    "Red", "Teal", "Orange", "Purple", "Green", "Pink", "Lime", "Violet", "Cyan", "Yellow", "Rose", "Mint", "Blue", "Amber", "Magenta", "Gray",
+    "Red", "Red", "Rust", "Orange", "Magenta", "Green", "Seafoam", "Aqua", "Teal", "Blue", "Indigo", "Lime", "Yellow", "Purple", "Pink", "Gray",
 };
 // The sixteen as the nearest of Ableton Live's clip and track colours (its palette's index), for the Live Set export
-// (shell/live_export.h): Coral as Live's salmon, Amber its orange, and so on.
+// (shell/live_export.h). Not refitted to the 0.10.32 colors: Song's Export no longer offers a Live Set (cut by Worn PK
+// 2026-11-27, off the wheel in 0.10.32), so these are only for the code that is still there.
 constexpr std::array<uint8_t, 16> track_live_colours {28, 20, 15, 10, 18, 12, 4, 11, 21, 17, 0, 18, 9, 1, 26, 37};
 // The Looper's tracks L1-L4 (docs/LOOPER.md): colours of their own, apart from the sixteen, shaded the same way.
 constexpr std::array<std::array<uint32_t, 3>, 4> loop_shades {{

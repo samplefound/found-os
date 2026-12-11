@@ -21,16 +21,21 @@ class FoundTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("mixed case ok", result.stdout)
 
-    def test_colors_drawn_and_lit_are_the_same(self):
-        """The first five tracks: the screen's PHOS HI and the pads' shades must be one set of colors."""
+    def test_track_colors_are_the_logic_template(self):
+        """Found OS 0.10.32 (Worn PK, 2026-12-11): tracks 1 to 14 light in his Logic template's colors, 1 and 2 the same
+        red on purpose, and every palette's tracks 1 and 2 match too (each palette fits only the lightness)."""
         import re
         shades = (ROOT / "src/melodee/ui/shades.h").read_text()
-        shades = shades[shades.index("track_shades"):]
-        pads = re.findall(r"\{0x([0-9A-F]{6}),", shades)[:5]
+        shades = shades[shades.index("track_shades {{"):]
+        pads = re.findall(r"\{0x([0-9A-F]{6}),", shades)[:16]
+        logic = ["DB2900", "DB2900", "DA5200", "D77700", "DD00D1", "00CE00", "00CD79", "00CECC", "008AA6", "4543E1",
+                 "633FDE", "64CC00", "C9C900", "9D23D9"]
+        self.assertEqual(pads[:14], logic)
         spec = (ROOT / "src/melodee/ui/palettes.h").read_text()
-        spec = spec[spec.index('{"PHOS HI"'):].split("\n")[1]
-        screen = re.findall(r"\{0x([0-9A-F]{6}),", spec)[:5]
-        self.assertEqual(pads, screen)
+        for name in ("NEON", "PHOS HI", "CANDY"):
+            line = spec[spec.index('{"%s"' % name):].split("\n")[1]
+            screen = re.findall(r"\{0x([0-9A-F]{6}),", line)
+            self.assertEqual(screen[0], screen[1], name)
 
     def test_render_pads_match_renders_own_code(self):
         """Render's pads in Found OS (render_chords.h) against Render for MPC's plugin: grids, voicings and the player."""
@@ -309,12 +314,14 @@ class FoundTests(unittest.TestCase):
                     m.group(1), n + 1, o, ratio(o, panel), ratio(o, raised), t, ratio(t, panel), ratio(t, raised)))
             seen[m.group(1)] = (panel, raised, tracks)
         self.assertEqual(sorted(seen), ["CANDY", "NEON", "PHOS HI"])
-        # The plain flip, the hue turned with its HLS lightness kept, fails the same bounds: CANDY track 13 at 1.44:1.
+        # The plain flip, the hue turned with its HLS lightness kept, fails the same bounds: CANDY track 11 at 1.02:1
+        # (Found OS 0.10.32, the Logic template's colors: Synth Bass's indigo flips to a pale lime; with the 11-25 colors
+        # it was track 13 at 1.44:1).
         panel, raised, tracks = seen["CANDY"]
-        hh, ll, ss = colorsys.rgb_to_hls(*((tracks[12] >> k & 255) / 255 for k in (16, 8, 0)))
+        hh, ll, ss = colorsys.rgb_to_hls(*((tracks[10] >> k & 255) / 255 for k in (16, 8, 0)))
         r, g, b = (round(x * 255) for x in colorsys.hls_to_rgb((hh + 0.5) % 1, ll, ss))
         flip = r << 16 | g << 8 | b
-        self.assertFalse(fits(flip, tracks[12], (panel, raised)), "CANDY track 13's plain flip #%06X would pass" % flip)
+        self.assertFalse(fits(flip, tracks[10], (panel, raised)), "CANDY track 11's plain flip #%06X would pass" % flip)
         self.assertLess(min(ratio(flip, panel), ratio(flip, raised)), 1.5)
 
     def test_chops_stay_in_the_project(self):
@@ -330,6 +337,19 @@ class FoundTests(unittest.TestCase):
         self.assertRegex(done.stdout, r"MELODEE_CHOP_CHECK checks=\d+ failed=0")
         for name in ("src/melodee/shell/chop_mode.cpp", "src/melodee/shell/lights.cpp", "src/melodee/shell/context.cpp"):
             self.assertNotIn("write_mpc_slices", (ROOT / name).read_text(), name + " writes into a sample's WAV file")
+
+    def test_track_template_swap_and_stems(self):
+        """Found OS 0.10.32 (Worn PK, 2026-12-11: "Yes, all three"): a new project's tracks 1 to 14 his Live 3 and Logic
+        template, named and empty, their types opening on the one each is for and keeping the name; Clear Track leaving one
+        named and empty; a plug-in track swapped to a keygroup from the picker's B3 with its notes, name, layout and strip,
+        CANCEL and undo bringing it back; the Export wheel's four, the stems first; 24-bit stems with a peak past full
+        scale reported (src/melodee/template_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-template-check"], capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_TEMPLATE_CHECK checks=\d+ failed=0")
 
     def test_fix_on_roll(self):
         """Found OS 0.10.24, Fix's first build (mockups/fix-roll, settled by Worn PK 2026-12-06): finding and fixing one note

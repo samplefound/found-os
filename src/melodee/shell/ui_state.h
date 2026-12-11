@@ -65,6 +65,18 @@ struct CardView {
 // Song's Export, what B2 makes (UiState::export_kind), in the wheel's order.
 namespace export_kinds {
 constexpr uint8_t mix32 = 0, mix24 = 1, mix16 = 2, stems = 3, midi = 4, mpc3 = 5, live = 6, count = 7;
+// Found OS 0.10.32 (Worn PK, 2026-12-11: "agree"): what the wheel offers, in its order: the stems for Logic first, the
+// mixdown at 24 and 16 bits, the MPC 3 project. The 32-bit float mixdown, the MIDI file and the Live Set are no longer
+// offered (MIDI and Live cut by him 2026-11-27); their code stays.
+constexpr uint8_t offered[] {stems, mix24, mix16, mpc3};
+constexpr int offered_count = int(sizeof(offered));
+// The kind `delta` places along the wheel from `kind`, stopping at both ends; a kind not offered starts at the first.
+inline uint8_t step(uint8_t kind, int delta) {
+    int at = 0;
+    for (int n = 0; n < offered_count; ++n) if (offered[n] == kind) at = n;
+    at = at + delta < 0 ? 0 : at + delta >= offered_count ? offered_count - 1 : at + delta;
+    return offered[at];
+}
 }
 
 // Trim's and Chop's view zoomed in, kept while its handle moves inside it (shell/zoom_view.h); key 0: none kept.
@@ -229,8 +241,9 @@ struct UiState {
     // side they did not get is IN USE (InputRoute::adc_taken).
     uint8_t adc_needs = 0;
     // Roadmap P4, Song's Export: what B2 makes, the wheel's pick (export_kinds): a mixdown as 32-bit float, 24-bit or
-    // 16-bit (both dithered), the stems, a MIDI file, an MPC 3 project or an Ableton Live Set.
-    uint8_t export_kind = 0;
+    // 16-bit (both dithered), the stems, a MIDI file, an MPC 3 project or an Ableton Live Set. Found OS 0.10.32: the
+    // wheel offers export_kinds::offered, the stems first.
+    uint8_t export_kind = export_kinds::stems;
     uint32_t held_since = 0;                  // when the held step's pad went down, ms
     bool held_created = false, held_edited = false;
     bool sheet_open = false;  // a sheet behind Push: Roll's note, a chain's device, a project's file

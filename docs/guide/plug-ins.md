@@ -95,7 +95,9 @@ with its data (Surge XT with its patches), delete its folder.
 
 ![A bundle of plug-ins, opened](../images/screens/pluginsbundle.png)
 
-To change a track's plug-in, press **SAMPLE SELECT** on the track.
+To change a track's plug-in, press **SAMPLE SELECT** on the track. On that
+picker, **B3** (**KEYGROUP**) makes the track a keygroup track instead (see
+[Swap a plug-in and a keygroup](instrument-and-midi-tracks.md#swap-a-plug-in-and-a-keygroup)).
 
 On Stage's **PRESETS** page, **K1**–**K3** are **FILTER**, **ECHO** and
 **SPACE** on every plug-in (see

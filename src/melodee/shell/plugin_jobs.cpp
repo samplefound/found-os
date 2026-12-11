@@ -21,6 +21,7 @@
 #include "melodee/plugin/plugin_files.h"
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/plugin/preset_rows.h"
+#include "melodee/shell/instrument_swap.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/screen_view.h"
 #include "melodee/shell/stage_map.h"
@@ -130,6 +131,17 @@ void Context::choose_plugin(const PluginFile& file) {
     }
     auto& ref = project.plugins[size_t(entry)];
     bool same = file.path == ref.path && file.id == ref.id;
+    // Found OS 0.10.32 (shell/instrument_swap.h): a keygroup track made a plug-in track in place, from the Samples
+    // browser's SHIFT + B2 PLUG-IN. Its notes, name, strip, effects and layout stay; one undo step brings it back.
+    if (!made && instrument && track().used() && track().engine != EngineKind::Plugin) {
+        made = std::make_unique<Edit>(begin_edit(swap_to_plugin_what, ui.track, -1, false));
+        made->motion_before.reset();
+        made->track_before = std::make_unique<TrackState>(track_state(*this, ui.track));
+        made->plugin = std::make_unique<PluginSwap>();
+        made->plugin->entry = uint8_t(entry);
+        made->plugin->before = ref; // an entry nothing plays (free_entry)
+        made->plugin->state_before = plugins->state(unsigned(entry));
+    }
     // Another plug-in over one in use: one undo step, the old plug-in back with its state (swap_plugin); on a
     // track, its name and pads too.
     if (!made && !same && ref.used()) {
@@ -151,7 +163,14 @@ void Context::choose_plugin(const PluginFile& file) {
         auto& tr = project.tracks[t];
         tr.plugin = uint8_t(entry);
         send({Type::TrackPlugin, uint8_t(t), 0, 0, int16_t(entry)});
-        if (tr.engine != EngineKind::Plugin) load_sound(t, EngineKind::Plugin, 0);
+        if (tr.engine != EngineKind::Plugin) {
+            const bool was_keygroup = tr.engine == EngineKind::Keygroup;
+            load_sound(t, EngineKind::Plugin, 0);
+            if (was_keygroup) { // Found OS 0.10.32: its instrument goes with it (undo brings it back)
+                const Track fresh;
+                tr.pads = fresh.pads; tr.zone_trims = fresh.zone_trims; tr.last_pad = 0;
+            }
+        }
         // Found OS 0.8.6: no Drums on a plug-in track (model/scales.h layout_choices()), a drum machine's (8W8, 9W9...)
         // either, which Melodee put on Drums when it was picked; one that was on Drums opens on Scale.
         if (tr.layout == PadLayout::Drums) tr.layout = PadLayout::Scale;

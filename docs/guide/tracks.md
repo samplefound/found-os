@@ -37,9 +37,43 @@ on Sequences, or with **SEQ** held, with **SHIFT** + **K3** (**SPEED**).
 
 ## Make a new track
 
-A new project has no tracks: it opens on the mixer's
-[overview](mixer-and-effects.md#overview), where every track says
-**Empty**. Press a track's pad there for its track types.
+A new project opens on the mixer's
+[overview](mixer-and-effects.md#overview) with the track template: tracks 1
+to 14 are named for what they hold, in this order, and each is empty until
+you give it a type. Tracks 15 and 16 say **Empty**. Press a track's pad
+there for its track types.
+
+| Track | Name | Its types open on |
+| --- | --- | --- |
+| 1 | Acoustic Drums | **Drum** |
+| 2 | Drum Machine | **Drum** |
+| 3 | Accent Percussion | **Drum** |
+| 4 | Sample Chops | **Sample** |
+| 5 | Piano | **Keygroup** |
+| 6 | Elec Piano | **Keygroup** |
+| 7 | Synth Keys | **Keygroup** |
+| 8 | Synth Pad | **Keygroup** |
+| 9 | Synth Arp | **Keygroup** |
+| 10 | Bass | **Keygroup** |
+| 11 | Synth Bass | **Keygroup** |
+| 12 | Guitar | **Keygroup** |
+| 13 | Strings | **Keygroup** |
+| 14 | Vox | **Sample** |
+
+![A new project's tracks on the overview](../images/screens/overviewnew.png)
+
+- An empty template track shows its name, dim, on the overview and on the
+  header's tag.
+- Any type can go on any track: turn the encoder to another card before you
+  push it. The track keeps its name whatever loads on it. Once it has a
+  type, **SHIFT** + push the encoder on it renames it, as on the mixer.
+- Each track has its color, the same on the screen and the pads. Tracks 1 and
+  2 share the same red.
+- The names and numbers are the ones a song's stems carry (see
+  [Stems for Logic](song.md#stems-for-logic)).
+- To stop using a track, clear it (**PAD BANK** + **ERASE** + its pad). Its
+  notes and sound go and it is empty and named again. No other track moves.
+- A project made before Found OS 0.10.32 opens as it was, with no template.
 
 Select an empty track with **PAD BANK** + pad, or press **SAMPLE** on an
 empty track. Stage shows the track types as on the MPC: **Drum**,
@@ -56,6 +90,9 @@ step.
 | **Keygroup** | Makes a [keygroup track](instrument-and-midi-tracks.md#keygroup-tracks): one instrument or sample played across the keys. The Samples browser opens for it. **B1** (**CANCEL**) at the top of Samples leaves the track empty. |
 | **Plugin** | Makes a plug-in track. The plug-in picker opens. The track stays empty until you pick a plug-in. |
 | **Audio** | Makes an [audio track](audio-tracks.md), which records the input, a take in each sequence. Stage opens on its **INPUT**. |
+
+To swap a plug-in track and a keygroup track, see
+[Swap a plug-in and a keygroup](instrument-and-midi-tracks.md#swap-a-plug-in-and-a-keygroup).
 
 Drum shows its sources next. Push makes the card in the middle.
 **B1** (**BACK**) goes back to the types.

@@ -7,9 +7,10 @@ in place of the stock app. It changes nothing on the MPC itself.
 
 A Found OS **project** has:
 
-- **16 tracks**, one for each pad. A new project has none: it opens on the
-  mixer's [overview](mixer-and-effects.md#overview), where a pad gives a track
-  its type (see [Make a new track](tracks.md#make-a-new-track)).
+- **16 tracks**, one for each pad. A new project's tracks 1 to 14 are the
+  track template, named and empty: it opens on the mixer's
+  [overview](mixer-and-effects.md#overview), where a pad gives a track its
+  type (see [Make a new track](tracks.md#make-a-new-track)).
   A track is one of these types:
   - **Kit** (SAMPLER): 128 pads in 8 banks (A–H), each pad playing a sample
     or a sampled instrument.

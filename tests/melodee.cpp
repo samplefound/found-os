@@ -8073,7 +8073,9 @@ void pad_lights() {
              + unsigned(full_c.b * 10 >= top && faint_c.b > 0);
     };
     for (unsigned t = 0; t < 16; ++t) CHECK(kept(track(t, faint).rgb, track(t, full).rgb) == carrying(track(t, full).rgb));
-    CHECK(channels(track(0, 0.07f).rgb) == 1 && channels(track(0, full).rgb) == 3);
+    // Found OS 0.10.32: track 1 is the Logic template's red (#DB2900): red with a trace of green at full, no blue, and lit
+    // at Faint. (Before, the coral #EF6152 lit all three at full and red alone at 0.07, a level no rung uses now.)
+    CHECK(track(0, full).rgb.r > 0 && track(0, full).rgb.b == 0 && channels(track(0, full).rgb) == 2 && track(0, faint).lit());
     CHECK(rung(0) == 0 && rung(faint) == 1 && rung(dim) == 2 && rung(mid) == 3 && rung(full) == 4 && rung(0.3f) == 1);
 
     auto project = std::make_unique<Project>();
@@ -11745,7 +11747,7 @@ void pad_colours() {
     CHECK(colour_choice(0) == colour_track && colour_choice(ui::track_shades[2][0]) == 3 && colour_choice(0x123456) == colour_own);
     CHECK(colour_last(0) == colour_own - 1 && colour_last(ui::track_shades[15][0]) == colour_own - 1 && colour_last(0x123456) == colour_own);
     CHECK(colour_at(colour_track, 0x123456) == 0 && colour_at(3, 0) == ui::track_shades[2][0] && colour_at(colour_own, 0x123456) == 0x123456);
-    CHECK(std::string(ui::track_colour_names[1]) == "Teal" && std::string(ui::track_colour_names[0]) == "Red");
+    CHECK(std::string(ui::track_colour_names[1]) == "Red" && std::string(ui::track_colour_names[2]) == "Rust"); // Found OS 0.10.32: the Logic template
 
     auto project = std::make_unique<Project>();
     auto bank = std::make_unique<PatternBank>();

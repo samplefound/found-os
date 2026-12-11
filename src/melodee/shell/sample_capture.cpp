@@ -206,7 +206,7 @@ bool SampleLibrary::open_stems(const std::string& folder) {
     }
     if (!render_job.more) stem_paths.push_back(folder + "/Mix.wav");
     if (!stem_writer) stem_writer = std::make_unique<StemWriter>();
-    stems_open = stem_writer->open(stem_paths, render_rate);
+    stems_open = stem_writer->open(stem_paths, render_rate, render_job.bits); // Found OS 0.10.32: 24-bit
     if (!stems_open) return false;
     stems_folder = folder;
     stems_delayed = stems_closing = stems_cancelled = stems_failed = false;
@@ -252,6 +252,14 @@ void SampleLibrary::close_stems() {
     if (stems_cancelled) { stems_done_.store(-1, std::memory_order_release); finish("Stems stopped"); return; }
     if (slow) { stems_done_.store(-1, std::memory_order_release); finish("Stems: card too slow"); return; }
     stems_done_.store(1, std::memory_order_release);
+    // Found OS 0.10.32: integer stems clip past full scale, and his rule for stems is that nothing clips (STUDIO.md, the
+    // Live 3 template: "the only requirement is that nothing clips"), so the notice says how many did, the mix counted.
+    unsigned clipped = 0;
+    if (render_job.bits < 32) for (float peak : loudest) clipped += peak > 1.0f;
+    if (clipped && render_job.pass >= render_job.passes) {
+        finish(std::to_string(clipped) + (clipped == 1 ? " stem clipped: turn it down" : " stems clipped: turn down"));
+        return;
+    }
     if (render_job.pass >= render_job.passes) finish("Stems " + name); // a pass before the last: the next one says
 }
 

@@ -48,7 +48,7 @@ void draw_song_export(ui::Paint& p, const Snapshot& s, const ui::Header& h) {
         unsigned stems = 0;
         for (const auto& tr : s.project.tracks) stems += tr.used();
         static const char* const formats[] {"32-BIT FLOAT", "24-BIT DITHER", "16-BIT DITHER", "", "SMF 96 PPQ", "PROJECT", "ABLETON LIVE"};
-        juce::String sub = kind == export_kinds::stems ? juce::String(stems) + " STEMS" : juce::String(formats[kind]);
+        juce::String sub = kind == export_kinds::stems ? juce::String(stems) + " STEMS" : juce::String(formats[kind]); // 24-bit (Found OS 0.10.32): "10 STEMS, 24-BIT" is 97 px in the tile's 87
         juce::String value = project_file ? juce::String(stems) + (stems == 1 ? " TRACK" : " TRACKS") : bars ? length : juce::String("P");
         key_tiles(p, {KeyTile {}, value_tile(made, value, sub, true), // the wheel picks
                       value_tile(Icon::Pattern, free < pattern_count ? "SEQ " + juce::String(free + 1) : juce::String("FULL"),

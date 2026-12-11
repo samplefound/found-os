@@ -21,6 +21,7 @@
 // samples) and no second core is pinned while the live engine runs. The
 // render takes as long as the music; Stop drops it.
 #include "melodee/engine/engine_host.h"
+#include "melodee/shell/stems_name.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/sample_memory.h"
@@ -134,6 +135,14 @@ void Context::mixdown(const std::string& name) {
     job.bits = uint8_t(ui.export_kind == 1 ? 24 : ui.export_kind == 2 ? 16 : 32);
     job.stems = ui.export_kind == 3;
     if (job.stems) {
+        // Found OS 0.10.32, stems for Logic (Worn PK, 2026-12-11: "agree"): 24-bit as his Live 3 stems are (RELEASE.md:
+        // "Export 24-bit"), each track's file numbered by its track, so they list in his template's order, beside the
+        // send buses something feeds and Mix.wav; no kit pad apart and no submix (they would play their tracks twice
+        // in Logic). The folder is "<name>-<tempo>bpm", as he names the Live 3's by hand, at the song's first tempo.
+        job.bits = 24;
+        const auto& song = project.song;
+        const unsigned tenths = song.block_count ? project.scene_tempo(song.blocks[0].sequence) : project.tempo;
+        std::snprintf(job.name, sizeof(job.name), "%s", stems_folder_name(name, tenths, sizeof(job.name) - 1).c_str());
         uint32_t mask = 0;
         for (unsigned t = 0; t < track_count; ++t) {
             const auto& tr = project.tracks[t];
@@ -148,17 +157,8 @@ void Context::mixdown(const std::string& name) {
             mask |= 1u << (track_count + b);
             std::snprintf(job.stem_names[track_count + b].data(), 24, "Bus %c", char('A' + b));
         }
-        for (unsigned n = 0; n < sub_count; ++n) { // the mixer: a submix a used track plays into
-            bool fed = false;
-            for (const auto& tr : project.tracks) fed |= tr.used() && tr.mix.out == out_sub(n);
-            if (!fed) continue;
-            const unsigned stem = track_count + bus_count + n;
-            mask |= 1u << stem;
-            const auto& sub = project.subs[n];
-            std::snprintf(job.stem_names[stem].data(), 24, "%s", sub.name[0] ? sub.name : ("Submix " + std::to_string(n + 1)).c_str());
-        }
-        // Each kit pad the song plays, apart: as many as this pass takes beside the stems, the rest in later passes.
-        song_pad_stems();
+        // Found OS 0.10.32: no submix stems and no kit pad apart (song_pad_stems() is left for the code that may want it).
+        stem_pads.clear();
         unsigned fixed = 1; // the mix
         for (unsigned s = 0; s < StemRing::stem_count; ++s) fixed += (mask >> s) & 1;
         const unsigned room = stems_a_pass() > fixed ? stems_a_pass() - fixed : 0, later = std::min(stems_a_pass() - 1, StemRing::pad_most);

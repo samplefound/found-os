@@ -96,11 +96,16 @@ Found OS has 16 tracks, one for each pad. Pad 1 (bottom left) is track 1.
 To select a track, hold **PAD BANK** and press a pad. This works on any
 page.
 
-A new project has no tracks. It opens on the mixer's **OVERVIEW**, where
-every track says **Empty**. Press a pad to choose what that track is
+A new project opens on the mixer's **OVERVIEW** with the track template:
+tracks 1 to 14 are named (Acoustic Drums, Drum Machine, Accent Percussion,
+Sample Chops, Piano, Elec Piano, Synth Keys, Synth Pad, Synth Arp, Bass,
+Synth Bass, Guitar, Strings, Vox) and empty, their names dim. Tracks 15 and
+16 say **Empty**. Press a pad to choose what that track is; its track types
+open on the type its name is for
 ([step 4](#4-load-samples-into-a-kit) makes track 1 a kit). The other tracks
 stay empty until you choose what they are (see
-[step 7](#7-add-a-plug-in-instrument)).
+[step 7](#7-add-a-plug-in-instrument) and
+[Make a new track](guide/tracks.md#make-a-new-track)).
 
 The overview shows eight tracks at a time, each with its type and name, and
 which of sequences 1 to 8 it has something in. **PAD BANK** shows the other
@@ -244,8 +249,9 @@ including the Melodee Poly, Melodee PD and Melodee Chip synths. Put them in
 the `FoundOS/Plugins` folder on the card first (see [step 1](#1-install)). The
 Melodee synths are free downloads; see [Plug-ins](guide/plug-ins.md).
 
-1. Hold **PAD BANK** and press pad 2 to select track 2.
-2. The track is empty, so Stage opens with the track types, as on the MPC:
+1. Hold **PAD BANK** and press pad 8 to select track 8, Synth Pad.
+2. The track is empty, so Stage opens with the track types, as on the MPC,
+   on **Keygroup**, the type Synth Pad is for:
    **Drum** (an empty kit, samples from the card, or a recording),
    **Sample** (one sample, chopped across the pads), **Keygroup** (an
    instrument played across the keys), **Plugin** (a plug-in instrument)

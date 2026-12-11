@@ -46,6 +46,7 @@
 #include "melodee/shell/pad_colour.h"
 #include "melodee/shell/mpc_wav_slices.h"
 #include "melodee/shell/update.h"
+#include "melodee/shell/track_template.h"
 #include <ctime>
 #include <random>
 #include <filesystem>
@@ -163,6 +164,7 @@ void Context::new_project(bool kit) {
     fresh->root = fresh->home_root = uint8_t(ui.settings.new_root % 12);
     fresh->scale = fresh->home_scale = uint8_t(ui.settings.new_scale < scales().size() ? ui.settings.new_scale : chromatic_scale);
     make_blank(*fresh, *bank, 0);
+    apply_track_template(*fresh); // Found OS 0.10.32: tracks 1 to 14 his template's, named and empty (shell/track_template.h)
     if (kit) melodee::load_sound(fresh->tracks[0], EngineKind::Sampler, 0); // an empty kit on track 1, for a kit on its way
     switch_to(*fresh, *bank, {});
 }

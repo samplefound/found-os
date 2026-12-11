@@ -128,7 +128,8 @@ ui::HeaderItem edit_pattern_chip(const Snapshot& s) {
 ui::HeaderItem tag_of(const Snapshot& s, unsigned track) {
     const auto& t = s.project.tracks[track % track_count];
     const auto& info = engine_info(t.engine);
-    return ui::track_tag(int(track % track_count) + 1, t.used() ? info.name : "", t.used() ? shown_name(t.name) : "Empty",
+    // Found OS 0.10.32: an empty template track by its name (shell/track_template.h), an empty one else "Empty"
+    return ui::track_tag(int(track % track_count) + 1, t.used() ? info.name : "", t.used() || t.name[0] ? shown_name(t.name) : "Empty",
                          ui::track_colour(track));
 }
 

@@ -941,11 +941,11 @@ void copy_light(Project& to, const Project& from) {
     auto& [name, tempo, seq_tempo, pattern_tempo, signature, swing, root, scale, punch_target, punch_bank, punch_depth, punch_snap, punch_tail,
            punch_quantize, pad_fx_params, pad_fx_bank, pad_fx_settings, flex, tracks, knob_fx, compressor, song, buses, samples, chops, plugins,
            master, looper, loop_mix, loop_fx, modulators, macros, scenes, scene, subs, master_strip, input_strip, input_wet, home_tempo, home_root,
-           home_scale, owned] = to;
+           home_scale, owned, templated] = to;
     const auto& [name_, tempo_, seq_tempo_, pattern_tempo_, signature_, swing_, root_, scale_, punch_target_, punch_bank_, punch_depth_, punch_snap_,
                  punch_tail_, punch_quantize_, pad_fx_params_, pad_fx_bank_, pad_fx_settings_, flex_, tracks_, knob_fx_, compressor_, song_, buses_,
                  samples_, chops_, plugins_, master_, looper_, loop_mix_, loop_fx_, modulators_, macros_, scenes_, scene_, subs_, master_strip_,
-                 input_strip_, input_wet_, home_tempo_, home_root_, home_scale_, owned_] = from;
+                 input_strip_, input_wet_, home_tempo_, home_root_, home_scale_, owned_, templated_] = from;
     put(name, name_); put(tempo, tempo_); put(seq_tempo, seq_tempo_); put(pattern_tempo, pattern_tempo_); put(signature, signature_);
     put(swing, swing_); put(root, root_); put(scale, scale_); put(punch_target, punch_target_); put(punch_bank, punch_bank_);
     put(punch_depth, punch_depth_); put(punch_snap, punch_snap_); put(punch_tail, punch_tail_); put(punch_quantize, punch_quantize_);
@@ -957,6 +957,7 @@ void copy_light(Project& to, const Project& from) {
     put(modulators, modulators_); put(macros, macros_); put(scenes, scenes_); put(scene, scene_);
     put(subs, subs_); put(master_strip, master_strip_); put(input_strip, input_strip_); put(input_wet, input_wet_);
     put(home_tempo, home_tempo_); put(home_root, home_root_); put(home_scale, home_scale_); put(owned, owned_); // Found OS 0.10
+    put(templated, templated_); // Found OS 0.10.32
 }
 bool same_kits(const Project& a, const Project& b) {
     for (unsigned t = 0; t < track_count; ++t) {

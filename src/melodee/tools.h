@@ -69,6 +69,9 @@
 //   --melodee-chop-check             Found OS 0.10.10: chops kept in the project: a WAV chopped before read once, chopped
 //                                    again and saved, the WAV's SHA-256 unchanged, the chop back from the project, an MPC 3
 //                                    export's copy given it (src/melodee/chop_check.cpp)
+//   --melodee-template-check         Found OS 0.10.32: the track template (a new project's 14 named, empty tracks, their
+//                                    types, Clear Track), the plug-in and keygroup swap, the Export wheel and 24-bit
+//                                    stems (src/melodee/template_check.cpp)
 //   --melodee-fix-check              Found OS 0.10.24: Fix on Roll through the shell: K3 PITCH in the key and SHIFT + K3
 //                                    SEMITONE, marked notes, a kit's CHANCE, CHANCE on the TRIG row, notes heard, Follow's
 //                                    key, the catch, the page drawn (src/melodee/fix_check.cpp)
@@ -88,6 +91,7 @@ int sequence_play(const char* path); // --sequence-play FILE (Found OS 0.10)
 int overview_check(); // --melodee-overview-check (Found OS 0.10)
 int song_check(); // --melodee-song-check (Found OS 0.10.10)
 int chop_check(); // --melodee-chop-check (Found OS 0.10.10)
+int template_check(); // --melodee-template-check (Found OS 0.10.32)
 int fix_check(); // --melodee-fix-check (Found OS 0.10.24)
 int kit_check(); // --melodee-kit-check (Found OS 0.9.1)
 int padfx_check(); // --melodee-padfx-check (Found OS 0.9.2)

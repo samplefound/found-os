@@ -16,8 +16,9 @@ Press **SHIFT** + **Pad 16**.
 - **B2** (**OPEN**): the list of projects.
 - **B3** (**NEW**): start a new project (asks first). The question says
   whether the open project is saved first or its changes are lost.
-  **B3** (**NEW**) is for a project with no tracks: it opens on the mixer's
-  overview, where a pad gives a track its type. **B2** (**KIT**) is for one with one of the MPC's factory kits on
+  **B3** (**NEW**) is for a project with the track template's 14 named,
+  empty tracks (see [Make a new track](tracks.md#make-a-new-track)): it
+  opens on the mixer's overview, where a pad gives a track its type. **B2** (**KIT**) is for one with one of the MPC's factory kits on
   track 1, so the pads play at once. **B1** cancels.
 
 Or turn the encoder to pick one and push it.
@@ -205,7 +206,6 @@ again and Found OS asks whether to eject anyway.
 | `FoundOS/Stems/` | A song's stems |
 | `FoundOS/MIDI/` | Exported MIDI files |
 | `FoundOS/MPC 3/` | MPC 3 projects exported from Song |
-| `FoundOS/Ableton/` | Ableton Live Sets exported from Song, a folder each |
 | `FoundOS/Progressions/` | Chord progressions you make |
 | `FoundOS/Sounds/` | Sounds you save |
 | `FoundOS/Cache/` | Decoded instrument samples, and long MP3, FLAC, Ogg and AIFF samples as WAV. Safe to delete: Found OS makes them again. |

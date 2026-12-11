@@ -75,6 +75,7 @@ void draw_list(Paint& p, const Snapshot& s) {
         keys.glyphs[2] = keys.labels[2].isEmpty() ? Icon::None : Icon::Star;
         keys.toggles = 4;
         keys.lit = at && at->starred ? 4 : 0;
+        if (track.engine == EngineKind::Keygroup) keys.labels[1] = "PLUG-IN"; // Found OS 0.10.32: the track swapped to a plug-in
     }
     frame(p, s, keys, h);
     if (s.files.empty()) { // a glyph and two words: no card, or nothing here
@@ -157,6 +158,10 @@ void soft(Context& c, int key) {
     auto& ui = c.ui;
     if (!c.library) return;
     if (key == 0) { if (c.library->top()) samples_cancel(c); else c.library->browse_up(); } // at the top: CANCEL
+    if (key == 1 && ui.shift && c.track().engine == EngineKind::Keygroup) { // Found OS 0.10.32 (shell/instrument_swap.h)
+        c.open_plugin_picker(UiState::PluginTarget::Instrument); // a plug-in picked there swaps the track; CANCEL comes back
+        return;
+    }
     if (key == 1) { // the other drive, where it was left
         unsigned from = ui.files_drive % unsigned(Drive::Count), to = (from + 1) % unsigned(Drive::Count);
         const unsigned kind = c.files_kind >= 0 ? unsigned(c.files_kind) : c.browse_kind();

@@ -9,7 +9,7 @@
 //
 // A row a track: its number in its color, its type's icon (the new-track chooser's), its name (Track::name, so a name
 // given on the Name sheet shows) fitted down to 12 px and then shortened as the app shortens names; an empty track its
-// number dim and "Empty". A column a sequence: its number on top (the sequence in hand bold, a used one mid, a blank
+// number dim and "Empty" (Found OS 0.10.32: a template track its name, dim). A column a sequence: its number on top (the sequence in hand bold, a used one mid, a blank
 // one dim), the one in hand on a band; a square a cell, filled in the track's color where the track's pattern n holds
 // anything (model/sequence_columns.h pattern_holds), a ring where not; a blank sequence's column has none. Found OS
 // 0.10.3: where a Generate kit plays live, a ring in the track's color with a dot in it. Found OS 0.10.21 (Worn PK,
@@ -94,8 +94,12 @@ void draw(Paint& p, const Snapshot& s) {
             p.ring(zone::pad, y, row_w, row_h, colour::text, 4, 1.5f);
         }
         p.text(juce::String(t + 1), number_x, mid - 7, 16, 14, plain(tr.used() ? c : colour::dim, type::small, Weight::Bold));
-        if (!tr.used()) {
-            p.text("Empty", name_x, mid - 7, 100, 14, plain(colour::dim, type::small, Weight::Medium));
+        if (!tr.used()) { // Found OS 0.10.32: a template track keeps its name, dim, until its type is picked
+            if (tr.name[0]) {
+                const juce::String waiting = shown_name(tr.name);
+                const auto style = p.fit(waiting, plain(colour::dim, type::body, Weight::Medium), name_w, 12);
+                p.text(shortened(p, waiting, style, name_w), name_x, mid - 8, name_w, 16, style);
+            } else p.text("Empty", name_x, mid - 7, 100, 14, plain(colour::dim, type::small, Weight::Medium));
             continue;
         }
         icon(p, type_icon(tr), icon_x, mid - 6, 12, colour::mid, 1.4f);

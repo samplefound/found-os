@@ -106,41 +106,44 @@ as *<name> before 0.10.21*, until its first save.
 
 Press **SHIFT** + **B1** (**EXPORT**):
 
-- **B2** exports. Turn the encoder first to choose what: a **MIXDOWN**
-  (32-bit float, 24-bit or 16-bit WAV), **STEMS** (one WAV per track and
-  bus, one per submix the tracks play into, each kit pad the song plays, and
-  the mix), a **MIDI FILE**, an **MPC 3** project or an Ableton
-  **LIVE SET**. The key shows the choice. Then name the export (see
-  [Naming](projects-and-files.md#naming)). A **MIDI FILE**, an **MPC 3**
-  project and a **LIVE SET** also work with an empty song: they take the
-  sequences.
+- **B2** exports. Turn the encoder first to choose what: **STEMS** (the
+  first choice, one 24-bit WAV per track for Logic, see below), a
+  **MIXDOWN** (24-bit or 16-bit WAV) or an **MPC 3** project. The key shows
+  the choice. Then name the export (see
+  [Naming](projects-and-files.md#naming)). An **MPC 3** project also works
+  with an empty song: it takes the sequences.
 - **B3** (**SEQUENCE**) writes the song into the first empty sequence, end
   to end, up to 128 bars.
 - **B1** (**CANCEL**) goes back to the song.
 
 ![Export](../images/screens/songexport.png)
 
-Exports go to `FoundOS/Mixdowns`, `FoundOS/Stems/<name>/` and
-`FoundOS/MIDI` on the card. A `.mid` file in the browser loads its notes
-onto the selected track's part of the sequence in hand.
+Exports go to `FoundOS/Stems/`, `FoundOS/Mixdowns` and `FoundOS/MPC 3` on
+the card. A `.mid` file in the browser loads its notes onto the selected
+track's part of the sequence in hand.
 
-### Stems of kit pads
+### Stems for Logic
 
-**STEMS** also writes each kit pad the song plays as a WAV of its own, in a
-folder for each kit beside the kit's own WAV: `03 Drums pads/A01 Kick.wav`
-is pad A01 of track 3, named after its sample.
+**STEMS** plays the song once and writes a folder named after the export and
+the song's tempo, `FoundOS/Stems/<name>-<tempo>bpm/`, such as
+`Paper Boat-90bpm`. The tempo is the first block's.
 
-- A pad's WAV is the pad after its own effects, volume and pan, at the kit
-  track's level, pan and mute, as its pad sends are taken. The kit track's
-  effects, filter and mixer strip are not on it: with none on the kit, its
-  pads add up to the kit's WAV.
-- The kit's own WAV holds all its pads, as before. Use one or the other, not
-  both.
-- A pad that stays silent in the song gets no WAV. A frozen kit's pads are
-  not split.
-- When there are more stems than one play of the song can write to the card,
-  **STEMS** plays the song again for the rest of the pads. The message says
-  which pass runs (*Stems: pass 2 of 3*). Each play has the same hits.
+- One WAV per track that has a sound, named by its number and name:
+  `01 Acoustic Drums.wav`, `10 Bass.wav`. In a project made from the track
+  template (see [Make a new track](tracks.md#make-a-new-track)) the numbers
+  and names are the Logic template's, so the files list in its order. An
+  empty track has no WAV, so the numbers skip it.
+- A WAV for each send bus the tracks feed (**Bus A** and on), so a reverb or
+  delay comes as its own stem, and `Mix.wav`, the song as it plays.
+- 24-bit, 44.1 kHz, every file from bar 1 to the end of the song's tails,
+  all the same length.
+- A stem has no headroom past full scale. If one goes past it, the message
+  says how many did (*2 stems clipped: turn down*): lower those tracks'
+  levels and export again.
+- In Logic, drag each WAV onto its track, one at a time. Logic's **Use
+  existing tracks**, for several files at once, fills the tracks in order
+  from the one you drop on and doesn't read the numbers, so a song that skips
+  a track puts its stems on the wrong tracks.
 
 ### MPC 3 project
 
@@ -169,39 +172,3 @@ folder with the samples. MPC One, Live, Key, X and the MPC 3 software open it.
   submix's name, muted buses, the song's tempo changes and samples that are
   not WAV files are left out. The message after the export says what was
   (*mixer settings left out* for the mixer).
-
-### Ableton Live Set
-
-**LIVE SET** writes `FoundOS/Ableton/<name> Project/` with `<name>.als` in
-it and a copy of every sample in `Samples/Imported/`. Copy the whole folder
-to a computer and open the `.als` in Ableton Live 12.1 or later.
-
-- Each track's part of a sequence becomes a clip in Session View, in the
-  scene of the sequence's number: A1 is the first scene, B1 the seventeenth.
-  Scenes keep the sequences' names and tempos.
-- The song is laid out in Arrangement View. Each block's first bar becomes
-  a locator named for its sequence, its loop becomes Live's loop and its
-  blocks' tempos become tempo automation.
-- Notes play as they do in Found OS: swing, ratchets, the track's speed and
-  each lane's own length are written out.
-- Each kit track becomes a Drum Rack with a Simpler on each pad. Pads keep
-  their sample, trim, level, pan, tune, envelope, one shot or gate, loop,
-  reverse, warp and velocity layers. A mute group becomes a choke group.
-- A pad its sequences play at other pitches becomes a track of its own with
-  a Simpler. A keygroup track becomes a Simpler, or a Sampler for an
-  instrument with several zones (Sampler needs Live Standard or Suite).
-- A plug-in track becomes a MIDI track of its notes with no instrument,
-  plus an audio track of its prints beside it. The export prints its part
-  of each sequence with notes first, as for MPC 3: save the project first.
-- A MIDI track becomes a MIDI track. Each clip sends its program.
-- An audio track's takes become audio clips.
-- Each track keeps its level, pan, mute, solo and sends. Buses that tracks
-  send to become return tracks.
-- Effects, Motion, pad filters, pad sends, the mixer's strips, the
-  submixes and muted buses are left out: a track sent to a submix plays to
-  the master. The message after the export says *mixer settings left out*
-  when the mixer had any of them.
-
----
-
-Previous: [Sequencing](sequencing.md) · [Contents](../GUIDE.md) · Next: [Looper](looper.md)

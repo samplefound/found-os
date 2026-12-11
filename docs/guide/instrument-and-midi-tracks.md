@@ -157,6 +157,25 @@ keyboard's pitch wheel and sustain pedal play it too.
 In an MPC 3 export a keygroup track is an MPC keygroup track, and an MPC 3
 project's keygroup tracks open as keygroup tracks.
 
+### Swap a plug-in and a keygroup
+
+A plug-in track can become a keygroup track, and a keygroup track a plug-in
+track, without clearing it. The track keeps its notes in every sequence, its
+name, number and color, its mixer strip and effects, its pad layout and its
+**Render** and **ARP** settings. Only the sound changes.
+
+- **Plug-in to keygroup:** press **SAMPLE SELECT** on the plug-in track. On
+  the plug-in picker, press **B3** (**KEYGROUP**). The Samples browser opens
+  for the keygroup's instrument. **B1** (**CANCEL**) at the top of the
+  browser, before you load one, puts the plug-in back.
+- **Keygroup to plug-in:** press **SAMPLE SELECT** on the keygroup track. In
+  the Samples browser, hold **SHIFT** and press **B2** (**PLUG-IN**). Pick a
+  plug-in on the picker. **B1** (**CANCEL**) on the picker leaves the
+  keygroup as it was.
+
+Each swap is one undo step. Undo brings the old sound back, a plug-in with
+its settings.
+
 ### A single sample's note
 
 When a sample is loaded or recorded, Found OS finds the note it holds: a bass

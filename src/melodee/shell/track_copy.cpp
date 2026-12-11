@@ -5,6 +5,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/mod_jobs.h"
 #include "melodee/shell/track_swap.h"
+#include "melodee/shell/track_template.h"
 #include <cstring>
 
 namespace melodee {
@@ -141,6 +142,7 @@ void clear_track(Context& c, unsigned t) {
     edit.track_before = std::make_unique<TrackState>(track_state(c, t));
     auto next = std::make_unique<TrackState>();
     next->track.mix = c.project.tracks[t].mix; // the strip stays
+    if (const auto* place = template_track(c.project, t)) template_name(next->track, *place); // Found OS 0.10.32: named, empty
     for (unsigned p = 0; p < pattern_count; ++p) { // Found OS 0.10: each empty at its sequence's length, as the other tracks have it
         uint32_t length = 0;
         for (unsigned k = 0; k < track_count; ++k) if (k != t) length = std::max(length, c.patterns.at[k][p].length);

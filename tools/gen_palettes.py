@@ -131,11 +131,12 @@ LCD = ("LCD", (167, 181, 150), (152, 166, 136), (24, 33, 24))
 FACE = {"LCD": 6}  # a palette that sets its own face (ui/faces.h)
 
 # PHOSPHOR: Found OS's own, Worn PK's pick 2026-11-25 ("Brighter Phosphor"): the FM-1's screen with its dim labels
-# brighter. Its neutrals are set by hand. His five track colors (drums, chords, sample, bass, melody) are shades.h's
-# first five and are used as they are; the rest are treated as every palette's are.
+# brighter. Its neutrals are set by hand. Its track colors are treated as every palette's are. OWN_TRACKS: how many of
+# shades.h's first track colors it uses as they are. It was 5, his 11-25 five (drums, chords, sample, bass, melody);
+# 0 since Found OS 0.10.32, when the tracks took his Logic template's colors (Worn PK, 2026-12-11).
 PHOSPHOR = dict(bg=0x082421, panel=0x083021, surf=0x083021, raised=0x0C3F31, quiet=0x082A24, line=0x216952, text=0x73EFB5,
                 sec=0x6CD3A6, mid=0x63B094, dim=0x428A73)
-OWN_TRACKS = 5
+OWN_TRACKS = 0
 
 # CANDY's ground is cream, not pink-white: Worn PK, 2026-11-25, "Candy would be cool if the white was more cream."
 # The same lightness as before (OKLCH L 0.97, the surface 0.93), at hue 88 and chroma 0.035; Claude's pick of cream.
@@ -332,7 +333,7 @@ def main():
              "",
              "// The screen's palettes (Settings > SCREEN > Palette; ui/tokens.h use_palette()): Worn PK's three, NEON, PHOS HI",
              "// and CANDY on cream (tools/gen_palettes.py KEEP). Each keeps every track's hue and moves its lightness until it",
-             "// reads on that palette's grounds; PHOS HI keeps Worn PK's first five track colors as they are.",
+             "// reads on that palette's grounds (the tracks are Worn PK's Logic template's colors, ui/shades.h).",
              "// The pads keep ui/shades.h: a palette changes the screen only.",
              "namespace melodee::ui {",
              "",
