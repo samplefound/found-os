@@ -69,7 +69,7 @@ you pick it: 4 bars, at the project's tempo, key and scale. **NOW** says
 | **SHIFT** + **K1** (**START**) | Make another bar the sequence's first, on every track together (see [Move the start](#move-the-start)). |
 | **SHIFT** + **K3** (**SPEED**) | The selected track's playback speed (see [Track speed](tracks.md#track-speed)). **K2** has no **SHIFT** job. |
 | Encoder | The tempo of the sequence in hand, by a whole BPM. |
-| **SHIFT** + encoder | Its color: none or one of the 16 track colors. Its cell and its pad light in it. While **SHIFT** is held, its color shows in place of its bars. |
+| **SHIFT** + encoder | Its color: none or one of the 16 track colors. Its cell and its pad light in it. While **SHIFT** is held, its color shows in place of its bars. Only until a knob has been turned since power-on: after that, **SHIFT** + encoder fine-tunes that knob's card here, or does nothing if it has none, as on other pages (see [Navigation](basics.md#navigation)). |
 | Encoder push | Name the sequence in hand. |
 | **PAD BANK** | Bank A–H. The bank LEDs show it. |
 | **−** / **+** | Select the previous / next track. |
@@ -299,6 +299,8 @@ Roll is a piano roll. On a kit, each row is a pad.
   on to the next step. On a melody track a chord is one stop (see
   **Chords** below). **−** / **+** walk the notes in the step (on a melody
   track, the notes of a chord), then move the cursor's pitch a semitone.
+  The rows follow the cursor. **−** / **+** never move a note (see
+  **The rows** below).
 - The note under the cursor is white and named in the header. With
   **Note preview** on, each note the encoder lands on is heard once the
   encoder stops, not while the sequence plays.
@@ -344,6 +346,27 @@ note is in the key, and the rows keep the black keys' shade):
 - On a kit nothing changes: its rows are pads.
 
 ![K3 PITCH on Roll](../images/screens/rollpitch.png)
+
+**The rows**: on a melody track, Roll moves its rows to show the notes:
+
+![The rows fitted to a chord on Roll](../images/screens/rollchordfit.png)
+
+- When the encoder or a catch lands on a chord, the rows move so the whole
+  chord is on screen, in the middle.
+- When the steps in view change (the encoder going on past the edge, or
+  **Follow** turning the page), the rows move onto their notes if some of
+  them are off the rows and they fit in 12 rows.
+- While the sequence plays, the rows move onto each chord as it starts, if
+  part of it would be off screen and it fits in 12 rows. Otherwise the
+  rows hold still.
+- Between those, **−** / **+** move the rows with the cursor, a row at a
+  time.
+- **−** / **+** move the rows, never the notes, with notes marked too.
+- The rows are always 12, every semitone. A chord taller than that (a
+  Render chord with its bass an octave down) doesn't fit: the rows show
+  the note under the cursor and as much of the rest as fits, and dots on
+  the top or bottom edge mark the notes past them. Press **+** or **−** to
+  step through its notes, and the rows follow.
 
 **Chords**: on a melody track, a chord is one stop for the encoder and one
 thing for the controls:
@@ -411,7 +434,9 @@ one. Let go of **SHIFT**, and the controls act on all the marked notes:
 
 - The encoder moves them a step. **SHIFT** + encoder moves them a row. On
   a melody track a row is a step in the key, from each note's own pitch.
-- **−** / **+** move them an octave.
+- **−** / **+** move the cursor's row, not the notes; the notes stay
+  marked. To move them an octave, turn **K3** seven steps (on a melody
+  track) or **SHIFT** + **K3** 12 semitones.
 - **K1** sets their length.
 - **K3** on a melody track moves them all by the same number of steps in
   the key, up to seven each way, each from its own pitch; the card shows
@@ -481,11 +506,66 @@ once:
 - Roll: each note or chord the encoder lands on (a chord all at once, not
   while the sequence plays), a note or chord moved with **K3** or
   **SHIFT** + **K3**, and the marked notes after you move them up or down
-  (**SHIFT** + encoder, **K3**, **−** / **+** an octave) or paste them (push
+  (**SHIFT** + encoder, **K3** or **SHIFT** + **K3**) or paste them (push
   the encoder).
 
 A move with the encoder is heard when the encoder stops. Pads and MIDI keys
 are heard as you play them, with the setting on or off.
+
+**TAKE**: hold **SHIFT** on Roll and the keys read **TAKE**, nothing, **REDO
+BAR**. Press **B1** (**TAKE**) to tighten a part you played by hand:
+
+![TAKE on Roll](../images/screens/rolltake.png)
+
+- TAKE shows the selected track's whole sequence. With notes marked, it
+  works on the marked notes alone, and they stay marked.
+- **K1** (**TIGHTEN**) moves each note part of the way to the nearest step
+  of the track's **Q**. **K2** (**EVEN**) moves each velocity part of the
+  way to the notes' average. **K3** (**LENGTH**) makes every note longer or
+  shorter: 100 % is as played.
+- While the sequence plays, you hear the notes where TAKE puts them as you
+  turn. The outlines are the notes as you played them.
+- The header says **NOT KEPT YET**. Press **TAKE** again (**B1**, with or
+  without **SHIFT**) to keep it, as one undo.
+- Leave TAKE any other way (another page, track or sequence, or **REDO
+  BAR**) and the notes go back as you played them: the header says **TAKE
+  NOT KEPT**.
+- A chord moves by its first note, so its strum stays as played. On a kit,
+  a pad looping on a lane of its own keeps its notes inside the lane.
+- TAKE moves the notes themselves, so a later nudge starts from where they
+  are. Time Correct stays as it is.
+
+![TAKE on a kit](../images/screens/rolltakekit.png)
+
+**REDO BAR**: hold **SHIFT** on Roll and press **B3** (**REDO BAR**) to play
+a bar again:
+
+![REDO BAR armed](../images/screens/rollredoarmed.png)
+
+- It arms on the cursor's bar. **K1** (**BARS**) sets 1, 2 or 4 bars, as many
+  as fit before the sequence's end. **BARS** is set while it is armed.
+- Press **PLAY**. The bar before plays first, as a count-in (for bar 1, the
+  sequence's last bar), then the bars play over and over. Every track of the
+  sequence loops with them.
+- It records as **SEQ RECORD** does: Rec Quantize puts the notes on the
+  grid, and a Render chord goes in as played.
+- A pass replaces the bars only once you play a note in it, so a pass you
+  sit out erases nothing. On a melody track the first note of a pass
+  replaces every note in the bars. On a kit, only the pads you play in that
+  pass are replaced: play the snare again and the kick stays.
+- The newest pass with notes is kept. The header counts them (**PASS 2**),
+  and what was there before shows hollow.
+- **STOP** keeps it. The whole redo is one undo, and REDO BAR stays armed
+  for another go.
+- Press **REDO BAR** again, or leave Roll, to end it. What you played is
+  kept and the sequence plays on.
+
+![A pass on REDO BAR](../images/screens/rollredopass.png)
+
+![REDO BAR on a kit](../images/screens/rollredokit.png)
+
+On TAKE and REDO BAR the encoder, **−** / **+** and the note sheet do
+nothing, and the pads only play. **B2** has no job.
 
 **Step Edit**
 
@@ -544,14 +624,17 @@ In both modes:
 - **TRIG**: **K1** ratchet (1–8 hits), **K2** ramp, **K3** trig condition
   (Always, n:m, Fill, First, Pre, Nei and their opposites). On a kit,
   **SHIFT** + **K2** sets a pad's pitch ramp.
-- **EUCLID**: **K1** hits, **K2** steps, **K3** rotation. **SHIFT** + **K1**
+- **EUCLID**: **K1** hits, **K2** steps, **K3** rotation (**ROTATE**: 0 to
+  one less than the steps). **SHIFT** + **K1**
   sets the lane length.
 - **SHIFT** + **B2** (**TIE**) ties the caret's notes into the next step.
   Press it again to untie.
 - **SHIFT** + **B3** (**INSERT**) puts an empty step at the caret and moves
   the rest later. The last step's notes fall off the end.
 - Otherwise **SHIFT** + **K1**–**K3** set the sequence's length (on every
-  track), the track's Q and the time signature.
+  track), the track's Q and the time signature (**TIME SIG**: 1/4 to 9/4;
+  3/8, 5/8, 6/8, 7/8, 9/8, 11/8, 12/8, 13/8 and 15/8; 5/16, 7/16, 9/16,
+  11/16, 13/16 and 15/16).
 - **−** / **+** change the octave (on a kit, the bank; on a keygroup or
   plug-in track, nothing: **PAD BANK** changes the octave).
 - Encoder push, **SEQ** or **SHIFT** + **SEQ** go back to Sequences, Roll

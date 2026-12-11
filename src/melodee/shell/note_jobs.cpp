@@ -8,6 +8,7 @@
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/undo_scope.h"
@@ -86,6 +87,7 @@ std::string count_of(size_t n, const char* one, const char* many) { return std::
 
 bool note_editor_open(Context& c) {
     auto page = c.ui.page;
+    if (fix_screen(c.ui)) return false; // Found OS 0.10.28: TAKE and REDO BAR (shell/roll_take.h) are not a note editor's view
     return (page == PageId::Roll || page == PageId::StepEdit) && c.track().used();
 }
 
@@ -280,18 +282,6 @@ bool roll_marks_quantize(Context& c, int way) {
     c.sync_pattern(ui.track, c.track().pattern);
     roll_select(p, ui, roll_lane(c.track()));
     c.notice("Quantize");
-    return true;
-}
-
-bool roll_marks_octave(Context& c, int way) {
-    if (!marked(c) || !way) return false;
-    auto& ui = c.ui;
-    c.touch_scope(pattern_scope(c.project, ui), 0x5E1EC7B0u);
-    const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
-    if (!roll_marks_pitch(c.pattern(), ui, way > 0 ? 12 : -12, roll_lane(c.track()), max_key, 12)) { c.notice("No room for an octave"); return true; }
-    c.sync_pattern(ui.track, c.track().pattern);
-    roll_select(c.pattern(), ui, roll_lane(c.track()));
-    roll_hear_marks(c, false); // an octave up or down, heard
     return true;
 }
 

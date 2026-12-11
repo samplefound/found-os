@@ -343,24 +343,37 @@ class FoundTests(unittest.TestCase):
         recorded as played (18 ticks late stays 18 ticks late with Rec quantize on, one chord number); a chord as one
         element (the wheel once, Minus / Plus inside, K1 to K3, NUDGE, ERASE and the pull on all of it, each one undo);
         ROLL again's STRUM and DIRECTION re-timing it from where it starts with its velocities kept; CHRD in the file;
-        Double Seq and a paste leaving no number on two chords. And its three previews draw clean in every face."""
+        Double Seq and a paste leaving no number on two chords. And its three previews draw clean in every face. Found OS
+        0.10.27, Fix's rows: the rows centered on a chord the encoder or a catch lands on, onto each chord that starts off
+        them while it plays, onto the notes when the steps in view change; Minus / Plus moving the rows, never the notes;
+        12 rows, every semitone, always (the fold was built and taken out the same day, Worn PK), a chord taller than them
+        shown from the cursor's note toward its middle; a kit's rows as they were. And rollchordfit draws clean in every
+        face. Found OS 0.10.28, Fix's third build: SHIFT on Roll is B1 TAKE, B3 REDO BAR; TAKE's TIGHTEN, EVEN and LENGTH
+        heard as they turn, kept by TAKE again as one undo or put back when left (TAKE NOT KEPT), on the marked notes
+        alone, a chord moved on its first note, a kit lane's hit inside its lane; REDO BAR armed on the cursor's bar, BARS
+        1, 2 or 4 as fit, a bar of count-in (the last bar's from bar 1) then the bars looped, a silent pass erasing
+        nothing, the newest pass with notes kept, a kit's pads played alone replaced, STOP keeping it as one undo, REDO
+        BAR again or leaving ending it. And its five previews draw clean in every face."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
         done = subprocess.run([str(binary), "--melodee-fix-check"], capture_output=True, text=True, timeout=300)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_FIX_CHECK checks=\d+ failed=0")
-        names = ["rollkeylock", "rollcaught", "rollpitch", "rollmarksedge", "rollchord", "rollchordinside", "rollchordstrum"]
+        names = ["rollkeylock", "rollcaught", "rollpitch", "rollmarksedge", "rollchord", "rollchordinside", "rollchordstrum",
+                 "rollchordfit", "rolltake", "rolltakekit", "rollredoarmed", "rollredopass", "rollredokit"]
         with tempfile.TemporaryDirectory() as temp:
             done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(names), done.stdout)
-            chords = ["rollchord", "rollchordinside", "rollchordstrum"]
+            # Found OS 0.10.28: TAKE's and REDO BAR's headers, bars and lines fit in every face too
+            chords = ["rollchord", "rollchordinside", "rollchordstrum", "rollchordfit", "rolltake", "rolltakekit", "rollredoarmed",
+                      "rollredopass", "rollredokit"]
             for face in range(9):  # Found OS 0.10.25: the chord headers fit in every one of Settings' faces
                 done = subprocess.run([str(binary), "--melodee-preview", temp, *chords], capture_output=True, text=True, timeout=300,
                                       env=dict(os.environ, MELODEE_FONT=str(face)))
                 self.assertEqual(done.returncode, 0, "face %d: " % face + done.stdout + done.stderr)
-                self.assertIn("MELODEE_PREVIEW pages=3 text_issues=0 control_breaks=0", done.stdout, "face %d" % face)
+                self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(chords), done.stdout, "face %d" % face)
 
     def test_song_screens_previews(self):
         """Found OS 0.10.10, the Song as blocks (the mockup's screen 6): its previews draw with every string inside its box

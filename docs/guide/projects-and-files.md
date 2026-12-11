@@ -93,8 +93,11 @@ project using it keeps a chop of its own.
 
 In the list:
 
-- Turn the encoder to move. **K1** jumps, **K2** sorts.
+- Turn the encoder to move. **K1** jumps, **K2** sorts (**SORT**: **Newest**
+  first or by **Name**).
 - Push the encoder or press **B3** to open a folder. **B1** goes back.
+  **SHIFT** + encoder push goes up a folder as **B1** does; at the top,
+  where **B1** closes the list, it goes back a page.
   At the top of `FoundOS/Projects`, **B1** goes up to the card's own folders,
   so a project or kit anywhere on the card can be loaded. At the card's top,
   **B1** closes the list.

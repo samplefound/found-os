@@ -77,9 +77,10 @@ the right edge. **K1** jumps through any list.
 | **K1**, **K2**, **K3** | Set the value on the card above each knob. |
 | **SHIFT** + **K1**–**K3** | Set the second value of a card with an arrow. |
 | Encoder (turn) | Move through a list, or fine-tune the outlined card. |
+| **SHIFT** + encoder (turn) | After you turn a knob: change that knob's card on the page in view (**K1**, **K2** or **K3**, its **SHIFT** card if you turned it with **SHIFT**) one step a click; nothing if that knob has no card there. Not on Roll (it marks notes), Chop (it moves a cut from hit to hit) or the Name sheet (it changes the character). Before any knob has been turned since power-on, the page's own **SHIFT** + encoder job (on Sequences, the color). |
 | Encoder (push) | Open the item under the cursor, or move to the next card. It acts when you let go. |
 | Encoder (hold) | Open the **Menu** (see below). |
-| **SHIFT** + encoder push | Go back one page. |
+| **SHIFT** + encoder push | Go back one page. In the project list: up a folder, and back a page only at the top. |
 | The button that opened a page | On Fader, Time Correct, Compressor, Settings, Song, Project, Input Config, Step Edit, the sample browser and the FREEZE sheet, press it again to close the page. |
 | **−** / **+** | Change the octave on play pages, the bank on kit pages, or move through a list. |
 | **SHIFT** + **−** / **+** | Undo / redo. |

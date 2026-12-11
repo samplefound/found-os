@@ -58,7 +58,8 @@ bool roll_inside_on(const UiState& ui, unsigned pattern, const Event& e);
 // first note) starting in the cursor's step, by their lowest notes, up going on and down going back; past the last,
 // to the next step of Q, onto its lowest element going on and its highest going back. A step where only a chord's
 // later notes start is passed over; an empty one keeps the pitch. From inside a chord it goes on from the chord;
-// landing on a chord lands on it whole. Stops at the pattern's ends.
+// landing on a chord lands on it whole. Stops at the pattern's ends. Found OS 0.10.27: new steps in view, the rows fit
+// their notes; landing on a chord, the rows center on it (shell/roll_rows.h).
 void roll_walk(const Pattern& p, UiState& ui, int way);
 // Minus / Plus on a melody track's Roll with `chord` (roll_chord_at(), as it was before the press): whole, inside onto
 // its lowest note (Plus) or its highest (Minus); inside, the next note up or down. False past either end and with no

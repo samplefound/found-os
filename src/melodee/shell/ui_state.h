@@ -241,6 +241,12 @@ struct UiState {
     uint8_t roll_key = 62, roll_top = 65;
     int16_t roll_view = 0;
     uint16_t roll_new = 0;
+    // Found OS 0.10.27, Roll's rows (shell/roll_rows.h): fitted to a chord or to the notes in view, so the cursor may
+    // sit on the top or bottom row until it leaves them; and while it plays, the place the selected track played at the
+    // last look (roll_play_track's; -1 none), so a chord that starts since can be seen.
+    bool roll_fitted = false;
+    uint8_t roll_play_track = 0;
+    int32_t roll_play_at = -1;
     // Roll's selection (shell/roll.h): Shift + wheel marks notes one by one (roll_marking while Shift is held); let
     // go, the marked notes take the wheel, Shift + wheel, Erase, Mute, Note Repeat and K1-K3; a Shift tap clears
     // them. Each mark is a note's tick, key and pitch on one track's pattern (roll_mark_track, roll_mark_pattern).
@@ -278,6 +284,26 @@ struct UiState {
     uint8_t roll_played_count = 0, roll_played_track = 0;
     uint16_t roll_played_pattern = 0, roll_played_chord = 0;
     int8_t roll_strum = -1, roll_direction = -1;
+    // Found OS 0.10.28, Fix's TAKE and REDO BAR on Roll (shell/roll_take.h), SHIFT + B1 and SHIFT + B3: which is open
+    // (RollFix: 0 none, 1 TAKE, 2 REDO BAR) and on which track's pattern. TAKE's cards: TIGHTEN and EVEN in percent,
+    // LENGTH in steps of 5 percent (20: as played); the pattern keeps the notes as played until TAKE again keeps them.
+    // REDO BAR's first bar (the cursor's as it armed, 0-based) and K1 BARS (0, 1, 2: 1, 2 or 4 bars); while a redo runs
+    // (PLAY to STOP): the tick since Play its loop starts on (the count-in's end), the tick Play started from, the
+    // loop's ticks as played, the pass its newest notes came in (-1 none yet) and, on a kit, the keys played in that
+    // pass (a bit each); and the notes its bars held as it began (redo_before), drawn hollow once replaced.
+    uint8_t roll_fix = 0, roll_fix_track = 0;
+    uint16_t roll_fix_pattern = 0;
+    uint8_t take_tighten = 0, take_even = 0, take_length = 20;
+    uint16_t redo_bar = 0;
+    uint8_t redo_bars = 0;
+    bool redo_running = false, redo_heard = false; // redo_heard: the transport seen playing since its PLAY
+    uint32_t redo_anchor = 0, redo_play_at = 0, redo_span = 0;
+    int32_t redo_pass = -1;
+    std::array<uint64_t, 4> redo_keys {};
+    struct RedoNote { uint32_t tick = 0; uint16_t length = 0; uint8_t key = 0, velocity = 0; };
+    static constexpr unsigned redo_before_max = 256;
+    std::array<RedoNote, redo_before_max> redo_before {};
+    uint16_t redo_before_count = 0;
     // Loop tapped on Roll, Steps or Step Edit (shell/note_jobs.h): the track's pattern plays only these ticks while
     // the editor stays open on it.
     bool edit_loop = false;

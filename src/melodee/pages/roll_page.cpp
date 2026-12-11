@@ -34,6 +34,12 @@
 // with CHORD 4 in the header (mockup c1), and the cards and jobs act on all of
 // it; Minus / Plus step inside it low to high (c3: the note named, N OF M, the
 // outline thinner); ROLL again on it is K2 STRUM and K3 DIRECTION (c4).
+// Found OS 0.10.27 (Fix, shell/roll_rows.h): on a melody track the rows fit the
+// chord in focus, 12 of them, every semitone (the fold was taken out the same
+// day). Minus / Plus move the rows, never the notes: marked notes stay marked.
+// Found OS 0.10.28 (Fix, shell/roll_take.h): SHIFT held, B1 is TAKE and B3 REDO
+// BAR, each a screen of Roll's: TAKE the whole sequence (m7, d3), REDO BAR its
+// bars with their count-in (m8, d4).
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
@@ -44,6 +50,8 @@
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_rows.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/ui/widgets.h"
@@ -62,7 +70,175 @@ juce::String where(const Snapshot& s, uint32_t tick) {
     return juce::String(roll_position(tick, s.project.bar_ticks(), s.project.beat_ticks(), s.pattern.q()));
 }
 
+// ---- Found OS 0.10.28, Fix's TAKE and REDO BAR (shell/roll_take.h; mockups/fix-roll m7, m8, d3, d4) ----------------
+constexpr float fix_left = 6, fix_gutter = 23, fix_right = zone::width - 6;
+
+// Every row TAKE's or REDO BAR's picture shows: a kit's pads alternate (their numbers in the gutter, every other when
+// the rows are short); a melody's out of the sequence's key RAISED, as on Roll (a Chromatic one the black keys QUIET).
+void fix_row_ground(Paint& p, const Snapshot& s, const std::vector<int>& rows, float top, float rh, bool kit) {
+    const auto& track = s.track();
+    const KeyLock lock = key_lock(s.project, track);
+    for (size_t r = 0; r < rows.size(); ++r) {
+        const int key = rows[r];
+        const juce::Colour ground = kit ? (r % 2 ? colour::quiet : colour::panel)
+                                  : lock.mask != 0xFFF ? (lock.in(key) ? colour::panel : colour::raised)
+                                                       : (key >= 0 && black(key) ? colour::quiet : colour::panel);
+        p.fill(0, top + float(r) * rh, zone::width, rh - 0.5f, ground);
+        if (kit && key >= int(sampler_first_note) && (rh >= 12 || r % 2 == 0))
+            p.text(juce::String((key - int(sampler_first_note)) % 16 + 1), 0, top + float(r) * rh + (rh - 13) / 2, fix_gutter - 4, 13,
+                   plain(colour::dim, type::small, Weight::SemiBold), juce::Justification::centredRight);
+    }
+}
+
+// The line under the picture: what it shows on the left (in `tint`, bold for REDO BAR's), what to do on the right.
+void fix_status(Paint& p, const juce::String& what, juce::Colour tint, const juce::String& hint) {
+    const float y = zone::picture_y + 119;
+    p.text(what, fix_left, y, 150, 16, caps_text(tint));
+    p.text(hint, fix_right - 170, y, 170, 16, caps_text(colour::text), juce::Justification::centredRight);
+}
+
+// TAKE (m7, d3): the whole sequence, each bar numbered; the notes where TAKE puts them in the track's color, each as
+// played an outline over it; NOT KEPT YET in the header, PUSH TAKE under the picture.
+void draw_take(Paint& p, const Snapshot& s) {
+    const auto& pattern = s.pattern;
+    const auto& track = s.track();
+    const auto c = colour_of(s);
+    const bool kit = !melody_roll(track);
+    Header h = header_of(s);
+    h.left.push_back(edit_pattern_chip(s));
+    h.left.push_back(chip("NOT KEPT YET", colour::amber));
+    h.right.push_back(tag_of(s, s.ui.track));
+    frame(p, s, SoftKeys {{"TAKE", "", "REDO BAR"}, 0, c}, h);
+    const Pattern result = take_result(pattern, track, s.ui);
+    std::vector<int> keys;
+    for (const auto& e : pattern.events) { if (e.tick >= pattern.length) break; keys.push_back(e.key); }
+    const auto rows = fix_rows(keys, s.ui, kit);
+    const float left = kit ? fix_gutter : fix_left, top = zone::picture_y + 19, bottom = zone::picture_y + 115;
+    const float rh = (bottom - top) / float(rows.size());
+    const uint32_t length = std::max<uint32_t>(pattern.length, 1), bar = std::max(s.project.bar_ticks(), 1u), beat = std::max(s.project.beat_ticks(), 1u);
+    auto x_of = [&](uint32_t tick) { return left + float(tick) / float(length) * (fix_right - left); };
+    auto row_of = [&](int key) { return rows.empty() ? -1 : rows.front() - key >= 0 && rows.front() - key < int(rows.size()) ? rows.front() - key : -1; };
+    fix_row_ground(p, s, rows, top, rh, kit);
+    float last_label = -100;
+    for (uint32_t b = 0; b * bar < length; ++b) { // the bars, numbered where there is room, and their beats
+        const float x = x_of(b * bar);
+        p.fill(x - 0.5f, top - 3, 1, bottom - top + 3, colour::mid.withAlpha(0.45f));
+        for (uint32_t k = beat; k < bar && b * bar + k < length; k += beat) p.fill(x_of(b * bar + k), top, 0.5f, bottom - top, colour::line);
+        if (x < last_label + 20) continue;
+        last_label = x;
+        p.text(juce::String(b + 1), x + 3, zone::picture_y + 3, 30, 13, plain(colour::mid, type::small, Weight::SemiBold));
+    }
+    std::vector<float> above, below;
+    auto edge = [&](const Event& e) { (e.key > rows.front() ? above : below).push_back(x_of(e.tick) + 1); };
+    for (const auto& e : result.events) { // where TAKE puts them
+        if (e.tick >= length) break;
+        const int r = row_of(e.key);
+        if (r < 0) { edge(e); continue; }
+        const float x = x_of(e.tick) + 0.5f, w = std::max(x_of(std::min<uint32_t>(e.tick + e.length, length)) - x - 1, 1.5f);
+        p.fill(x, top + float(r) * rh + 1.5f, w, rh - 3.5f, c.withAlpha(0.4f + e.velocity / 127.0f * 0.6f), 1.5f);
+    }
+    for (const auto& e : pattern.events) { // as played: an outline, on top (m7: "OUTLINE: AS PLAYED")
+        if (e.tick >= length) break;
+        const int r = row_of(e.key);
+        if (r < 0) continue;
+        const float x = x_of(e.tick) - 0.5f, w = std::max(x_of(std::min<uint32_t>(e.tick + e.length, length)) - x_of(e.tick), 2.5f) + 1;
+        p.ring(x, top + float(r) * rh + 0.5f, w, rh - 1.5f, colour::mid, 2, 0.9f);
+    }
+    for (float x : above) p.circle(x, top + 2, 1.8f, colour::mid);
+    for (float x : below) p.circle(x, bottom - 2.5f, 1.8f, colour::mid);
+    fix_status(p, "OUTLINE: AS PLAYED", colour::mid, "PUSH TAKE");
+}
+
+// REDO BAR (m8a, m8b, d4): the sequence's bars, the count-in's hatched and the bars redone ringed in red; under them
+// those bars alone, each note now in the track's color and each it held when the redo began, once replaced, hollow.
+void draw_redo(Paint& p, const Snapshot& s) {
+    const auto& pattern = s.pattern;
+    const auto& track = s.track();
+    const auto& ui = s.ui;
+    const auto c = colour_of(s);
+    const bool kit = !melody_roll(track);
+    const auto span = redo_span(s.project, pattern, ui);
+    Header h = header_of(s);
+    h.left.push_back(edit_pattern_chip(s));
+    h.left.push_back(chip(juce::String(redo_name(span)), colour::rec));
+    h.right.push_back(tag_of(s, ui.track));
+    frame(p, s, SoftKeys {{"TAKE", "", "REDO BAR"}, 2, c}, h);
+    // The bars: every one when there are four or fewer, else four in the order they play from the count-in.
+    const uint32_t bar = std::max(s.project.bar_ticks(), 1u), beat = std::max(s.project.beat_ticks(), 1u);
+    const unsigned total = std::max(1u, unsigned((std::max<uint32_t>(pattern.length, 1) + bar - 1) / bar)), count_in = span.count_in / bar;
+    std::vector<unsigned> shown;
+    for (unsigned k = 0; k < std::min(total, 4u); ++k) shown.push_back(total <= 4 ? k : (count_in + k) % total);
+    const float gap = 4, sy = zone::picture_y + 4, sh = 25, sw = (fix_right - fix_left - gap * float(shown.size() - 1)) / float(shown.size());
+    for (size_t k = 0; k < shown.size(); ++k) {
+        const unsigned b = shown[k];
+        const float x = fix_left + float(k) * (sw + gap);
+        const bool redone = b >= span.first && b < span.first + span.bars, counting = b == count_in;
+        const juce::String name = counting ? juce::String("COUNT-IN") : "BAR " + juce::String(b + 1);
+        p.fill(x, sy, sw, sh, redone && !counting ? colour::panel : colour::surf, 2.5f);
+        if (counting) {
+            p.hatch(x + 1.5f, sy + 1.5f, sw - 3, sh - 3, colour::dim.withAlpha(0.7f), 2, 3.5f, 1);
+            const float lw = p.width(name, caps_text(colour::sec)) + 8;
+            p.fill(x + (sw - lw) / 2, sy + 6, lw, 13, colour::surf, 2);
+        }
+        p.text(name, x, sy, sw, sh, caps_text(counting ? colour::sec : redone ? colour::text : colour::dim), juce::Justification::centred);
+        if (redone) p.ring(x, sy, sw, sh, colour::rec, 2.5f, 2);
+    }
+    // The bars redone, their notes now and as they were.
+    std::vector<int> keys;
+    auto in_bars = [&](uint32_t tick) { return tick >= span.from && tick < span.from + span.ticks; };
+    for (const auto& e : pattern.events) { if (e.tick >= pattern.length) break; if (in_bars(e.tick)) keys.push_back(e.key); }
+    for (unsigned n = 0; n < ui.redo_before_count && ui.redo_running; ++n) keys.push_back(ui.redo_before[n].key);
+    const auto rows = fix_rows(keys, ui, kit);
+    const float top = zone::picture_y + 36, bottom = zone::picture_y + 115, rh = (bottom - top) / float(rows.size());
+    const uint32_t ticks = std::max<uint32_t>(span.ticks, 1);
+    auto x_of = [&](uint32_t tick) { return fix_gutter + float(tick - span.from) / float(ticks) * (fix_right - fix_gutter); };
+    auto row_of = [&](int key) { return rows.front() - key >= 0 && rows.front() - key < int(rows.size()) ? rows.front() - key : -1; };
+    fix_row_ground(p, s, rows, top, rh, kit);
+    if (!kit) // C and G named, as m8a: never two near enough to touch
+        for (size_t r = 0; r < rows.size(); ++r)
+            if (rows[r] >= 0 && (rows[r] % 12 == 0 || rows[r] % 12 == 7))
+                p.text(note_name(rows[r]), 0, top + float(r) * rh + (rh - 13) / 2, fix_gutter - 4, 13,
+                       plain(rows[r] % 12 == 0 ? c : colour::dim, type::small, Weight::SemiBold), juce::Justification::centredRight);
+    const unsigned q = std::max(pattern.q(), 1u);
+    for (uint32_t k = q; k < ticks; k += q) { // its steps, beats a little stronger, bars stronger still
+        const uint32_t tick = span.from + k;
+        const bool on_bar = tick % bar == 0, on_beat = tick % beat == 0;
+        p.fill(x_of(tick), top, on_beat ? 1 : 0.5f, bottom - top, on_bar ? colour::mid.withAlpha(0.45f) : on_beat ? colour::line : colour::bg);
+    }
+    auto box = [&](uint32_t tick, uint16_t len, float& x, float& w) { // a note's place, cut at the bars' end
+        x = x_of(tick) + 0.5f;
+        w = std::max(std::min(x_of(std::min<uint32_t>(tick + len, span.from + ticks)), fix_right) - x - 1, 2.0f);
+    };
+    for (unsigned n = 0; n < ui.redo_before_count && ui.redo_running; ++n) { // as it began, replaced since: hollow
+        const auto& b = ui.redo_before[n];
+        bool still = false;
+        for (size_t k = pattern.lower(b.tick); k < pattern.events.size() && pattern.events[k].tick == b.tick && !still; ++k) still = pattern.events[k].key == b.key;
+        const int r = row_of(b.key);
+        if (still || r < 0 || !in_bars(b.tick)) continue;
+        float x = 0, w = 0;
+        box(b.tick, b.length, x, w);
+        p.ring(x, top + float(r) * rh + 1.5f, w, rh - 3.5f, colour::dim, 2, 0.8f);
+    }
+    for (const auto& e : pattern.events) {
+        if (e.tick >= pattern.length) break;
+        const int r = row_of(e.key);
+        if (!in_bars(e.tick) || r < 0) continue;
+        float x = 0, w = 0;
+        box(e.tick, e.length, x, w);
+        p.fill(x, top + float(r) * rh + 1.5f, w, rh - 3.5f, c.withAlpha(0.4f + e.velocity / 127.0f * 0.6f), 2);
+    }
+    if (s.playing && ui.redo_running && pattern.length && in_bars(uint32_t(s.position % pattern.length)))
+        p.fill(x_of(uint32_t(s.position % pattern.length)), top - 3, 1, bottom - top + 3, colour::text);
+    // ARMED and PLAY STARTS THE COUNT-IN; once it plays, the pass playing (COUNT-IN before the first) and what a pass keeps.
+    const bool counting = ui.redo_running && (!s.playing || s.ticks <= ui.redo_anchor);
+    const juce::String what = !ui.redo_running ? juce::String("ARMED") : counting ? juce::String("COUNT-IN") : "PASS " + juce::String(s.pass + 1);
+    const juce::String hint = !ui.redo_running ? "PLAY STARTS THE COUNT-IN" : kit ? "ONLY THE PADS YOU PLAY" : "THE NEWEST PASS IS KEPT";
+    fix_status(p, what, colour::rec, hint);
+}
+
 void draw(Paint& p, const Snapshot& s) {
+    if (take_open(s.ui, s.track())) { draw_take(p, s); return; } // Found OS 0.10.28
+    if (redo_open(s.ui, s.track())) { draw_redo(p, s); return; }
     const auto& pattern = s.pattern;
     UiState ui = s.ui;
     roll_follow(pattern, ui); // the view onto the cursor, even when it came from another page
@@ -73,7 +249,7 @@ void draw(Paint& p, const Snapshot& s) {
     const auto& track = s.track();
     const int lane = roll_lane(track); // 16 Levels on a kit: a row a pitch of its pad, as a synth's
     const int named_by = lane >= 0 ? levels_root_shift(s.project, track) : 0; // its rows named from its sample's note
-    int focus = roll_focus(pattern, ui, lane), top_key = ui.roll_top;
+    int focus = roll_focus(pattern, ui, lane);
     const Event* focused = focus >= 0 ? &pattern.events[size_t(focus)] : nullptr;
     // Found OS 0.10.25: the chord the note in focus is one of, whole (c1) or that note alone inside it (c3)
     RollChord chord;
@@ -114,9 +290,15 @@ void draw(Paint& p, const Snapshot& s) {
     SoftKeys keys {{"SEQUENCES", "ROLL", motion_key(s)}, 1, c};
     keys.dots[1] = 2; keys.dot_at[1] = ui.trig_cards ? 1 : 0; // ROLL again: the TRIG row of cards
     if (sheet) keys = SoftKeys {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}; // the cards: wheel and Push
+    else if (s.ui.shift) keys = SoftKeys {{"TAKE", "", "REDO BAR"}, -1, c}; // Found OS 0.10.28 (m5): SHIFT held, B1 TAKE, B3 REDO BAR
     frame(p, s, keys, h);
 
     float top = zone::picture_y + ruler, height = rows * row_h, right = gutter + columns * column;
+    // Found OS 0.10.27 (shell/roll_rows.h): the 12 rows from the top row down, every semitone.
+    const RollRows grid = roll_rows_of(ui);
+    const int count = int(grid.keys.size());
+    const float rh = row_h;
+    auto row_y = [&](int r) { return top + float(r) * rh; };
     auto x_of = [&](uint32_t tick) { return gutter + (float(tick) - float(from)) / float(q) * column; };
     // The ruler: bar.beat over each beat, where there is room for it.
     float last_label = -100;
@@ -127,32 +309,32 @@ void draw(Paint& p, const Snapshot& s) {
         p.text(juce::String(tick / bar + 1) + "." + juce::String(tick % bar / beat + 1), last_label + 2, zone::picture_y, 32, 13,
                plain(colour::mid, type::small, Weight::SemiBold));
     }
-    for (unsigned r = 0; r < rows; ++r) {
-        int key = top_key - int(r);
+    for (int r = 0; r < count; ++r) {
+        int key = grid.keys[size_t(r)];
         bool shade = kit ? (key - int(sampler_first_note)) / 4 % 2 != 0 : key + named_by >= 0 && black(key + named_by); // a kit: pads in fours
         if (melody) { // Found OS 0.10.24: out of the key, RAISED (Worn PK: "Yes for C to see the scale"), the black keys' shade gone
-            p.fill(0, top + r * row_h, zone::width, row_h - 0.5f, key >= 0 && !lock.in(key) ? colour::raised : colour::panel);
+            p.fill(0, row_y(r), zone::width, rh - 0.5f, key >= 0 && !lock.in(key) ? colour::raised : colour::panel);
             continue;
         }
-        p.fill(0, top + r * row_h, zone::width, row_h - 0.5f, shade ? colour::quiet : colour::panel);
+        p.fill(0, row_y(r), zone::width, rh - 0.5f, shade ? colour::quiet : colour::panel);
     }
     if (kit) { // the pads' numbers in their bank, every other lane so each has room, the cursor's always
-        for (unsigned r = 0; r < rows; ++r) {
-            int key = top_key - int(r), pad = key - int(sampler_first_note);
+        for (int r = 0; r < count; ++r) {
+            int key = grid.keys[size_t(r)], pad = key - int(sampler_first_note);
             if (pad < 0 || (key - int(ui.roll_key)) % 2) continue;
-            p.text(juce::String(pad % 16 + 1), 0, top + r * row_h - 2, gutter - 4, row_h + 3,
+            p.text(juce::String(pad % 16 + 1), 0, row_y(r) - 2, gutter - 4, row_h + 3,
                    plain(key == int(ui.roll_key) ? c : colour::dim, type::small, Weight::SemiBold), juce::Justification::centredRight);
         }
     }
     // Names on C, F, G and A and the root: never two side by side, so each has room at the floor size.
     int root = int(s.project.root % 12);
-    for (unsigned r = 0; r < rows && !kit; ++r) {
-        int key = top_key - int(r) + named_by;
+    for (int r = 0; r < count && !kit; ++r) {
+        int key = grid.keys[size_t(r)] + named_by;
         if (key < 0) break;
         int pitch = key % 12;
         bool named = pitch == root || ((pitch == 0 || pitch == 5 || pitch == 7 || pitch == 9) && std::abs(pitch - root) > 1 && std::abs(pitch - root) < 11);
         if (black(key) || !named) continue;
-        p.text(note_name(key), 0, top + r * row_h - 2, gutter - 4, row_h + 3, plain(pitch == root ? c : colour::dim, type::small, Weight::SemiBold),
+        p.text(note_name(key), 0, row_y(r) - 2, gutter - 4, row_h + 3, plain(pitch == root ? c : colour::dim, type::small, Weight::SemiBold),
                juce::Justification::centredRight);
     }
     p.fill(gutter - 1, top, 1, height, colour::line);
@@ -163,8 +345,8 @@ void draw(Paint& p, const Snapshot& s) {
     }
     // The cursor: its step's column and its pitch's row.
     if (cursor >= first && cursor < first + columns) p.fill(gutter + (cursor - first) * column, top, column, height, c.withAlpha(0.12f));
-    int cursor_row = top_key - int(ui.roll_key);
-    if (cursor_row >= 0 && cursor_row < int(rows)) p.fill(gutter, top + cursor_row * row_h, right - gutter, row_h - 0.5f, c.withAlpha(0.09f));
+    const int cursor_row = grid.row_of(int(ui.roll_key));
+    if (cursor_row >= 0) p.fill(gutter, row_y(cursor_row), right - gutter, rh - 0.5f, c.withAlpha(0.09f));
     // The notes, each at its own tick and for its own length; those above or below the rows are dots on the edge.
     std::array<uint8_t, columns> above {}, below {};
     for (size_t n = 0; n < pattern.events.size(); ++n) {
@@ -174,13 +356,14 @@ void draw(Paint& p, const Snapshot& s) {
         if (end <= from || e.tick >= to) continue;
         int row = roll_row(e, lane);
         if (row < 0) continue; // another pad's, under 16 Levels
-        int r = top_key - row;
-        if (r < 0 || r >= int(rows)) {
-            if (e.tick >= from) (r < 0 ? above : below)[(e.tick - from) / q] = 1;
+        int r = grid.row_of(row);
+        if (r < 0) {
+            if (e.tick >= from) (row > grid.keys.front() ? above : below)[(e.tick - from) / q] = 1;
             continue;
         }
-        float x = std::max(x_of(e.tick), gutter) + 1, xe = std::min(x_of(end), right + 1), y = top + r * row_h + 1;
-        float w = std::max(xe - x - 1, 2.0f), hgt = row_h - 2.5f;
+        const float hgt = rh - 2.5f, radius = 2.5f;
+        float x = std::max(x_of(e.tick), gutter) + 1, xe = std::min(x_of(end), right + 1), y = row_y(r) + (rh - 0.5f - hgt) / 2;
+        float w = std::max(xe - x - 1, 2.0f);
         bool on = int(n) == focus || (whole && chord_has(n)), muted = e.flags & step_mute, marked = marks && roll_is_marked(pattern, ui, n);
         // Found OS 0.10.24: a note out of the key in the track's opposite, hatched (Worn PK, 2026-12-06: "fitted and hatched")
         const bool out = melody && !lock.in(e.key);
@@ -188,9 +371,9 @@ void draw(Paint& p, const Snapshot& s) {
         auto hatch = [&](float hx, float hw, float radius) { if (out) p.hatch(hx + 0.5f, y + 0.5f, hw - 1, hgt - 1, colour::bg.withAlpha(0.85f), radius); };
         unsigned hits = e.hits();
         if (muted) { // kept, not played: hollow
-            p.ring(x, y, w, hgt, on ? colour::text : own.withAlpha(0.6f), 2.5f, 1.0f);
+            p.ring(x, y, w, hgt, on ? colour::text : own.withAlpha(0.6f), radius, 1.0f);
         } else if (hits == 1) {
-            p.fill(x, y, w, hgt, on ? colour::text : own.withAlpha(0.4f + e.velocity / 127.0f * 0.6f), 2.5f);
+            p.fill(x, y, w, hgt, on ? colour::text : own.withAlpha(0.4f + e.velocity / 127.0f * 0.6f), radius);
             hatch(x, w, 2.0f);
         } else { // a ratchet: its hits along the note, each as strong as it plays (the ramp)
             float each = float(e.length) / float(hits) / float(q) * column;
@@ -203,23 +386,25 @@ void draw(Paint& p, const Snapshot& s) {
                 hatch(hx, std::max(hxe - hx, 1.0f), 1.0f);
             }
         }
-        if (on && !whole) p.ring(x - 1, y - 1, w + 2, hgt + 2, own, 3, 1.2f); // out of the key: its ring the opposite too (a chord: one outline, below)
-        else if (marked) p.ring(x - 1, y - 1, w + 2, hgt + 2, colour::text, 3, 1.2f);
+        if (on && !whole) p.ring(x - 1, y - 1, w + 2, hgt + 2, own, radius + 0.5f, 1.2f); // out of the key: its ring the opposite too (a chord: one outline, below)
+        else if (marked) p.ring(x - 1, y - 1, w + 2, hgt + 2, colour::text, radius + 0.5f, 1.2f);
         bool kit_lane = track.engine == EngineKind::Sampler;
-        if (w > 6 && lock_in(pattern, e.tick, e.tick + 1, kit_lane ? int(e.key) - int(sampler_first_note) : -1)) // a Motion lock on it
+        if (w > 6 && hgt >= 5 && lock_in(pattern, e.tick, e.tick + 1, kit_lane ? int(e.key) - int(sampler_first_note) : -1)) // a Motion lock on it
             p.fill(x + 1, y + 1, 3, 3, on ? c : colour::bg, 0.5f);
-        if (e.condition != trig_always && w > 8) // a trig condition: a ring at its end
+        if (e.condition != trig_always && w > 8 && hgt >= 6) // a trig condition: a ring at its end
             p.ring(x + w - 6, y + hgt / 2 - 2.5f, 5, 5, on ? c : colour::bg, 2.5f, 1.2f);
-        if ((e.flags & step_accent) && w > 6) p.fill(x + 1.5f, y + 1.5f, 2, hgt - 3, on ? c : colour::bg, 1);
+        if ((e.flags & step_accent) && w > 6 && hgt >= 5) p.fill(x + 1.5f, y + 1.5f, 2, hgt - 3, on ? c : colour::bg, 1);
     }
     if (in_chord) { // Found OS 0.10.25: one outline round the chord's notes, in the track's color (c1); inside it, thinner and gray (c3)
         float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
         for (auto n : chord.notes) {
             const auto& e = pattern.events[n];
             const uint32_t end = std::min<uint32_t>(e.tick + e.length, pattern.length);
-            const int r = top_key - roll_row(e, lane);
+            const int key = roll_row(e, lane);
+            int r = grid.row_of(key); // a note off the rows: a row past the edge it is off, so the outline is cut there
+            if (r < 0) r = grid.keys.front() - key;
             x0 = std::min(x0, x_of(e.tick)); x1 = std::max(x1, x_of(end));
-            y0 = std::min(y0, top + float(r) * row_h); y1 = std::max(y1, top + float(r + 1) * row_h);
+            y0 = std::min(y0, row_y(r)); y1 = std::max(y1, row_y(r + 1));
         }
         x0 = std::max(x0 - 2, gutter); x1 = std::min(x1 + 2, right + 1);
         y0 = std::max(y0 - 1.5f, top); y1 = std::min(y1 + 1.0f, top + height);
@@ -244,7 +429,7 @@ void draw(Paint& p, const Snapshot& s) {
     }
     float steps = float(pattern.steps());
     p.fill(gutter + tw * first / steps, by, tw * std::min<float>(columns, steps) / steps, 2, colour::mid.withAlpha(0.7f), 1);
-    float place = std::clamp((top_key - 12) / 115.0f, 0.0f, 1.0f);
+    float place = std::clamp((grid.keys.front() - 12) / 115.0f, 0.0f, 1.0f);
     p.fill(zone::width - 3, top, 2, height, colour::line, 1);
     p.fill(zone::width - 3, top + height * (1 - place) * 0.74f, 2, height * 0.26f, colour::mid, 1);
 
@@ -271,6 +456,7 @@ void draw(Paint& p, const Snapshot& s) {
 }
 
 void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
+    if (fix_screen(c.ui)) { c.play_pad(pad, velocity, down); return; } // Found OS 0.10.28: TAKE and REDO BAR: heard (a redo records it), never written at a cursor
     if (down) roll_unanchor(c.ui); // Found OS 0.10.24: K3's window centers afresh on what the pad focuses
     if (down && c.ui.erase) { // Erase + pad: every note of its key, once B3 says so (as on Step Edit)
         c.ui.sheet_open = false;
@@ -298,6 +484,7 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
 }
 
 void wheel(Context& c, int delta) {
+    if (fix_screen(c.ui)) return; // Found OS 0.10.28: TAKE and REDO BAR show no cursor to move
     roll_unanchor(c.ui); // Found OS 0.10.24: the cursor or the marks move, so K3's window centers afresh
     if (c.ui.sheet_open) {
         c.ui.sheet_row = uint8_t(std::clamp<int>(c.ui.sheet_row + delta, 0, int(sheet_rows) - 1));
@@ -323,6 +510,7 @@ void do_row(Context& c) {
 }
 
 void push(Context& c) {
+    if (fix_screen(c.ui)) return; // Found OS 0.10.28: TAKE is kept with TAKE again, not Push; REDO BAR has no note sheet
     if (c.ui.sheet_open) { do_row(c); return; }
     if (roll_paste(c)) return; // Shift + Erase copied the marked notes: here they go
     if (roll_catch(c)) return; // Found OS 0.10.24: pushed while it played, it stops on the last note started (the catch)
@@ -336,17 +524,26 @@ void soft(Context& c, int key) {
         if (key == 0) c.ui.sheet_open = false;
         return;
     }
+    // Found OS 0.10.28 (m5, shell/roll_take.h): SHIFT held, and on TAKE or REDO BAR, B1 TAKE and B3 REDO BAR; B2 empty
+    if (c.ui.shift || fix_screen(c.ui)) {
+        if (key == 0) take_press(c);
+        else if (key == 2) redo_press(c);
+        return;
+    }
     if (key == 1) { c.ui.trig_cards = !c.ui.trig_cards; return; } // ROLL again: the note's TRIG cards, or back
     seq_hub_soft(c, key);
 }
 
 void pitch(Context& c, int way) {
+    if (fix_screen(c.ui)) return; // Found OS 0.10.28: TAKE and REDO BAR show no cursor's row
     // Found OS 0.10.25: the chord the cursor is on, as it was before the press (a chord's first note taken alone or not)
     RollChord chord;
-    const bool in_chord = !c.ui.sheet_open && !roll_selected(c.ui, c.track().pattern) && roll_chord_at(c.pattern(), c.track(), c.ui, chord);
+    const bool in_chord = !c.ui.sheet_open && roll_chord_at(c.pattern(), c.track(), c.ui, chord);
     roll_unanchor(c.ui); // Found OS 0.10.24: K3's window centers afresh
     if (c.ui.sheet_open) { wheel(c, way); return; }
-    if (roll_marks_octave(c, way)) return; // the marked notes an octave
+    // Found OS 0.10.27 (Worn PK, 2026-12-07): Minus / Plus move the rows, never the notes, marked or not; marked notes
+    // stay marked and go an octave with K3 (seven steps in the key) or Shift + K3 (12 semitones). This REVERSES
+    // Melodee's octave on marked notes (roll_marks_octave(), taken out).
     if (in_chord && roll_inside_step(c.pattern(), c.ui, c.track().pattern, chord, way)) return; // inside it, low to high
     roll_pitch(c.pattern(), c.ui, way, roll_lane(c.track())); // past its ends, as before
 }

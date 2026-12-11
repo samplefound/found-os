@@ -17,9 +17,10 @@ Previous: [Exit and troubleshooting](exit-and-troubleshooting.md) · [Contents](
 | **MUTE** | Mute mode. Tap to latch, hold for momentary. On Roll: mute the marked notes. On the mixer's FX: the lit effect off or on. | Unmute all |
 | **LOOP** | Loop the last pad. On Roll and Step Edit: loop the bars in view. On Song: loop the clip's bars. Held: the pads control the Looper. With **16 LEVELS**: open the Looper. | Reverse (on Roll and Step Edit, the notes). Hold 0.5 s: Looper on or off. |
 | **16 LEVELS** | 16 Levels on or off, on a kit or a MIDI track. Held: **K1**–**K3** its settings, **−** / **+** its octave, **B1** **SCALE**. | 16 Levels type |
-| **SAMPLE SELECT** | Sample browser on a kit or keygroup track (a Drum track's lists only kits, a push loads one whole; a Sample track's lists no kits), plug-in picker on a plug-in track, sounds on a MIDI track. Again: closes it. | Save Sample. On a Sample track's browser: Save Bank. On a MIDI track: Save sound. |
+| **SAMPLE SELECT** | Sample browser on a kit or keygroup track (a Drum track's lists only kits, a push loads one whole; a Sample track's lists no kits), plug-in picker on a plug-in track, sounds on a MIDI track. Again: closes it. | Save Sample. On a Sample track's browser: Save Bank. On a MIDI track: Save sound; on its Sounds page, star the sound under the cursor (**FAVORITES**). |
 | **TAP TEMPO** | Tap tempo. Held + encoder: the tempo. Held alone: Tempo page; held again there: closes it. | Metronome Off, On, Rec |
-| Encoder push | Open, or next card (acts when let go). Held: the Menu. | Back |
+| Encoder | Move, or set the outlined card. | After a knob is turned: that knob's card one step a click (not on Roll, Chop or the Name sheet) |
+| Encoder push | Open, or next card (acts when let go). Held: the Menu. | Back. In the project list: up a folder (back only at the top). |
 | **−** / **+** | Octave (a MIDI track's; nothing on a keygroup or plug-in track), bank, or list. On the mixer: held, from the overview the strips (**+**), then the card (**+**); back, the strips, then the overview (**−**). On **GENERATE**: held + encoder, the Ghosts take (**−**) or Feel (**+**). | Undo / redo. Hold **SHIFT** + **−**: the undo list. |
 | **SAMPLE RECORD** | On a kit: record onto a pad. On a keygroup, plug-in or MIDI track: the FREEZE sheet. On an audio track: its **INPUT**. With **SEQ** held: freeze the track a sequence at a time. | Audio Recall |
 | **SEQ RECORD** | Arm or stop recording. Where Generate plays live: arm a take of one pass, or call it off. | Recall |

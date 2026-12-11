@@ -30,6 +30,8 @@
 #include "melodee/shell/pad_lights.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/roll_rows.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/shell.h"
@@ -293,6 +295,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.follow_tick();   // the bank in view follows the sequence playing
     context_.capture_tick();  // roadmap P5: the transport's runs, for what Capture keeps
     seq_follow(context_);     // Settings > SEQ > Follow: Step Edit and Roll with the playhead
+    roll_follow_play(context_); // Found OS 0.10.27: Roll's rows onto a chord as it starts, when part of it is off them
+    roll_fix_tick(context_);    // Found OS 0.10.28: TAKE and REDO BAR end once left; a redo whose transport stopped is kept
     context_.note_preview_tick(); // Settings > SEQ > Note preview: a note written or moved heard, and ended on time
     // Sounds of one's own, when the card's list changes.
     if (store_ && store_->generation() != sounds_seen) {

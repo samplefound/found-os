@@ -316,6 +316,15 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.value = b.value <= 0 ? juce::String("As played")
                 : juce::String(b.id == int32_t(chord_direction_id) ? render::dir_word[std::clamp(b.value - 1, 0, 4)] : render::strum_word[std::clamp(b.value - 1, 0, 4)]);
         break;
+    // Found OS 0.10.28, Fix's TAKE and REDO BAR on Roll (shell/roll_take.h, mockups/fix-roll m7, m8)
+    case Kind::TakeTighten: c.label = "TIGHTEN"; c.value = juce::String(b.value); c.unit = "%"; break;
+    case Kind::TakeEven: c.label = "EVEN"; c.value = juce::String(b.value); c.unit = "%"; break;
+    case Kind::TakeLength: c.label = "LENGTH"; c.value = juce::String(b.value * 5); c.unit = "%"; break;
+    case Kind::RedoBars: {
+        const int bars = 1 << std::clamp(b.value, 0, 2);
+        c.label = "BARS"; c.value = juce::String(bars); c.unit = bars == 1 ? "bar" : "bars";
+        break;
+    }
     case Kind::EntryLength: c.label = "LENGTH"; c.value = juce::String(b.value); c.unit = b.value == 1 ? "step" : "steps"; break;
     case Kind::EntryVelocity: c.label = "VELOCITY"; c.value = b.value ? juce::String(b.value) : juce::String("Played"); break;
     case Kind::EntryChance: c.label = "CHANCE"; c.value = juce::String(b.value); c.unit = "%"; break;

@@ -28,6 +28,8 @@
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/roll_chord.h"
+#include "melodee/shell/roll_rows.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/generate_source.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/seq_layer.h"
@@ -622,6 +624,89 @@ void roll_chords(Shell& shell, Snapshot& s, bool strum) {
         s.ui.roll_strum = 3; s.ui.roll_direction = 1;
     }
     s.ui.roll_view = 0; s.ui.roll_top = 78;
+}
+
+// Found OS 0.10.27, Fix: track 2's chords on SEQ 1, set up as roll_chords() does: Cm7 at 1.1.1 and Abmaj7 at 1.3.1 in
+// C minor, 9 rows between them, and the rows fitted to Cm7 as the encoder lands on it (shell/roll_rows.h
+// roll_fit_chord()): centered, a row above it and two below.
+void roll_rows_scene(Shell& shell, Snapshot& s) {
+    s.ui.page = PageId::Roll; s.ui.track = 1;
+    auto& t = s.project.tracks[1];
+    t.pattern = 0;
+    t.set_name("CHORDS");
+    s.project.scenes[0].root = 0; s.project.scenes[0].scale = 1; s.project.scenes[0].tempo = 900; // C minor, 90 BPM
+    s.project.root = 0; s.project.scale = 1; s.project.tempo = 900; s.tempo = 900;
+    play_in_hand(s);
+    auto& pattern = shell.patterns().at[1][0];
+    pattern = Pattern {};
+    pattern.length = 4 * 4 * ticks_per_quarter;
+    const std::vector<std::vector<uint8_t>> chords {{67, 70, 72, 75}, {}, {67, 68, 72, 75}};
+    const uint8_t velocity[] {104, 98, 94, 90, 96};
+    for (size_t i = 0; i < chords.size(); ++i)
+        for (size_t k = 0; k < chords[i].size(); ++k) {
+            Event e;
+            e.tick = uint32_t(i * ticks_per_quarter + k * 4); e.length = uint16_t(88 - k * 4);
+            e.key = chords[i][k]; e.velocity = velocity[k]; e.chord = uint16_t(i + 1);
+            pattern.add(e);
+        }
+    s.ui.roll_view = 0; s.ui.roll_top = 55;
+    s.ui.step_cursor = 0; s.ui.roll_key = 67;
+    roll_fit_chord(pattern, s.ui);
+}
+
+// Found OS 0.10.28, Fix's TAKE and REDO BAR (mockups/fix-roll d3, d4): the mockup's kit on track 4 (the board's kit),
+// SEQ 1, four bars played by hand: kick, snare, hat and an open hat in bar 4, bar 3's second snare 9 ticks late.
+void roll_take_kit(Shell& shell, Snapshot& s) {
+    s.ui.page = PageId::Roll; s.ui.track = 3;
+    auto& t = s.project.tracks[3];
+    t.pattern = 0;
+    t.set_name("DRUM KIT");
+    play_in_hand(s);
+    auto& pattern = shell.patterns().at[3][0];
+    pattern = Pattern {};
+    pattern.length = 4 * 4 * ticks_per_quarter;
+    auto add = [&](int tick, uint16_t length, unsigned pad, uint8_t velocity) {
+        Event e;
+        e.tick = uint32_t(tick); e.length = length; e.key = uint8_t(sampler_first_note + pad); e.velocity = velocity;
+        pattern.add(e);
+    };
+    const int wobble[8] {1, -2, 2, 0, -1, 3, -2, 1};
+    for (int b = 0; b < 4; ++b) {
+        const int o = b * 4 * int(ticks_per_quarter);
+        add(o, 24, 0, 112); add(o + 192 + b % 2, 24, 0, 100); add(o + 241, 24, 0, 78);
+        add(o + 96 + (b == 1 ? 2 : 0), 24, 1, 104); add(o + 288 + (b == 2 ? 9 : 1), 24, 1, 92);
+        for (int h = 0; h < 8; ++h) add(o + h * 48 + wobble[(h + b) % 8], 24, 2, h % 2 == 0 ? 90 : 58);
+        if (b == 3) add(o + 336, 48, 3, 96);
+    }
+}
+// REDO BAR open on the selected track's pattern on bar `bar` (0-based); `pass` playing (0-based, -1 armed): its bars' notes
+// as they began kept for the picture, then `played` (tick, length, key, velocity) put in place of `replaced`'s.
+void roll_redo_scene(Shell& shell, Snapshot& s, unsigned bar, int pass, uint32_t position,
+                     const std::vector<std::array<int, 4>>& played, bool (*replaced)(const Event&)) {
+    const auto& track = s.project.tracks[s.ui.track];
+    auto& pattern = shell.patterns().at[s.ui.track][track.pattern % pattern_count];
+    s.ui.roll_fix = uint8_t(RollFix::Redo); s.ui.roll_fix_track = s.ui.track; s.ui.roll_fix_pattern = uint16_t(track.pattern % pattern_count);
+    s.ui.redo_bar = uint16_t(bar); s.ui.redo_bars = 0;
+    s.ui.turning = 0; s.ui.turned_at = s.now;
+    if (pass < 0) return;
+    const auto span = redo_span(s.project, pattern, s.ui);
+    s.ui.redo_running = s.ui.recording = true;
+    s.ui.redo_play_at = span.count_in; s.ui.redo_anchor = span.count_in + span.count_ticks; s.ui.redo_span = span.ticks;
+    s.ui.redo_pass = pass;
+    s.ui.redo_before_count = 0;
+    for (const auto& e : pattern.events)
+        if (e.tick >= span.from && e.tick < span.from + span.ticks && s.ui.redo_before_count < UiState::redo_before_max)
+            s.ui.redo_before[s.ui.redo_before_count++] = {e.tick, e.length, e.key, e.velocity};
+    pattern.events.erase(std::remove_if(pattern.events.begin(), pattern.events.end(),
+                                        [&](const Event& e) { return e.tick >= span.from && e.tick < span.from + span.ticks && replaced(e); }),
+                         pattern.events.end());
+    for (const auto& n : played) {
+        Event e;
+        e.tick = uint32_t(n[0]); e.length = uint16_t(n[1]); e.key = uint8_t(n[2]); e.velocity = uint8_t(n[3]);
+        pattern.add(e);
+    }
+    s.playing = true; s.position = position; s.pass = uint32_t(pass);
+    s.ticks = s.ui.redo_anchor + uint32_t(pass) * span.ticks + position - span.from;
 }
 
 // Motion on the kit: pad A09's level and tune recorded over pattern 1, and
@@ -3371,6 +3456,38 @@ const Preview previews[] {
     {"rollchordstrum", [](Shell& shell, Snapshot& s) { // ROLL again: STRUM Wide, DIRECTION Down, from where it starts
          roll_chords(shell, s, true);
          s.ui.step_cursor = 0; s.ui.roll_key = 75; s.ui.trig_cards = true; s.ui.turning = 2; s.ui.turned_at = s.now;
+     }},
+    // Found OS 0.10.27, Fix's rows (shell/roll_rows.h): the rows fitted to a chord.
+    {"rollchordfit", [](Shell& shell, Snapshot& s) { // Cm7 in focus whole, the rows centered on it
+         roll_rows_scene(shell, s);
+     }},
+    // Found OS 0.10.28, Fix's TAKE and REDO BAR (shell/roll_take.h; mockups/fix-roll m7, d3, m8a, m8b, d4).
+    {"rolltake", [](Shell& shell, Snapshot& s) { // TAKE on the melody: 60 % tighter, velocities 30 % evener, as played outlined
+         roll_melody(shell, s, false);
+         s.ui.roll_fix = uint8_t(RollFix::Take); s.ui.roll_fix_track = 4; s.ui.roll_fix_pattern = 1;
+         s.ui.take_tighten = 60; s.ui.take_even = 30; s.ui.take_length = uint8_t(take_length_played);
+         s.ui.turning = 0; s.ui.turned_at = s.now;
+     }},
+    {"rolltakekit", [](Shell& shell, Snapshot& s) { // TAKE on the kit, the same
+         roll_take_kit(shell, s);
+         s.ui.roll_fix = uint8_t(RollFix::Take); s.ui.roll_fix_track = 3; s.ui.roll_fix_pattern = 0;
+         s.ui.take_tighten = 60; s.ui.take_even = 30; s.ui.take_length = uint8_t(take_length_played);
+         s.ui.turning = 0; s.ui.turned_at = s.now;
+     }},
+    {"rollredoarmed", [](Shell& shell, Snapshot& s) { // REDO BAR armed on the melody's bar 2: ARMED, PLAY STARTS THE COUNT-IN
+         roll_melody(shell, s, false);
+         roll_redo_scene(shell, s, 1, -1, 0, {}, nullptr);
+     }},
+    {"rollredopass", [](Shell& shell, Snapshot& s) { // pass 2 playing: bar 2 played again, its notes as they were hollow
+         roll_melody(shell, s, false);
+         roll_redo_scene(shell, s, 1, 1, 700,
+                         {{386, 44, 70, 86}, {434, 40, 72, 94}, {482, 90, 67, 100}, {577, 42, 70, 84}, {626, 44, 72, 92}, {672, 92, 75, 104}},
+                         [](const Event&) { return true; });
+     }},
+    {"rollredokit", [](Shell& shell, Snapshot& s) { // the kit's bar 3, pass 1: the snare played again, the kick and hats kept
+         roll_take_kit(shell, s);
+         roll_redo_scene(shell, s, 2, 0, 1000, {{865, 24, 37, 100}, {1057, 24, 37, 96}, {1104, 24, 37, 70}, {1128, 24, 37, 84}},
+                         [](const Event& e) { return unsigned(e.key) == sampler_first_note + 1; });
      }},
 };
 

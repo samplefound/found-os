@@ -13,7 +13,7 @@
 namespace melodee {
 
 struct Binding {
-    enum class Kind : uint8_t {
+    enum class Kind : uint16_t { // Found OS 0.10.28: two bytes (a byte held 255 kinds of its 256)
         None, Param, Level, Pan, Send, Root, Scale, Layout, Engine, Jump, Audition, StepLength, StepVelocity, StepChance,
         ModSource, ModDest, ModAmount, // id: the route
         PatternSteps, Division, Swing, // Patterns: PatternSteps the length in sixteenths (Shift + K1, issue 27)
@@ -160,14 +160,22 @@ struct Binding {
         // Found OS 0.10.25, Fix (shell/roll_chord.h): ROLL again on a chord in focus on a melody track's Roll, K2 STRUM
         // (id 0) and K3 DIRECTION (id 1): 0 As played, 1.. Render's Off .. Roll and Up .. Random (render_chords.h).
         ChordRoll,
+        // Found OS 0.10.28, Fix's TAKE and REDO BAR on a track's Roll (shell/roll_take.h): TAKE's K1 TIGHTEN (percent of the
+        // way to the track's Q), K2 EVEN (percent of the way to the notes' average velocity) and K3 LENGTH (a step of 5
+        // percent, 20 = 100, as played); REDO BAR's K1 BARS (0, 1, 2: 1, 2 or 4 bars).
+        TakeTighten, TakeEven, TakeLength, RedoBars,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
     int min = 0, max = 0, value = 0;
-    // Which control this is, for pickup; a song block's index may move as blocks change, so it is left out.
+    // Which control this is, for pickup; a song block's index may move as blocks change, so it is left out. Found OS
+    // 0.10.28: the kind's low byte where the whole kind went, its high byte in the four bits over the track (0..15), so
+    // a kind under 256 keeps the key it always had. Nothing saved holds a key or a kind (checked 2026-12-07: a project's
+    // Fader learn keeps a FaderLearn of its own, Motion a lane, Settings no card), so the wider kind changes no file.
     uint32_t key(unsigned track) const {
         bool clip = kind == Kind::SongPattern || kind == Kind::SongLength;
-        return uint32_t(kind) << 24 | uint32_t(clip ? 0 : uint16_t(id)) << 8 | track;
+        const uint32_t k = uint32_t(kind);
+        return (k & 0xffu) << 24 | uint32_t(clip ? 0 : uint16_t(id)) << 8 | (k >> 8 & 0xfu) << 4 | (track & 0xfu);
     }
     bool bound() const { return kind != Kind::None && max > min; }
     float fraction() const { return max > min ? float(value - min) / float(max - min) : 0; }
@@ -179,9 +187,9 @@ struct Binding {
         return min + (position * (max - min) + 63) / 127;
     }
 };
-// Kind is a byte and Binding::key() keeps it in one: 255 kinds of 256 so far (Found OS 0.10.25, 2026-12-06), so one more
-// fits before the byte is full; new ones go on the end.
-static_assert(unsigned(Binding::Kind::ChordRoll) < 255, "Binding::Kind outgrows its byte");
+// Kind is two bytes (Found OS 0.10.28; a byte held 255 kinds of its 256 by 0.10.25) and Binding::key() keeps a track
+// in four bits and a kind in twelve; new kinds go on the end.
+static_assert(unsigned(Binding::Kind::RedoBars) < 4096 && track_count <= 16, "Binding::key() keeps a kind in 12 bits, a track in 4");
 
 // Found OS, the Render layout on Keys (shell/render_pads.h): its cards for `track` (K1 the last pad's voicing, K2
 // Strum, K3 Direction; while Minus is held Deviation alone on K1, while Plus is held Humanize alone on K1), its Shift

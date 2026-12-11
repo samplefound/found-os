@@ -71,8 +71,9 @@ has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
 
 ![LAYERS](../images/screens/stagekitlayers.png)
 
-- **K1**: the layer. **K2** / **K3**: the lowest and highest velocity that
-  plays it.
+- **K1**: the layer. **K2** / **K3** (**VEL LOW** / **VEL HIGH**, 1 to 127):
+  the lowest and highest velocity that plays it, in **Velocity** mode only;
+  in the other modes they are empty.
 - **SHIFT** + **K1**: how a hit picks layers: **Velocity** (every layer in
   range plays), **Cycle** (the next layer each hit), **Random**, **Cycle hold**
   or **Random hold**. The hold choices pick like Cycle and Random, but while **NOTE REPEAT** repeats the pad, every repeat plays the
@@ -89,16 +90,20 @@ the number of beats in the sample.
 
 **AMP ENV**: **K1** attack, **K2** decay (release in Note On mode), **K3**
 velocity sensitivity. At 100 %, a hit at velocity 64 plays 6 dB below a
-full hit, and softer hits quieter still. **SHIFT** + **K2** sets whether
-decay starts from the start or the end.
+full hit, and softer hits quieter still. **SHIFT** + **K2** (**DECAY
+FROM**: **Start** or **End**) sets whether decay starts from the start or
+the end.
 
 **FILTER**: **K1** cutoff, **K2** resonance, **K3** type (Off, Classic,
 LPF2, LPF4, HPF2, HPF4, BPF2, BPF4).
 
-**FILT ENV**: **K1** attack, **K2** decay, **K3** depth.
+**FILT ENV**: **K1** attack, **K2** decay, **K3** depth. **SHIFT** + **K2**
+(**DECAY FROM**, **Start** or **End**) is here too: the same setting as on
+**AMP ENV**.
 
 **PLAYBACK**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
-**SHIFT** + **K2**: Pad Link. **SHIFT** + **K3**: loop crossfade. New pads
+**SHIFT** + **K2**: Pad Link. **SHIFT** + **K3** (**XFADE**): the loop's
+crossfade, **Off** or 1 to 250 ms. New pads
 are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
 to play chords. An instrument loaded on an empty pad is Poly.
 

@@ -439,6 +439,22 @@ NRPN. Knob moves record as Motion.
 how MIDI tracks were designed, see the
 [MIDI tracks design notes](../MIDI_TRACKS.md).
 
+### The Sounds page
+
+On a MIDI track, **SAMPLE SELECT** opens **Sounds**: **MIDI OUT** (every
+setting of the track as a new MIDI track has it), then the sounds you saved
+with **SHIFT** + **SAMPLE SELECT** (Save sound, in `FoundOS/Sounds`). The
+loaded one has a check at its right edge.
+
+- **B1** (**ALL**): every sound. **B2** (**FAVORITES**): the starred ones.
+  **B3** (**RECENT**): the last eight loaded, newest first. An empty list
+  reads **NONE YET**.
+- Turn the encoder, or press **−** / **+**, to move. **K1** jumps.
+- A pad plays with the sound under the cursor. Push the encoder to load it.
+- **SHIFT** + **SAMPLE SELECT** stars the sound under the cursor, or takes
+  its star off. Stars are kept on the card.
+- **SAMPLE SELECT** again closes the page.
+
 ### Edit pages on a MIDI track
 
 Press **B3** (**EDIT**) on Stage. **B1** and **B3** go to the page before
@@ -454,7 +470,7 @@ change rows.
 | **PADS** | **LAYOUT**, as on Keys | **NOTE**: on Drums, the note of the last pad played, with its General MIDI drum name | |
 | **EXPRESS** | **BEND** | **PRESSURE**: how pad pressure goes out (Poly, Channel or Off) | |
 | **AUDIO** | **INPUT** | **MONITOR** | **LEVEL** |
-| **SYSEX** | **FILE**: a `.syx` file in `FoundOS/SysEx` on the card | **ON LOAD**: send it when the project loads | Push the encoder to send it now |
+| **SYSEX** | **FILE**: a `.syx` file in `FoundOS/SysEx` on the card. While it goes out, the card reads **SENDING** and how much has gone (%) | **ON LOAD**: send it when the project loads | Push the encoder to send it now |
 
 The first three slots are the **CC** page's knobs on Stage.
 

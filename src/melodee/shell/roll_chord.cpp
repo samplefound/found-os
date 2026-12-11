@@ -5,6 +5,7 @@
 #include "melodee/render/render_chords.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_rows.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -126,6 +127,7 @@ bool roll_inside_on(const UiState& ui, unsigned pattern, const Event& e) {
 }
 
 void roll_walk(const Pattern& p, UiState& ui, int way) {
+    const unsigned view = roll_first(p, ui); // Found OS 0.10.27: the steps in view before it moves
     const int dir = way > 0 ? 1 : -1, last = int(p.steps()) - 1;
     const unsigned q = std::max(p.q(), 1u);
     for (int n = std::abs(way); n > 0; --n) {
@@ -160,6 +162,9 @@ void roll_walk(const Pattern& p, UiState& ui, int way) {
     }
     ui.roll_inside = false; // onto a chord, the chord whole
     roll_follow(p, ui);
+    // Found OS 0.10.27 (shell/roll_rows.h): new steps in view, the rows fit their notes; onto a chord, centered on it
+    if (roll_first(p, ui) != view) roll_fit_view(p, ui);
+    roll_fit_chord(p, ui);
     roll_select(p, ui, -1);
 }
 

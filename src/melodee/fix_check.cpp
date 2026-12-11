@@ -39,6 +39,33 @@
 //               stacks it; DIRECTION alone hands the played onsets out; As played puts it back; each turn one undo.
 //  13 file      CHRD saved and read back (only where a note has a number), through the card too; Double Seq and a
 //               paste leave no number naming two chords.
+// Found OS 0.10.27, Fix's rows (shell/roll_rows.h; settled by Worn PK 2026-12-07). Track 5 four
+// bars long: three close chords in bar 1, three single notes in bar 3, Render's Lo-fi top row in bar 4:
+//  14 fit       the encoder landing on a chord centers the rows on it (12 rows, as before); a catch on a chord too.
+//  14 scroll    between fits, Minus / Plus move the rows a row at a time with the cursor, no fit pulling them back.
+//  14 play      as each chord starts while it plays, the rows center on it only when part of it is off them; while
+//               chords fit, the grid holds still.
+//  14 view      new steps in view (the encoder, Follow turning the page): the rows fit the notes in view.
+//  14 minus     Minus / Plus move the rows, never the notes: marked notes stay put and marked (on a kit too); K3 and
+//               SHIFT + K3 take them an octave.
+//  14 tall      a chord taller than 12 rows (Render's Lo-fi Am7, 23): 12 rows, every semitone, toward its middle as far as
+//               keeps the cursor's note on them; plus walks up it with the rows. The fold to the pitches with notes was
+//               built and taken out the same day (Worn PK). A kit's rows as they were.
+// Found OS 0.10.28, Fix's TAKE and REDO BAR (shell/roll_take.h; mockups/fix-roll m5, m7, m8, d3, d4). Track 1 played
+// by hand, two bars (TAKE) and four (REDO BAR); the kit, track 2:
+//  15 shift     SHIFT held on Roll: B1 TAKE, B2 empty, B3 REDO BAR.
+//  15 take      SHIFT + B1 opens TAKE on the whole sequence: K1 TIGHTEN, K2 EVEN, K3 LENGTH; turning them leaves the pattern
+//  15 tighten   as played but is heard (MIDI out's notes moved); leaving another way puts them back, TAKE NOT KEPT, no
+//  15 not kept  undo; TAKE again keeps it as one undo (each card's sums checked, a Render chord moved on its first note,
+//  15 kept      its strum kept); marked notes alone, the marks kept through SHIFT's release and a SHIFT tap; a kit lane's
+//  15 chord     hit held inside its lane.
+//  15 marks, 15 kit, 15 undo
+//  16 arm       SHIFT + B3 arms on the cursor's bar; K1 BARS 1 or 2 (what fits), none on the last bar; PLAY plays bar 1 as
+//  16 bars      written, then bar 2 over and over (bar 3 never heard); from bar 1 the count-in is the last bar; a silent
+//  16 count-in  pass erases nothing; the newest pass with notes wins (Rec Quantize on the step); STOP keeps it as one
+//  16 silent    undo for the whole redo and leaves it armed; a kit replaces only the pads played; REDO BAR again, or
+//  16 newest    leaving Roll, ends it, kept, the sequence playing on.
+//  16 undo, 16 end, 16 leave, 16 bar 1, 16 kit, 16 marks (SHIFT let go after SHIFT + B3 never clears them)
 // Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "drivers/platform.h"
@@ -55,6 +82,8 @@
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_rows.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/settings.h"
 #include "melodee/shell/shell.h"
 #include "melodee/ui/paint.h"
@@ -110,6 +139,16 @@ public:
         chord_down_pitch(); // Found OS 0.10.26: the crash Worn PK found on 0.10.25-test
         chord_strum();
         chord_file();
+        rows_setup(); // Found OS 0.10.27
+        rows_fit();
+        rows_play();
+        rows_catch();
+        rows_minus();
+        rows_view();
+        rows_tall(); // the fold taken out (Worn PK, 2026-12-07): a chord taller than 12 rows
+        rows_kit();
+        take(); // Found OS 0.10.28
+        redo();
         std::printf("MELODEE_FIX_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);
@@ -1315,6 +1354,585 @@ private:
         rest(2500);
         tap(SurfaceButton::Shift);
         chords();
+    }
+
+    // ---- 14: Roll's rows (Found OS 0.10.27, shell/roll_rows.h) -------------------------------------------------------
+    // The rows as the page draws them (after roll_follow()), and their keys top to bottom.
+    UiState view_now() { UiState v = ui(); roll_follow(c().pattern(), v); return v; }
+    RollRows rows_now() { return roll_rows_of(view_now()); }
+    int top_now() { return view_now().roll_top; }
+    static std::string keys_text(const std::vector<int>& keys) { std::string s; for (int k : keys) s += (s.empty() ? "" : " ") + std::to_string(k); return s; }
+    // Every key in `keys` on the 12 rows as drawn.
+    bool on_rows(std::initializer_list<int> keys) {
+        const int top = top_now();
+        for (int k : keys) if (k > top || k < top - int(roll_rows) + 1) return false;
+        return true;
+    }
+    // Track 5 as written, four bars: chords 21 (C3 D#3 G3) at 1.2.1, 22 (D3 F3 G#3) at 1.3.1 and 23 (D#3 G3 A#3) at
+    // 1.4.1, strummed up; F4 at 3.1.1, D5 at 3.2.1 and D#4 at 3.2.3 (12 rows between them); Render's Lo-fi top row in
+    // bar 4 (Bm7b5, Em7, Am7, Fmaj7 as chords 24 to 27, one a beat, strummed up: 32 rows, 16 pitches).
+    static constexpr uint32_t bar4 = 3 * 384;
+    void rows_notes() {
+        auto& p = pattern_of(chord_track);
+        p.events.clear();
+        auto add = [&](uint32_t tick, uint8_t key, uint16_t length, uint16_t chord, uint8_t velocity = 100) {
+            Event e;
+            e.tick = tick; e.key = key; e.length = length; e.chord = chord; e.velocity = velocity;
+            p.add(e);
+        };
+        const uint8_t close[3][3] {{60, 63, 67}, {62, 65, 68}, {63, 67, 70}};
+        for (unsigned i = 0; i < 3; ++i)
+            for (unsigned k = 0; k < 3; ++k) add(96 * (i + 1) + 4 * k, close[i][k], 40, uint16_t(21 + i));
+        add(2 * bar, 77, 48, 0); add(2 * bar + 96, 86, 48, 0); add(2 * bar + 144, 75, 48, 0);
+        const uint8_t lofi[4][5] {{47, 59, 62, 65, 69}, {52, 64, 67, 71, 74}, {45, 57, 60, 64, 67}, {53, 65, 69, 72, 76}};
+        const uint8_t velocity[5] {104, 98, 94, 90, 96};
+        for (unsigned i = 0; i < 4; ++i)
+            for (unsigned k = 0; k < 5; ++k) add(bar4 + 96 * i + 4 * k, lofi[i][k], uint16_t(88 - 4 * k), uint16_t(24 + i), velocity[k]);
+        c().sync_pattern(chord_track, c().project.tracks[chord_track].pattern);
+    }
+    void rows_setup() {
+        stop();
+        select(chord_track);
+        open_roll();
+        c().set_length(4 * bar); // set up as written: the sequence four bars long
+        rows_notes();
+        if (ui().copying != UiState::Copying::Off) tap(SurfaceButton::WheelPush); // 13's paste: a push ends the copying ("Copy off")
+        expect(ui().copying == UiState::Copying::Off && !ui().sheet_open, "14 fit: nothing being copied, no sheet open");
+        c().edits.clear();
+        rest(2500);
+        expect(pattern_of(chord_track).length == 4 * bar && melody_roll(c().track()), "14 fit: track 5 a melody track four bars long");
+    }
+    // The drawn picture has the focus color (a note in focus, or a chord in focus whole) at each of `notes` (tick, key),
+    // a step into it, at its row `y_of(key)` (1x, the row's middle).
+    template <class RowY> unsigned drawn_in_focus(const std::vector<std::pair<uint32_t, int>>& notes, RowY&& y_of, std::string& why) {
+        const auto image = draw_page();
+        const auto& pal = ui::palettes[ui().settings.palette % ui::palettes.size()];
+        const juce::Colour text = ui::hex(pal.text);
+        unsigned seen = 0;
+        for (const auto& [tick, key] : notes) {
+            const auto px = image->getPixelAt(int(2 * step_x(tick + 24)), int(2 * y_of(key)));
+            if (near(px, text, 8)) ++seen;
+            else why += " " + note_name(key) + " " + hex(px);
+        }
+        return seen;
+    }
+
+    // ---- 14 fit: the encoder onto a chord, the rows centered on it ----------------------------------------------------
+    void rows_fit() {
+        wheel(-64); // to the start: step 1.1.1, nothing there
+        for (int n = 0; n < 80 && ui().roll_key > 40; ++n) tap(SurfaceButton::Minus); // the cursor's row down to E1
+        expect(ui().step_cursor == 0 && ui().roll_key <= 40 && top_now() <= 51 && !on_rows({60}), "14 fit: the rows down at E1, chord 21 off them (top " +
+                                                                                                   std::to_string(top_now()) + ")");
+        expect(walk_to(4, 60) && roll_chord(c().pattern(), c().track(), ui()).size() == 3, "14 fit: the encoder lands on chord 21 at 1.2.1, whole");
+        expect(top_now() == 69 && rows_now().keys.size() == roll_rows,
+               "14 fit: the rows centered on it, two above G3 and two below C3: G#3 down to G2, 12 rows as before (top " + std::to_string(top_now()) + ")");
+        std::string why;
+        const unsigned seen = drawn_in_focus({{96, 60}, {100, 63}, {104, 67}}, [&](int key) { return row_top(key) + 5; }, why);
+        expect(seen == 3, "14 fit: all three of its notes drawn in focus (" + std::to_string(seen) + " of 3:" + why + ")");
+        // Between fits, Minus / Plus move the rows with the cursor (inside the chord first, then a semitone a press).
+        for (int n = 0; n < 5; ++n) tap(SurfaceButton::Plus); // inside on C3, D#3, G3, then G#3, A3
+        expect(ui().roll_key == 69 && top_now() == 69, "14 scroll: Plus to A3, the top row: the rows hold (" + std::to_string(top_now()) + ")");
+        tap(SurfaceButton::Plus); tap(SurfaceButton::Plus);
+        expect(ui().roll_key == 71 && top_now() == 72, "14 scroll: on to B3, the rows follow a row from the edge, nothing pulls them back (" +
+                                                           std::to_string(top_now()) + ")");
+    }
+
+    // ---- 14 play: while it plays, the rows onto each chord as it starts, only when part of it is off them ----------
+    void rows_play() {
+        for (int n = 0; n < 40 && ui().roll_key < 85; ++n) tap(SurfaceButton::Plus); // the cursor's row up to C#5, the chords off
+        const int before = top_now();
+        expect(ui().roll_key == 85 && before == 86 && !on_rows({60}), "14 play: the rows up at C#5, chords 21 to 23 off them (top " + std::to_string(before) + ")");
+        expect(play_to(60) && top_now() == before, "14 play: playing, before chord 21 starts: the rows as they were (" + std::to_string(top_now()) + ")");
+        expect(play_to(110) && top_now() == 69 && on_rows({60, 63, 67, int(ui().roll_key)}),
+               "14 play: chord 21 started: the rows centered on it, G#3 to G2, the cursor's row on them (" + std::to_string(top_now()) + ", " +
+                   std::to_string(int(ui().roll_key)) + ")");
+        expect(play_to(210) && top_now() == 69, "14 play: chord 22 (D3 to G#3) fits: the grid holds still (" + std::to_string(top_now()) + ")");
+        expect(play_to(300) && top_now() == 72 && on_rows({63, 67, 70}), "14 play: chord 23's A#3 off the top: centered on it, B3 to C3 (" +
+                                                                             std::to_string(top_now()) + ")");
+        stop();
+    }
+
+    // ---- 14 fit: a catch on a chord, the rows centered on it ----------------------------------------------------------
+    void rows_catch() {
+        expect(walk_to(4, 60) && top_now() == 69, "14 fit: the encoder back onto chord 21, centered (" + std::to_string(top_now()) + ")");
+        for (int n = 0; n < 6; ++n) tap(SurfaceButton::Plus); // inside, then up to A#3: the rows a row higher
+        expect(ui().roll_key == 70 && top_now() == 71 && on_rows({60, 63, 67}), "14 fit: chord 21 on the rows, not centered (top " +
+                                                                                    std::to_string(top_now()) + ")");
+        expect(play_to(150) && top_now() == 71, "14 play: chord 21 started and fits: the grid holds still (" + std::to_string(top_now()) + ")");
+        push_while(1);
+        expect(!host.playing() && chord_now().whole && ui().roll_key == 60 && notice_shown() == "Caught chord at 1.2.1",
+               "14 fit: a catch on chord 21 focuses it whole (" + at_cursor() + ", " + notice_shown() + ")");
+        expect(top_now() == 69, "14 fit: and the rows center on it (" + std::to_string(top_now()) + ")");
+        rest(2500);
+    }
+
+    // ---- 14 minus: Minus / Plus move the rows, never the notes -------------------------------------------------------
+    void rows_minus() {
+        button(SurfaceButton::Shift, true); // SHIFT + encoder marks chord 21 whole
+        wheel(1);
+        button(SurfaceButton::Shift, false);
+        expect(roll_selected(ui(), c().track().pattern) && roll_marked_events(c().pattern(), ui()).size() == 3, "14 minus: chord 21 marked");
+        const int key = ui().roll_key;
+        tap(SurfaceButton::Plus);
+        expect(field({96, 100, 104}, 0) == "60 63 67" && ui().roll_key == key + 1 && roll_marked_events(c().pattern(), ui()).size() == 3 &&
+                   roll_selected(ui(), c().track().pattern),
+               "14 minus: Plus moves the cursor's row a semitone, the marked notes stay put and marked (" + field({96, 100, 104}, 0) + ")");
+        tap(SurfaceButton::Minus); tap(SurfaceButton::Minus);
+        expect(field({96, 100, 104}, 0) == "60 63 67" && ui().roll_key == key - 1 && roll_selected(ui(), c().track().pattern),
+               "14 minus: Minus twice, the same (" + field({96, 100, 104}, 0) + ")");
+        rest(2500);
+        turn(2, pitch_places - 1); // K3 seven steps in C minor: an octave
+        expect(field({96, 100, 104}, 0) == "72 75 79" && roll_marked_events(c().pattern(), ui()).size() == 3,
+               "14 minus: K3 seven steps up takes the marked notes an octave, C4 D#4 G4, still marked (" + field({96, 100, 104}, 0) + ")");
+        turn(2, pitch_center); // and back
+        expect(field({96, 100, 104}, 0) == "60 63 67", "14 minus: K3 back to the middle, as they were (" + field({96, 100, 104}, 0) + ")");
+        rest(2500);
+        button(SurfaceButton::Shift, true);
+        turn(2, semitone_places - 1); // SHIFT + K3 12 semitones
+        const std::string up = field({96, 100, 104}, 0);
+        turn(2, semitone_center);
+        button(SurfaceButton::Shift, false);
+        expect(up == "72 75 79" && field({96, 100, 104}, 0) == "60 63 67" && roll_selected(ui(), c().track().pattern),
+               "14 minus: SHIFT + K3 12 semitones takes them an octave too, and back, still marked (" + up + ")");
+        rest(2500);
+        tap(SurfaceButton::Shift); // a SHIFT tap clears the marks
+        expect(!roll_selected(ui(), c().track().pattern), "14 minus: a SHIFT tap clears them");
+        // A kit: its marked hit stays on its pad.
+        select(1);
+        open_roll();
+        expect(walk_to(0, first_pad), "14 minus: the kit's A01 at 1.1.1");
+        button(SurfaceButton::Shift, true);
+        wheel(1);
+        button(SurfaceButton::Shift, false);
+        tap(SurfaceButton::Plus);
+        expect(key_at(0) == first_pad && roll_selected(ui(), c().track().pattern), "14 minus: on a kit too, Plus leaves the marked hit on A01 (" +
+                                                                                     std::to_string(key_at(0) - first_pad + 1) + ")");
+        tap(SurfaceButton::Shift);
+        rest(2500);
+        select(chord_track);
+        open_roll();
+    }
+
+    // ---- 14 view: new steps in view, the rows fit their notes ---------------------------------------------------------
+    void rows_view() {
+        expect(walk_to(12, 63) && chord_now().whole && top_now() == 72, "14 view: the encoder onto chord 23, centered (" + std::to_string(top_now()) + ")");
+        expect(walk_to(36, 86), "14 view: the encoder on through bar 2 onto D5 at 3.2.1");
+        expect(top_now() == 86 && on_rows({77, 86, 75}), "14 view: the steps in view moved, so the rows fit their notes, D5 down to D#4 (top " +
+                                                            std::to_string(top_now()) + ")");
+        // Follow (Page): stopped with the rows up high, PLAY turns the page to bar 1, then to bar 3.
+        for (int n = 0; n < 40 && ui().roll_key < 100; ++n) tap(SurfaceButton::Plus);
+        expect(ui().roll_key == 100 && !on_rows({86}), "14 view: the rows up at E6, off the notes (top " + std::to_string(top_now()) + ")");
+        expect(play_to(30) && roll_first(c().pattern(), view_now()) == 0 && on_rows({60, 70, int(ui().roll_key)}),
+               "14 view: Follow turns to bar 1, the rows onto its notes and the cursor's row with them (top " + std::to_string(top_now()) + ")");
+        expect(play_to(2 * bar + 30) && roll_first(c().pattern(), view_now()) == 32 && top_now() == 86 && on_rows({77, 86, 75, int(ui().roll_key)}),
+               "14 view: Follow turns to bar 3, the rows onto its notes, D5 down to D#4 (top " + std::to_string(top_now()) + ")");
+        stop();
+    }
+
+    // ---- 14 tall: a chord taller than 12 rows, the rows toward its middle as far as keeps the cursor's note on them ---
+    // The fold was built and taken out the same day (Worn PK, 2026-12-07: "I'd rather go back so I can see the whole
+    // chromatic scale. I'll accept the limitation of the small screen"): 12 rows, every semitone, always.
+    void rows_tall() {
+        wheel(64); // to the end, so bar 4 alone is in view: Render's Lo-fi top row, A1 up to E4, 32 rows
+        expect(walk_to(56, 45) && chord_now().whole && chord_now().notes.size() == 5, "14 tall: the encoder onto Am7 at 4.3.1, whole, on A1");
+        auto rows = rows_now();
+        expect(rows.keys.size() == roll_rows && rows.keys.front() == 56 && rows.keys.back() == 45 && ui().roll_key == 45,
+               "14 tall: Am7 (A1 to G3, 23 rows) doesn't fit: 12 rows, every semitone, from A1 on the bottom row up toward its middle (" +
+                   std::to_string(rows.keys.front()) + " to " + std::to_string(rows.keys.back()) + ")");
+        tap(SurfaceButton::Plus); // inside, onto its lowest, A1
+        tap(SurfaceButton::Plus); // A2, past the top row: the rows follow the cursor
+        rows = rows_now();
+        expect(ui().roll_key == 57 && rows.row_of(57) >= 0 && rows.keys.size() == roll_rows,
+               "14 tall: plus walks up the chord, the rows following the cursor onto A2 (" + std::to_string(rows.keys.front()) + " to " +
+                   std::to_string(rows.keys.back()) + ")");
+        // Playing: every chord in bar 4 is taller than the rows, so the grid holds still as Am7 and Fmaj7 start (once bar
+        // 4 is playing, so Follow's page turns before it, as set by section 14 view, are past).
+        expect(play_to(bar4 + 100), "14 tall: playing, into bar 4");
+        const int before = top_now();
+        expect(play_to(bar4 + 300) && top_now() == before,
+               "14 tall: Am7 and Fmaj7 start, each taller than 12 rows: the grid holds still (" + std::to_string(before) + ", " + std::to_string(top_now()) + ")");
+        stop();
+    }
+
+    // ---- 14 kit: a kit's rows as they were --------------------------------------------------------------------------
+    void rows_kit() {
+        select(1);
+        open_roll();
+        kit_notes();
+        note(1, 48, first_pad + 15, 24); // A16 at 1.1.3: pads 1 to 16 in view, more than 12 rows
+        c().sync_pattern(1, c().project.tracks[1].pattern);
+        expect(walk_to(0, first_pad), "14 kit: the kit's A01 at 1.1.1, A16 in view");
+        rest(300);
+        const auto image = draw_page();
+        const auto& pal = ui::palettes[ui().settings.palette % ui::palettes.size()];
+        const juce::Colour panel = ui::hex(pal.panel), quiet = ui::hex(pal.quiet);
+        unsigned seen = 0, wrong = 0;
+        std::string why;
+        for (int r = 0; r < int(roll_rows); ++r) {
+            const int key = shown.roll_top - r;
+            if (key == shown.roll_key || key < int(first_pad)) continue;
+            const bool shade = (key - int(first_pad)) / 4 % 2 != 0;
+            const auto px = image->getPixelAt(int(column_x(6)), int(row_y(key)));
+            ++seen;
+            if (!near(px, shade ? quiet : panel, 3)) { ++wrong; why += " " + std::to_string(key - int(first_pad) + 1) + " " + hex(px); }
+        }
+        expect(rows_now().keys.size() == roll_rows && seen >= 8 && !wrong, "14 kit: a kit's 12 rows as before, pads in fours (" + std::to_string(wrong) +
+                                                              " wrong:" + why + ")");
+        kit_notes();
+        c().sync_pattern(1, c().project.tracks[1].pattern);
+        select(chord_track);
+        open_roll();
+        chords();
+        c().set_length(2 * bar);
+    }
+
+    // ---- 15 and 16: TAKE and REDO BAR (Found OS 0.10.28, shell/roll_take.h) ------------------------------------------
+    // The labels the screen draws now on B1-B3 and K1-K3 (the controls audit's record), joined "B1 / B2 / B3".
+    std::string drawn_row(bool knobs) {
+        ui::ControlsSeen seen;
+        ui::audit_controls(&seen);
+        draw_page();
+        ui::audit_controls(nullptr);
+        const auto& row = knobs ? seen.knobs : seen.keys;
+        return row[0].toStdString() + " / " + row[1].toStdString() + " / " + row[2].toStdString();
+    }
+    // A note added to track `t`'s pattern as it was played (set up as written).
+    void put_note(unsigned t, uint32_t tick, uint8_t key, uint8_t velocity, uint16_t length, uint16_t chord = 0) {
+        Event e;
+        e.tick = tick; e.key = key; e.velocity = velocity; e.length = length; e.chord = chord;
+        pattern_of(t).add(e);
+    }
+    // Each note of the selected track's pattern from tick `from` to `to`: "tick:key", or "tick:key:velocity:length".
+    std::string notes_in(uint32_t from, uint32_t to, bool full = false) {
+        std::string out;
+        for (const auto& e : c().pattern().events) {
+            if (e.tick < from || e.tick >= to) continue;
+            out += (out.empty() ? "" : " ") + std::to_string(e.tick) + ":" + std::to_string(e.key);
+            if (full) out += ":" + std::to_string(e.velocity) + ":" + std::to_string(e.length);
+        }
+        return out;
+    }
+    void shift_key(SurfaceButton b) { button(SurfaceButton::Shift, true); tap(b); button(SurfaceButton::Shift, false); }
+    unsigned heard_on(unsigned t, unsigned key) const { unsigned n = 0; for (const auto& h : ons) n += h.track == t && h.key == key; return n; }
+    // PLAY (unless playing), then the engine on until track `t` sends `key` out of MIDI: where it plays then; -1 never.
+    int sent_at(unsigned t, unsigned key, unsigned most = 9000) {
+        if (!host.playing()) tap(SurfaceButton::Play);
+        for (unsigned n = 0; n < most; ++n) {
+            const size_t had = ons.size();
+            blocks(1);
+            for (size_t k = had; k < ons.size(); ++k)
+                if (ons[k].track == t && ons[k].key == key) return host.position_of(t);
+        }
+        return -1;
+    }
+
+    // Track 1 two bars long, played by hand: C4 5 ticks late at 1.1.1, D#4 4 late at 1.2.1, G3 2 early at 1.3.1, and a
+    // Render chord (number 9) C3 D#3 G3 from 1.4.1 + 8, strummed 6 ticks apart; velocities 100, 60, 120 and 80, 90, 100.
+    void take_notes_played() {
+        auto& p = pattern_of(0);
+        p.events.clear();
+        put_note(0, 5, 72, 100, 40); put_note(0, 100, 75, 60, 50); put_note(0, 190, 67, 120, 30);
+        put_note(0, 296, 60, 80, 60, 9); put_note(0, 302, 63, 90, 54, 9); put_note(0, 308, 67, 100, 48, 9);
+        c().sync_pattern(0, c().project.tracks[0].pattern);
+    }
+    static constexpr const char* take_played = "5:72:100:40 100:75:60:50 190:67:120:30 296:60:80:60 302:63:90:54 308:67:100:48";
+
+    // ---- 15: TAKE ---------------------------------------------------------------------------------------------------
+    void take() {
+        stop();
+        select(0);
+        open_roll();
+        c().set_length(2 * bar);
+        take_notes_played();
+        c().edits.clear();
+        rest(2500);
+        expect(notes_in(0, 2 * bar, true) == take_played, "15 take: track 1 as played (" + notes_in(0, 2 * bar, true) + ")");
+        // SHIFT held on Roll (m5): B1 TAKE, B2 empty, B3 REDO BAR.
+        button(SurfaceButton::Shift, true);
+        const std::string held = drawn_row(false);
+        button(SurfaceButton::Shift, false);
+        expect(held == "TAKE /  / REDO BAR", "15 shift: SHIFT held, the keys read TAKE, nothing, REDO BAR (" + held + ")");
+        shift_key(SurfaceButton::TopLeft);
+        expect(ui().roll_fix == uint8_t(RollFix::Take) && ui().page == PageId::Roll, "15 take: SHIFT + B1 opens TAKE");
+        expect(card(0).kind == Binding::Kind::TakeTighten && card(0).value == 0 && card(1).kind == Binding::Kind::TakeEven && card(1).value == 0 &&
+                   card(2).kind == Binding::Kind::TakeLength && card(2).value == take_length_played,
+               "15 take: K1 TIGHTEN 0, K2 EVEN 0, K3 LENGTH 100 % as it opens");
+        expect(drawn_row(false) == "TAKE /  / REDO BAR" && drawn_row(true) == "TIGHTEN / EVEN / LENGTH",
+               "15 take: its keys TAKE / REDO BAR, its cards TIGHTEN / EVEN / LENGTH (" + drawn_row(false) + "; " + drawn_row(true) + ")");
+        // K1 TIGHTEN 50 %: heard, not kept yet.
+        turn(0, 50);
+        expect(notes_in(0, 2 * bar, true) == take_played, "15 tighten: turning K1 keeps the notes as played until TAKE again (" +
+                                                               notes_in(0, 2 * bar, true) + ")");
+        const int c4 = sent_at(0, 72), chord = sent_at(0, 60);
+        stop();
+        expect(c4 >= 2 && c4 <= 3 && chord >= 292 && chord <= 293, "15 tighten: heard as it turns, C4 at tick 2 and the chord from 292, half way to the grid (" +
+                                                                        std::to_string(c4) + ", " + std::to_string(chord) + ")");
+        // Left without TAKE again (SEQ): the notes back as played, "Take not kept", no undo step.
+        tap(SurfaceButton::Seq);
+        blocks(4);
+        expect(ui().roll_fix == 0 && ui().page != PageId::Roll && notice_shown() == "Take not kept",
+               "15 not kept: leaving TAKE puts the notes back, TAKE NOT KEPT (" + notice_shown() + ")");
+        expect(notes_in(0, 2 * bar, true) == take_played && c().edits.size() == 0, "15 not kept: the notes as played, no undo step");
+        const int again = sent_at(0, 72);
+        expect(again >= 5 && again <= 6, "15 not kept: heard as played again, C4 at tick 5 (" + std::to_string(again) + ")");
+        stop();
+        // Kept: TIGHTEN 50, EVEN 50, LENGTH 125 %, then TAKE again (B1 on TAKE): one undo.
+        open_roll();
+        shift_key(SurfaceButton::TopLeft);
+        turn(0, 50); turn(1, 50); turn(2, 25);
+        expect(ui().take_tighten == 50 && ui().take_even == 50 && ui().take_length == 25, "15 take: K1 50, K2 50, K3 125 %");
+        tap(SurfaceButton::TopLeft);
+        const std::string kept = notes_in(0, 2 * bar, true);
+        expect(ui().roll_fix == 0 && notice_shown() == "Take kept" && c().edits.size() == 1, "15 kept: TAKE again keeps it, one undo (" +
+                                                                                                std::to_string(c().edits.size()) + ")");
+        expect(kept == "2:72:96:50 98:75:76:63 191:67:106:38 292:60:86:75 298:63:91:68 304:67:96:60",
+               "15 kept: each note half way to its step, each velocity half way to the average 91.7, each length 125 %, the chord moved "
+               "on its first note (" + kept + ")");
+        expect(c().pattern().events[3].chord == 9 && c().pattern().events[5].chord == 9, "15 chord: the Render chord still one chord, number 9");
+        undo();
+        expect(notes_in(0, 2 * bar, true) == take_played, "15 undo: one undo puts it all back as played (" + notes_in(0, 2 * bar, true) + ")");
+        expect(notice_shown() == "Undo Take", "15 undo: TAKE's own undo step, UNDO TAKE (" + notice_shown() + ")");
+        // SHIFT + B1 again keeps it too; TIGHTEN 100: every note on its step, the chord's strum kept from its first.
+        shift_key(SurfaceButton::TopLeft);
+        turn(0, 100);
+        shift_key(SurfaceButton::TopLeft);
+        expect(notes_in(0, 2 * bar) == "0:72 96:75 192:67 288:60 294:63 300:67" && ui().roll_fix == 0,
+               "15 chord: TIGHTEN 100 puts each note on its step and the chord's first, its strum 6 and 12 ticks on as played (" + notes_in(0, 2 * bar) + ")");
+        undo();
+        // Marked notes alone: C4 and D#4 marked; SHIFT let go after SHIFT + B1 leaves them marked.
+        expect(walk_to(0, 72), "15 marks: the encoder onto C4 at 1.1.1");
+        button(SurfaceButton::Shift, true);
+        wheel(4); // a step a detent, D#4 four steps on
+        button(SurfaceButton::Shift, false);
+        expect(roll_marked_events(c().pattern(), ui()).size() == 2 && roll_selected(ui(), c().track().pattern), "15 marks: C4 and D#4 marked");
+        shift_key(SurfaceButton::TopLeft);
+        expect(ui().roll_fix == uint8_t(RollFix::Take) && roll_selected(ui(), c().track().pattern) && roll_marked_events(c().pattern(), ui()).size() == 2,
+               "15 marks: SHIFT let go after SHIFT + B1, the marks stay");
+        tap(SurfaceButton::Shift);
+        expect(roll_selected(ui(), c().track().pattern), "15 marks: a SHIFT tap on TAKE leaves them");
+        turn(0, 100);
+        tap(SurfaceButton::TopLeft);
+        expect(notes_in(0, 2 * bar) == "0:72 96:75 190:67 296:60 302:63 308:67", "15 marks: only the marked notes moved, G3 and the chord as played (" +
+                                                                                     notes_in(0, 2 * bar) + ")");
+        expect(roll_marked_events(c().pattern(), ui()).size() == 2 && roll_is_marked(c().pattern(), ui(), 0), "15 marks: still marked where they went");
+        undo();
+        tap(SurfaceButton::Shift);
+        // A kit lane of its own length: A02 loops on 12 steps; its hit 8 ticks before the lane's end stays inside it.
+        select(1);
+        open_roll();
+        {
+            auto& p = pattern_of(1);
+            p.events.clear();
+            put_note(1, 5, first_pad, 100, 24); put_note(1, 100, first_pad + 2, 100, 24); put_note(1, 280, first_pad + 1, 100, 24);
+            p.set_lane_length(first_pad + 1, 12 * 24);
+            c().sync_pattern(1, c().project.tracks[1].pattern);
+        }
+        rest(2500);
+        const size_t depth = c().edits.size();
+        shift_key(SurfaceButton::TopLeft);
+        expect(ui().roll_fix == uint8_t(RollFix::Take) && drawn_row(true) == "TIGHTEN / EVEN / LENGTH", "15 kit: TAKE on a kit, the same cards");
+        turn(0, 100);
+        tap(SurfaceButton::TopLeft);
+        expect(notes_in(0, 2 * bar) == "0:36 96:38 287:37" && c().edits.size() == depth + 1,
+               "15 kit: A01 and A03 onto their steps, A02 held inside its 12-step lane, not round to the lane's top (" + notes_in(0, 2 * bar) + ")");
+        undo();
+        pattern_of(1).lanes.clear();
+        kit_notes();
+        select(0);
+        open_roll();
+        melody();
+        c().edits.clear();
+    }
+
+    // ---- 16: REDO BAR -----------------------------------------------------------------------------------------------
+    // Track 1 four bars long: C4 at 1.1.1, D#4 at 2.1.1 and G3 at 2.2.1, A#3 at 3.1.1, C4 at 4.1.1; the kit: A01 at 1.1.1,
+    // A01, A02 and A03 at 2.1.1, 2.2.1 and 2.3.1, A01 at 3.1.1.
+    void redo_notes() {
+        auto& p = pattern_of(0);
+        p.events.clear();
+        put_note(0, 0, 72, 100, 48); put_note(0, bar, 75, 100, 48); put_note(0, bar + 96, 67, 100, 48);
+        put_note(0, 2 * bar, 70, 100, 48); put_note(0, 3 * bar, 72, 100, 48);
+        c().sync_pattern(0, c().project.tracks[0].pattern);
+        auto& k = pattern_of(1);
+        k.events.clear();
+        put_note(1, 0, first_pad, 100, 24); put_note(1, bar, first_pad, 100, 24); put_note(1, bar + 96, first_pad + 1, 100, 24);
+        put_note(1, bar + 192, first_pad + 2, 100, 24); put_note(1, 2 * bar, first_pad, 100, 24);
+        c().sync_pattern(1, c().project.tracks[1].pattern);
+    }
+    // Where it plays, sampled each block for `blocks_n` blocks: all in [from, to).
+    bool plays_within(uint32_t from, uint32_t to, unsigned blocks_n, std::string& why) {
+        bool ok = true;
+        for (unsigned n = 0; n < blocks_n; ++n) {
+            blocks(1);
+            const int at = host.position_of(ui().track);
+            if (at < int(from) || at >= int(to)) { ok = false; why = std::to_string(at); }
+        }
+        return ok;
+    }
+    // On until the engine has played past tick `tick` (since Play).
+    void ticks_past(uint32_t tick) { for (unsigned n = 0; n < 40000 && host.ticks() <= tick; ++n) blocks(1); }
+
+    void redo() {
+        stop();
+        select(0);
+        open_roll();
+        c().set_length(4 * bar);
+        redo_notes();
+        c().edits.clear();
+        rest(2500);
+        const std::string melody_was = notes_in(0, 4 * bar);
+        // Arming: on the cursor's bar, bar 2.
+        expect(walk_to(16, 75), "16 arm: the encoder onto D#4 at 2.1.1");
+        shift_key(SurfaceButton::TopRight);
+        expect(ui().roll_fix == uint8_t(RollFix::Redo) && ui().redo_bar == 1 && !ui().redo_running && !host.playing(),
+               "16 arm: SHIFT + B3 arms REDO BAR on the cursor's bar, bar 2, stopped");
+        expect(drawn_row(false) == "TAKE /  / REDO BAR" && drawn_row(true) == "BARS /  / ", "16 arm: its keys TAKE / REDO BAR, K1 BARS (" +
+                                                                                               drawn_row(false) + "; " + drawn_row(true) + ")");
+        expect(redo_name(redo_span(c().project, c().pattern(), ui())) == "REDO BAR 2", "16 arm: the header's chip REDO BAR 2");
+        // BARS: 1 or 2 from bar 2 of 4 (4 would run past the end).
+        expect(card(0).kind == Binding::Kind::RedoBars && card(0).min == 0 && card(0).max == 1 && card(0).value == 0,
+               "16 bars: K1 BARS 1 or 2 bars from bar 2 of 4, at 1");
+        turn(0, 1);
+        auto span = redo_span(c().project, c().pattern(), ui());
+        expect(span.bars == 2 && span.from == bar && span.ticks == 2 * bar && redo_name(span) == "REDO BARS 2-3", "16 bars: K1 to 2 bars, bars 2 and 3");
+        turn(0, 0);
+        span = redo_span(c().project, c().pattern(), ui());
+        expect(span.bars == 1 && span.ticks == bar && span.count_in == 0, "16 bars: back to 1 bar, bar 1 its count-in");
+        // The count-in: PLAY plays bar 1 as written, then only bar 2, over and over.
+        ons.clear();
+        tap(SurfaceButton::Play);
+        expect(ui().redo_running && ui().recording, "16 count-in: PLAY starts the redo, recording");
+        std::string why;
+        ticks_past(100);
+        const int counting = host.position_of(0);
+        expect(counting >= 90 && counting < 200 && heard_on(0, 72) >= 1, "16 count-in: the count-in plays bar 1 as written, its C4 heard (at " +
+                                                                       std::to_string(counting) + ")");
+        ticks_past(ui().redo_anchor + 2);
+        ons.clear();
+        expect(plays_within(bar, 2 * bar, 2400, why) && host.pass_of(0) >= 2, "16 count-in: then only bar 2, pass after pass (played at " + why + ", pass " +
+                                                                                  std::to_string(host.pass_of(0)) + ")");
+        expect(heard_on(0, 75) >= 2 && heard_on(0, 67) >= 2 && heard_on(0, 70) == 0, "16 count-in: D#4 and G3 heard each pass, bar 3's A#3 never");
+        // A silent pass erases nothing; STOP keeps nothing then, and leaves it armed.
+        expect(notes_in(0, 4 * bar) == melody_was, "16 silent: passes with no note played erase nothing (" + notes_in(0, 4 * bar) + ")");
+        stop();
+        blocks(4);
+        expect(!ui().redo_running && ui().roll_fix == uint8_t(RollFix::Redo) && !ui().recording && c().edits.size() == 0,
+               "16 stop: STOP ends the pass, REDO BAR armed again, no undo step for silent passes");
+        // The newest pass with notes wins: pass 1 a note, pass 2 two notes, pass 3 none.
+        expect(play_to(bar + 30, 0) && host.pass_of(0) == 0 && ui().redo_running, "16 newest: playing pass 1 of bar 2");
+        pad(0);
+        const std::string first = notes_in(bar, 2 * bar);
+        expect(first.size() > 0 && first.find(' ') == std::string::npos && first.rfind(std::to_string(bar + 24) + ":", 0) == 0,
+               "16 newest: its first note replaces bar 2's notes, on the step Rec Quantize puts it, 2.1.2 (" + first + ")");
+        expect(notes_in(0, bar) + "|" + notes_in(2 * bar, 4 * bar) == "0:72|768:70 1152:72", "16 newest: the other bars untouched");
+        expect(play_to(bar + 100, 1) && host.pass_of(0) == 1, "16 newest: pass 2");
+        pad(2);
+        expect(play_to(bar + 200, 1), "16 newest: on in pass 2");
+        pad(4);
+        const std::string second = notes_in(bar, 2 * bar);
+        expect(second.find(' ') != std::string::npos && second.find(first) == std::string::npos && second.rfind(std::to_string(bar + 96) + ":", 0) == 0,
+               "16 newest: pass 2's notes in place of pass 1's (" + second + ")");
+        expect(play_to(bar + 300, 2) && notes_in(bar, 2 * bar) == second, "16 newest: pass 3 silent, pass 2's notes kept");
+        stop();
+        blocks(4);
+        expect(c().edits.size() == 1 && notes_in(bar, 2 * bar) == second && !ui().redo_running, "16 undo: STOP keeps it, one undo for the whole redo (" +
+                                                                                                    std::to_string(c().edits.size()) + ")");
+        undo();
+        expect(notes_in(0, 4 * bar) == melody_was, "16 undo: one undo puts bar 2 back as it was (" + notes_in(0, 4 * bar) + ")");
+        expect(notice_shown() == "Undo Redo bar 2", "16 undo: the redo's own undo step, UNDO REDO BAR 2 (" + notice_shown() + ")");
+        // Ending: REDO BAR again while it plays ends it, kept; the sequence plays on, out of the loop.
+        expect(ui().roll_fix == uint8_t(RollFix::Redo) && ui().redo_bar == 1, "16 end: still armed on bar 2 after the undo");
+        expect(play_to(bar + 30, 0) && ui().redo_running, "16 end: a redo playing again");
+        pad(0);
+        shift_key(SurfaceButton::TopRight);
+        blocks(4);
+        expect(ui().roll_fix == 0 && !ui().redo_running && !ui().recording && host.playing() && c().edits.size() == 1,
+               "16 end: REDO BAR again ends it, kept as one undo, the sequence playing on");
+        ticks_past(host.ticks() + 2 * bar);
+        expect(host.position_of(0) >= int(2 * bar) || host.position_of(0) < int(bar), "16 end: out of the loop, it plays on past bar 2 (at " +
+                                                                                            std::to_string(host.position_of(0)) + ")");
+        stop();
+        undo();
+        expect(notes_in(0, 4 * bar) == melody_was, "16 end: its undo puts bar 2 back");
+        // Leaving: another page while a redo plays ends it, kept.
+        open_roll();
+        expect(walk_to(16, 75), "16 leave: the encoder back onto D#4 at 2.1.1");
+        shift_key(SurfaceButton::TopRight);
+        expect(play_to(bar + 30, 0) && ui().redo_running, "16 leave: a redo playing");
+        pad(0);
+        tap(SurfaceButton::Seq);
+        blocks(4);
+        expect(ui().roll_fix == 0 && !ui().redo_running && c().edits.size() == 1, "16 leave: leaving Roll ends it, kept as one undo");
+        stop();
+        undo();
+        // From REDO BAR, B1 TAKE: REDO BAR ended, TAKE open.
+        open_roll();
+        shift_key(SurfaceButton::TopRight);
+        tap(SurfaceButton::TopLeft);
+        expect(ui().roll_fix == uint8_t(RollFix::Take), "16 end: B1 on REDO BAR opens TAKE in its place");
+        tap(SurfaceButton::TopRight);
+        expect(ui().roll_fix == uint8_t(RollFix::Redo) && notice_shown() == "Take not kept", "16 end: B3 on TAKE leaves it not kept for REDO BAR");
+        shift_key(SurfaceButton::TopRight);
+        expect(ui().roll_fix == 0, "16 end: SHIFT + B3 on REDO BAR closes it");
+        // A redo from bar 1 counts in on the sequence's last bar.
+        expect(walk_to(0, 72), "16 bar 1: the encoder onto C4 at 1.1.1");
+        shift_key(SurfaceButton::TopRight);
+        span = redo_span(c().project, c().pattern(), ui());
+        expect(ui().redo_bar == 0 && span.count_in == 3 * bar && card(0).max == 2, "16 bar 1: armed on bar 1, its count-in bar 4, BARS 1, 2 or 4");
+        tap(SurfaceButton::Play);
+        ticks_past(3 * bar + 100);
+        const int last = host.position_of(0);
+        expect(last >= int(3 * bar) + 90 && last < int(4 * bar), "16 bar 1: the count-in plays bar 4 (at " + std::to_string(last) + ")");
+        ticks_past(ui().redo_anchor + 2);
+        why.clear();
+        expect(plays_within(0, bar, 1600, why), "16 bar 1: then bar 1 over and over (played at " + why + ")");
+        stop();
+        // The last bar: BARS has no choice to give, so no card.
+        shift_key(SurfaceButton::TopRight);
+        expect(walk_to(48, 72), "16 bars: the encoder onto C4 at 4.1.1");
+        shift_key(SurfaceButton::TopRight);
+        expect(ui().redo_bar == 3 && !card(0).bound(), "16 bars: on the last bar, 1 bar alone: no BARS card");
+        shift_key(SurfaceButton::TopRight);
+        // A kit: only the pads played in a pass are replaced (redoing A02 keeps A01 and A03).
+        const size_t depth = c().edits.size();
+        select(1);
+        open_roll();
+        const std::string kit_was = notes_in(0, 4 * bar);
+        expect(walk_to(16, first_pad), "16 kit: the encoder onto A01 at 2.1.1");
+        shift_key(SurfaceButton::TopRight);
+        expect(ui().roll_fix == uint8_t(RollFix::Redo) && ui().redo_bar == 1, "16 kit: REDO BAR on the kit's bar 2");
+        expect(play_to(bar + 120, 0) && ui().redo_running, "16 kit: playing pass 1, past A02's 2.2.1");
+        pad(1); // A02, the bank's second pad
+        const std::string kit_now = notes_in(bar, 2 * bar);
+        expect(kit_now == std::to_string(bar) + ":36 " + std::to_string(bar + 120) + ":37 " + std::to_string(bar + 192) + ":38",
+               "16 kit: A02 played: its old hit at 2.2.1 gone, A01 and A03 kept (" + kit_now + ")");
+        expect(play_to(bar + 30, 1), "16 kit: pass 2, nothing played");
+        expect(notes_in(bar, 2 * bar) == kit_now, "16 kit: a silent pass keeps pass 1's");
+        stop();
+        blocks(4);
+        expect(c().edits.size() == depth + 1, "16 kit: one undo");
+        undo();
+        expect(notes_in(0, 4 * bar) == kit_was, "16 kit: undone, as it was");
+        shift_key(SurfaceButton::TopRight);
+        // Marks: SHIFT let go after SHIFT + B3, opening REDO BAR or closing it, never clears them.
+        expect(walk_to(16, first_pad), "16 marks: the encoder onto A01 at 2.1.1");
+        button(SurfaceButton::Shift, true);
+        wheel(4); // A01, then A02 four steps on
+        button(SurfaceButton::Shift, false);
+        const size_t marked = roll_marked_events(c().pattern(), ui()).size();
+        shift_key(SurfaceButton::TopRight);
+        const bool kept_open = roll_selected(ui(), c().track().pattern) && ui().roll_fix == uint8_t(RollFix::Redo);
+        shift_key(SurfaceButton::TopRight);
+        expect(marked == 2 && kept_open && roll_selected(ui(), c().track().pattern) && roll_marked_events(c().pattern(), ui()).size() == 2,
+               "16 marks: SHIFT + B3 and SHIFT let go, REDO BAR open and closed, the two marks stay");
+        tap(SurfaceButton::Shift);
+        // As the cases after found it.
+        kit_notes();
+        select(0);
+        open_roll();
+        c().set_length(2 * bar);
+        melody();
+        c().edits.clear();
     }
 };
 

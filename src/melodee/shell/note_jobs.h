@@ -24,10 +24,10 @@ void edit_loop_check(Context& c); // each frame: the loop ends once the editor, 
 void edit_loop_off(Context& c);
 
 // Roll's marked notes (shell/roll.h): Push while they are copied pastes them at the cursor, Shift + K2 their velocity
-// ramp, Erase + wheel pulls them toward the grid, − / + an octave.
+// ramp, Erase + wheel pulls them toward the grid. (Found OS 0.10.27: Melodee's Minus / Plus an octave,
+// roll_marks_octave(), is gone; Minus / Plus move the rows, K3 or Shift + K3 an octave; settled by Worn PK 2026-12-07.)
 bool roll_paste(Context& c);
 void roll_marks_ramp(Context& c, int percent);
 bool roll_marks_quantize(Context& c, int way);
-bool roll_marks_octave(Context& c, int way);
 
 } // namespace melodee

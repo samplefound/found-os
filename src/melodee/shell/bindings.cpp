@@ -34,6 +34,7 @@
 #include "melodee/model/generators.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/pad_context.h"
 #include <algorithm>
@@ -839,6 +840,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
                 Binding {Kind::TimeSignature, 0, 0, int(time_signature_count) - 1, project.signature}};
     }
     case PageId::Roll: { // Shift + K1 NUDGE (round 2): the note in focus off its grid line; the TRIG row: Shift + K2 a kit pad's pitch ramp
+        if (fix_screen(ui)) return {}; // Found OS 0.10.28: TAKE and REDO BAR have no Shift row of cards (shell/roll_take.h)
         int at = roll_focus(pattern, ui, roll_lane(track));
         Binding ramp; // marked notes: Shift + K2 their velocity ramp
         if (!ui.trig_cards && roll_selected(ui, track.pattern)) {
@@ -1213,6 +1215,10 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     case PageId::Plugins:
         return {Binding {Kind::PluginJump, 0, 0, std::max(int(ui.plugins_count) - 1, 1), ui.plugins_cursor}, Binding {}, Binding {}};
     case PageId::Roll: { // the note in focus: K1 its length in steps of Q, K2 velocity, K3 chance; none, no cards
+        // Found OS 0.10.28, Fix (shell/roll_take.h): TAKE's TIGHTEN, EVEN and LENGTH; REDO BAR's BARS while it is armed
+        if (take_open(ui, track)) return take_cards(ui);
+        if (redo_open(ui, track)) return redo_cards(project, pattern, ui);
+        if (fix_screen(ui)) return {};
         int at = roll_focus(pattern, ui, roll_lane(track));
         const bool marks = roll_selected(ui, track.pattern) && ui.held_note < 0;
         if (at < 0 && marks) { // marked notes: K1 and K3 set them all, read off the first

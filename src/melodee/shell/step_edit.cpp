@@ -7,6 +7,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_rows.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/undo_scope.h"
@@ -77,6 +78,7 @@ void seq_follow(Context& c) {
     int position = c.host.position_of(ui.track);
     if (!seq_following(c)) { ui.follow_step = -1; return; }
     const auto& pattern = c.pattern();
+    const unsigned view = roll_first(pattern, ui); // Found OS 0.10.27: Roll's steps in view before they move
     unsigned steps = pattern.steps();
     int lane = steps_lane(c.track());
     uint32_t loop = std::max<uint32_t>(lane >= 0 ? pattern.lane_length(unsigned(lane)) : pattern.length, 1);
@@ -103,7 +105,12 @@ void seq_follow(Context& c) {
     ui.step_event = 0;
     ui.spare_step = -1;
     roll_unanchor(ui); // Found OS 0.10.24: Roll's K3 window centers afresh
-    if (roll) { roll_follow(pattern, ui); roll_select(pattern, ui, roll_lane(c.track())); }
+    if (roll) {
+        roll_follow(pattern, ui);
+        // Found OS 0.10.27: a melody track's rows fit the notes on the new steps in view (shell/roll_rows.h)
+        if (melody_roll(c.track()) && roll_first(pattern, ui) != view) roll_fit_view(pattern, ui);
+        roll_select(pattern, ui, roll_lane(c.track()));
+    }
 }
 
 void step_move(Context& c, int way) {

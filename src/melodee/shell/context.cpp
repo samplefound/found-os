@@ -31,6 +31,7 @@
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/sound_list.h"
@@ -617,6 +618,12 @@ void Context::record(int key, int velocity, int cutoff, uint32_t press, unsigned
         ahead = early || still_ahead(at, snapped, lane ? int(lane_tick(playhead, pass, p.length, loop)) : playhead, lane ? loop : p.length);
         at = snapped;
     }
+    int32_t redo_pass = -1;
+    if (redo_records(*this)) { // Found OS 0.10.28, REDO BAR (shell/roll_take.h): the hit in the redo's bars, from the tick it was heard on
+        const auto hit = redo_hit(*this, ticks, ui.settings.rec_quantize && !press);
+        if (!hit.keep) return; // the count-in's: heard, not kept
+        at = hit.at; ahead = hit.ahead; redo_pass = hit.pass;
+    }
     Event e;
     e.tick = at; e.length = uint16_t(p.q()); e.key = uint8_t(key); e.pitch = int8_t(key >> 8); e.velocity = uint8_t(std::clamp(velocity, 1, 127));
     if (cutoff >= 0 && track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, 100) + 1); // roadmap P3
@@ -632,6 +639,7 @@ void Context::record(int key, int velocity, int cutoff, uint32_t press, unsigned
         // A note of it past a beat from its first (or round the loop before it) stands alone: a number names one chord.
         if (at >= had->first && at - had->first < chord_reach) e.chord = had->chord;
     }
+    if (redo_pass >= 0 && !redo_replace(*this, e, redo_pass)) return; // a newer pass's first note takes the bars' (a kit: its pad's) out
     if (!p.add(e)) { notice("No room for more notes"); return; }
     sync_pattern(ui.track, track().pattern);
     if (ahead) { Command c {Type::Recorded, ui.track, track().pattern, uint16_t(key)}; c.position = at; send(c); }
@@ -1141,6 +1149,9 @@ void Context::apply(const Binding& b, int value) {
     case Kind::EventPitch: roll_pitch_turn(*this, value, true); break;
     case Kind::EventSemitone: roll_pitch_turn(*this, value, false); break;
     case Kind::ChordRoll: roll_chord_strum(*this, unsigned(b.id), value); break; // Found OS 0.10.25: ROLL again on a chord
+    // Found OS 0.10.28, Fix's TAKE and REDO BAR (shell/roll_take.h): TAKE's turns are heard, kept by TAKE again
+    case Kind::TakeTighten: case Kind::TakeEven: case Kind::TakeLength: take_turn(*this, b.kind, value); break;
+    case Kind::RedoBars: redo_bars_turn(*this, value); break;
     // Found OS 0.10, the new project sheet: its answers, kept on the sheet until B3 START (pages/new_project_page.cpp)
     case Kind::NewTempo: ui.new_sheet.tempo = uint16_t(std::clamp(value, 30, 300) * 10); break;
     case Kind::NewRoot: ui.new_sheet.root = uint8_t(std::clamp(value, 0, 11)); break;
@@ -1515,7 +1526,11 @@ void Context::sync_pattern(unsigned t, unsigned p) {
     }
     free_retired();
     Command c {Type::PatternData, uint8_t(t % track_count), uint8_t(p % pattern_count)};
-    c.data = new Pattern(played_pattern(patterns.at[t % track_count][p % pattern_count], project.tracks[t % track_count].speed)); // as it plays: its feel, its track's speed (roadmap P1)
+    const auto& track = project.tracks[t % track_count];
+    const auto& pattern = patterns.at[t % track_count][p % pattern_count];
+    // Found OS 0.10.28: TAKE open on it on Roll, what TAKE puts where is heard, not yet kept (shell/roll_take.h)
+    const bool take = ui.page == PageId::Roll && ui.track == t % track_count && fix_on(ui, RollFix::Take, t % track_count, p);
+    c.data = new Pattern(played_pattern(take ? take_result(pattern, track, ui) : pattern, track.speed)); // as it plays: its feel, its track's speed (roadmap P1)
     if (!host.send(c)) delete c.data;
     dirty = true;
     ++heavy_serial;
@@ -1586,6 +1601,14 @@ void Context::take_arp_notes() {
         e.tick = w.tick % std::max<uint32_t>(p.length, 1); e.length = std::max<uint16_t>(w.length, 1);
         e.key = uint8_t(w.key & 0xff); e.pitch = int8_t(w.key >> 8); e.velocity = uint8_t(std::clamp<int>(w.velocity, 1, 127));
         e.cutoff = w.cutoff; // a 16 Levels Filter repeat's cutoff + 1 (roadmap P3)
+        if (redo_records(*this) && w.track % track_count == ui.track && w.pattern % pattern_count == track().pattern % pattern_count) {
+            // Found OS 0.10.28, REDO BAR (shell/roll_take.h): Note Repeat's and the arp's notes in the redo's bars only,
+            // each in the pass playing as it came, as a pad's
+            const auto span = redo_span(project, p, ui);
+            if (e.tick < span.from || e.tick >= span.from + span.ticks) continue; // the count-in's
+            const int64_t into = int64_t(host.ticks()) - 1 - int64_t(ui.redo_anchor);
+            if (into < 0 || !redo_replace(*this, e, int32_t(into / std::max<uint32_t>(ui.redo_span, 1)))) continue;
+        }
         if (!p.add(e)) { notice("No room for more notes"); continue; }
         int which = int(w.track % track_count) << 8 | int(w.pattern % pattern_count);
         if (synced >= 0 && synced != which) sync_pattern(unsigned(synced) >> 8, unsigned(synced) & 0xff);
@@ -2507,6 +2530,7 @@ void Context::send_click() {
 // armed, the take begins, after a bar's count when Count-In is on.
 void Context::play(bool external) {
     if (host.playing()) return;
+    if (!external && redo_play(*this)) return; // Found OS 0.10.28: REDO BAR armed on Roll, its count-in and loop (shell/roll_take.h)
     played_song = ui.page == PageId::Song;
     if (played_song) { // Found OS 0.10.10: the song as its blocks lay out now, from the picked block's first bar, the mixer's mutes aside
         if (!external) pick_block(ui.song_block);
@@ -2533,6 +2557,7 @@ void Context::fill(bool on) {
 // Shift + Play: on from where it stopped (or where the wheel moved it on Patterns).
 void Context::play_continue(bool external) {
     if (host.playing()) return;
+    if (!external && redo_play(*this)) return; // Found OS 0.10.28: REDO BAR armed starts as PLAY does
     ui.span_count = 0; // the punches heard (pad-fx C) counted from this Play
     if (ui.rec_armed) { ui.rec_armed = false; set_recording(true); }
     bool count = (ui.recording || host.looper().armed() || generate_take.track >= 0) && ui.settings.count_in && !external;
@@ -2669,6 +2694,7 @@ void Context::set_recording(bool on) {
 // Seq Record, as on the MPC: stopped it arms (Play starts the take); playing
 // it records at once; recording, it stops recording and playback goes on.
 void Context::seq_record() {
+    if (redo_records(*this)) return; // Found OS 0.10.28: a redo records already; STOP keeps it (shell/roll_take.h)
     if (ui.recording) { set_recording(false); return; }
     if (generate_record()) return; // Found OS 0.9: on a pattern Generate plays live, a take of it, armed first (shell/generate_jobs.cpp)
     if (frozen_edit(ui.track)) return; // freeze plan F2c: "Unfreeze track N?" first
@@ -2684,6 +2710,7 @@ void Context::stop(bool cut) {
     ui.rec_armed = false;
     if (ui.recording) set_recording(false);
     send({Type::Stop});
+    redo_finish(*this); // Found OS 0.10.28: a redo playing kept, one undo, REDO BAR armed again (shell/roll_take.h)
     generate_take_off(); // Found OS 0.9: a Generate take armed lets go, as Seq Record's arm does; one running was cut short
 }
 

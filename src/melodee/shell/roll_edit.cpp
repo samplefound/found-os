@@ -8,6 +8,7 @@
 #include "melodee/shell/note_jobs.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll_fix.h"
+#include "melodee/shell/roll_take.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/undo_scope.h"
 #include <algorithm>
@@ -40,6 +41,7 @@ void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
 }
 
 bool roll_erase(Context& c) {
+    if (fix_screen(c.ui)) return false; // Found OS 0.10.28: TAKE and REDO BAR have no note in focus (shell/roll_take.h)
     const int lane = roll_lane(c.track());
     if (roll_selected(c.ui, c.track().pattern)) { // the marked notes, one undo
         unsigned gone = 0;
@@ -85,7 +87,8 @@ void roll_flag(Context& c, uint8_t flag) {
 namespace {
 constexpr uint32_t marks_gesture = 0x5E1EC700u; // the wheel's moves of the marks: one undo until another control
 
-bool selected(Context& c) { return c.ui.page == PageId::Roll && roll_selected(c.ui, c.track().pattern); }
+// Found OS 0.10.28: not on TAKE or REDO BAR, whose screens leave the marks as they are (shell/roll_take.h)
+bool selected(Context& c) { return c.ui.page == PageId::Roll && !fix_screen(c.ui) && roll_selected(c.ui, c.track().pattern); }
 } // namespace
 
 bool roll_selection_wheel(Context& c, int way) {

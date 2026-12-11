@@ -8,6 +8,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_chord.h"
+#include "melodee/shell/roll_rows.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/undo_scope.h"
 #include <algorithm>
@@ -130,12 +131,16 @@ bool roll_catch(Context& c) {
     // Found OS 0.10.25: a chord's note caught, the whole chord in focus, on its first note
     const auto chord = chord_notes(pattern, size_t(pick), melody_roll(track) && lane < 0);
     const auto& e = pattern.events[chord.empty() ? size_t(pick) : chord_first(pattern, chord)];
-    const unsigned q = std::max(pattern.q(), 1u), step = e.tick / q;
+    const unsigned q = std::max(pattern.q(), 1u), step = e.tick / q, view = roll_first(pattern, ui);
     ui.sheet_open = false;
     ui.step_cursor = int16_t(std::min(step, 0x7fffu));
     ui.steps_bar = uint8_t(std::min(step / bar_steps, 255u));
     ui.roll_key = uint8_t(roll_row(e, lane));
     roll_follow(pattern, ui);
+    if (melody_roll(track)) { // Found OS 0.10.27 (shell/roll_rows.h): new steps in view, the rows fit their notes; a chord, centered
+        if (roll_first(pattern, ui) != view) roll_fit_view(pattern, ui);
+        roll_fit_chord(pattern, ui);
+    }
     roll_select(pattern, ui, lane);
     const std::string name = !chord.empty() ? std::string("chord") : lane >= 0 ? note_name(roll_row(e, lane) + levels_root_shift(c.project, track)) : key_label(track, e.key);
     c.notice("Caught " + name + " at " + roll_position(e.tick, c.project.bar_ticks(), c.project.beat_ticks(), q));
@@ -181,6 +186,43 @@ void roll_follow_undo(Context& c, const Pattern& left) {
     ui.roll_key = uint8_t(roll_row(to, lane));
     roll_follow(now, ui);
     roll_select(now, ui, lane);
+}
+
+// Found OS 0.10.27 (shell/roll_rows.h): while it plays, the rows onto a chord as it starts, when part of it is off them.
+void roll_follow_play(Context& c) {
+    auto& ui = c.ui;
+    const auto& track = c.track();
+    const int at = ui.page == PageId::Roll && c.host.playing() && melody_roll(track) ? c.host.position_of(ui.track) : -1;
+    const int32_t was = ui.roll_play_track == ui.track ? ui.roll_play_at : -1;
+    ui.roll_play_at = at;
+    ui.roll_play_track = uint8_t(ui.track);
+    if (at < 0 || was < 0 || at == was) return;
+    if (ui.held_note >= 0 || ui.sheet_open) return; // in the middle of an edit: the view stays, as Follow's does
+    const auto& p = c.pattern();
+    if (!p.length) return;
+    const uint32_t from = uint32_t(was), to = uint32_t(at);
+    auto started = [&](uint32_t t) { return from < to ? t > from && t <= to : t > from || t <= to; }; // past the end: the wrap
+    int pick = -1; // the chord that started last since the last look: its first note
+    uint32_t newest = UINT32_MAX;
+    for (size_t n = 0; n < p.events.size(); ++n) {
+        const auto& e = p.events[n];
+        if (e.tick >= p.length) break;
+        if (!started(e.tick) || (e.flags & step_mute)) continue; // a muted chord plays nothing
+        const auto chord = chord_notes(p, n);
+        if (chord.empty() || chord_first(p, chord) != n) continue;
+        const uint32_t ago = (to + p.length - e.tick) % p.length;
+        if (ago < newest) { newest = ago; pick = int(n); }
+    }
+    if (pick < 0) return;
+    roll_follow(p, ui); // the view as the page draws it
+    const unsigned q = std::max(p.q(), 1u), first = roll_first(p, ui), step = p.events[size_t(pick)].tick / q;
+    if (step < first || step >= first + roll_columns) return; // it started off the steps in view
+    const auto chord = chord_notes(p, size_t(pick));
+    const int low = p.events[chord.front()].key, high = p.events[chord.back()].key, top = ui.roll_top;
+    if (low >= top - (int(roll_rows) - 1) && high <= top) return; // it fits: the grid holds still
+    if (high - low + 1 > int(roll_rows)) return; // taller than the rows (a Render chord's bass an octave down): it can't fit, so the grid holds still (Claude's call)
+    roll_center(ui, low, high, false);
+    roll_select(p, ui, -1);
 }
 
 namespace {

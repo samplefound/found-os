@@ -35,7 +35,8 @@ inline bool controls_overlay(const UiState& ui) {
     return ui.shift || ui.ask != UiState::Ask::None || ui.menu || ui.exit_open || ui.sheet_open || ui.map_open || ui.picker_open
         || ui.sample_held || ui.seq_held || ui.move_open || ui.settings_look || ui.loop_sheet || ui.loop_held
         || ui.levels_held || ui.pad_bank || ui.erase || ui.repeat_held || ui.copying != UiState::Copying::Off
-        || ui.name.open() || ui.loading || ui.lesson || ui.track_copy_open(); // Found OS 0.10.5: Copy Tracks' own row
+        || ui.name.open() || ui.loading || ui.lesson || ui.track_copy_open() // Found OS 0.10.5: Copy Tracks' own row
+        || (ui.roll_fix && ui.page == PageId::Roll); // Found OS 0.10.28: Roll's TAKE and REDO BAR, TAKE / - / REDO BAR (shell/roll_take.h)
 }
 
 inline bool controls_seq_hub(PageId page) {

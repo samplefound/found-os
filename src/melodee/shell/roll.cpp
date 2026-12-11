@@ -40,8 +40,13 @@ void roll_follow(const Pattern& pattern, UiState& ui) {
     int last = std::max(0, int(pattern.steps()) - columns);
     ui.roll_view = int16_t(std::clamp(first, 0, last));
     int top = ui.roll_top, key = ui.roll_key, rows = int(roll_rows);
-    if (key > top - 1) top = key + 1;              // a row above the cursor's key
-    if (key < top - (rows - 2)) top = key + rows - 2; // and one below
+    // Found OS 0.10.27: rows fitted to a chord or the notes in view (shell/roll_rows.h) hold while the cursor's key is
+    // on them, the top and bottom rows too; once it leaves them, the rows follow it as ever.
+    if (!ui.roll_fitted || key > top || key < top - (rows - 1)) {
+        ui.roll_fitted = false;
+        if (key > top - 1) top = key + 1;              // a row above the cursor's key
+        if (key < top - (rows - 2)) top = key + rows - 2; // and one below
+    }
     ui.roll_top = uint8_t(std::clamp(top, rows - 1, std::max(127, key + 1))); // a kit's keys run past 127
 }
 
