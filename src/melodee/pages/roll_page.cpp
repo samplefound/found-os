@@ -40,6 +40,9 @@
 // Found OS 0.10.28 (Fix, shell/roll_take.h): SHIFT held, B1 is TAKE and B3 REDO
 // BAR, each a screen of Roll's: TAKE the whole sequence (m7, d3), REDO BAR its
 // bars with their count-in (m8, d4).
+// Found OS 0.10.29 (Fix, shell/roll.h roll_pads(); k2, k3): on a kit, eight
+// pads at a time, A01 at the bottom up to H16, each row named by its pad; the
+// rows follow the cursor a pad from the edge and stop at A01 and H16.
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
@@ -60,8 +63,11 @@
 namespace melodee {
 namespace {
 using namespace ui;
-constexpr float gutter = 23, ruler = 13, row_h = 10.5f, column = 18.5f;
+constexpr float key_gutter = 23, ruler = 13, row_h = 10.5f, key_column = 18.5f;
 constexpr unsigned rows = roll_rows, columns = roll_columns;
+// Found OS 0.10.29 (mockups/fix-roll k2, k3): a kit's gutter 9 px wider, so "A01" fits at the floor size in every face;
+// its 16 columns share what is left, to the right edge the 12 rows' grid has (key_gutter + columns * key_column).
+constexpr float pad_gutter = key_gutter + 9, grid_right = key_gutter + columns * key_column;
 enum SheetRow : uint8_t { RowAccent, RowSlide, RowTie, RowDelete, sheet_rows };
 
 bool black(int key) { return (0x54A >> (key % 12)) & 1; } // C#, D#, F#, G#, A#
@@ -259,6 +265,10 @@ void draw(Paint& p, const Snapshot& s) {
 
     const bool marks = roll_selection(ui, track.pattern); // Shift + wheel's marks (shell/roll.h)
     bool kit = lane < 0 && (track.engine == EngineKind::Sampler || drum_pads(track)); // lanes of pads, not keys (Drums pads too: 36 is A01)
+    // Found OS 0.10.29 (Worn PK testing 0.10.28, step 7; mockups/fix-roll k2, k3): a kit's pads eight at a time, A01 at
+    // the bottom up to H16, each row named by its pad, in a wider gutter (Drums pads and 16 Levels keep their 12 rows)
+    const bool pads = roll_pads(track);
+    const float gutter = pads ? pad_gutter : key_gutter, column = (grid_right - gutter) / float(columns);
     // Found OS 0.10.24 (Fix, mockups/fix-roll): a melody track's rows and notes against the key of the sequence it edits;
     // a scale of all 12 notes keeps the black keys' shade, so the rows still show where they are
     const KeyLock lock = key_lock(s.project, track);
@@ -294,10 +304,11 @@ void draw(Paint& p, const Snapshot& s) {
     frame(p, s, keys, h);
 
     float top = zone::picture_y + ruler, height = rows * row_h, right = gutter + columns * column;
-    // Found OS 0.10.27 (shell/roll_rows.h): the 12 rows from the top row down, every semitone.
-    const RollRows grid = roll_rows_of(ui);
+    // Found OS 0.10.27 (shell/roll_rows.h): the 12 rows from the top row down, every semitone. Found OS 0.10.29: on a
+    // kit its eight pads from the top one down, sharing the same height, so each is 15.75 px.
+    const RollRows grid = roll_rows_of(ui, pads);
     const int count = int(grid.keys.size());
-    const float rh = row_h;
+    const float rh = height / float(count);
     auto row_y = [&](int r) { return top + float(r) * rh; };
     auto x_of = [&](uint32_t tick) { return gutter + (float(tick) - float(from)) / float(q) * column; };
     // The ruler: bar.beat over each beat, where there is room for it.
@@ -318,7 +329,13 @@ void draw(Paint& p, const Snapshot& s) {
         }
         p.fill(0, row_y(r), zone::width, rh - 0.5f, shade ? colour::quiet : colour::panel);
     }
-    if (kit) { // the pads' numbers in their bank, every other lane so each has room, the cursor's always
+    if (pads) { // Found OS 0.10.29 (k2): every row named by its pad (A01, B07, H16) as the header names it, the cursor's in the track's color
+        for (int r = 0; r < count; ++r) {
+            const int key = grid.keys[size_t(r)];
+            p.text(juce::String(key_label(track, key)), 0, row_y(r), gutter - 4, rh - 0.5f,
+                   plain(key == int(ui.roll_key) ? c : colour::dim, type::small, Weight::SemiBold), juce::Justification::centredRight);
+        }
+    } else if (kit) { // the pads' numbers in their bank, every other lane so each has room, the cursor's always (Drums pads)
         for (int r = 0; r < count; ++r) {
             int key = grid.keys[size_t(r)], pad = key - int(sampler_first_note);
             if (pad < 0 || (key - int(ui.roll_key)) % 2) continue;
@@ -361,7 +378,7 @@ void draw(Paint& p, const Snapshot& s) {
             if (e.tick >= from) (row > grid.keys.front() ? above : below)[(e.tick - from) / q] = 1;
             continue;
         }
-        const float hgt = rh - 2.5f, radius = 2.5f;
+        const float hgt = rh - (pads ? 4.5f : 2.5f), radius = 2.5f; // a kit's hits 2 px in from its taller rows' edges (k2)
         float x = std::max(x_of(e.tick), gutter) + 1, xe = std::min(x_of(end), right + 1), y = row_y(r) + (rh - 0.5f - hgt) / 2;
         float w = std::max(xe - x - 1, 2.0f);
         bool on = int(n) == focus || (whole && chord_has(n)), muted = e.flags & step_mute, marked = marks && roll_is_marked(pattern, ui, n);
@@ -429,9 +446,15 @@ void draw(Paint& p, const Snapshot& s) {
     }
     float steps = float(pattern.steps());
     p.fill(gutter + tw * first / steps, by, tw * std::min<float>(columns, steps) / steps, 2, colour::mid.withAlpha(0.7f), 1);
-    float place = std::clamp((grid.keys.front() - 12) / 115.0f, 0.0f, 1.0f);
     p.fill(zone::width - 3, top, 2, height, colour::line, 1);
-    p.fill(zone::width - 3, top + height * (1 - place) * 0.74f, 2, height * 0.26f, colour::mid, 1);
+    if (pads) { // Found OS 0.10.29 (k2): where the eight sit among the 128 pads, A01 at the bottom, H16 at the top
+        const float place = float(grid.keys.back() - int(sampler_first_note)) / float(sampler_pads - roll_pad_rows);
+        const float thumb = std::max(height * float(roll_pad_rows) / float(sampler_pads), 4.0f);
+        p.fill(zone::width - 3, top + (height - thumb) * (1 - std::clamp(place, 0.0f, 1.0f)), 2, thumb, colour::mid, 1);
+    } else {
+        float place = std::clamp((grid.keys.front() - 12) / 115.0f, 0.0f, 1.0f);
+        p.fill(zone::width - 3, top + height * (1 - place) * 0.74f, 2, height * 0.26f, colour::mid, 1);
+    }
 
     if (sheet) { // the note's jobs as cards: the wheel moves, Push does it (Accent first)
         CardSheet m;
@@ -545,6 +568,12 @@ void pitch(Context& c, int way) {
     // stay marked and go an octave with K3 (seven steps in the key) or Shift + K3 (12 semitones). This REVERSES
     // Melodee's octave on marked notes (roll_marks_octave(), taken out).
     if (in_chord && roll_inside_step(c.pattern(), c.ui, c.track().pattern, chord, way)) return; // inside it, low to high
+    if (roll_pads(c.track())) { // Found OS 0.10.29: on a kit a pad at a time, A01 to H16, the encoder walking the hits (Worn PK, "Take both picks")
+        c.ui.roll_key = uint8_t(std::clamp(int(c.ui.roll_key) + (way > 0 ? 1 : -1), int(sampler_first_note), int(sampler_last_key)));
+        roll_follow(c.pattern(), c.ui);
+        roll_select(c.pattern(), c.ui, -1);
+        return;
+    }
     roll_pitch(c.pattern(), c.ui, way, roll_lane(c.track())); // past its ends, as before
 }
 } // namespace

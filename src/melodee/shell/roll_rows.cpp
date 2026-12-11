@@ -38,9 +38,10 @@ bool roll_view_span(const Pattern& p, const UiState& ui, int& low, int& high) {
     return high >= 0;
 }
 
-RollRows roll_rows_of(const UiState& ui) {
+RollRows roll_rows_of(const UiState& ui, bool pads) {
     RollRows out;
-    for (int r = 0; r < rows; ++r) out.keys.push_back(int(ui.roll_top) - r);
+    const int top = pads ? int(ui.roll_pad_top) : int(ui.roll_top), count = pads ? int(roll_pad_rows) : rows;
+    for (int r = 0; r < count; ++r) out.keys.push_back(top - r);
     return out;
 }
 
@@ -71,14 +72,29 @@ void roll_fit_chord(const Pattern& p, UiState& ui) {
     const auto chord = chord_notes(p, size_t(at));
     if (chord.empty() || chord_first(p, chord) != size_t(at)) return; // a note alone, or a chord's note taken alone
     const int low = p.events[chord.front()].key, high = p.events[chord.back()].key; // low to high
-    if (high - low + 1 > rows) { // taller than the rows: toward its middle as far as keeps the cursor's note (its first) on them
-        const int key = ui.roll_key;
-        const int middle = high - (high - low + 1 - rows) / 2;
-        ui.roll_top = uint8_t(std::clamp(std::clamp(middle, key, key + rows - 1), rows - 1, 127));
-        ui.roll_fitted = true; // the cursor's row may sit on the top or bottom row
-        return;
-    }
+    if (high - low + 1 > rows) { roll_fit_tall(ui, low, high, ui.roll_key); return; } // its first note is the cursor's
     roll_center(ui, low, high, false);
+}
+
+void roll_fit_most(UiState& ui, std::vector<int> keys) {
+    if (keys.empty()) return;
+    std::sort(keys.begin(), keys.end());
+    size_t best = 0, count = 0, b = 0; // the 12-row window holding the most of them; on a tie, the higher one (the voicing over its bass)
+    for (size_t a = 0; a < keys.size(); ++a) {
+        while (b + 1 < keys.size() && keys[b + 1] - keys[a] < rows) ++b;
+        if (b - a + 1 >= count) { count = b - a + 1; best = a; }
+    }
+    size_t last = best;
+    while (last + 1 < keys.size() && keys[last + 1] - keys[best] < rows) ++last;
+    roll_center(ui, keys[best], keys[last], false); // centered on them, the cursor's row moved onto the rows if it must
+}
+
+void roll_fit_tall(UiState& ui, int low, int high, int first) {
+    const int middle = high - (high - low + 1 - rows) / 2;
+    const int top = std::clamp(std::clamp(middle, first, first + rows - 1), rows - 1, 127);
+    ui.roll_top = uint8_t(top);
+    ui.roll_key = uint8_t(std::clamp(int(ui.roll_key), top - (rows - 1), top)); // the cursor's row on them
+    ui.roll_fitted = true; // the cursor's row may sit on the top or bottom row
 }
 
 } // namespace melodee

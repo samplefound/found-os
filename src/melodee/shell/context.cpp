@@ -427,6 +427,7 @@ void Context::open(PageId page) {
         if (t.engine == EngineKind::Sampler && !t.levels) {
             unsigned low = sampler_first_note + t.bank % sampler_banks * 16;
             if (ui.roll_key < low || ui.roll_key >= low + 16) ui.roll_key = uint8_t(sampler_first_note + t.last_pad % sampler_pads);
+            roll_follow(pattern(), ui); // Found OS 0.10.29: its eight rows kept where they open, so the first move goes on from what shows
         } else {
             roll_open(pattern(), ui, roll_lane(t)); // a line whose notes lie outside the rows in view (16 Levels: its pitches): the view onto them
         }

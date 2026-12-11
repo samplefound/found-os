@@ -353,7 +353,10 @@ class FoundTests(unittest.TestCase):
         alone, a chord moved on its first note, a kit lane's hit inside its lane; REDO BAR armed on the cursor's bar, BARS
         1, 2 or 4 as fit, a bar of count-in (the last bar's from bar 1) then the bars looped, a silent pass erasing
         nothing, the newest pass with notes kept, a kit's pads played alone replaced, STOP keeping it as one undo, REDO
-        BAR again or leaving ending it. And its five previews draw clean in every face."""
+        BAR again or leaving ending it. And its five previews draw clean in every face. Found OS 0.10.29 (Worn PK testing
+        0.10.28, step 7): a kit's Roll eight pads at a time, A01 at the bottom up to H16, each row named by its pad, the rows
+        following the cursor a pad from the edge and stopping at the ends, minus / plus between A01 and H16; a melody track
+        and a 16 Levels lane still 12 rows. And rollkit and rollkitup draw clean in every face."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
@@ -361,14 +364,14 @@ class FoundTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_FIX_CHECK checks=\d+ failed=0")
         names = ["rollkeylock", "rollcaught", "rollpitch", "rollmarksedge", "rollchord", "rollchordinside", "rollchordstrum",
-                 "rollchordfit", "rolltake", "rolltakekit", "rollredoarmed", "rollredopass", "rollredokit"]
+                 "rollchordfit", "rolltake", "rolltakekit", "rollredoarmed", "rollredopass", "rollredokit", "rollkit", "rollkitup"]
         with tempfile.TemporaryDirectory() as temp:
             done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertIn("MELODEE_PREVIEW pages=%d text_issues=0 control_breaks=0" % len(names), done.stdout)
             # Found OS 0.10.28: TAKE's and REDO BAR's headers, bars and lines fit in every face too
             chords = ["rollchord", "rollchordinside", "rollchordstrum", "rollchordfit", "rolltake", "rolltakekit", "rollredoarmed",
-                      "rollredopass", "rollredokit"]
+                      "rollredopass", "rollredokit", "rollkit", "rollkitup"]  # Found OS 0.10.29: a kit's pad names too
             for face in range(9):  # Found OS 0.10.25: the chord headers fit in every one of Settings' faces
                 done = subprocess.run([str(binary), "--melodee-preview", temp, *chords], capture_output=True, text=True, timeout=300,
                                       env=dict(os.environ, MELODEE_FONT=str(face)))

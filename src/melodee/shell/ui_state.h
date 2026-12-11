@@ -239,6 +239,9 @@ struct UiState {
     // starting there on that key is in focus. roll_view: the first step in view; roll_top: the top row's key;
     // roll_new: the length a pad's new note gets, in ticks (0: one step of Q).
     uint8_t roll_key = 62, roll_top = 65;
+    // Found OS 0.10.29: a kit's Roll, eight pads at a time: its top pad's key (A08, key 43, at first, so A01 is at the
+    // bottom; shell/roll.h roll_pads()). roll_follow() keeps it and roll_top both; the page draws its track's.
+    uint8_t roll_pad_top = uint8_t(sampler_first_note + 7);
     int16_t roll_view = 0;
     uint16_t roll_new = 0;
     // Found OS 0.10.27, Roll's rows (shell/roll_rows.h): fitted to a chord or to the notes in view, so the cursor may

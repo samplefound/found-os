@@ -22,6 +22,10 @@ struct KeyLock; // shell/roll_fix.h
 
 constexpr unsigned roll_columns = 16, roll_rows = 12;
 constexpr unsigned roll_margin = 2; // steps kept in view beside the cursor
+// Found OS 0.10.29 (Worn PK testing 0.10.28, step 7, settled from mockups/fix-roll k2 and k3): a kit's Roll shows eight
+// pads at a time, A01 at the bottom up to H16 ("Pad A1 is the lowest and the max is H16. Due to the small screen size,
+// let's only show 8 pads at a time and the user can use the scroll or +/- to move around").
+constexpr unsigned roll_pad_rows = 8;
 
 // 16 Levels on a kit track: one pad plays on all sixteen, each at a pitch of its own (Seq Record keeps them as that
 // pad's key with the semitones in Event::pitch). Roll then has a row for each pitch, as a synth's roll, and shows
@@ -34,6 +38,9 @@ inline int roll_row(const Event& e, int lane) {
     if (lane < 0) return e.key;
     return int(e.key) == lane ? std::clamp(60 + int(e.pitch), 0, 127) : -1;
 }
+// Found OS 0.10.29: a kit's Roll, a Sampler track's with no 16 Levels lane, whose rows are its pads, eight at a time
+// (UiState::roll_pad_top). A 16 Levels lane, a melody track and Drums pads keep their 12 rows.
+inline bool roll_pads(const Track& t) { return t.engine == EngineKind::Sampler && roll_lane(t) < 0; }
 
 // The cursor's step, inside the pattern.
 unsigned roll_cursor(const Pattern& pattern, const UiState& ui);
@@ -42,6 +49,8 @@ unsigned roll_first(const Pattern& pattern, const UiState& ui);
 // The note in focus: its index in pattern.events, or -1 when none starts in the cursor's step on roll_key.
 int roll_focus(const Pattern& pattern, const UiState& ui, int lane = -1);
 // The view onto the cursor: its step roll_margin steps from either edge, its key a row from the top or bottom.
+// Found OS 0.10.29: a kit's eight pads (UiState::roll_pad_top) follow it too, a pad from the top or bottom edge, and
+// stop at A01 and H16; the page shows the one its track has (roll_pads()).
 void roll_follow(const Pattern& pattern, UiState& ui);
 // Step Edit's selection (step_event) onto the note in focus, so its card, fader and erase functions act on it.
 void roll_select(const Pattern& pattern, UiState& ui, int lane = -1);
@@ -93,7 +102,9 @@ bool roll_marks_span(const Pattern& pattern, const UiState& ui, int& low, int& h
 bool roll_marks_velocity(Pattern& pattern, const UiState& ui, int low);
 
 // Minus / Plus: to the next note up (or down) starting in the cursor's step; past the last, a semitone.
-void roll_pitch(const Pattern& pattern, UiState& ui, int way, int lane = -1);
+// Found OS 0.10.29: never past `low` or `high` (on a kit, its pads: A01, key 36, to H16, key 163; Worn PK testing
+// 0.10.28: "I can hit - and go past 1"; the old clamp to 0..127 also stopped short of H16).
+void roll_pitch(const Pattern& pattern, UiState& ui, int way, int lane = -1, int low = 0, int high = 127);
 // Where a tick sits as the MPC counts it: bar.beat.step of Q within the beat ("2.2.3"), 1-based.
 std::string roll_position(uint32_t tick, unsigned bar_ticks, unsigned beat_ticks, unsigned q);
 

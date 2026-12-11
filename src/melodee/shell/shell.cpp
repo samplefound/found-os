@@ -333,6 +333,7 @@ void Shell::press(Button b, bool pressed) {
         else if (ui.page == PageId::Roll) roll_shift_up(context_); // Roll: marking ends, or a tap clears the marks
         return;
     }
+    if ((b == Button::Minus || b == Button::Plus) && !pressed && roll_repeat.way == (b == Button::Plus ? 1 : -1)) roll_repeat.way = 0; // Found OS 0.10.30: let go, Roll's repeat stops
     if (b == Button::Minus && !pressed && history_hold.down) { // Shift + Minus let go: a tap undoes one step
         if (history_release(history_hold)) context_.undo();
         return;
@@ -597,7 +598,7 @@ void Shell::press(Button b, bool pressed) {
         else if (pad_bank_move(context_, -1)) {}
         else if (mixer_ladder_page(ui.page)) mixer_view_press(mixer_view, -1, context_.now); // a tap nudges as it is let go; held, the strips (from them, the OVERVIEW)
         else if (render_nudge_press(-1)) {} // Keys in Render: held, the wheel's Deviation; a tap acts as it is let go
-        else page.nudge(context_, -1);
+        else { page.nudge(context_, -1); if (ui.page == PageId::Roll) roll_repeat = {-1, context_.now + roll_repeat_wait_ms}; } // Found OS 0.10.30: held, it goes on
         break;
     case Button::Plus:
         if (ui.sample_held && ui.light_show && !ui.shift) { light_style_step(1); break; }
@@ -607,7 +608,7 @@ void Shell::press(Button b, bool pressed) {
         else if (pad_bank_move(context_, 1)) {}
         else if (mixer_ladder_page(ui.page)) mixer_view_press(mixer_view, 1, context_.now); // held, the card (from the OVERVIEW, the strips)
         else if (render_nudge_press(1)) {} // Keys in Render: held, the wheel's Humanize
-        else page.nudge(context_, 1);
+        else { page.nudge(context_, 1); if (ui.page == PageId::Roll) roll_repeat = {1, context_.now + roll_repeat_wait_ms}; } // Found OS 0.10.30: held, it goes on
         break;
     // The pads the tracks (Pad Bank held, a track move or copy): B2 MOVE, B3 COPY, B1 back (shell/pad_bank.h).
     // Note Repeat on: B1-B3 are its rate (Shift: triplets), except on Arp and Chord.

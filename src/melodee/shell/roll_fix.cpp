@@ -220,7 +220,13 @@ void roll_follow_play(Context& c) {
     const auto chord = chord_notes(p, size_t(pick));
     const int low = p.events[chord.front()].key, high = p.events[chord.back()].key, top = ui.roll_top;
     if (low >= top - (int(roll_rows) - 1) && high <= top) return; // it fits: the grid holds still
-    if (high - low + 1 > int(roll_rows)) return; // taller than the rows (a Render chord's bass an octave down): it can't fit, so the grid holds still (Claude's call)
+    if (high - low + 1 > int(roll_rows)) { // taller than the rows: as the encoder shows it, its first note on them (Worn PK, 0.10.28 step 4)
+        std::vector<int> keys; // Found OS 0.10.30: where most of it is (Worn PK, 0.10.29 step 1: "the largest concentration of notes")
+        for (auto n : chord) keys.push_back(p.events[n].key);
+        roll_fit_most(ui, keys);
+        roll_select(p, ui, -1);
+        return;
+    }
     roll_center(ui, low, high, false);
     roll_select(p, ui, -1);
 }

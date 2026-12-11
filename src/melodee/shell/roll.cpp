@@ -48,6 +48,13 @@ void roll_follow(const Pattern& pattern, UiState& ui) {
         if (key < top - (rows - 2)) top = key + rows - 2; // and one below
     }
     ui.roll_top = uint8_t(std::clamp(top, rows - 1, std::max(127, key + 1))); // a kit's keys run past 127
+    // Found OS 0.10.29 (mockups/fix-roll k2, k3): a kit's eight pads the same way, a pad from the top or bottom edge,
+    // never below A01 or above H16, so the view stops at the ends with the cursor on its bottom or top row.
+    const int pads = int(roll_pad_rows);
+    int pad_top = ui.roll_pad_top;
+    if (key > pad_top - 1) pad_top = key + 1;
+    if (key < pad_top - (pads - 2)) pad_top = key + pads - 2;
+    ui.roll_pad_top = uint8_t(std::clamp(pad_top, int(sampler_first_note) + pads - 1, int(sampler_last_key)));
 }
 
 void roll_select(const Pattern& pattern, UiState& ui, int lane) {
@@ -101,7 +108,7 @@ void roll_step(const Pattern& pattern, UiState& ui, int way, int lane) {
     roll_select(pattern, ui, lane);
 }
 
-void roll_pitch(const Pattern& pattern, UiState& ui, int way, int lane) {
+void roll_pitch(const Pattern& pattern, UiState& ui, int way, int lane, int low, int high) {
     auto in = step_events(pattern, roll_cursor(pattern, ui));
     int key = ui.roll_key, next = -1;
     for (unsigned n = 0; n < in.count; ++n) { // the chord first
@@ -110,7 +117,7 @@ void roll_pitch(const Pattern& pattern, UiState& ui, int way, int lane) {
         if (way > 0 && k > key && (next < 0 || k < next)) next = k;
         if (way < 0 && k < key && (next < 0 || k > next)) next = k;
     }
-    ui.roll_key = uint8_t(next >= 0 ? next : std::clamp(key + (way > 0 ? 1 : -1), 0, 127));
+    ui.roll_key = uint8_t(next >= 0 ? next : std::clamp(key + (way > 0 ? 1 : -1), low, high));
     roll_follow(pattern, ui);
     roll_select(pattern, ui, lane);
 }

@@ -374,6 +374,10 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     }
     if (encoder_tick(enc, now)) menu_open(context_); // the encoder held: the MENU (shell/menu.h)
     if (history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
+    if (roll_repeat.way) { // Found OS 0.10.30: Minus / Plus held on Roll go on (shell.h RollRepeat); off Roll, or Shift down, they stop
+        if (ui_.page != PageId::Roll || ui_.shift) roll_repeat.way = 0;
+        else if (int32_t(now - roll_repeat.next) >= 0) { page_spec(PageId::Roll).nudge(context_, roll_repeat.way); roll_repeat.next = now + roll_repeat_every_ms; }
+    }
     // The mixer's Plus / Minus held: the card or the strips; Found OS 0.10, the OVERVIEW under the strips (shell/mixer_channels.h).
     switch (mixer_view_tick(mixer_view, ui_, now)) {
     case MixerLadder::ToStrips: mixer_strips_from_overview(ui_, -1); context_.open(PageId::Mixer); break;
@@ -439,7 +443,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 roll_key_now.store(roll.roll_key, std::memory_order_relaxed);
                 roll_focus_now.store(roll_focus(shown, roll, roll_lane(context_.track())) >= 0 ? 1 : 0, std::memory_order_relaxed);
                 roll_view_now.store(roll_first(shown, roll), std::memory_order_relaxed);
-                roll_top_now.store(roll.roll_top, std::memory_order_relaxed);
+                roll_top_now.store(roll_pads(context_.track()) ? roll.roll_pad_top : roll.roll_top, std::memory_order_relaxed); // Found OS 0.10.29: a kit's top pad
             }
             sheet_now.store(ui_.sheet_open ? 1 : 0, std::memory_order_relaxed);
         }

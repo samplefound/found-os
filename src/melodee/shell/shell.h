@@ -220,6 +220,11 @@ private:
     EncoderHold enc; // the encoder's push: a tap is the page's, a hold opens the MENU (shell/menu.h)
     TapHold tap; // Tap Tempo held: the tempo on the encoder, or the Tempo page (shell/tap_hold.h)
     HistoryHold history_hold; // Shift + Minus: a tap undoes, a hold opens the undo list (shell/history_list.h)
+    // Found OS 0.10.30: Minus / Plus held on Roll go on, a row (a kit's pad) at a time, after roll_repeat_wait_ms and then
+    // every roll_repeat_every_ms (Worn PK testing 0.10.29: "hold down the + and - to keep the scroll going versus having
+    // to press each time"; the times Claude's call). `way` 0: none held.
+    struct RollRepeat { int way = 0; uint32_t next = 0; } roll_repeat;
+    static constexpr uint32_t roll_repeat_wait_ms = 400, roll_repeat_every_ms = 70;
     // Found OS 0.10.17: STOP's last press (ms, 0 none or used): a second within stop_twice_ms cuts every sound.
     uint32_t stop_pressed_at = 0;
     static constexpr uint32_t stop_twice_ms = 500;

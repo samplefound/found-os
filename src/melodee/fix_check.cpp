@@ -19,7 +19,7 @@
 //   7 catch     a push while playing stops it on the last note started: mid-pass, at the wrap, on a kit, none, the
 //               press's place and not the release's; a held push the MENU; stopped, the note sheet.
 //   8 draw      the Roll page drawn: B3 filled in the opposite and hatched, the rows in and out of the key PANEL and
-//               RAISED, a note in the key in the track's color, a kit's rows as before;
+//               RAISED, a note in the key in the track's color, a kit's eight rows in fours (Found OS 0.10.29);
 //   8 chromatic a Chromatic sequence's rows in the black keys' shade, B3 in the track's color.
 // Found OS 0.10.25, Fix's second build (shell/roll_chord.h; mockups/fix-roll c1 to c4): a chord as one element. Track 4
 // a keygroup on Render's pads (Strum Wide), recorded into; track 5 a MIDI track holding chords as written:
@@ -50,7 +50,13 @@
 //               SHIFT + K3 take them an octave.
 //  14 tall      a chord taller than 12 rows (Render's Lo-fi Am7, 23): 12 rows, every semitone, toward its middle as far as
 //               keeps the cursor's note on them; plus walks up it with the rows. The fold to the pitches with notes was
-//               built and taken out the same day (Worn PK). A kit's rows as they were.
+//               built and taken out the same day (Worn PK).
+// Found OS 0.10.29, a kit's Roll eight pads at a time (Worn PK testing 0.10.28, step 7; mockups/fix-roll k2, k3):
+//  14 kit       eight rows, A01 at the bottom while the cursor is low; each row named by its pad (drawn again here and
+//               compared); the rows following the cursor a pad from the edge up to H16 and back, a pad at a time, never
+//               past either end; hits above and below the rows as dots on the edges; the rows, a hit and the gutter's
+//               line where the new geometry puts them (15.75 px rows, a 32 px gutter); minus / plus between A01 and H16;
+//               a 16 Levels lane and a melody track still 12 rows in a 23 px gutter.
 // Found OS 0.10.28, Fix's TAKE and REDO BAR (shell/roll_take.h; mockups/fix-roll m5, m7, m8, d3, d4). Track 1 played
 // by hand, two bars (TAKE) and four (REDO BAR); the kit, track 2:
 //  15 shift     SHIFT held on Roll: B1 TAKE, B2 empty, B3 REDO BAR.
@@ -662,6 +668,13 @@ private:
         shell->snapshot(*snap, now);
         shown = snap->ui;
         roll_follow(snap->pattern, shown);
+        // Found OS 0.10.29 (mockups/fix-roll k2): a kit's eight rows share the 126 px, its gutter 9 px wider, its 16
+        // columns in what is left to 319 px; everywhere else as before.
+        const bool pads = roll_pads(snap->track());
+        gutter = pads ? 32 : 23;
+        row_h = pads ? 126.0f / 8 : 10.5f;
+        column = pads ? (319.0f - 32) / 16 : 18.5f;
+        top_key = pads ? shown.roll_pad_top : shown.roll_top;
         auto image = std::make_unique<juce::Image>(juce::Image::ARGB, 640, 480, true);
         juce::Graphics g(*image);
         g.addTransform(juce::AffineTransform::scale(2.0f));
@@ -679,12 +692,15 @@ private:
     }
     static std::string hex(juce::Colour c) { char t[8]; std::snprintf(t, sizeof t, "#%06X", unsigned(c.getARGB() & 0xffffff)); return t; }
     // Roll's layout (pages/roll_page.cpp), at 2x: a row's middle, a column's middle. `shown`: the view as the page drew
-    // it (it follows the cursor as it draws).
-    static constexpr float gutter = 23, row_h = 10.5f, column = 18.5f, top = 44 + 13;
+    // it (it follows the cursor as it draws). Found OS 0.10.29: the gutter, rows and columns of the track drawn (a kit's
+    // eight pads under `top_key`, or the 12 rows), set by draw_page().
+    static constexpr float top = 44 + 13;
+    float gutter = 23, row_h = 10.5f, column = 18.5f;
+    int top_key = 0;
     UiState shown;
-    float row_top(int key) { return top + float(shown.roll_top - key) * row_h; }
+    float row_top(int key) { return top + float(top_key - key) * row_h; }
     float step_x(uint32_t tick) { return gutter + (float(tick) / 24 - float(roll_first(c().pattern(), shown))) * column; } // Q 1/16
-    float row_y(int key) { return 2 * (row_top(key) + 5); }
+    float row_y(int key) { return 2 * (row_top(key) + (row_h - 0.5f) / 2); }
     float column_x(unsigned step) { return 2 * (step_x(step * 24) + column / 2); }
     void drawn() {
         stop();
@@ -764,7 +780,8 @@ private:
         expect(c_own >= 40 && !c_hatched && !c_filled, "8 chromatic: B3 in the track's color there, not hatched (" + std::to_string(c_own) + ", " +
                                                            std::to_string(c_hatched) + ")");
         sequence.scale = scale_was;
-        // A kit's rows as before: its pads in fours, the second four QUIET.
+        // A kit's rows: its pads in fours, the second four QUIET. Found OS 0.10.29: eight of them, A01 at the bottom up to
+        // A08, each 15.75 px under a 32 px gutter (section 14 kit has the rest).
         select(1);
         open_roll();
         expect(walk_to(0, first_pad), "8 draw: the kit's cursor on A01 at 1.1.1");
@@ -773,15 +790,16 @@ private:
         unsigned seen = 0;
         wrong = 0;
         why.clear();
-        for (int r = 0; r < int(roll_rows); ++r) {
-            const int key = shown.roll_top - r;
+        for (int r = 0; r < int(roll_pad_rows); ++r) {
+            const int key = top_key - r;
             if (key == shown.roll_key || key < int(first_pad)) continue;
             const bool shade = (key - int(first_pad)) / 4 % 2 != 0;
             const auto px = kit_image->getPixelAt(int(column_x(6)), int(row_y(key)));
             ++seen;
             if (!near(px, shade ? quiet : panel, 3)) { ++wrong; why += " " + std::to_string(key - int(first_pad) + 1) + " " + hex(px); }
         }
-        expect(seen >= 8 && !wrong, "8 draw: a kit's rows as before, pads in fours (" + std::to_string(wrong) + " wrong:" + why + ")");
+        expect(top_key == int(first_pad) + 7 && seen == 7 && !wrong, "8 draw: a kit's eight rows, A01 at the bottom up to A08, pads in fours (top " +
+                                                                         std::to_string(top_key) + ", " + std::to_string(wrong) + " wrong:" + why + ")");
     }
 
     // ---- 9 to 13: chords (Found OS 0.10.25, shell/roll_chord.h) ---------------------------------------------------------
@@ -1359,7 +1377,7 @@ private:
     // ---- 14: Roll's rows (Found OS 0.10.27, shell/roll_rows.h) -------------------------------------------------------
     // The rows as the page draws them (after roll_follow()), and their keys top to bottom.
     UiState view_now() { UiState v = ui(); roll_follow(c().pattern(), v); return v; }
-    RollRows rows_now() { return roll_rows_of(view_now()); }
+    RollRows rows_now() { return roll_rows_of(view_now(), roll_pads(c().track())); } // Found OS 0.10.29: a kit's eight pads
     int top_now() { return view_now().roll_top; }
     static std::string keys_text(const std::vector<int>& keys) { std::string s; for (int k : keys) s += (s.empty() ? "" : " ") + std::to_string(k); return s; }
     // Every key in `keys` on the 12 rows as drawn.
@@ -1545,43 +1563,184 @@ private:
         expect(ui().roll_key == 57 && rows.row_of(57) >= 0 && rows.keys.size() == roll_rows,
                "14 tall: plus walks up the chord, the rows following the cursor onto A2 (" + std::to_string(rows.keys.front()) + " to " +
                    std::to_string(rows.keys.back()) + ")");
-        // Playing: every chord in bar 4 is taller than the rows, so the grid holds still as Am7 and Fmaj7 start (once bar
-        // 4 is playing, so Follow's page turns before it, as set by section 14 view, are past).
-        expect(play_to(bar4 + 100), "14 tall: playing, into bar 4");
-        const int before = top_now();
-        expect(play_to(bar4 + 300) && top_now() == before,
-               "14 tall: Am7 and Fmaj7 start, each taller than 12 rows: the grid holds still (" + std::to_string(before) + ", " + std::to_string(top_now()) + ")");
+        // Playing: every chord in bar 4 is taller than the rows, and each moves them onto the 12 rows holding the most of its
+        // notes, its four upper notes over the bass (Worn PK, 0.10.28 step 4 and 0.10.29 step 1: "the largest concentration
+        // of notes"). Measured once bar 4 plays, so Follow's page turns before it (section 14 view) are past.
+        expect(play_to(bar4 + 100) && top_now() == 74 && on_rows({64, 67, 71, 74}) && !on_rows({52}),
+               "14 tall: playing, Em7 started: the rows on its upper four, E3 to D4, 74 to 63, the bass off (" + std::to_string(top_now()) + ")");
+        expect(play_to(bar4 + 200) && top_now() == 67 && on_rows({57, 60, 64, 67}) && !on_rows({45}),
+               "14 tall: Am7 started: the rows on A2 to G3, 67 to 56, A1 off (" + std::to_string(top_now()) + ")");
+        expect(play_to(bar4 + 300) && top_now() == 76 && on_rows({65, 69, 72, 76}) && !on_rows({53}),
+               "14 tall: Fmaj7 started: the rows on F3 to E4, 76 to 65, F2 off (" + std::to_string(top_now()) + ")");
         stop();
     }
 
-    // ---- 14 kit: a kit's rows as they were --------------------------------------------------------------------------
+    // ---- 14 kit: a kit's Roll, eight pads at a time (Found OS 0.10.29) ---------------------------------------------
+    // Worn PK testing 0.10.28, step 7: "This should mimic how it looks on the Live 3. Pad A1 is the lowest and the max is
+    // H16. Due to the small screen size, let's only show 8 pads at a time and the user can use the scroll or +/- to move
+    // around" (mockups/fix-roll k2, k3, settled 2026-12-10).
+    // A pad's name as the MPC writes it, worked out here: bank letter, then the pad in its bank, two digits (A01, B07).
+    static std::string pad_called(int key) {
+        const int pad = key - int(first_pad), n = pad % 16 + 1;
+        return std::string(1, char('A' + pad / 16)) + (n < 10 ? "0" : "") + std::to_string(n);
+    }
+    // The name a kit row's gutter should hold, drawn again here on the row's own ground in `ink` with the floor size's
+    // semibold, right-aligned 4 px short of the gutter's edge: the pixels of `image` that differ from it there.
+    unsigned name_differs(const juce::Image& image, int key, juce::Colour ground, juce::Colour ink) {
+        juce::Image want(juce::Image::ARGB, 640, 480, true);
+        {
+            juce::Graphics g(want);
+            g.addTransform(juce::AffineTransform::scale(2.0f));
+            ui::Paint p(g);
+            g.fillAll(ui::colour::bg);
+            p.fill(0, row_top(key), 320, row_h - 0.5f, ground);
+            p.text(juce::String(pad_called(key)), 0, row_top(key), gutter - 4, row_h - 0.5f, ui::plain(ink, ui::type::small, ui::Weight::SemiBold),
+                   juce::Justification::centredRight);
+        }
+        unsigned differ = 0;
+        for (int y = int(2 * row_top(key)) + 2; y < int(2 * (row_top(key) + row_h - 0.5f)) - 1; ++y)
+            for (int x = 0; x < int(2 * (gutter - 4)); ++x) differ += !near(image.getPixelAt(x, y), want.getPixelAt(x, y), 12);
+        return differ;
+    }
+    // Every row of the kit drawn named by its pad, the cursor's in the track's color, the rest dim; "" when they are.
+    std::string unnamed_rows(const juce::Image& image) {
+        const auto& pal = ui::palettes[ui().settings.palette % ui::palettes.size()];
+        std::string out;
+        for (int r = 0; r < int(roll_pad_rows); ++r) {
+            const int key = top_key - r;
+            const bool shade = (key - int(first_pad)) / 4 % 2 != 0;
+            const unsigned differ = name_differs(image, key, ui::hex(shade ? pal.quiet : pal.panel), key == shown.roll_key ? ui::track_colour(1) : ui::colour::dim);
+            if (differ) out += " " + pad_called(key) + " (" + std::to_string(differ) + " px)";
+        }
+        return out;
+    }
+    // The gutter's line drawn at `x` (1x), down the rows.
+    bool gutter_line_at(const juce::Image& image, int x) {
+        for (float y : {top + 20, top + 63, top + 100})
+            if (!near(image.getPixelAt(2 * x + 1, int(2 * y)), ui::colour::line, 3)) return false;
+        return true;
+    }
+    // A dot for hits past the rows in step `step`'s column, on the top edge or the bottom one.
+    bool dot_at(const juce::Image& image, unsigned step, bool above) {
+        return near(image.getPixelAt(int(column_x(step)), int(2 * (above ? top + 2 : top + 126 - 2.5f))), ui::colour::mid, 8);
+    }
+    // The place bar on the right edge: its mark near the bottom (A01 in view) or the top (H16 in view).
+    bool pad_place_at(const juce::Image& image, bool at_top) {
+        return near(image.getPixelAt(635, int(2 * (at_top ? top + 3 : top + 123))), ui::colour::mid, 8) &&
+               !near(image.getPixelAt(635, int(2 * (at_top ? top + 123 : top + 3))), ui::colour::mid, 8);
+    }
     void rows_kit() {
         select(1);
         open_roll();
         kit_notes();
-        note(1, 48, first_pad + 15, 24); // A16 at 1.1.3: pads 1 to 16 in view, more than 12 rows
+        note(1, 48, first_pad + 15, 24); // A16 at 1.1.3: above the eight rows while A01 is at the bottom
         c().sync_pattern(1, c().project.tracks[1].pattern);
-        expect(walk_to(0, first_pad), "14 kit: the kit's A01 at 1.1.1, A16 in view");
+        expect(walk_to(0, first_pad), "14 kit: the kit's A01 at 1.1.1");
         rest(300);
         const auto image = draw_page();
+        auto rows = rows_now();
+        expect(rows.keys.size() == roll_pad_rows && rows.keys.front() == int(first_pad) + 7 && rows.keys.back() == int(first_pad) &&
+                   top_key == rows.keys.front(),
+               "14 kit: eight rows, A01 at the bottom up to A08, the cursor low (" + keys_text(rows.keys) + ")");
+        const std::string unnamed = unnamed_rows(*image);
+        expect(unnamed.empty(), "14 kit: each row named by its pad, A01 (the cursor's, in the track's color) up to A08 (not:" + unnamed + ")");
+        // Where the new geometry puts them (at 2x): the gutter's line at 31 px; A03's hit at 1.2.1, velocity 127, in the
+        // track's color in the middle of its 15.75 px row, the row's ground 1 px under its top and over its bottom (the hit
+        // 2 px in from each), in the fifth of 16 columns of 17.94 px from 32 px.
         const auto& pal = ui::palettes[ui().settings.palette % ui::palettes.size()];
-        const juce::Colour panel = ui::hex(pal.panel), quiet = ui::hex(pal.quiet);
-        unsigned seen = 0, wrong = 0;
-        std::string why;
-        for (int r = 0; r < int(roll_rows); ++r) {
-            const int key = shown.roll_top - r;
-            if (key == shown.roll_key || key < int(first_pad)) continue;
-            const bool shade = (key - int(first_pad)) / 4 % 2 != 0;
-            const auto px = image->getPixelAt(int(column_x(6)), int(row_y(key)));
-            ++seen;
-            if (!near(px, shade ? quiet : panel, 3)) { ++wrong; why += " " + std::to_string(key - int(first_pad) + 1) + " " + hex(px); }
+        const juce::Colour panel = ui::hex(pal.panel), own = ui::track_colour(1);
+        const int a03 = int(first_pad) + 2, hit_x = int(2 * (step_x(96) + column / 2));
+        const auto middle = image->getPixelAt(hit_x, int(2 * (row_top(a03) + 7.625f)));
+        const auto over = image->getPixelAt(hit_x, int(2 * (row_top(a03) + 1))), under = image->getPixelAt(hit_x, int(2 * (row_top(a03) + 14.5f)));
+        expect(gutter_line_at(*image, 31) && near(middle, own, 3) && near(over, panel, 3) && near(under, panel, 3),
+               "14 kit: the gutter's line at 31 px, A03's hit where the new geometry puts it (" + hex(middle) + " in, " + hex(over) + " over, " +
+                   hex(under) + " under)");
+        expect(dot_at(*image, 2, true) && !dot_at(*image, 6, true), "14 kit: A16's hit at 1.1.3, above the rows, a dot on the top edge, none where no hit is");
+        expect(pad_place_at(*image, false), "14 kit: the place bar's mark at the bottom, A01 in view");
+        // Found OS 0.10.29 (Worn PK testing 0.10.28, step 7: "I can hit - and go past 1"): minus and plus stay on the kit's
+        // pads, A01 (key 36) to H16 (key 163); they used to go under A01 and stop at 127, short of H16.
+        tap(SurfaceButton::Minus);
+        expect(ui().roll_key == first_pad, "14 kit: minus on A01 stays on A01 (" + std::to_string(int(ui().roll_key)) + ")");
+        expect(rows_now().keys.back() == int(first_pad), "14 kit: and the rows stay A01 to A08, never under A01 (" + keys_text(rows_now().keys) + ")");
+        for (int n = 0; n < 6; ++n) tap(SurfaceButton::Plus);
+        expect(ui().roll_key == first_pad + 6 && rows_now().keys.front() == int(first_pad) + 7,
+               "14 kit: plus a pad at a time up to A07, the rows hold, A01 to A08 (" + keys_text(rows_now().keys) + ")");
+        tap(SurfaceButton::Plus);
+        expect(ui().roll_key == first_pad + 7 && rows_now().keys.front() == int(first_pad) + 8,
+               "14 kit: plus onto A08, the rows follow it a pad from the top, A02 to A09 (" + keys_text(rows_now().keys) + ")");
+        for (int n = 0; n < 4; ++n) tap(SurfaceButton::Plus);
+        expect(ui().roll_key == first_pad + 11 && rows_now().keys.front() == int(first_pad) + 12 && rows_now().keys.back() == int(first_pad) + 5,
+               "14 kit: on to A12, the rows A06 to A13 as k3 (" + keys_text(rows_now().keys) + ")");
+        rest(300);
+        const auto up = draw_page();
+        const std::string unnamed_up = unnamed_rows(*up);
+        expect(unnamed_up.empty(), "14 kit: scrolled up, each row named A06 to A13 (not:" + unnamed_up + ")");
+        expect(dot_at(*up, 0, false) && dot_at(*up, 4, false) && dot_at(*up, 8, false) && dot_at(*up, 2, true) && !dot_at(*up, 6, false),
+               "14 kit: scrolled up, A01's, A03's and A02's hits dots on the bottom edge, A16's on the top");
+        // On up to H16 and back, the rows looked at after every press.
+        int last = rows_now().keys.front();
+        unsigned off = 0;
+        std::string bad;
+        auto watch = [&] {
+            const auto v = rows_now();
+            const int key = ui().roll_key, high = v.keys.front(), low = v.keys.back();
+            const bool ok = v.keys.size() == roll_pad_rows && low >= int(first_pad) && high <= int(sampler_last_key) && key >= low && key <= high &&
+                            (key < high || high == int(sampler_last_key)) && (key > low || low == int(first_pad)) && std::abs(high - last) <= 1;
+            if (!ok && ++off <= 3) bad += " " + pad_called(key) + " on " + pad_called(low) + " to " + pad_called(high);
+            last = high;
+        };
+        for (int n = 11; n < 140; ++n) { tap(SurfaceButton::Plus); watch(); }
+        expect(ui().roll_key == sampler_last_key, "14 kit: plus climbs to H16 and stops there (" + std::to_string(int(ui().roll_key)) + ")");
+        expect(!off && rows_now().keys.front() == int(sampler_last_key),
+               "14 kit: the rows followed it up a pad at a time, a pad from the edge, and stop with H16 on the top row (" + std::to_string(off) +
+                   " off:" + bad + ")");
+        rest(300);
+        const auto high_end = draw_page();
+        const std::string unnamed_high = unnamed_rows(*high_end);
+        expect(unnamed_high.empty() && pad_place_at(*high_end, true), "14 kit: at the top, each row named H09 to H16, the place bar's mark at the top (not:" +
+                                                                         unnamed_high + ")");
+        // Minus a pad at a time on a kit, even from H16 at 1.1.1 where A01 has a hit (it used to jump to the hit: Worn PK's
+        // "a pad at a time", settled with the layout); each press one pad down.
+        int jumps = 0;
+        for (int n = 0; n < 140; ++n) {
+            const int was = ui().roll_key;
+            tap(SurfaceButton::Minus); watch();
+            if (ui().roll_key != std::max(was - 1, int(first_pad))) ++jumps;
         }
-        expect(rows_now().keys.size() == roll_rows && seen >= 8 && !wrong, "14 kit: a kit's 12 rows as before, pads in fours (" + std::to_string(wrong) +
-                                                              " wrong:" + why + ")");
+        expect(!jumps, "14 kit: minus one pad a press all the way down from H16, no jump to A01's hit at 1.1.1 (" + std::to_string(jumps) + " jumps)");
+        // Found OS 0.10.30 (Worn PK testing 0.10.29: "hold down the + and - to keep the scroll going"): plus held a second
+        // goes on a pad at a time after the wait, and stops when let go; minus held back down stops at A01.
+        button(SurfaceButton::Plus, true);
+        rest(1000);
+        button(SurfaceButton::Plus, false);
+        const int held_to = ui().roll_key;
+        rest(500);
+        expect(held_to >= int(first_pad) + 6 && held_to <= int(first_pad) + 14 && ui().roll_key == held_to,
+               "14 kit: plus held a second goes on, A01 to " + pad_called(held_to) + ", and stops when let go (" + pad_called(ui().roll_key) + ")");
+        button(SurfaceButton::Minus, true);
+        rest(2000);
+        button(SurfaceButton::Minus, false);
+        expect(ui().roll_key == first_pad, "14 kit: minus held goes back down and stops at A01 (" + pad_called(ui().roll_key) + ")");
+        expect(ui().roll_key == first_pad, "14 kit: and minus back down to A01, no further (" + std::to_string(int(ui().roll_key)) + ")");
+        expect(!off && rows_now().keys.back() == int(first_pad),
+               "14 kit: the rows followed it down the same way and stop with A01 on the bottom row (" + std::to_string(off) + " off:" + bad + ")");
+        // A 16 Levels lane keeps its 12 rows (a row a pitch of its pad) in the 23 px gutter.
+        tap(SurfaceButton::SixteenLevels);
+        expect(roll_lane(c().track()) >= 0 && !roll_pads(c().track()), "14 kit: 16 LEVELS on, Roll shows its lane");
+        rest(300);
+        const auto lane = draw_page();
+        expect(rows_now().keys.size() == roll_rows && gutter_line_at(*lane, 22) && !gutter_line_at(*lane, 31),
+               "14 kit: a 16 Levels lane still 12 rows, its gutter's line at 22 px (" + std::to_string(rows_now().keys.size()) + " rows)");
+        tap(SurfaceButton::SixteenLevels);
+        expect(roll_pads(c().track()), "14 kit: 16 LEVELS off, the kit's pads again");
         kit_notes();
         c().sync_pattern(1, c().project.tracks[1].pattern);
         select(chord_track);
         open_roll();
+        rest(300);
+        const auto melody_image = draw_page();
+        expect(rows_now().keys.size() == roll_rows && gutter_line_at(*melody_image, 22) && !gutter_line_at(*melody_image, 31),
+               "14 kit: a melody track still 12 rows, its gutter's line at 22 px (" + std::to_string(rows_now().keys.size()) + " rows)");
         chords();
         c().set_length(2 * bar);
     }

@@ -3206,9 +3206,17 @@ const Preview previews[] {
          s.ui.name.start(NameTarget::ProjectSave, "Project 1", sizeof(s.project.name) - 1, false);
      }},
     // Parity phase 3. These come last: they write into the shell's patterns, which the previews before them share.
-    {"rollkit", [](Shell& shell, Snapshot& s) { // Roll on a kit: a lane per pad, pad 3's hit at 1.2.1 in focus
+    // Found OS 0.10.29 (mockups/fix-roll k2, k3): a kit's Roll eight pads at a time, each row named by its pad.
+    {"rollkit", [](Shell& shell, Snapshot& s) { // Roll on a kit: A01 at the bottom up to A08, A03's hit at 1.2.1 in focus
          step_edit_kit(shell, s);
-         s.ui.page = PageId::Roll; s.ui.roll_key = uint8_t(sampler_first_note + 2); s.ui.roll_top = uint8_t(sampler_first_note + 11);
+         s.ui.page = PageId::Roll; s.ui.roll_key = uint8_t(sampler_first_note + 2); s.ui.roll_pad_top = uint8_t(sampler_first_note + 7);
+     }},
+    {"rollkitup", [](Shell& shell, Snapshot& s) { // the rows scrolled up: A12's hit at 1.2.2 in focus, A06 to A13, the hits below as dots
+         step_edit_kit(shell, s);
+         Event e;
+         e.tick = 5 * sixteenth_ticks; e.key = uint8_t(sampler_first_note + 11); e.velocity = 96; e.length = uint16_t(sixteenth_ticks);
+         shell.patterns().at[3][0].add(e);
+         s.ui.page = PageId::Roll; s.ui.step_cursor = 5; s.ui.roll_key = e.key; s.ui.roll_pad_top = uint8_t(sampler_first_note + 12);
      }},
     {"stepedit", [](Shell& shell, Snapshot& s) { // Shift + Seq (step entry): the caret on the kit's step 5, what it holds
          step_edit_kit(shell, s);

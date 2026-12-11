@@ -291,16 +291,17 @@ pads do.
 
 **Roll**
 
-Roll is a piano roll. On a kit, each row is a pad.
+Roll is a piano roll. On a kit, each row is a pad, eight at a time (see
+**A kit's rows** below).
 
 ![Roll](../images/screens/roll.png)
 
 - Turn the encoder to walk through the notes of a step, low to high, then
   on to the next step. On a melody track a chord is one stop (see
   **Chords** below). **−** / **+** walk the notes in the step (on a melody
-  track, the notes of a chord), then move the cursor's pitch a semitone.
-  The rows follow the cursor. **−** / **+** never move a note (see
-  **The rows** below).
+  track, the notes of a chord), then move the cursor's pitch a semitone
+  (on a kit, a pad). The rows follow the cursor. **−** / **+** never move
+  a note (see **The rows** below).
 - The note under the cursor is white and named in the header. With
   **Note preview** on, each note the encoder lands on is heard once the
   encoder stops, not while the sequence plays.
@@ -322,6 +323,22 @@ Roll is a piano roll. On a kit, each row is a pad.
   go back.
 - On a kit with 16 Levels on, Roll shows the 16 Levels pad, a row for each
   pitch. The rows are named from the sample's own note when it has one.
+
+**A kit's rows**: on a kit, Roll shows eight pads at a time, **A01** at
+the bottom up to **H16** at the top:
+
+![Roll on a kit](../images/screens/rollkit.png)
+
+- Each row is named by its pad, such as **A01** or **B07**. The cursor's
+  pad is named in the track's color, as in the header.
+- **−** / **+** move the cursor a pad at a time; hold one to keep going.
+  They stop at **A01** and **H16**. The encoder walks the hits.
+- The rows follow the cursor, the encoder's and **−** / **+**'s alike,
+  keeping it a pad from the top or bottom edge. They stop at **A01** and
+  **H16**, with the cursor on the bottom or top row.
+- Hits on pads above or below the rows are dots on the top or bottom
+  edge. The mark on the right edge shows where the eight pads sit.
+- With 16 Levels on, Roll shows the 16 Levels pad in 12 rows, as above.
 
 **Key lock**: on a melody track (a keygroup, plug-in or MIDI track), Roll
 follows the key and scale of the sequence it edits (in Chromatic, every
@@ -357,10 +374,12 @@ note is in the key, and the rows keep the black keys' shade):
   **Follow** turning the page), the rows move onto their notes if some of
   them are off the rows and they fit in 12 rows.
 - While the sequence plays, the rows move onto each chord as it starts, if
-  part of it would be off screen and it fits in 12 rows. Otherwise the
-  rows hold still.
+  part of it would be off screen. A chord taller than 12 rows shows the 12
+  rows that hold the most of its notes (with **Bass** on, its upper notes;
+  the bass is a dot on the edge). While the chords fit, the rows hold
+  still.
 - Between those, **−** / **+** move the rows with the cursor, a row at a
-  time.
+  time. Hold one to keep going.
 - **−** / **+** move the rows, never the notes, with notes marked too.
 - The rows are always 12, every semitone. A chord taller than that (a
   Render chord with its bass an octave down) doesn't fit: the rows show
