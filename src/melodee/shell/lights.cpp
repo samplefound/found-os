@@ -45,6 +45,8 @@
 #include "melodee/model/slice_banks.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/model/card_folders.h"
+#include "melodee/model/take_files.h"
+#include "melodee/shell/sample_key_jobs.h"
 #include <algorithm>
 #include <cstdio>
 #include <ctime>
@@ -54,11 +56,16 @@ namespace melodee {
 namespace {
 // A sample saved in Samples at the card's top, where older builds wrote samples, and since moved into Melodee/Samples:
 // its slot names it there before it loads (model/card_folders.h), and the project is saved with that path.
+// Found OS 0.10.33: and a take renamed on the Mac since it was saved (its placeholders filled in), found again by the
+// first part of its name (model/take_files.h renamed_take()); its new name is read for its key and tempo, a value set
+// by hand still winning.
 void follow_moved_sample(Project& project, unsigned slot, const SampleLibrary& library) {
     const auto& ref = project.samples[slot % sample_slots];
     if (!ref.used() || ref.path[0] != '/') return;
     const std::string now = card_sample_path(library.card(), ref.path);
     if (now != ref.path && now.size() < sizeof(SampleRef::path)) std::snprintf(project.samples.edit(slot).path, sizeof(SampleRef::path), "%s", now.c_str());
+    const std::string renamed = renamed_take(project.samples[slot % sample_slots].path);
+    if (!renamed.empty() && renamed.size() < sizeof(SampleRef::path)) follow_renamed(project.samples.edit(slot), renamed);
 }
 } // namespace
 
@@ -208,6 +215,11 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                 ref.one_key_zones = one_key && zone_key_count(ref) >= 2;
                 ref.streamed = shown.streamed;
                 if (ref.root == root_unread) ref.root = ref.instrument() ? root_none : library_->root_of(n, ref.path); // once, then kept
+                if (!ref.sound_read) { // Found OS 0.10.33: its tuning, once (shell/sample_key_jobs.h)
+                    const auto heard = library_->tuning_of(n, ref.path);
+                    read_sample_heard(ref, heard.read, heard.known, heard.cents);
+                }
+                if (!ref.name_read) read_sample_name(ref);                // and its key and tempo from its name, once
             }
         ui_.files_count = uint16_t(std::min<size_t>(library_->files().size(), 0xffff));
         if (ui_.files_cursor >= ui_.files_count) ui_.files_cursor = uint16_t(ui_.files_count ? ui_.files_count - 1 : 0); // a row deleted: the last one left
@@ -220,6 +232,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         keyed_roots_sent[t] = root;
         context_.send({Command::Type::KeyedRoot, uint8_t(t), 0, 0, root});
     }
+    if (library_) library_->set_take_zone(ui_.settings.time_zone); // Found OS 0.10.33: a take's date, by Settings' TIME ZONE
     context_.files_landed();  // Trim Sample, Extract, Save Sample, takes, Recall, Resample: done on the service thread
     context_.sync_chops();    // the chops slice hits play, as Chop and the project hold them now (issue 24)
     context_.record_tick(now); // Input Config's route and monitor, settings kept, renders followed
@@ -333,7 +346,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         unsigned slot = context_.slots_waiting.front();
         follow_moved_sample(*project_, slot, *library_);
         const auto& ref = project_->samples[slot % sample_slots];
-        if (ref.used() && !library_->load(slot, ref.path, ref.root == root_unread)) break;
+        if (ref.used() && !library_->load(slot, ref.path, ref.root == root_unread, !ref.sound_read && !ref.instrument())) break;
         context_.slots_waiting.erase(context_.slots_waiting.begin());
     }
     // After a switch, every sample slot loads again (or empties), a few each pass. A slot the project leaves empty
@@ -343,7 +356,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         follow_moved_sample(*project_, slot, *library_);
         const auto& ref = project_->samples[slot];
         bool real = ref.used() && ref.path[0] == '/';
-        if ((real || library_->held(slot)) && !library_->load(slot, real ? ref.path : "", real && ref.root == root_unread)) break;
+        if ((real || library_->held(slot)) && !library_->load(slot, real ? ref.path : "", real && ref.root == root_unread, real && !ref.sound_read && !ref.instrument())) break;
         // Found OS 0.10.10: a sample the project keeps no chop of takes its WAV's slices once (a chop made before), the
         // project's own from then on (saved in it, never written back into the WAV).
         if (real && !project_->chops[slot].own) { project_->chops.edit(slot) = read_mpc_slices(ref.path); project_->chops.edit(slot).own = true; }

@@ -327,8 +327,8 @@ class FoundTests(unittest.TestCase):
     def test_chops_stay_in_the_project(self):
         """Found OS 0.10.10 (Worn PK, 2026-12-01: "Sample chops should only exist within the project and not affect the main
         sample"): a WAV chopped before read once, chopped again and saved, its SHA-256 unchanged then and a moment after,
-        the chop back from the project, another project seeing the WAV's, an MPC 3 export's copy given the project's
-        (src/melodee/chop_check.cpp)."""
+        the chop back from the project, another project seeing the WAV's, an MPC 3 export's copy given the project's; Found OS
+        0.10.34: TO PADS from the chopped pad's bank, on through the later banks, then from A01 (src/melodee/chop_check.cpp)."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
@@ -350,6 +350,21 @@ class FoundTests(unittest.TestCase):
         done = subprocess.run([str(binary), "--melodee-template-check"], capture_output=True, text=True, timeout=300)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"MELODEE_TEMPLATE_CHECK checks=\d+ failed=0")
+
+    def test_sample_key(self):
+        """Found OS 0.10.33, a sample's key (roadmap item 8; mockups/sample-key, Worn PK 2026-12-12: "All eight fine"): his
+        46 named samples and the placeholders read from their names, the press's move by the notes, TUNE's line and SHIFT
+        row, SHIFT + B3 on a chop's pads with one undo and its refusals, SHIFT + K1 KEY and SHIFT + K2 BPM, a take's folder
+        and number by TIME ZONE, a take's name filled in as the project is saved (and when not), a renamed take found
+        again, and the project file's SKEY with an older build's file. Found OS 0.10.34: the press locking the tempo (WARP Seq,
+        the pad marked to stretch the Tones way, PMAT), its refusals in order, whole BPM 55 to 182 and ERASE + K2, one-step
+        recording, and a take's name following later changes (src/melodee/key_check.cpp)."""
+        binary = ROOT / "build/foundos"
+        if not binary.exists():
+            self.skipTest("build/foundos not built")
+        done = subprocess.run([str(binary), "--melodee-key-check"], capture_output=True, text=True, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"MELODEE_KEY_CHECK checks=\d+ failed=0")
 
     def test_fix_on_roll(self):
         """Found OS 0.10.24, Fix's first build (mockups/fix-roll, settled by Worn PK 2026-12-06): finding and fixing one note

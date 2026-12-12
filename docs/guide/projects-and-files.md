@@ -200,7 +200,8 @@ again and Found OS asks whether to eject anyway.
 | Folder | Contents |
 | --- | --- |
 | `autorun/` | Found OS itself. Do not change it. |
-| `FoundOS/Samples/` | Your samples. Found OS writes `Recorded/`, `Edits/`, `Banks/`, `Looper/`, `Expansions/`, `Keygroups/` (auto sampled programs) and `Stems/` (a sample's stems) here. |
+| `FoundOS/Samples/` | Your samples. Found OS writes `Recorded/` (Audio Recall and Resample), `Edits/`, `Banks/`, `Looper/`, `Expansions/`, `Keygroups/` (auto sampled programs) and `Stems/` (a sample's stems) here. |
+| `MPC-Sample/Samples/SamplesToChop/` | Sample Record's takes, in a folder for each day (see [Where takes go](kits-and-sampling.md#where-takes-go-and-how-to-name-them)) |
 | `FoundOS/Projects/` | Projects (`.mldp`), and each project's `Loops`, `Prints` and `Audio` folders |
 | `FoundOS/Mixdowns/` | Song mixdowns |
 | `FoundOS/Stems/` | A song's stems |

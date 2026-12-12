@@ -40,7 +40,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, Headphones, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, Headphones, TimeZone, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -66,6 +66,11 @@ struct Settings {
     static constexpr std::array<uint8_t, 7> capture_lengths {{0, 1, 2, 4, 8, 16, 32}};
     uint8_t capture_bars = 0, capture_quantise = 1;
     uint8_t click = 0;        // the metronome: 0 off, 1 on, 2 only while Seq Record (Shift + Tap Tempo)
+    // Found OS 0.10.33, TIME ZONE (SAMPLING): whole hours from UTC, -12 to +14, that a take's folder and name are dated by
+    // (model/take_files.h). The unit's battery clock keeps UTC (read over SSH, 2026-12-12), so a take made after 5 pm in
+    // Arizona would be dated the next day at 0; he sets it once (UTC-7). Claude's call, open to his review.
+    static constexpr int zone_low = -12, zone_high = 14;
+    int8_t time_zone = 0;
     uint8_t click_level = 40;
     bool full_level() const { return pad_response == 3; }
     // Shift + Pad 1: full level on, or back to the curve it came from.
@@ -196,7 +201,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "Headphones"};
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "Headphones", "Time zone"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -248,6 +253,7 @@ struct Settings {
         case UsbOut: return usb_submixes ? "Submixes" : "Tracks";
         case Headphones: return headphone_index() >= 0 ? std::string(headphones.data()) : std::string("Off");
         case DirectLevel: { int db = direct_levels[direct_level % direct_levels.size()]; return (db > 0 ? "+" : "") + std::to_string(db) + " dB"; }
+        case TimeZone: return zone_text(time_zone);
         default: return std::to_string(screen) + " %";
         }
     }
@@ -292,9 +298,12 @@ struct Settings {
         case UsbOut: usb_submixes = !usb_submixes; break;
         case Headphones: set_choice(Headphones, step_in(choice(Headphones), choices(Headphones), way)); break;
         case DirectLevel: direct_level = uint8_t(step_in(direct_level % direct_levels.size(), unsigned(direct_levels.size()), way)); break;
+        case TimeZone: time_zone = int8_t(int(step_in(unsigned(time_zone - zone_low), unsigned(zone_high - zone_low + 1), way)) + zone_low); break;
         default: break;
         }
     }
+    // TIME ZONE's value: "UTC", "UTC+1", "UTC-7".
+    static std::string zone_text(int hours) { return "UTC" + std::string(hours > 0 ? "+" : "") + (hours ? std::to_string(hours) : std::string()); }
     // A row's values as a list, for K1 (pages/settings_page.cpp): how many, which one it is at, and set to one.
     // On / Off rows are Off first; Brightness goes 20 to 100 % in tens.
     unsigned choices(unsigned row) const {
@@ -317,6 +326,7 @@ struct Settings {
         case PadFade: return unsigned(fades.size());
         case DirectLevel: return unsigned(direct_levels.size());
         case Headphones: return 1u + headphone_count; // Off, then each pair
+        case TimeZone: return unsigned(zone_high - zone_low + 1);
         default: return row < Rows ? 2 : 1; // On / Off, and the two-way rows
         }
     }
@@ -360,6 +370,7 @@ struct Settings {
         case UsbOut: return usb_submixes;
         case Headphones: return unsigned(headphone_index() + 1);
         case DirectLevel: return direct_level % direct_levels.size();
+        case TimeZone: return unsigned(std::clamp<int>(time_zone, zone_low, zone_high) - zone_low);
         default: return 0;
         }
     }
@@ -404,6 +415,7 @@ struct Settings {
         case UsbOut: usb_submixes = n; break;
         case Headphones: if (n == 0) headphones.fill(0); else headphones = headphone_names[n - 1]; break;
         case DirectLevel: direct_level = uint8_t(n); break;
+        case TimeZone: time_zone = int8_t(int(n) + zone_low); break;
         default: break;
         }
     }
@@ -444,7 +456,7 @@ struct Settings {
             << "\npickup=" << int(knob_takeover != Takeover::Instant) << "\nknob_takeover=" << int(knob_takeover)
             << "\nknob_fx_takeover=" << int(knob_fx_takeover) << "\nfader_takeover=" << int(fader_takeover)
             << "\nscreen=" << int(screen) << "\npalette=" << int(palette) << "\nfont=" << int(font) << "\nplace_bar=" << int(place_bottom) << "\ncount_in=" << int(count_in) << "\nrec_quantize=" << int(rec_quantize)
-            << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_notes=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\npreview=" << int(preview) << "\ndouble_copies=" << int(double_copies) << "\nnew_tempo=" << int(new_tempo) << "\nnew_root=" << int(new_root) << "\nnew_scale=" << int(new_scale) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level)
+            << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_notes=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\npreview=" << int(preview) << "\ndouble_copies=" << int(double_copies) << "\nnew_tempo=" << int(new_tempo) << "\nnew_root=" << int(new_root) << "\nnew_scale=" << int(new_scale) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level) << "\ntime_zone=" << int(time_zone)
             << "\ncapture_bars=" << int(capture_bars) << "\ncapture_quantize=" << int(capture_quantise)
             << "\nresponse_before=" << int(response_before) << "\npressure=" << int(pressure) << "\nrepeat_pressure=" << int(repeat_pressure) << "\nroll_follow=" << int(seq_follow) << "\nnote_preview=" << int(note_preview) << "\nnote_mutes=" << int(note_mutes) << "\nplugin_skins=" << int(plugin_skins)
             << "\ninput_source=" << int(input.source) << "\nmonitor=" << int(input.monitor) << "\nmonitor_before_mic=" << int(input.before_mic) << "\nthreshold=" << int(input.threshold)
@@ -516,6 +528,7 @@ struct Settings {
             else if (key == "capture_quantize") capture_quantise = uint8_t(std::clamp(value, 0, 2));
             else if (key == "click") click = uint8_t(std::clamp(value, 0, 2));
             else if (key == "click_level") click_level = uint8_t(std::clamp(value, 0, 100));
+            else if (key == "time_zone") time_zone = int8_t(std::clamp(value, zone_low, zone_high)); // Found OS 0.10.33
             else if (key == "response_before") response_before = uint8_t(std::clamp(value, 0, 2));
             else if (key == "input_source") input.source = InputSource(std::clamp(value, 0, int(InputSource::Count) - 1));
             else if (key == "monitor") input.monitor = Monitor(std::clamp(value, 0, int(Monitor::Count) - 1));

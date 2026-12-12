@@ -6,7 +6,7 @@
 
 // Seq (docs/MELODEE.md, Sequencing): tap to open the SEQUENCE hub (Sequences, Roll, Motion: the one last
 // open; inside it home, Sequences; on Step Edit back to the page under it, shell/page_stack.h), hold to steer,
-// Shift + Seq for Step Edit. Found OS 0.10 (the Sequences and Song mockup, settled 2026-11-29): held, on any page, the
+// Shift + Seq for the OVERVIEW (Found OS 0.10.34; Step Edit before). Found OS 0.10 (the Sequences and Song mockup, settled 2026-11-29): held, on any page, the
 // pads are the sequences, as on Sequences:
 //   pad              picks that sequence: it plays when the one playing ends (stopped, at once); a blank one is made
 //                    4 bars at the project's tempo, key and scale (Context::pick_sequence)
@@ -19,7 +19,8 @@
 //   B1-B3            Sequences, Roll, Motion
 //   Sample Record    the pads freeze or thaw the selected track's patterns until Seq is let go (freeze plan F2c)
 // After seq_sheet_ms the screen shows the Sequences picture (pages/seq_sheet.cpp); a release
-// that quick with nothing touched is a tap. Shift + Seq: Step Edit. MIDI thread.
+// that quick with nothing touched is a tap. Shift + Seq: the mixer's OVERVIEW, again back (Found OS 0.10.34; Step Edit
+// on the MENU's GO). MIDI thread.
 namespace melodee {
 
 class Context;

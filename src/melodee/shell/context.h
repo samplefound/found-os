@@ -673,6 +673,7 @@ public:
     void record_pad(unsigned kit);                        // a pad on Record: record onto it; during a take, cut it there
     void record_press();                                  // Push on Record: arm onto the next empty pad, start now, stop
     void record_button();                                 // Sample Record on Record: a take ends; back to the pad's page
+    void record_open();                                   // Found OS 0.10.34: Sample Record opening Record, the last pad armed when empty
     void audio_recall();                                  // Shift + Sample Record: the ring's last 25 s onto the next empty pad
     void record_tick(uint32_t at);                        // often (ms): monitor and route wishes, settings kept, renders followed
     bool input_free(InputSource source);                  // false, with a notice, while a loop or MIDI track has its ADC side

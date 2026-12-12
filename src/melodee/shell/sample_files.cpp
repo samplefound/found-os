@@ -23,6 +23,9 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/sample_key_jobs.h"
+#include "melodee/engine/tuning_find.h"
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <cstring>
@@ -284,6 +287,15 @@ void Context::files_landed() {
         std::snprintf(ref.name, sizeof(ref.name), "%s", loaded.name.c_str());
         ref.frames = loaded.frames;
         ref.root = loaded.root;
+        // Found OS 0.10.33: a file named with a tempo or key, or their placeholders (a take's "261212-1-xxxbpm-yy", a
+        // resample's "RESAMPLE 3-90bpm-Cm"), keeps the case it was written in, so the chip reads as the file does; its
+        // tuning as measured comes with it, and its name is read on the next pass.
+        if (!loaded.path.empty()) {
+            const std::string stem = std::filesystem::path(loaded.path).stem().string();
+            const auto said = read_name_key(stem);
+            if (said.key != key_none || said.tempo || said.key_waits || said.tempo_waits) std::snprintf(ref.name, sizeof(ref.name), "%s", stem.c_str());
+        }
+        read_sample_heard(ref, loaded.tuning_read, loaded.tuning_clarity >= tuning_clear, int(std::lround(loaded.tuning)));
         dirty = true;
         auto& t = project.tracks[was.track % track_count];
         if (was.land == 2) { take_landed(was.track, unsigned(was.pad) % sampler_pads, unsigned(was.slot), loaded); continue; }

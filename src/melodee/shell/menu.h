@@ -50,8 +50,9 @@ inline const std::array<MenuPlace, 16>& menu_places() {
         {"STAGE", "SAMPLE", 0, PageId::Stage}, {"BROWSER", "SAMPLE SELECT", 0, PageId::Samples},
         {"RECORD", "SAMPLE RECORD", 0, PageId::Record}, {"CHOP", "CHOP", 0, PageId::Chop},
         {"SEQUENCE", "SEQ", 1, PageId::Scenes}, {"ROLL", "SEQ, B2", 1, PageId::Roll}, // SEQUENCES is wider than a tile's label at the text floor
-        {"STEP EDIT", "SHIFT + SEQ", 1, PageId::StepEdit}, {"MOTION", "SEQ, B3", 1, PageId::Motion},
-        {"MIXER", "PAD FX + KNOB FX", 2, PageId::Mixer}, {"", "", 2, PageId::Sends}, // pad 10: free since the mixer (step 6), never shown
+        // Found OS 0.10.34 (Worn PK, 2026-12-12): SHIFT + SEQ opens the mixer's OVERVIEW; Step Edit is here alone.
+        {"STEP EDIT", "", 1, PageId::StepEdit}, {"MOTION", "SEQ, B3", 1, PageId::Motion},
+        {"MIXER", "SHIFT + SEQ", 2, PageId::Mixer}, {"", "", 2, PageId::Sends}, // pad 10: free since the mixer (step 6), never shown
         {"EFFECTS", "SHIFT + KNOB FX", 2, PageId::Rack}, {"LOOPER", "LOOP + 16 LEVELS", 2, PageId::Looper},
         {"SONG", "SHIFT + PAD 12", 3, PageId::Song}, {"PROJECT", "SHIFT + PAD 16", 3, PageId::Project},
         {"SETTINGS", "SHIFT + PAD 8", 3, PageId::SettingsPage}, {"LEARN", "", 3, PageId::Count}, // LEARN: the lessons (shell/lesson.h); in one, LEAVE

@@ -48,7 +48,7 @@ void go(Context& c, unsigned tile) {
     case 3: if (ui.page != PageId::Chop) chop_button(c); break; // Chop on the last pad's sample (it says why not)
     case 4: if (ui.page != seq_home) c.open(seq_home); break; // Sequences, as Seq
     case 5: c.open(PageId::Roll); break;
-    case 6: // Step Edit, as Shift + Seq
+    case 6: // Step Edit (Found OS 0.10.34: here alone; Shift + Seq opens the OVERVIEW)
         if (ui.page == PageId::StepEdit) break;
         if (ui.page == PageId::Roll) roll_select(c.pattern(), ui, roll_lane(track)); // the note in focus is the event chosen
         c.open(PageId::StepEdit);

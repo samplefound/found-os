@@ -158,6 +158,23 @@ public:
         button(B::WheelPush, true); button(B::WheelPush, false);
         expect(ui.page == PageId::Overview && ui.overview_half == 0, "the MENU's MIXER: the OVERVIEW (page " + page() + ")");
         expect(menu_tile_of(PageId::Overview) == 8 && std::string(menu_page_name(PageId::Overview)) == "MIXER", "the MENU names it MIXER, pad 9");
+        // Found OS 0.10.34 (Worn PK, 2026-12-12: "Let's remove the Shift+SEQ combo to access step edit and make this the
+        // way you access Overview"): SHIFT + SEQ opens the OVERVIEW from any page; again, back where it was opened from.
+        // Step Edit stays on the MENU's GO (pad 7). This replaces SHIFT + SEQ opening Step Edit.
+        for (const PageId from : {PageId::Stage, PageId::Roll, PageId::Mixer}) {
+            c.open(from);
+            const PageId was = ui.page;
+            button(B::Shift, true); tap(B::Seq); button(B::Shift, false);
+            expect(ui.page == PageId::Overview, "SHIFT + SEQ from " + std::string(usage_page_name(was)) + ": the OVERVIEW (page " + page() + ")");
+            button(B::Shift, true); tap(B::Seq); button(B::Shift, false);
+            expect(from == PageId::Mixer ? ui.page != PageId::Overview : ui.page == was,
+                   "SHIFT + SEQ again: back (page " + page() + ")");
+        }
+        c.open(PageId::Roll);
+        button(B::Shift, true); tap(B::Seq); button(B::Shift, false);
+        expect(ui.page != PageId::StepEdit, "SHIFT + SEQ never opens Step Edit now");
+        expect(menu_tile_of(PageId::StepEdit) == 6, "Step Edit on the MENU's GO, pad 7");
+        c.open(PageId::Stage);
         c.open(PageId::Stage);
         button(B::PadBank, true); tap(B::TopLeft); button(B::PadBank, false);
         expect(ui.page == PageId::Overview, "PAD BANK + B1 TRACKS: the OVERVIEW (page " + page() + ")");

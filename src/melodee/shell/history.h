@@ -159,6 +159,17 @@ struct PluginSwap {
     std::vector<uint8_t> state_before, state_after;
 };
 
+// Found OS 0.10.33: a sample's key and tempo and whether a hand set them (SampleRef), TUNE's SHIFT + K1 and K2. Only
+// these: its path may change as the project is saved (a take's name filled in), and an undo never puts an old one back.
+struct SampleKeyState {
+    int8_t key = key_none;
+    uint16_t tempo = 0;
+    bool key_by_hand = false, tempo_by_hand = false;
+    bool operator==(const SampleKeyState& o) const { return key == o.key && tempo == o.tempo && key_by_hand == o.key_by_hand && tempo_by_hand == o.tempo_by_hand; }
+};
+inline SampleKeyState sample_key_of(const SampleRef& r) { return {r.key, r.tempo, r.key_by_hand, r.tempo_by_hand}; }
+inline void set_sample_key_state(SampleRef& r, const SampleKeyState& s) { r.key = s.key; r.tempo = s.tempo; r.key_by_hand = s.key_by_hand; r.tempo_by_hand = s.tempo_by_hand; }
+
 // A sequence: its name, tempo and colour, and what it keeps for each track (model/scene_links.h): CAPTURE and ERASE
 // on Sequences.
 struct SceneState {
@@ -204,6 +215,8 @@ struct Edit {
     std::vector<std::pair<uint8_t, GenerateSettings>> generates_before, generates_after; // Found OS 0.10: several tracks' (a sequence copied)
     std::unique_ptr<PluginSwap> plugin; // a plug-in replaced (its track's name and pads in track_before / after)
     std::unique_ptr<SceneState> scene_before, scene_after; // a sequence kept or cleared
+    int16_t sample = -1; // Found OS 0.10.33: a sample slot whose key and tempo changed, or -1
+    std::unique_ptr<SampleKeyState> sample_before, sample_after;
 };
 
 class History {

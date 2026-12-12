@@ -90,6 +90,8 @@ void SampleLibrary::drain_render() {
             } else {
                 // Into a slot: with a card, straight into Samples/Recorded/RESAMPLE n.wav as it comes (32-bit float: a mix
                 // can go past full scale), then loaded from there, however long; without one, in memory, 60 s at most.
+                // Found OS 0.10.33: its name ends in its sequence's tempo and key ("RESAMPLE 3-90bpm-Cm", Render::tail),
+                // so it reads back as both (model/sample_key.h).
                 render_written = false;
                 std::string root;
                 { std::lock_guard<std::mutex> guard(lock); root = known.root; }
@@ -97,7 +99,7 @@ void SampleLibrary::drain_render() {
                     std::error_code error;
                     fs::create_directories(root + "/Recorded", error);
                     for (unsigned n = 1; n < 10000 && render_path.empty(); ++n) {
-                        const std::string name = root + "/Recorded/RESAMPLE " + std::to_string(n) + ".wav";
+                        const std::string name = root + "/Recorded/RESAMPLE " + std::to_string(n) + render_job.tail + ".wav";
                         if (!fs::exists(name, error)) render_path = name;
                     }
                     render_written = !render_path.empty() && render_file.open(render_path, render_rate, 32);
@@ -134,7 +136,7 @@ void SampleLibrary::drain_render() {
     if (!render_job.to_file && render_data && render_data->left.size() >= most) {
         rendering = false;
         render_data->frames = uint32_t(render_data->left.size());
-        land(render_job.slot, std::move(render_data), render_rate, "Recorded", "RESAMPLE", "Resample");
+        land(render_job.slot, std::move(render_data), render_rate, "Recorded", "RESAMPLE", "Resample", render_job.tail);
         return;
     }
     auto state = bounce.state();
@@ -184,7 +186,7 @@ void SampleLibrary::drain_render() {
         return;
     }
     render_data->frames = uint32_t(render_data->left.size());
-    land(render_job.slot, std::move(render_data), render_rate, "Recorded", "RESAMPLE", "Resample");
+    land(render_job.slot, std::move(render_data), render_rate, "Recorded", "RESAMPLE", "Resample", render_job.tail);
 }
 
 // Roadmap P4: the stems' files, by the ring's rows (a stem's "NN <name>.wav", a pad stem's path in the job), then the

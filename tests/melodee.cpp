@@ -1513,11 +1513,12 @@ void button_remap() {
         lesson_button(u, B::Seq, true, 700); CHECK(u.lesson_step == 6 && u.lesson_with == int8_t(B::Seq) && lesson_takes_pad(u, 1));
         lesson_pad(u, 1, 800); CHECK(u.lesson_step == 7);
         lesson_button(u, B::Seq, false, 900); CHECK(u.lesson_with == -1);
-        // Mix: Pad FX held + Knob FX; a knob's step is done once it has moved; B1-B3 and the knob cards pulse on screen.
+        // Mix: Shift held + Seq (Found OS 0.10.34: the OVERVIEW's own SHIFT job, Worn PK 2026-12-12, in place of Pad FX
+        // held + Knob FX); a knob's step is done once it has moved; B1-B3 and the knob cards pulse on screen.
         u.lesson = 3; u.lesson_step = 1; u.page = PageId::Stage;
-        CHECK(lesson_takes_button(u, B::PadFx) && !lesson_takes_button(u, B::KnobFx));
-        lesson_button(u, B::PadFx, true, 1000); CHECK(lesson_takes_button(u, B::KnobFx));
-        lesson_button(u, B::KnobFx, true, 1000); CHECK(u.lesson_step == 1); // its page ends the step
+        CHECK(lesson_takes_button(u, B::Shift) && !lesson_takes_button(u, B::Seq));
+        lesson_button(u, B::Shift, true, 1000); CHECK(lesson_takes_button(u, B::Seq));
+        lesson_button(u, B::Seq, true, 1000); CHECK(u.lesson_step == 1); // its page ends the step
         u.page = PageId::Mixer; lesson_page(u, 1050); CHECK(u.lesson_step == 1); // Found OS 0.10: the mixer opens on its OVERVIEW, not the strips
         u.page = PageId::Overview; lesson_page(u, 1100); CHECK(u.lesson_step == 2 && lesson_soft_key(u) == 0 && lesson_knob_card(u) == -1);
         CHECK(lesson_takes_button(u, B::TopLeft) && !lesson_takes_knob(u, 0)); // PRESS B1 (SENDS): the knobs do nothing on the OVERVIEW

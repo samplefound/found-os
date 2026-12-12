@@ -36,6 +36,7 @@
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/print_engine.h"
+#include "melodee/shell/sample_key_jobs.h"
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/ui/waveform.h"
@@ -450,6 +451,55 @@ ui::SoftKeys layers_keys(const Snapshot& s) {
     return keys;
 }
 
+// Found OS 0.10.33, a sample's key on TUNE (mockups/sample-key, settled by Worn PK 2026-12-12: "All eight fine"): on the
+// line above the knobs, between the play icons and the length (`length_w` wide at the right), "KEY", the key, where
+// PITCH moves it an arrow and the key it sounds in, the tempo, then NAME or BY HAND; a sample with no key says "not
+// set" and SHIFT + K1, dim. Where the line runs out of room, where they came from goes first, then the tempo. Found OS
+// 0.10.34: a pad on Warp's Seq shows the tempo it is fitted to ("93 -> 120 BPM"); short of room, its source goes first, then the move.
+void key_row(Paint& p, const Snapshot& s, const PadSound& pad, float length_w) {
+    const auto& ref = s.project.samples[pad.sample % sample_slots];
+    if (!ref.used() || ref.instrument()) return;
+    auto parts = key_line(ref, pad.pitch, pad.warp == warp_seq ? unsigned(s.tempo) : 0u);
+    using K = KeyLinePart::Kind;
+    const Paint::Text label = caps_text(colour::mid), key {type::small, Weight::Bold, colour::text, true},
+                      unset {type::small, Weight::Bold, colour::dim, true}, dim = caps_text(colour::dim);
+    auto style_of = [&](K kind) { return kind == K::Key ? key : kind == K::Unset ? unset : kind == K::Source || kind == K::Hint ? dim : label; }; // TempoTo as Tempo
+    constexpr float gap = 6, arrow = 10;
+    const float x0 = px + 56, room = px + pw - length_w - 6 - x0; // the mockup's 6 px before the length
+    auto width_of = [&](const KeyLinePart& part) { return part.kind == K::Arrow ? arrow : p.width(juce::String::fromUTF8(part.text.c_str()), style_of(part.kind)); };
+    // The tempo move reads as one ("93 -> 120 BPM"): 3 px round its arrow, 6 between the other parts.
+    auto gap_after = [&](size_t n) { return n + 1 < parts.size() && (parts[n + 1].kind == K::TempoTo || (parts[n].kind == K::Tempo && parts[n + 1].kind == K::Arrow)) ? 3.0f : gap; };
+    auto total = [&] { float w = 0; for (size_t n = 0; n < parts.size(); ++n) w += width_of(parts[n]) + (n + 1 < parts.size() ? gap_after(n) : 0.0f); return w; };
+    // A pad on Warp's Seq: where it came from goes before its tempo move, which says more once it is matched (Found
+    // OS 0.10.34: beside NAME the move was 2 px short, so it never showed; Claude's call, 2026-12-12).
+    if (total() > room) parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const KeyLinePart& part) { return part.kind == K::Source; }), parts.end());
+    if (total() > room) parts = key_line(ref, pad.pitch); // then the tempo move
+    for (K drop : {K::Source, K::Tempo})
+        if (total() > room) parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const KeyLinePart& part) { return part.kind == drop; }), parts.end());
+    float x = x0;
+    for (size_t n = 0; n < parts.size(); ++n) {
+        const auto& part = parts[n];
+        const float w = width_of(part);
+        if (part.kind == K::Arrow) icon(p, Icon::ArrowRight, x, bottom - 14, arrow, colour::mid, 1.4f);
+        else p.text(juce::String::fromUTF8(part.text.c_str()), x, bottom - 16, w + 1, 14, style_of(part.kind));
+        x += w + gap_after(n);
+    }
+}
+
+// SHIFT on a kit pad's TUNE (mockups/sample-key 2-shift): B3 the press, named for where it goes (TO C MINOR), dim
+// wherever it would refuse (Found OS 0.10.34: no key, no tempo, FOLLOW On); in a sequence with no key (Chromatic) TO
+// KEY, dim. A scale's name too long for the key says the key's root alone (TO G#).
+ui::SoftKeys tune_keys(Paint& p, const Snapshot& s) {
+    std::string label = key_press_label(s.project);
+    if (key_press_scale(s.project) && p.width(juce::String(label), caps_text(colour::text, type::soft)) > zone::width / 3.0f - 8) {
+        const unsigned seq = s.project.scene % pattern_count;
+        label = std::string("TO ") + note_letter(s.project.scene_root(seq));
+    }
+    SoftKeys keys {{"", "", juce::String(label)}, -1, colour_of(s)};
+    if (key_press_state(s.project, s.ui.track) != KeyPress::Move) keys.tints[2] = colour::dim;
+    return keys;
+}
+
 // A kit page: the last pad's sample, its volume on the left and pan on the right, chips for how it plays,
 // the region tinted; TRIM draws its handles (zoomed as Shift + K asks), the envelopes and the filter lie over it.
 void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
@@ -705,7 +755,9 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         two_part(juce::String(heads.sounding), heads.sounding == 1 ? " VOICE" : " VOICES");
         return;
     }
-    axis(p, bottom - 16, "", middle, seconds(zoomed ? end - start : uint32_t((to - from) * frames)));
+    const juce::String kept = seconds(zoomed ? end - start : uint32_t((to - from) * frames));
+    axis(p, bottom - 16, "", middle, kept);
+    if (page.kind == StageKind::Tune && t.engine == EngineKind::Sampler) key_row(p, s, pad, p.width(kept, caps_text(colour::mid)));
 }
 
 // DEVICE (MIDI; round 2, midi-track A): the route, alive (common.cpp's midi_route(), Edit's DEVICE alike).
@@ -1163,6 +1215,7 @@ void draw(Paint& p, const Snapshot& s) {
             keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
         }
     if (s.ui.shift && page.kind == StageKind::Layers && t.engine == EngineKind::Sampler) keys = layers_keys(s);
+    if (s.ui.shift && !frozen && page.kind == StageKind::Tune && t.engine == EngineKind::Sampler) keys = tune_keys(p, s); // Found OS 0.10.33
     if (s.ui.shift && !frozen && t.engine == EngineKind::Plugin && stage_plugin_page(page.kind)) keys = plugin_shift_keys(s);
     if (!t.used()) { // what it becomes: B1 BACK to the types, or CANCEL to the nearest track that is not empty
         bool any = s.ui.new_sources;
@@ -1237,6 +1290,10 @@ void soft(Context& c, int key) {
     if (c.ui.shift && page.kind == StageKind::Layers && c.track().engine == EngineKind::Sampler) {
         if (key == 0) c.layer_load();  // Shift + B1: Samples, Push onto the layer in hand
         if (key == 1) c.layer_clear(); // Shift + B2
+        return;
+    }
+    if (c.ui.shift && page.kind == StageKind::Tune && c.track().engine == EngineKind::Sampler) { // Found OS 0.10.33
+        if (key == 2) move_sample_to_key(c); // Shift + B3 TO C MINOR (shell/sample_key_jobs.h); B1 and B2 have no Shift job here
         return;
     }
     c.stage_tick(UINT32_MAX); // a sound still waiting to load lands first
@@ -1363,7 +1420,9 @@ void kit_page(Paint& p, const Snapshot& s, StageKind kind, int row) {
     if (kind == StageKind::Follow) h.left.push_back(follow_pill(s));
     if (kind == StageKind::Layers) h.left.push_back(layers_pill(s));
     h.right.push_back(tag_of(s, s.ui.track));
-    frame(p, s, s.ui.shift && kind == StageKind::Layers ? layers_keys(s) : sampler_keys(s.ui.page, colour_of(s)), h);
+    frame(p, s, s.ui.shift && kind == StageKind::Layers ? layers_keys(s)
+              : s.ui.shift && kind == StageKind::Tune && s.track().engine == EngineKind::Sampler ? tune_keys(p, s) // Found OS 0.10.33
+              : sampler_keys(s.ui.page, colour_of(s)), h);
     StagePage page {"", kind, StagePicture::Wave};
     wave_picture(p, s, page);
     if (row >= 0) page_dots(p, zone::width - zone::pad - 64, bottom - 9, 2, row, colour_of(s), true); // beside the length

@@ -14,6 +14,8 @@
 #include "runtime/app.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/root_find.h"
+#include "melodee/engine/tuning_find.h"
+#include "melodee/model/take_files.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -34,10 +36,15 @@ int8_t found_root(const std::vector<float>& mono) {
     return root.found() ? int8_t(root.pitch_class) : root_none;
 }
 // A sample in memory: its hits and beats, and its note (unless the slot keeps one), from its sides summed at 44.1 kHz.
-void analyse_sample(const SampleData& data, LoadedSample& loaded, bool find_note = true) {
+// Found OS 0.10.33: and its tuning off A440 (engine/tuning_find.h), unless the slot's sound was measured already.
+void analyse_sample(const SampleData& data, LoadedSample& loaded, bool find_note = true, bool find_tuning = true) {
     const auto mono = model_mono(data);
     loaded.hit_count = find_hits_in(mono, loaded.hits, loaded.beats, &loaded.autos);
     if (find_note) loaded.root = found_root(mono);
+    if (find_tuning) {
+        const SampleTuning heard = melodee::find_tuning(mono);
+        loaded.tuning = heard.cents; loaded.tuning_clarity = heard.clarity; loaded.tuning_read = true;
+    }
 }
 } // namespace
 
@@ -51,10 +58,11 @@ struct SampleLibrary::Hearing {
 SampleLibrary::SampleLibrary(EngineHost& h) : host(h) {}
 SampleLibrary::~SampleLibrary() = default;
 
-bool SampleLibrary::load(unsigned slot, const std::string& path, bool find_note) {
+bool SampleLibrary::load(unsigned slot, const std::string& path, bool find_note, bool find_tuning) {
     Request r;
     r.slot = uint16_t(slot % sample_slots);
     r.find_note = find_note;
+    r.find_tuning = find_tuning;
     std::strncpy(r.path, path.c_str(), sizeof(r.path) - 1);
     if (!requests.push(r)) return false;
     slot_state[r.slot].store(0, std::memory_order_relaxed); // what it held is no longer how its load stands
@@ -84,6 +92,16 @@ int8_t SampleLibrary::root_of(unsigned n, const char* path) const {
     std::lock_guard<std::mutex> guard(lock);
     const auto& s = shown_at(n);
     return s.path == path ? s.root : root_unread;
+}
+SampleLibrary::Tuning SampleLibrary::tuning_of(unsigned n, const char* path) const {
+    std::lock_guard<std::mutex> guard(lock);
+    const auto& s = shown_at(n);
+    Tuning out;
+    if (s.path != path || !s.tuning_read) return out;
+    out.read = true;
+    out.known = s.tuning_clarity >= tuning_clear;
+    out.cents = int8_t(std::clamp<long>(std::lround(s.tuning), -50, 50));
+    return out;
 }
 void SampleLibrary::hold(unsigned n, std::vector<HeldRange> ranges) {
     std::lock_guard<std::mutex> guard(lock);
@@ -964,10 +982,12 @@ void SampleLibrary::stop_hearing() {
     hearing.reset();
 }
 
-// Sample Record's take. With a card it is drained into Samples/Recorded/TAKE n.wav while it records (24-bit, its own
-// rate, the values as they came), so it can go on past the 60 s the recorder's buffer holds; once done the file is
-// loaded into the slot the take was armed for (a long one read from the card as it plays). Without a card (or a file
-// that could not be opened) it is copied out once done (save_take()), 60 s at most.
+// Sample Record's take. With a card it is drained into its file while it records (24-bit, its own rate, the values as
+// they came), so it can go on past the 60 s the recorder's buffer holds; once done the file is loaded into the slot the
+// take was armed for (a long one read from the card as it plays). Without a card (or a file that could not be opened)
+// it is copied out once done (save_take()), 60 s at most. Found OS 0.10.33 (Worn PK, 2026-12-12): the file is
+// MPC-Sample/Samples/SamplesToChop/<yyyy_mm_dd>/<yymmdd>-<n>-xxxbpm-yy.wav (model/take_files.h), dated by the unit's
+// clock and Settings' TIME ZONE, where Samples/Recorded/TAKE n.wav was.
 void SampleLibrary::take_service() {
     auto& recorder = host.recorder();
     const auto state = recorder.state();
@@ -980,17 +1000,9 @@ void SampleLibrary::take_service() {
         take_seen = true;
         take_failed = false;
         take_drained = 0;
-        std::string root;
-        { std::lock_guard<std::mutex> guard(lock); root = known.root; }
-        take_path.clear();
-        if (!root.empty()) {
-            std::error_code error;
-            fs::create_directories(root + "/Recorded", error);
-            for (unsigned n = 1; n < 10000 && take_path.empty(); ++n) { // the first free number, so earlier sessions' stay
-                const std::string name = root + "/Recorded/TAKE " + std::to_string(n) + ".wav";
-                if (!fs::exists(name, error)) take_path = name;
-            }
-        }
+        std::string root, top;
+        { std::lock_guard<std::mutex> guard(lock); root = known.root; top = card_top; }
+        take_path = root.empty() ? std::string() : melodee::take_path(top, std::time(nullptr), take_zone.load(std::memory_order_relaxed));
         take_file.set_dither(false);
         take_open = !take_path.empty() && take_file.open(take_path, recorder.take_rate(), 24);
         recorder.spill(take_open);
@@ -1038,7 +1050,10 @@ void SampleLibrary::save_take() {
     data->right.assign(recorder.right(), recorder.right() + data->frames);
     unsigned slot = recorder.slot() % sample_slots, rate = recorder.take_rate();
     recorder.release();
-    land(slot, std::move(data), rate, "Recorded", "TAKE", "Take");
+    std::string root, top; // Found OS 0.10.33: with a card, into SamplesToChop as take_service() names it
+    { std::lock_guard<std::mutex> guard(lock); root = known.root; top = card_top; }
+    const std::string into = root.empty() ? std::string() : melodee::take_path(top, std::time(nullptr), take_zone.load(std::memory_order_relaxed));
+    land(slot, std::move(data), rate, "Recorded", "TAKE", "Take", "", into);
 }
 
 bool SampleLibrary::offer(unsigned slot, SampleData* data) {
@@ -1047,22 +1062,25 @@ bool SampleLibrary::offer(unsigned slot, SampleData* data) {
 }
 
 void SampleLibrary::land(unsigned slot, std::unique_ptr<SampleData> data, unsigned rate, const char* folder, const char* stem,
-                         const char* what) {
+                         const char* what, const std::string& tail, const std::string& into) {
     slot %= sample_slots;
     unsigned number = take_count.fetch_add(1) + 1;
     LoadedSample loaded;
     loaded.name = std::string(stem) + " " + std::to_string(number);
     std::string root, path;
     { std::lock_guard<std::mutex> guard(lock); root = known.root; }
-    if (!root.empty()) {
+    if (!into.empty()) { // a take's own file (Found OS 0.10.33)
+        path = into;
+        loaded.name = fs::path(into).stem().string();
+    } else if (!root.empty()) {
         std::error_code error;
         std::string dir = root + "/" + folder;
         fs::create_directories(dir, error);
         // The first free number, so the ones from earlier sessions stay.
         for (unsigned n = 1; n < 10000 && path.empty(); ++n) {
-            auto name = dir + "/" + stem + " " + std::to_string(n) + ".wav";
+            auto name = dir + "/" + stem + " " + std::to_string(n) + tail + ".wav";
             if (fs::exists(name, error)) continue;
-            loaded.name = std::string(stem) + " " + std::to_string(n);
+            loaded.name = std::string(stem) + " " + std::to_string(n) + tail;
             path = name;
         }
     }
@@ -1220,7 +1238,7 @@ void SampleLibrary::dispatch(const Request& request) {
                 }
                 ShapeRead shape;
                 shape.slot = request.slot; shape.serial = serial;
-                stream_shape(from, shape, request.find_note);
+                stream_shape(from, shape, request.find_note, request.find_tuning);
                 lap.into(load_times.analyse);
                 std::lock_guard<std::mutex> guard(loaded_lock);
                 shapes_read.push_back(std::move(shape));
@@ -1245,7 +1263,7 @@ void SampleLibrary::dispatch(const Request& request) {
         } else {
             loaded.frames = h.data->model_frames();
             loaded.stereo = make_overview(*h.data, loaded.overview, &loaded.sides);
-            analyse_sample(*h.data, loaded, request.find_note);
+            analyse_sample(*h.data, loaded, request.find_note, request.find_tuning);
             lap.into(load_times.analyse);
         }
         std::lock_guard<std::mutex> guard(loaded_lock);
@@ -1287,7 +1305,7 @@ bool SampleLibrary::hand_over(Handover& h) {
 // A long WAV's waveform and hits, from its file a piece at a time (it is not in memory): the overview's columns over
 // its own frames, as make_overview() makes them, and, where memory allows, its sides summed at 44.1 kHz for
 // find_hits_in() (read between frames by a straight line where its rate is another, as model_mono() reads).
-void SampleLibrary::stream_shape(const std::string& path, ShapeRead& out, bool find_note) {
+void SampleLibrary::stream_shape(const std::string& path, ShapeRead& out, bool find_note, bool find_tuning) {
     out.hit_count = 1;
     out.hits[0] = Hit {0, 255};
     out.root = find_note ? root_none : root_unread;
@@ -1333,6 +1351,10 @@ void SampleLibrary::stream_shape(const std::string& path, ShapeRead& out, bool f
     if (!mono.empty()) {
         out.hit_count = find_hits_in(mono, out.hits, out.beats, &out.autos);
         if (find_note) out.root = found_root(mono);
+        if (find_tuning) { // Found OS 0.10.33
+            const SampleTuning heard = melodee::find_tuning(mono);
+            out.tuning = heard.cents; out.tuning_clarity = heard.clarity; out.tuning_read = true;
+        }
     }
 }
 
@@ -1411,6 +1433,7 @@ void SampleLibrary::take_loaded() {
         if (!shown.streamed) continue;
         shown.overview = s.overview; shown.sides = s.sides; shown.stereo = s.stereo;
         shown.hits = s.hits; shown.hit_count = s.hit_count; shown.beats = s.beats; shown.autos = s.autos; shown.root = s.root;
+        shown.tuning = s.tuning; shown.tuning_clarity = s.tuning_clarity; shown.tuning_read = s.tuning_read; // Found OS 0.10.33
         shown.shaped = true;
         show(s.slot).peaks = std::move(s.peaks);
         changes.fetch_add(1, std::memory_order_release);

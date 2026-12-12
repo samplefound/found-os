@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/shell.h"
+#include "melodee/shell/sample_key_jobs.h"
 #include "melodee/shell/features.h"
 #include "melodee/crash_log.h"
 #include "melodee/shell/erase_copy.h"
@@ -549,7 +550,7 @@ void Shell::press(Button b, bool pressed) {
             break;
         }
         if (context_.track().engine != EngineKind::Sampler) { context_.open_print_sheet(); break; } // freeze plan F2c: PRINT
-        if (ui.page != PageId::Record) context_.open(PageId::Record);
+        if (ui.page != PageId::Record) context_.record_open(); // Found OS 0.10.34: an empty last pad armed at once
         else context_.record_button();
         break;
     case Button::Chop: // Chop on the last pad's sample; Shift: Note On; on the note editors split (Shift: legato)
@@ -713,6 +714,14 @@ void Shell::pot(unsigned n, int position, bool syncing) {
     }
     if (ui_.erase && b.kind == Binding::Kind::PluginParam) { // a plug-in's: back to its default
         if (const auto* card = plugin_card(ui_.plugin_panel, b.id)) context_.apply(b, card->initial);
+        pot.engaged = false; pot.bound = 0;
+        return;
+    }
+    if (ui_.erase && b.kind == Binding::Kind::SampleTempo) { // Found OS 0.10.34: ERASE + SHIFT + K2 on TUNE, the sample's tempo Not set
+        // SHIFT before ERASE starts Copy (SHIFT + ERASE, as printed); a turn of this card with both held means Not set, so
+        // that Copy goes off again: either order works.
+        if (ui_.copying != UiState::Copying::Off) ui_.stop_copying();
+        clear_sample_tempo(context_, b);
         pot.engaged = false; pot.bound = 0;
         return;
     }

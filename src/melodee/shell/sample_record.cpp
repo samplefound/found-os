@@ -164,8 +164,14 @@ void Context::record_pad(unsigned kit) {
     if (state == State::Idle && ui.rec_slot < 0) { arm_take(*this, kit); return; }
     if (ui.rec_pad < 0) return;
     if (state == State::Armed || state == State::Cued) { // the pad again: at once
-        if (kit == unsigned(ui.rec_pad)) send({Type::RecordNow});
-        else notice(pad_text("Recording to", unsigned(ui.rec_pad)));
+        if (kit == unsigned(ui.rec_pad)) { send({Type::RecordNow}); return; }
+        // Found OS 0.10.34: another pad before the take starts moves it there (Sample Record armed the last pad at
+        // once, record_open()). The take keeps its slot; only the pad it lands on changes.
+        if (ui.rec_track != ui.track) { notice(pad_text("Recording to", unsigned(ui.rec_pad))); return; }
+        for (auto& p : pending_files) if (p.slot == ui.rec_slot) p.pad = int16_t(kit);
+        ui.rec_pad = int16_t(kit);
+        track().last_pad = uint8_t(kit);
+        notice(pad_text(state == State::Cued ? "Next loop, to" : "Waiting, to", kit));
         return;
     }
     if (state != State::Recording) return; // saving
@@ -188,6 +194,20 @@ void Context::record_press() {
     int kit = next_empty_pad(sampler_pads - 1);
     if (kit < 0) { notice("No empty pad"); return; }
     arm_take(*this, unsigned(kit));
+}
+
+// Found OS 0.10.34, one-step recording (Worn PK, 2026-12-12: "you already know the pad is empty because you are prompted
+// to either Sample Select or Sample Record. Hit Sample Record and record is armed versus the double tap"): Sample Record
+// opening Record on a kit arms the take at once on the last pad hit when that pad is empty, waiting for the threshold (or
+// the sequence, with the length Seq); the encoder still starts it at once, and another pad tapped before it starts moves
+// it there. A last pad holding a sound waits for a tap, as before, so nothing is recorded over without one.
+void Context::record_open() {
+    open(PageId::Record);
+    auto& t = track();
+    if (ui.page != PageId::Record || t.engine != EngineKind::Sampler) return;
+    if (host.recorder().state() != State::Idle || ui.rec_slot >= 0) return;
+    if (t.pads[t.last_pad % sampler_pads].used()) return;
+    arm_take(*this, t.last_pad % sampler_pads);
 }
 
 // Sample Record on Record: the take ends (if one runs) and the page goes

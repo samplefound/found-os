@@ -32,6 +32,7 @@ For the complete control reference, see the [shortcut tables](guide/shortcut-tab
 5. [Kits and sampling](guide/kits-and-sampling.md)
    - [Drum and Sample tracks](guide/kits-and-sampling.md#drum-and-sample-tracks)
    - [Stage on a kit](guide/kits-and-sampling.md#stage-on-a-kit)
+   - [A sample's key](guide/kits-and-sampling.md#a-samples-key)
    - [The Pads page](guide/kits-and-sampling.md#the-pads-page)
    - [Loading a kit](guide/kits-and-sampling.md#loading-a-kit)
    - [Loading samples](guide/kits-and-sampling.md#loading-samples)

@@ -84,7 +84,7 @@ inline const Lesson& lesson_at(unsigned n) {
     // 0.10: the mixer opens on its OVERVIEW, where the knobs do nothing; B1 SENDS opens the strips on the sends.
     static const LessonStep mix[] {
         {"LOADING KIT", K::Wait},
-        {"PAD FX + KNOB FX", K::Button, b(B::KnobFx), w(B::PadFx), PageId::Overview},
+        {"SHIFT + SEQ", K::Button, b(B::Seq), w(B::Shift), PageId::Overview}, // Found OS 0.10.34 (Worn PK, 2026-12-12)
         {"PRESS B1", K::Button, b(B::TopLeft), -1, PageId::Mixer},
         {"TURN K1", K::Knob, 0},
         {"TAP PAD 2", K::Pad, 1},

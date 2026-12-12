@@ -23,6 +23,7 @@
 //   Random, Shift + K2 / K3 the layer's tune and level; Shift + B1 LOAD onto
 //   it from Samples, Shift + B2 CLEAR it.
 #include "melodee/pages/sampler_common.h"
+#include "melodee/shell/sample_key_jobs.h"
 
 namespace melodee {
 namespace {
@@ -42,9 +43,15 @@ void layers_soft(Context& c, int key) {
     if (c.ui.shift && key == 1) { c.layer_clear(); return; }
     sampler_soft(c, key);
 }
+// TUNE (Found OS 0.10.33): Shift + B3 TO C MINOR, the sample moved into the sequence's key, as on Stage's TUNE
+// (shell/sample_key_jobs.h); B1 and B2 have no Shift job here.
+void tune_soft(Context& c, int key) {
+    if (c.ui.shift && c.track().engine == EngineKind::Sampler) { if (key == 2) move_sample_to_key(c); return; }
+    sampler_soft(c, key);
+}
 } // namespace
 
-const PageSpec pad_edit_page {tune_draw, play_pad, sampler_wheel, sampler_push, sampler_soft, sampler_bank};
+const PageSpec pad_edit_page {tune_draw, play_pad, sampler_wheel, sampler_push, tune_soft, sampler_bank};
 const PageSpec play_edit_page {play_draw, play_pad, sampler_rows_wheel, sampler_push, sampler_soft, sampler_bank};
 const PageSpec envelope_page {envelope_draw, play_pad, sampler_rows_wheel, sampler_push, sampler_soft, sampler_bank};
 const PageSpec filter_page {filter_draw, play_pad, sampler_wheel, sampler_push, sampler_soft, sampler_bank};

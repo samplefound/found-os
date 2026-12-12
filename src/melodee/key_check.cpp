@@ -1,0 +1,870 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sample Found
+// --melodee-key-check: Found OS 0.10.33, a sample's key (roadmap item 8; mockups/sample-key, Worn PK 2026-12-12: "All
+// eight fine"). Run by tests/test_found.py.
+//   names     the shape of every name in his SamplesToChop folder (46, read on 2026-12-12; titles invented) read for its
+//             key, tempo and tuning; placeholders, a take's name, a resample's, and names that must not read as a key
+//   text      keys named on the screen (sharps) and in files (flats), tempos, a take's placeholders filled in
+//   move      the press's rule: G Minor into C Minor +5, into C Major +2 (its relative), into a Dorian and a Mixolydian
+//             sequence by their notes, a tie to the smaller move and then down, a Chromatic sequence 0
+//   line      TUNE's line: the key from the name, the key it sounds in when PITCH moves it, by hand, not set
+//   press     SHIFT + B3 on TUNE through the shell: its label, its light, every pad of the sample (a chop's slices) to the
+//             move, FINE off the tuning, Found OS 0.10.34's Off Warp to Seq from the sample's tempo and the pad marked
+//             moved, one already on left, the notice, one undo and redo, the same again from the sample's own key, Tape
+//             no longer refused, WARP by hand letting go of the mark, the refusals in order (no key, no tempo, Chromatic,
+//             FOLLOW On) each changing nothing, one pad's notice
+//   cards     SHIFT + K1 KEY and SHIFT + K2 BPM through the shell, each one undo, Follow's tempo; 0.10.34's whole BPM, 55
+//             to 182 a step each, the encoder a BPM, ERASE + K2 Not set (either order with SHIFT), a name's tenths kept
+//   record    0.10.34's one-step recording: SAMPLE RECORD on an empty last pad armed there at once, moved by a tap before it
+//             starts, called off; a pad with a sound waits for a tap
+//   takes     a take's folder and name by the day and TIME ZONE, its number past every file that day, a renamed one too
+//   zone      Settings' TIME ZONE: its values, its ends, kept in the settings file
+//   rename    a key or tempo set by hand fills in a take's placeholders as the project is saved; nothing to fill, a name
+//             taken and another project naming the file each leave it; the project's path follows; 0.10.34: a take's
+//             name follows later changes and Not set, any other name only its placeholders
+//   found     a take renamed on the Mac found again by the first part of its name, its new name read, a hand's key kept
+//   file      SKEY through the project file, and an older build's file with nothing set
+#include "melodee/tools.h"
+#include "drivers/platform.h"
+#include "melodee/engine/engine_host.h"
+#include "melodee/engine/sampler.h"
+#include "melodee/model/project_file.h"
+#include "melodee/model/sample_key.h"
+#include "melodee/model/take_files.h"
+#include "melodee/pages/common.h"
+#include "melodee/pages/page.h"
+#include "melodee/shell/bindings.h"
+#include "melodee/shell/button_jobs.h"
+#include "melodee/shell/follow_tempo.h"
+#include "melodee/shell/project_store.h"
+#include "melodee/shell/sample_key_jobs.h"
+#include "melodee/shell/settings.h"
+#include "melodee/shell/shell.h"
+#include "melodee/shell/snapshot.h"
+#include "melodee/shell/stage_map.h"
+#include "melodee/ui/paint.h"
+#include "melodee/ui/tokens.h"
+#include "runtime/screen.h"
+#include "surface/controls.h"
+#include "surface/leds.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+#include <unistd.h>
+#include <vector>
+
+namespace melodee {
+namespace {
+namespace fs = std::filesystem;
+using B = SurfaceButton;
+
+// His 46 named samples as read on 2026-12-12 (labels.tsv beside keyfind.py, from the 11-24 card backup), each title
+// replaced with an invented one of the same shape, since this repository is public: everything after the title (the
+// separators, double and triple dashes, "-other-", "_182_E-other-", "-Master--", the tempo, key and Hz parts) is as
+// his files have it, so every spelling his folder holds is read. The name, its key's pitch class and mode, its tempo in
+// tenths (half a tenth up) and its tuning in Hz (0 none).
+struct Named { const char* stem; int pitch; bool minor; unsigned tenths, hz; };
+const Named his[] {
+        {"Loop 01-95.00bpm-Bbm", 10, true, 950, 0},
+        {"Dusty Keys_Night Strings-other-G minor-110bpm-434hz", 7, true, 1100, 434},
+        {"Slow Horns_182_E-other-E minor-59bpm-447hz", 4, true, 590, 447},
+        {"City Lights-Master-155.00bpm-Gm", 7, true, 1550, 0},
+        {"Loop 02-96.00bpm-Abm", 8, true, 960, 0},
+        {"Soul Loop-93.00bpm-Gm", 7, true, 930, 0},
+        {"Loop 03-123.00bpm-Gm", 7, true, 1230, 0},
+        {"Loop 04-99.00bpm-B", 11, false, 990, 0},
+        {"Loop 05-135.00bpm-Em", 4, true, 1350, 0},
+        {"Loop 06-89.00bpm-F", 5, false, 890, 0},
+        {"Loop 07-120.00bpm-Cm", 0, true, 1200, 0},
+        {"Loop 08-100.00bpm-G", 7, false, 1000, 0},
+        {"Loop 09-162.00bpm-C", 0, false, 1620, 0},
+        {"Guitar01--60.06bpm-Gm", 7, true, 601, 0},
+        {"Guitar02--60.79bpm-Gm", 7, true, 608, 0},
+        {"Guitar03--119.15bpm-Gm", 7, true, 1192, 0},
+        {"dustykeys01--73.75bpm-Fm", 5, true, 738, 0},
+        {"dustykeys02---73.56bpm-Fm", 5, true, 736, 0},
+        {"nightstrings01--85.93bpm-Bbm", 10, true, 859, 0},
+        {"nightstrings02--86.13bpm-Bbm", 10, true, 861, 0},
+        {"Loop 10-137bpm-Dm", 2, true, 1370, 0},
+        {"Loop 11-Bm-137bpm", 11, true, 1370, 0},
+        {"Loop 12-129bpm-Dbm", 1, true, 1290, 0},
+        {"Loop 12-Guitar-129.00bpm-Dbm", 1, true, 1290, 0},
+        {"Brass Line-It's Late-Master--162.00bpm-G", 7, false, 1620, 0},
+        {"Warm Pads-G major-87bpm", 7, false, 870, 0},
+        {"Night Strings - Slow Walk-Bb major-104bpm", 10, false, 1040, 0},
+        {"Loop 13--137.00bpm-Dm", 2, true, 1370, 0},
+        {"Loop 14--144.00bpm-Gbm", 6, true, 1440, 0},
+        {"Loop 15--128.00bpm-Dm", 2, true, 1280, 0},
+        {"Loop 16-G major-127bpm", 7, false, 1270, 0},
+        {"Keys Trio-Slow Dance-118.00bpm-Dminor", 2, true, 1180, 0},
+        {"Cold Room-North Side-A major-102bpm", 9, false, 1020, 0},
+        {"01_DustyKeys-72.92bpm-Em", 4, true, 729, 0},
+        {"02_DustyKeys-73.05bpm-Em", 4, true, 731, 0},
+        {"Loop 17-162.00bpm-Dbm", 1, true, 1620, 0},
+        {"Loop 18-143.00bpm-E", 4, false, 1430, 0},
+        {"Warm Pads01-69.15bpm-Fm", 5, true, 692, 0},
+        {"Warm Pads02-146.06bpm-Fm", 5, true, 1461, 0},
+        {"Bells01-72.00bpm-Bm", 11, true, 720, 0},
+        {"Bells02-72.00bpm-Bm", 11, true, 720, 0},
+        {"Bells03-72.00bpm-Bm", 11, true, 720, 0},
+        {"Bells04-72.00bpm-Bm", 11, true, 720, 0},
+        {"DUSTY KEYS_D major-65bpm", 2, false, 650, 0},
+        {"LoudDrums-133.00bpm-Gbm", 6, true, 1330, 0},
+        {"Loop 19-125bpm-Ebm", 3, true, 1250, 0},
+};
+
+// A file with a few bytes in it (the rename and the finder look at names, not sound).
+void touch(const fs::path& path) { std::ofstream(path, std::ios::binary) << "RIFF"; }
+
+class KeyCheck {
+public:
+    unsigned run() {
+        start();
+        names();
+        text();
+        move();
+        line();
+        press();
+        cards();
+        record();
+        takes();
+        zone();
+        rename();
+        found();
+        file();
+        std::printf("MELODEE_KEY_CHECK checks=%u failed=%u\n", checks, failures);
+        std::error_code error;
+        fs::remove_all(folder, error);
+        return failures;
+    }
+
+private:
+    EngineHost host;
+    std::unique_ptr<ProjectStore> store; // before the shell, which holds it, so the shell goes first
+    std::unique_ptr<Platform> platform;
+    std::unique_ptr<Shell> shell;
+    std::unique_ptr<SurfaceLights> lights = std::make_unique<SurfaceLights>();
+    fs::path folder, projects, chop;
+    unsigned checks = 0, failures = 0;
+    uint32_t now = 1000;
+
+    Context& c() { return shell->context(); }
+    UiState& ui() { return shell->ui(); }
+    void expect(bool ok, const std::string& what) {
+        ++checks;
+        if (!ok && ++failures <= 40) std::printf("MELODEE_KEY_CHECK failed: %s\n", what.c_str());
+    }
+    void start() {
+        folder = fs::temp_directory_path() / ("found-os-key-check-" + std::to_string(getpid()));
+        std::error_code error;
+        fs::remove_all(folder, error);
+        projects = folder / "Projects";
+        chop = folder / "card" / "MPC-Sample" / "Samples" / "SamplesToChop" / "2026_12_12";
+        for (const auto& f : {projects, chop, folder / "sys", folder / "proc"}) fs::create_directories(f, error);
+        setenv("MELODEE_PROJECTS", projects.c_str(), 1);
+        platform = std::make_unique<Platform>(folder / "sys", folder / "proc");
+        store = std::make_unique<ProjectStore>();
+        shell = std::make_unique<Shell>(host);
+        shell->set_store(store.get());
+        shell->load_engine();
+        shell->start_on_overview();
+        ui().settings.autosave = false;
+        for (int n = 0; n < 40; ++n) { store->service(*platform); now += 1; shell->lights(*lights, now); }
+    }
+    void button(B b, bool pressed) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Button;
+        e.input.index = uint8_t(b);
+        e.input.pressed = pressed;
+        now += 50;
+        shell->surface(e, now);
+        shell->lights(*lights, now);
+    }
+    void tap(B b) { button(b, true); button(b, false); }
+    void shift_tap(B b) { button(B::Shift, true); tap(b); button(B::Shift, false); }
+    void undo() { shift_tap(B::Minus); }
+    void redo() { shift_tap(B::Plus); }
+    void knob(unsigned n, int position) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(n == 0 ? SurfaceControl::K1 : n == 1 ? SurfaceControl::K2 : SurfaceControl::K3);
+        e.input.value = uint8_t(position);
+        now += 20;
+        shell->surface(e, now);
+    }
+    void wheel(int delta) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(SurfaceControl::Wheel);
+        e.input.delta = int8_t(delta);
+        now += 50;
+        shell->surface(e, now);
+    }
+    Binding card(unsigned n) { return page_bindings(c().project, ui(), c().pattern())[n]; }
+    // K1-K3 turned to the position nearest `value`, the pot first reported where the card stands (as fix_check does).
+    void turn(unsigned n, int value) {
+        const auto b = card(n);
+        if (!b.bound()) { expect(false, "K" + std::to_string(n + 1) + " has a card"); return; }
+        int to = 0;
+        for (int p = 0; p <= 127; ++p) if (std::abs(b.at(p) - value) < std::abs(b.at(to) - value)) to = p;
+        const int seat = int(b.fraction() * 127 + 0.5f);
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(n == 0 ? SurfaceControl::K1 : n == 1 ? SurfaceControl::K2 : SurfaceControl::K3);
+        e.input.value = uint8_t(seat);
+        e.syncing = true;
+        shell->surface(e, now);
+        for (int p = seat; p != to;) { p += to > p ? 1 : -1; knob(n, p); }
+    }
+    // The B keys as the page draws them, through the controls audit.
+    std::array<std::string, 3> drawn() {
+        auto s = std::make_unique<Snapshot>();
+        shell->snapshot(*s, now);
+        ui::ControlsSeen seen;
+        ui::audit_controls(&seen);
+        juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
+        juce::Graphics g(image);
+        ui::use_palette(s->ui.settings.palette);
+        ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : s->ui.settings.font);
+        ui::Paint p(g);
+        g.fillAll(ui::colour::bg);
+        page_spec(s->ui.page).draw(p, *s);
+        ui::audit_controls(nullptr);
+        std::array<std::string, 3> keys;
+        for (size_t k = 0; k < 3; ++k) keys[k] = seen.keys[k].toStdString();
+        return keys;
+    }
+    std::string notice() const { return shell->ui().notice; }
+    void tap_pad(unsigned p) {
+        for (bool down : {true, false}) {
+            SurfaceEvent e;
+            e.pad = int(p);
+            e.midi.status = uint8_t(down ? 0x90 : 0x80);
+            e.midi.key = uint8_t(p);
+            e.midi.value = down ? 100 : 0;
+            now += 50;
+            shell->surface(e, now);
+        }
+    }
+    std::vector<int32_t> audio = std::vector<int32_t>(256 * 2);
+    void blocks(unsigned n) { // the engine a block at a time (the commands sent reach the recorder), the passes between
+        for (unsigned k = 0; k < n; ++k) {
+            host.render(audio.data(), 128, 0.7f);
+            MidiOutEvent e;
+            while (host.take_midi(e)) {}
+            now += 3;
+            shell->lights(*lights, now);
+        }
+    }
+
+    // ---- names ------------------------------------------------------------------------------------------------------
+    void names() {
+        unsigned right = 0;
+        for (const auto& n : his) {
+            const auto said = read_name_key(n.stem);
+            const bool key = said.key == make_key(unsigned(n.pitch), n.minor), tempo = said.tempo == n.tenths;
+            double cents = n.hz ? 1200.0 * std::log2(n.hz / 440.0) : 0;
+            const bool tuned = n.hz ? said.tuned && said.cents == int(std::lround(cents)) : !said.tuned;
+            right += key && tempo && tuned;
+            expect(key && tempo && tuned, std::string("his name's shape ") + n.stem + ": key " + key_name(said.key) + ", " + std::to_string(said.tempo) + " tenths");
+        }
+        expect(right == sizeof(his) / sizeof(his[0]) && right == 46, "all 46 of his names' shapes (" + std::to_string(right) + ")");
+        struct Case { const char* stem; int key; unsigned tempo; bool key_waits, tempo_waits; };
+        const Case cases[] {
+            {"261212-1-xxxbpm-yy", key_none, 0, true, true},       // a take, both waiting
+            {"261212-1-74bpm-yy", key_none, 740, true, false},     // its tempo filled in
+            {"261212-1-xxxbpm-Fm", make_key(5, true), 0, false, true}, // its key, beside the tempo's placeholder
+            {"261212-1-74bpm-Fm", make_key(5, true), 740, false, false},
+            {"RESAMPLE 3-90bpm-Cm", make_key(0, true), 900, false, false}, // a resample's
+            {"RESAMPLE 4-92.5bpm-yy", key_none, 925, true, false},
+            {"Track A-90bpm", key_none, 900, false, false},        // "Track A" is one token: not a key
+            {"Track-A-90bpm", make_key(9, false), 900, false, false}, // A on its own beside the tempo: A Major, as the rule reads it
+            {"Brk 5", key_none, 0, false, false},
+            {"Loop-Am", make_key(9, true), 0, false, false},       // no tempo: the last token, its mode named
+            {"Loop-A", key_none, 0, false, false},                 // no tempo, no mode: not a key
+            {"Loop-A major", make_key(9, false), 0, false, false},
+            {"Am-Loop", key_none, 0, false, false},                // not last, no tempo
+            {"Kick-C", key_none, 0, false, false},
+            {"120BPM", key_none, 1200, false, false},              // any case
+            {"Song_Gm_93BPM", make_key(7, true), 930, false, false},
+            {"Pad-F#m-80bpm", make_key(6, true), 800, false, false},
+            {"Pad-Cb-80bpm", make_key(11, false), 800, false, false},
+            {"Loop-999bpm-Gm", make_key(7, true), 0, false, false}, // a tempo past 300: none, its key still read
+            {"Loop-Gx-90bpm", key_none, 900, false, false},
+            {"Loop - Gm - 90bpm", make_key(7, true), 900, false, false}, // spaces at the tokens' ends
+            {"GM-90bpm", make_key(7, false), 900, false, false},   // M: major
+            {"Gmin-90bpm", make_key(7, true), 900, false, false},
+        };
+        for (const auto& k : cases) {
+            const auto said = read_name_key(k.stem);
+            expect(said.key == k.key && said.tempo == k.tempo && said.key_waits == k.key_waits && said.tempo_waits == k.tempo_waits,
+                   std::string("name ") + k.stem + ": key " + key_name(said.key) + ", " + std::to_string(said.tempo) + " tenths");
+        }
+        expect(read_name_key("Loop-90bpm-Gm-430hz").tuned && read_name_key("Loop-90bpm-Gm-430hz").cents == -40, "430hz: 40 cents flat");
+        expect(!read_name_key("Loop-90bpm-Gm-300hz").tuned, "300hz: not a tuning");
+    }
+
+    // ---- text -------------------------------------------------------------------------------------------------------
+    void text() {
+        expect(key_name(make_key(7, true)) == "G Minor" && key_name(make_key(10, false)) == "A# Major" && key_name(key_none) == "Not set",
+               "the screen's names: G Minor, A# Major (sharps), Not set");
+        expect(key_file_text(make_key(10, true)) == "Bbm" && key_file_text(make_key(3, false)) == "Eb" && key_file_text(make_key(6, false)) == "Gb"
+                   && key_file_text(make_key(6, true)) == "Gbm",
+               "a file's names: Bbm, Eb, F# as Gb (flats)");
+        expect(tempo_text(740) == "74" && tempo_text(925) == "92.5", "tempos: 74, 92.5");
+        expect(filled_name("261212-1-xxxbpm-yy", make_key(5, true), 740) == "261212-1-74bpm-Fm", "filled: 261212-1-74bpm-Fm");
+        expect(filled_name("261212-1-xxxbpm-yy", key_none, 925) == "261212-1-92.5bpm-yy", "the tempo alone: 261212-1-92.5bpm-yy");
+        expect(filled_name("261212-1-xxxbpm-yy", make_key(6, false), 0) == "261212-1-xxxbpm-Gb", "the key alone: 261212-1-xxxbpm-Gb");
+        expect(filled_name("Loop-93bpm-Gm", make_key(5, true), 740) == "Loop-93bpm-Gm", "no placeholder: the same name");
+        expect(resample_tail(900, 0, 1) == "-90bpm-Cm" && resample_tail(925, 2, 2) == "-92.5bpm-Dm" && resample_tail(1200, 7, 5) == "-120bpm-G"
+                   && resample_tail(1200, 0, chromatic_scale) == "-120bpm-yy",
+               "a resample's end: -90bpm-Cm, a Dorian minor, a Mixolydian major, Chromatic yy");
+        expect(key_press_label(c().project).rfind("TO ", 0) == 0, "the press's label starts TO");
+    }
+
+    // ---- move -------------------------------------------------------------------------------------------------------
+    void move() {
+        const int8_t g_minor = make_key(7, true), c_major = make_key(0, false);
+        expect(key_move(g_minor, 0, 1) == 5, "G Minor into C Minor: +5 (" + std::to_string(key_move(g_minor, 0, 1)) + ")");
+        expect(key_move(g_minor, 0, 0) == 2, "G Minor into C Major: +2, A Minor (" + std::to_string(key_move(g_minor, 0, 0)) + ")");
+        expect(key_move(c_major, 9, 1) == 0, "C Major into A Minor: 0, its relative");
+        expect(key_move(make_key(0, true), 0, 0) == -3, "C Minor into C Major: -3, A Minor (" + std::to_string(key_move(make_key(0, true), 0, 0)) + ")");
+        expect(key_move(g_minor, 2, 2) == 2, "G Minor into D Dorian: +2 by the notes (" + std::to_string(key_move(g_minor, 2, 2)) + ")");
+        expect(key_move(g_minor, 7, 5) == 2, "G Minor into G Mixolydian: +2 by the notes (" + std::to_string(key_move(g_minor, 7, 5)) + ")");
+        expect(key_move(c_major, 0, 13) == -1, "C Major into C Whole tone: a tie, the smaller move and down, -1 (" + std::to_string(key_move(c_major, 0, 13)) + ")");
+        expect(key_move(c_major, 6, 0) == -6, "C Major into F# Major: -6, the one move in reach");
+        expect(key_move(g_minor, 0, chromatic_scale) == 0, "a Chromatic sequence: every move ties, so 0");
+        expect(key_move(key_none, 0, 1) == 0, "no key: 0");
+        expect(key_moved(g_minor, 5) == make_key(0, true) && key_moved(g_minor, -7) == make_key(0, true) && key_moved(g_minor, 12) == g_minor,
+               "the key it sounds in: G Minor +5 and -7 C Minor, +12 G Minor");
+    }
+
+    // ---- line -------------------------------------------------------------------------------------------------------
+    static std::string joined(const std::vector<KeyLinePart>& parts) {
+        std::string out;
+        for (const auto& p : parts) out += (out.empty() ? "" : "|") + (p.kind == KeyLinePart::Kind::Arrow ? std::string("->") : p.text);
+        return out;
+    }
+    void line() {
+        SampleRef ref;
+        std::snprintf(ref.path, sizeof(ref.path), "/card/MPC-Sample/Samples/SamplesToChop/2024_01_14/Soul Loop-93.00bpm-Gm.wav");
+        read_sample_name(ref);
+        const std::string dot = "\xc2\xb7  ";
+        expect(joined(key_line(ref, 0)) == "KEY|G Minor|" + dot + "93 BPM|NAME", "the line from the name: " + joined(key_line(ref, 0)));
+        expect(joined(key_line(ref, 5)) == "KEY|G Minor|->|C Minor|" + dot + "93 BPM|NAME", "PITCH +5: G Minor to C Minor: " + joined(key_line(ref, 5)));
+        expect(joined(key_line(ref, 12)) == joined(key_line(ref, 0)), "PITCH +12: no arrow");
+        // Found OS 0.10.34: on Warp's Seq, the tempo it plays at; at its own tempo, none.
+        expect(joined(key_line(ref, 0, 1200)) == "KEY|G Minor|" + dot + "93|->|120 BPM|NAME", "on Seq at 120: " + joined(key_line(ref, 0, 1200)));
+        expect(joined(key_line(ref, 0, 930)) == joined(key_line(ref, 0)), "on Seq at its own 93: no move shown");
+        ref.key = make_key(5, true); ref.key_by_hand = true;
+        expect(joined(key_line(ref, -2)) == "KEY|F Minor|->|D# Minor|" + dot + "93 BPM|BY HAND", "by hand, PITCH -2: " + joined(key_line(ref, -2)));
+        SampleRef take;
+        std::snprintf(take.path, sizeof(take.path), "/card/x/261212-1-xxxbpm-yy.wav");
+        read_sample_name(take);
+        expect(joined(key_line(take, 0)) == "KEY|not set|" + dot + "SHIFT + K1", "a take: " + joined(key_line(take, 0)));
+        expect(key_line(take, 0)[1].kind == KeyLinePart::Kind::Unset && key_line(take, 0)[2].kind == KeyLinePart::Kind::Hint, "not set and the hint, dim");
+    }
+
+    // ---- press ------------------------------------------------------------------------------------------------------
+    // Track 1 a Sample track: pads A01-A04 a loop chopped in four (slot 0, "Loop-93bpm-Gm"), A05 another sample (slot
+    // 1), A06 the loop again with its Warp at 150 %; the sequence in hand in C Minor.
+    void kit_scene() {
+        auto& p = c().project;
+        auto& t = p.tracks[0];
+        load_sound(t, EngineKind::Sampler, 0);
+        t.kit_kind = KitType::Sample;
+        for (unsigned n : {0u, 1u}) {
+            auto& ref = p.samples.edit(n);
+            ref = SampleRef {};
+            std::snprintf(ref.path, sizeof(ref.path), "%s", (chop / (n ? "Other-120bpm-Am.wav" : "Loop-93bpm-Gm.wav")).c_str());
+            std::snprintf(ref.name, sizeof(ref.name), "%s", n ? "Other-120bpm-Am" : "Loop-93bpm-Gm");
+            ref.frames = 441000;
+            read_sample_name(ref);
+        }
+        p.samples.edit(0).tuning = 12; p.samples.edit(0).tuning_from = tuning_heard; p.samples.edit(0).sound_read = true;
+        for (auto& pad : t.pads) pad = PadSound {};
+        for (unsigned n = 0; n < 4; ++n) { t.pads[n].sample = 0; t.pads[n].start = 110250 * n; t.pads[n].end = 110250 * (n + 1); }
+        t.pads[4].sample = 1;
+        t.pads[5].sample = 0; t.pads[5].warp = 150;
+        t.last_pad = 0;
+        p.scene = 0; p.scenes[0].root = 0; p.scenes[0].scale = 1;
+        for (unsigned n = 0; n < sampler_pads; ++n) c().send_pad(0, n);
+        c().select_track(0);
+        c().open(PageId::Stage);
+        stage_go(ui(), c().track(), StageKind::Tune);
+    }
+    void press() {
+        kit_scene();
+        auto& t = c().track();
+        expect(ui().page == PageId::Stage && stage_page_now(ui(), t, stage_skip(c().project, ui(), t)).kind == StageKind::Tune, "Stage on TUNE");
+        expect(drawn()[2] != "TO C MINOR", "SHIFT up: B3 is TUNE's own key");
+        button(B::Shift, true);
+        const auto keys = drawn();
+        expect(keys[0].empty() && keys[1].empty() && keys[2] == "TO C MINOR", "SHIFT held: B3 TO C MINOR alone (" + keys[2] + ")");
+        expect(button_has_shift_job(c().project, ui(), B::TopRight, true, false), "SHIFT held: B3 lit");
+        const size_t edits = c().edits.size();
+        tap(B::TopRight);
+        button(B::Shift, false);
+        // Found OS 0.10.34: the key match locks the tempo: an Off Warp to Seq, the pad's own tempo from the sample's 93 BPM
+        // over its slice, and each pad marked as moved (the Tones way, whatever the kit's MODE).
+        const uint16_t own = follow_tempo(110250, 930, c().project.tempo);
+        bool moved = true;
+        for (unsigned n = 0; n < 4; ++n)
+            moved &= t.pads[n].pitch == 5 && t.pads[n].fine == -12 && t.pads[n].warp == warp_seq && t.pads[n].own_tempo == own && t.pads[n].key_matched;
+        expect(moved && own, "A01-A04 (the chop's slices): PITCH +5, FINE -12, WARP Seq from 93 BPM, marked moved");
+        expect(t.pads[5].pitch == 5 && t.pads[5].fine == -12 && t.pads[5].warp == 150 && t.pads[5].own_tempo == 0 && t.pads[5].key_matched,
+               "A06: moved and marked, its Warp at 150 % left as it was");
+        expect(t.pads[4].pitch == 0 && t.pads[4].fine == 0 && t.pads[4].warp == warp_off && !t.pads[4].key_matched, "A05, another sample: as it was");
+        expect(notice() == "5 PADS TO C MINOR", "the notice: 5 PADS TO C MINOR (" + notice() + ")");
+        expect(c().edits.size() == edits + 1, "one undo step");
+        undo();
+        bool back = true;
+        for (unsigned n : {0u, 1u, 2u, 3u}) back &= t.pads[n].pitch == 0 && t.pads[n].fine == 0 && t.pads[n].warp == warp_off && !t.pads[n].key_matched && !t.pads[n].own_tempo;
+        expect(back && t.pads[5].pitch == 0 && t.pads[5].warp == 150 && !t.pads[5].key_matched, "undo: every pad as it was, pitch, fine, warp and mark");
+        redo();
+        expect(t.pads[2].pitch == 5 && t.pads[2].warp == warp_seq && t.pads[2].key_matched && t.pads[5].pitch == 5, "redo: moved again");
+        // Again, the sequence now in C Major: from the sample's own key, not from where it was put.
+        c().project.scenes[0].scale = 0;
+        shift_tap(B::TopRight);
+        expect(t.pads[0].pitch == 2 && t.pads[3].pitch == 2 && notice() == "5 PADS TO C MAJOR", "into C Major from its own key: +2 (" + std::to_string(t.pads[0].pitch) + ")");
+        const size_t kept = c().edits.size();
+        shift_tap(B::TopRight);
+        expect(t.pads[0].pitch == 2 && c().edits.size() == kept, "pressed again: the same, no new undo step");
+        // A tuning not known leaves FINE as it is.
+        c().project.samples.edit(0).tuning_from = tuning_unknown;
+        t.pads[0].fine = 7; c().send_pad(0, 0);
+        c().project.scenes[0].scale = 1;
+        shift_tap(B::TopRight);
+        expect(t.pads[0].pitch == 5 && t.pads[0].fine == 7, "no tuning known: FINE left at 7");
+        c().project.samples.edit(0).tuning_from = tuning_heard;
+        // The kit's MODE on Tape no longer refuses (0.10.33 did): a moved pad stretches the Tones way.
+        c().set_param(0, sampler::FollowHow, 2);
+        c().project.scenes[0].scale = 0;
+        shift_tap(B::TopRight);
+        expect(t.pads[0].pitch == 2 && notice() == "5 PADS TO C MAJOR", "MODE on Tape: moved all the same (" + notice() + ")");
+        c().set_param(0, sampler::FollowHow, 0);
+        // WARP turned by hand lets go of the mark (Erase + K3 too, a turn either way).
+        {
+            stage_go(ui(), c().track(), StageKind::Tune);
+            turn(2, card(2).value - 1);
+            expect(!t.pads[0].key_matched && t.pads[1].key_matched, "WARP by hand on A01: its mark gone, A02's kept");
+            now += 2500; shell->lights(*lights, now); c().close_gesture();
+            undo();
+            expect(t.pads[0].key_matched && t.pads[0].warp == warp_seq, "undo: A01's Warp and mark back");
+        }
+        // Refused, nothing changed and no undo step, in this order: no key, no tempo, no key in the sequence
+        // (Chromatic), FOLLOW On.
+        auto pads = t.pads;
+        const size_t before = c().edits.size();
+        auto unchanged = [&] {
+            bool same = true;
+            for (unsigned n = 0; n < sampler_pads; ++n)
+                same &= t.pads[n].pitch == pads[n].pitch && t.pads[n].fine == pads[n].fine && t.pads[n].warp == pads[n].warp
+                     && t.pads[n].key_matched == pads[n].key_matched && t.pads[n].own_tempo == pads[n].own_tempo;
+            return same && c().edits.size() == before;
+        };
+        auto label = [&] { button(B::Shift, true); const auto k = drawn(); button(B::Shift, false); return k[2]; };
+        c().project.samples.edit(0).key = key_none;
+        c().project.samples.edit(0).tempo = 0;
+        c().project.scenes[0].scale = chromatic_scale;
+        c().set_param(0, sampler::Follow, 1);
+        shift_tap(B::TopRight);
+        expect(notice() == key_first_notice && unchanged() && key_press_state(c().project, 0) == KeyPress::NoKey, "all four: no key first (" + notice() + ")");
+        c().project.samples.edit(0).key = make_key(7, true);
+        shift_tap(B::TopRight);
+        expect(notice() == key_tempo_notice && unchanged(), "then no tempo (" + notice() + ")");
+        c().project.samples.edit(0).tempo = 930;
+        const std::string chromatic = label();
+        shift_tap(B::TopRight);
+        expect(chromatic == "TO KEY" && key_press_label(c().project) == "TO KEY", "a Chromatic sequence: B3 TO KEY (" + chromatic + ")");
+        expect(notice() == key_scale_notice && unchanged(), "then no key in the sequence (" + notice() + ")");
+        c().project.scenes[0].scale = 1;
+        const std::string following = label();
+        shift_tap(B::TopRight);
+        expect(following == "TO C MINOR" && key_press_state(c().project, 0) == KeyPress::Follow, "FOLLOW On: B3 TO C MINOR, dim (" + following + ")");
+        expect(notice() == key_follow_notice && unchanged(), "then FOLLOW On (" + notice() + ")");
+        c().set_param(0, sampler::Follow, 0);
+        expect(key_press_state(c().project, 0) == KeyPress::Move, "FOLLOW off: the press moves again");
+        // One pad of a sample: the notice says where alone.
+        c().project.scenes[0].scale = 1;
+        t.last_pad = 4;
+        shift_tap(B::TopRight);
+        expect(notice() == "TO C MINOR" && t.pads[4].pitch == 3, "one pad (A Minor into C Minor, +3): TO C MINOR (" + notice() + ")");
+        t.last_pad = 0;
+        // Off TUNE, SHIFT + B3 is not the press.
+        stage_go(ui(), c().track(), StageKind::Trim);
+        expect(!button_has_shift_job(c().project, ui(), B::TopRight, true, false), "on TRIM: no SHIFT + B3 job");
+        stage_go(ui(), c().track(), StageKind::Tune);
+    }
+
+    // ---- cards ------------------------------------------------------------------------------------------------------
+    void cards() {
+        auto& p = c().project;
+        auto& ref0 = p.samples[0];
+        button(B::Shift, true);
+        auto k1 = card(0), k2 = card(1), k3 = card(2);
+        expect(k1.kind == Binding::Kind::SampleKey && k1.value == make_key(7, true) + 1 && k1.min == 0 && k1.max == 24, "SHIFT + K1 KEY: G Minor, Not set to B Minor");
+        // Found OS 0.10.34 (Worn PK, 2026-12-12: "only allow whole numbers"): whole BPM, 55 to 182, one a knob step.
+        expect(k2.kind == Binding::Kind::SampleTempo && k2.value == 93 && k2.min == 55 && k2.max == 182, "SHIFT + K2 BPM: 93, 55 to 182");
+        bool steps = true;
+        for (int pos = 0; pos <= 127; ++pos) steps &= k2.at(pos) == 55 + pos;
+        expect(steps, "K2: one whole BPM a knob step, all 128 of them, 55 to 182");
+        expect(k3.kind == Binding::Kind::PadBeats, "SHIFT + K3 # BEATS as before");
+        size_t edits = c().edits.size();
+        turn(0, make_key(5, true) + 1); // F Minor
+        button(B::Shift, false);
+        now += 2500; shell->lights(*lights, now); c().close_gesture();
+        expect(ref0.key == make_key(5, true) && ref0.key_by_hand && !ref0.tempo_by_hand, "K1 by hand: F Minor, marked by hand");
+        expect(c().edits.size() == edits + 1, "K1's turns: one undo step (" + std::to_string(c().edits.size() - edits) + ")");
+        undo();
+        expect(ref0.key == make_key(7, true) && !ref0.key_by_hand, "undo: G Minor from the name again");
+        // K2 to 74, then the encoder a BPM at a time: 75, back to 74; one undo step.
+        p.tracks[0].params[sampler::Follow] = 1;
+        edits = c().edits.size();
+        button(B::Shift, true);
+        turn(1, 74);
+        const int reached = int(ref0.tempo);
+        wheel(1);
+        const int up = int(ref0.tempo);
+        wheel(-1);
+        button(B::Shift, false);
+        expect(reached == 740 && ref0.tempo_by_hand, "K2 to 74: 74 BPM exactly, by hand (" + std::to_string(reached) + " tenths)");
+        expect(up == 750 && ref0.tempo == 740, "SHIFT + the encoder: a whole BPM a detent (" + std::to_string(up) + ")");
+        now += 2500; shell->lights(*lights, now); c().close_gesture();
+        expect(c().edits.size() == edits + 1, "K2 and the encoder: one undo step (" + std::to_string(c().edits.size() - edits) + ")");
+        const auto& pad = c().track().pads[0];
+        expect(pad.own_tempo == follow_tempo(110250, 740, p.tempo), "Follow: the pad's own tempo from 74 BPM (" + std::to_string(pad.own_tempo) + ")");
+        undo();
+        expect(ref0.tempo == 930 && !ref0.tempo_by_hand && pad.own_tempo == follow_tempo(110250, 930, p.tempo), "undo: 93 from the name, Follow with it");
+        // ERASE held, then SHIFT, and K2 turned: Not set, by hand, one undo step; ERASE's release erases nothing.
+        auto kept_pads = c().track().pads;
+        edits = c().edits.size();
+        button(B::Erase, true); button(B::Shift, true);
+        knob(1, 70);
+        button(B::Shift, false); button(B::Erase, false);
+        bool pads_same = true;
+        for (unsigned n = 0; n < sampler_pads; ++n) pads_same &= c().track().pads[n].used() == kept_pads[n].used();
+        expect(ref0.tempo == 0 && ref0.tempo_by_hand && pads_same, "ERASE + SHIFT + K2: Not set, by hand, no pad erased");
+        expect(button_has_shift_job(c().project, ui(), B::TopRight, true, false) && key_press_state(c().project, 0) == KeyPress::NoTempo,
+               "Not set: the press waits for a tempo");
+        now += 2500; shell->lights(*lights, now); c().close_gesture();
+        expect(c().edits.size() == edits + 1, "ERASE + K2: one undo step");
+        undo();
+        expect(ref0.tempo == 930 && !ref0.tempo_by_hand, "undo: 93 from the name");
+        // SHIFT first, then ERASE (SHIFT + ERASE is Copy, as printed): the turn means Not set all the same, Copy off.
+        button(B::Shift, true); button(B::Erase, true);
+        const bool copying = ui().copying != UiState::Copying::Off;
+        knob(1, 72);
+        expect(copying && ui().copying == UiState::Copying::Off && ref0.tempo == 0, "SHIFT then ERASE, K2: Copy off again, Not set");
+        button(B::Erase, false); button(B::Shift, false);
+        c().close_gesture();
+        undo();
+        // A tempo read from a name keeps its tenths and its own range; the card stands at the whole BPM nearest, in range.
+        p.samples.edit(0).tempo = 1146;
+        button(B::Shift, true);
+        expect(card(1).value == 115, "a name's 114.6: the card at 115");
+        p.samples.edit(0).tempo = 2400;
+        expect(card(1).value == 182, "a name's 240: the card at its top, 182");
+        p.samples.edit(0).tempo = 590;
+        expect(card(1).value == 59, "a name's 59: 59");
+        button(B::Shift, false);
+        p.samples.edit(0).tempo = 930;
+        // Turned to the bottom: Not set, by hand (the name no longer fills it in).
+        button(B::Shift, true);
+        turn(0, 0);
+        button(B::Shift, false);
+        expect(ref0.key == key_none && ref0.key_by_hand, "K1 at its bottom: Not set, by hand");
+        c().close_gesture();
+        undo();
+        p.tracks[0].params[sampler::Follow] = 0;
+        expect(ref0.key == make_key(7, true), "undo: G Minor");
+    }
+
+    // ---- record -----------------------------------------------------------------------------------------------------
+    // Found OS 0.10.34, one-step recording (Worn PK, 2026-12-12: "Hit Sample Record and record is armed versus the double
+    // tap"): SAMPLE RECORD on a kit's empty last pad arms the take there at once, waiting for the threshold; another pad
+    // tapped before it starts moves it there; a last pad holding a sound waits for a tap, as before.
+    void record() {
+        using State = TakeRecorder::State;
+        auto& t = c().track();
+        ui().settings.input.threshold = -20; // a level the silence here never reaches: it waits
+        ui().settings.input.source = InputSource::Mic;
+        t.bank = 0;
+        t.last_pad = 6; // A07, empty
+        expect(!t.pads[6].used() && !t.pads[9].used(), "A07 and A10 empty");
+        c().open(PageId::Stage);
+        tap(B::SampleRecord);
+        blocks(4);
+        expect(ui().page == PageId::Record && ui().rec_pad == 6 && ui().rec_slot >= 0 && host.recorder().state() == State::Armed,
+               "SAMPLE RECORD on an empty A07: Record open, the take armed there, waiting (" + std::to_string(ui().rec_pad) + ")");
+        expect(notice() == "Waiting, to A07", "its notice: Waiting, to A07 (" + notice() + ")");
+        const int slot = ui().rec_slot;
+        tap_pad(9);
+        blocks(4);
+        bool pending = false;
+        for (const auto& f : c().pending_files) pending |= f.slot == slot && f.pad == 9;
+        expect(ui().rec_pad == 9 && ui().rec_slot == slot && t.last_pad == 9 && pending && host.recorder().state() == State::Armed,
+               "A10 tapped before it starts: the take moved there, the same slot, still waiting");
+        expect(notice() == "Waiting, to A10", "its notice: Waiting, to A10 (" + notice() + ")");
+        tap(B::SampleRecord); // on Record: the armed take called off, back to the pad's page
+        blocks(60);
+        expect(host.recorder().state() == State::Idle && ui().rec_slot < 0 && ui().page != PageId::Record, "SAMPLE RECORD again: called off, Record left");
+        // A last pad holding a sound: Record opens and waits for a tap.
+        t.last_pad = 0;
+        c().open(PageId::Stage);
+        tap(B::SampleRecord);
+        blocks(4);
+        expect(ui().page == PageId::Record && ui().rec_slot < 0 && host.recorder().state() == State::Idle, "A01 holds a sound: nothing armed, a tap waited for");
+        tap(B::SampleRecord);
+        blocks(4);
+        ui().settings.input.threshold = -30;
+        c().open(PageId::Stage);
+        stage_go(ui(), c().track(), StageKind::Tune);
+    }
+
+    // ---- takes ------------------------------------------------------------------------------------------------------
+    static std::time_t utc(int year, int month, int day, int hour) {
+        std::tm t {};
+        t.tm_year = year - 1900; t.tm_mon = month - 1; t.tm_mday = day; t.tm_hour = hour;
+        return timegm(&t);
+    }
+    void takes() {
+        const auto late = utc(2026, 12, 13, 2); // 7 pm on the 12th in Arizona
+        expect(take_day(late, 0).folder == "2026_12_13" && take_day(late, 0).prefix == "261213", "UTC: 2026_12_13, 261213");
+        expect(take_day(late, -7).folder == "2026_12_12" && take_day(late, -7).prefix == "261212", "UTC-7: 2026_12_12, 261212");
+        expect(take_day(utc(2026, 12, 12, 12), 14).folder == "2026_12_13", "UTC+14: the next day");
+        expect(take_day(utc(2026, 12, 31, 23), 2).folder == "2027_01_01" && take_day(utc(2026, 12, 31, 23), 2).prefix == "270101", "over the year's end");
+        const std::string card = (folder / "card").string();
+        expect(takes_folder(card) == card + "/MPC-Sample/Samples/SamplesToChop", "the folder: MPC-Sample/Samples/SamplesToChop");
+        expect(takes_folder("").empty() && take_path("", late, -7).empty(), "no card: no file");
+        const std::string first = take_path(card, late, -7);
+        expect(first == (chop / "261212-1-xxxbpm-yy.wav").string(), "the first take that day: 261212-1-xxxbpm-yy.wav (" + first + ")");
+        touch(chop / "261212-1-74bpm-Fm.wav");   // take 1, renamed on the Mac
+        touch(chop / "261212-2-xxxbpm-yy.wav");  // take 2
+        touch(chop / "._261212-3-xxxbpm-yy.wav"); // the Mac's own beside it: not a take
+        touch(chop / "261211-3-xxxbpm-yy.wav");  // another day's
+        const std::string next = take_path(card, late, -7);
+        expect(next == (chop / "261212-3-xxxbpm-yy.wav").string(), "the next: 3, past a renamed 1 and a 2 (" + fs::path(next).filename().string() + ")");
+        const std::string other = take_path(card, late, 0);
+        expect(other == (folder / "card" / "MPC-Sample" / "Samples" / "SamplesToChop" / "2026_12_13" / "261213-1-xxxbpm-yy.wav").string()
+                   && fs::is_directory(fs::path(other).parent_path()),
+               "another day: its folder made, 1 again");
+        expect(take_prefix("261212-1-xxxbpm-yy.wav") == "261212-1-" && take_prefix("261212-12-74bpm-Fm.wav") == "261212-12-"
+                   && take_prefix("26121-1-x.wav").empty() && take_prefix("261212-x-1.wav").empty() && take_prefix("TAKE 1.wav").empty(),
+               "a take's first part: 6 digits, a number");
+    }
+
+    // ---- zone -------------------------------------------------------------------------------------------------------
+    void zone() {
+        Settings s;
+        expect(s.time_zone == 0 && s.value_text(Settings::TimeZone) == "UTC", "TIME ZONE starts at UTC");
+        expect(std::string(Settings::row_name(Settings::TimeZone)) == "Time zone" && s.choices(Settings::TimeZone) == 27, "Time zone: 27 values");
+        s.set_choice(Settings::TimeZone, 5);
+        expect(s.time_zone == -7 && s.value_text(Settings::TimeZone) == "UTC-7", "UTC-7");
+        for (int n = 0; n < 40; ++n) s.step(Settings::TimeZone, 1);
+        expect(s.time_zone == 14 && s.value_text(Settings::TimeZone) == "UTC+14", "stops at UTC+14");
+        for (int n = 0; n < 40; ++n) s.step(Settings::TimeZone, -1);
+        expect(s.time_zone == -12, "stops at UTC-12");
+        s.time_zone = -7;
+        Settings read;
+        read.read(s.text());
+        expect(read.time_zone == -7, "kept in the settings file (time_zone=-7)");
+        Settings old;
+        old.read("palette=1\n");
+        expect(old.time_zone == 0, "a settings file from before: UTC");
+    }
+
+    // ---- rename -----------------------------------------------------------------------------------------------------
+    void rename() {
+        auto& p = c().project;
+        auto& t = p.tracks[1];
+        load_sound(t, EngineKind::Sampler, 0);
+        struct Slot { unsigned slot; const char* file; int key; unsigned tempo; };
+        const Slot slots[] {
+            {10, "261212-11-xxxbpm-yy.wav", make_key(5, true), 740},  // both by hand: 261212-11-74bpm-Fm
+            {11, "261212-12-xxxbpm-yy.wav", key_none, 925},           // the tempo alone: 261212-12-92.5bpm-yy
+            {12, "Loop2-93bpm-Gm.wav", make_key(5, true), 0},        // no placeholder: as it is
+            {13, "261212-13-xxxbpm-yy.wav", make_key(5, true), 0},   // another project names it: as it is
+            {14, "261212-14-xxxbpm-yy.wav", key_none, 0},            // nothing by hand: as it is
+            {15, "261212-15-xxxbpm-yy.wav", make_key(5, true), 740}, // the new name taken: as it is
+        };
+        for (const auto& s : slots) {
+            touch(chop / s.file);
+            auto& ref = p.samples.edit(s.slot);
+            ref = SampleRef {};
+            std::snprintf(ref.path, sizeof(ref.path), "%s", (chop / s.file).c_str());
+            std::snprintf(ref.name, sizeof(ref.name), "%s", fs::path(s.file).stem().c_str());
+            read_sample_name(ref);
+            if (s.key != key_none) { ref.key = int8_t(s.key); ref.key_by_hand = true; }
+            if (s.tempo) { ref.tempo = uint16_t(s.tempo); ref.tempo_by_hand = true; }
+            t.pads[s.slot - 10].sample = uint16_t(s.slot);
+        }
+        touch(chop / "261212-15-74bpm-Fm.wav");
+        { // Another project naming take 13.
+            auto other = std::make_unique<Project>();
+            auto bank = std::make_unique<PatternBank>();
+            starting_project(*other, *bank);
+            std::snprintf(other->samples.edit(0).path, sizeof(SampleRef::path), "%s", (chop / "261212-13-xxxbpm-yy.wav").c_str());
+            load_sound(other->tracks[0], EngineKind::Sampler, 0);
+            other->tracks[0].pads[0].sample = 0;
+            const auto bytes = save_project(*other, *bank);
+            fs::create_directories(projects / "Older");
+            std::ofstream(projects / "Older" / "B.mldp", std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+        }
+        const fs::path own = projects / "A.mldp";
+        expect(sample_named_elsewhere(projects.string(), own.string(), (chop / "261212-13-xxxbpm-yy.wav").string()), "B.mldp, a folder down, names take 13");
+        expect(!sample_named_elsewhere(projects.string(), own.string(), (chop / "261212-11-xxxbpm-yy.wav").string()), "no other project names take 11");
+        c().save_project_to(own.string());
+        for (int n = 0; n < 40; ++n) { store->service(*platform); now += 1; shell->lights(*lights, now); }
+        auto at = [&](unsigned slot) { return std::string(p.samples[slot].path); };
+        expect(fs::exists(chop / "261212-11-74bpm-Fm.wav") && !fs::exists(chop / "261212-11-xxxbpm-yy.wav") && at(10) == (chop / "261212-11-74bpm-Fm.wav").string(),
+               "take 11: renamed 261212-11-74bpm-Fm, the project's path with it (" + at(10) + ")");
+        expect(std::string(p.samples[10].name) == "261212-11-74bpm-Fm", "and its name");
+        expect(fs::exists(chop / "261212-12-92.5bpm-yy.wav") && at(11) == (chop / "261212-12-92.5bpm-yy.wav").string(), "take 12: its tempo alone filled in");
+        expect(at(12) == (chop / "Loop2-93bpm-Gm.wav").string() && fs::exists(chop / "Loop2-93bpm-Gm.wav"), "a name with no placeholder: left");
+        expect(at(13) == (chop / "261212-13-xxxbpm-yy.wav").string() && fs::exists(chop / "261212-13-xxxbpm-yy.wav"), "named by another project: left");
+        expect(at(14) == (chop / "261212-14-xxxbpm-yy.wav").string(), "nothing set by hand: left");
+        expect(at(15) == (chop / "261212-15-xxxbpm-yy.wav").string() && fs::exists(chop / "261212-15-xxxbpm-yy.wav"), "its new name taken: left");
+        std::ifstream in(own, std::ios::binary);
+        const std::string saved {std::istreambuf_iterator<char>(in), {}};
+        expect(saved.find("261212-11-74bpm-Fm.wav") != std::string::npos && saved.find("261212-11-xxxbpm-yy.wav") == std::string::npos,
+               "the saved project names the new file, not the old");
+        c().save_project_to(own.string());
+        expect(at(10) == (chop / "261212-11-74bpm-Fm.wav").string(), "saved again: nothing more to fill");
+        // Found OS 0.10.34 (Worn PK, 2026-12-12: "yes, follow changes"): a take's name follows later changes by hand, Not
+        // set putting the placeholder back; any other name only has its placeholders filled.
+        struct Later { unsigned slot; const char* file; int key; bool key_hand; unsigned tempo; bool tempo_hand; const char* want; };
+        const Later later[] {
+            {16, "261212-16-114.6bpm-Gbm.wav", key_none, false, 1150, true, "261212-16-115bpm-Gbm.wav"}, // his take, 115 set
+            {17, "261212-17-74bpm-Fm.wav", key_none, false, 0, true, "261212-17-xxxbpm-Fm.wav"},       // its tempo Not set
+            {18, "261212-18-74bpm-Fm.wav", key_none, true, 0, false, "261212-18-74bpm-yy.wav"},        // its key Not set
+            {19, "261212-19-74bpm-Fm.wav", make_key(10, true), true, 1000, true, "261212-19-100bpm-Bbm.wav"}, // both changed
+            {20, "Loop3-93bpm-Gm.wav", make_key(2, true), true, 1000, true, "Loop3-93bpm-Gm.wav"},  // not a take: as it is
+            {21, "261212-21-74bpm-Fm.wav", make_key(5, true), true, 740, true, "261212-21-74bpm-Fm.wav"}, // set to the same
+        };
+        for (const auto& l : later) {
+            touch(chop / l.file);
+            auto& ref = p.samples.edit(l.slot);
+            ref = SampleRef {};
+            std::snprintf(ref.path, sizeof(ref.path), "%s", (chop / l.file).c_str());
+            std::snprintf(ref.name, sizeof(ref.name), "%s", fs::path(l.file).stem().c_str());
+            read_sample_name(ref);
+            if (l.key_hand) { ref.key = int8_t(l.key); ref.key_by_hand = true; }
+            if (l.tempo_hand) { ref.tempo = uint16_t(l.tempo); ref.tempo_by_hand = true; }
+            t.pads[l.slot - 10].sample = uint16_t(l.slot);
+        }
+        c().save_project_to(own.string());
+        for (const auto& l : later)
+            expect(at(l.slot) == (chop / l.want).string() && fs::exists(chop / l.want),
+                   std::string(l.file) + " saved: " + fs::path(at(l.slot)).filename().string() + " (want " + l.want + ")");
+        expect(take_name_with("261212-1-114.6bpm-Gbm", make_key(6, true), false, 1150, true) == "261212-1-115bpm-Gbm"
+                   && take_name_with("261212-1-Fm-74bpm", make_key(10, true), true, 0, false) == "261212-1-Bbm-74bpm"
+                   && take_name_with("261212-1-74bpm-Fm-vocal", key_none, true, 1200, true) == "261212-1-120bpm-yy-vocal",
+               "a take's parts found where they are: tempo, the key beside it, before or after");
+        for (const auto& l : later) { t.pads[l.slot - 10] = PadSound {}; p.samples.edit(l.slot) = SampleRef {}; }
+        for (const auto& s : slots) { t.pads[s.slot - 10] = PadSound {}; p.samples.edit(s.slot) = SampleRef {}; }
+    }
+
+    // ---- found ------------------------------------------------------------------------------------------------------
+    void found() {
+        const fs::path dir = folder / "found";
+        fs::create_directories(dir);
+        touch(dir / "261212-7-80bpm-Am.wav");
+        touch(dir / "261212-8-a.wav"); touch(dir / "261212-8-b.wav");
+        touch(dir / "._261212-9-xxxbpm-yy.wav");
+        touch(dir / "261212-10-74bpm-Fm.aif");
+        touch(dir / "261212-11-xxxbpm-yy.wav");
+        expect(renamed_take((dir / "261212-7-xxxbpm-yy.wav").string()) == (dir / "261212-7-80bpm-Am.wav").string(), "take 7 renamed on the Mac: found");
+        expect(renamed_take((dir / "261212-8-xxxbpm-yy.wav").string()).empty(), "two that fit: none");
+        expect(renamed_take((dir / "261212-9-xxxbpm-yy.wav").string()).empty(), "a ._ file alone: none");
+        expect(renamed_take((dir / "261212-10-xxxbpm-yy.wav").string()).empty(), "another kind of file: none");
+        expect(renamed_take((dir / "261212-11-xxxbpm-yy.wav").string()).empty(), "still where it was: nothing to find");
+        expect(renamed_take((dir / "Loop-xxxbpm-yy.wav").string()).empty(), "not a take's name: none");
+        SampleRef ref;
+        std::snprintf(ref.path, sizeof(ref.path), "%s", (dir / "261212-7-xxxbpm-yy.wav").c_str());
+        read_sample_name(ref);
+        expect(ref.key == key_none && ref.tempo == 0, "before: not set");
+        follow_renamed(ref, renamed_take(ref.path));
+        read_sample_name(ref);
+        expect(std::string(ref.path) == (dir / "261212-7-80bpm-Am.wav").string() && ref.key == make_key(9, true) && ref.tempo == 800
+                   && std::string(ref.name) == "261212-7-80bpm-Am",
+               "followed: its path, name, A Minor and 80 BPM from its new name");
+        SampleRef hand;
+        std::snprintf(hand.path, sizeof(hand.path), "%s", (dir / "261212-7-xxxbpm-yy.wav").c_str());
+        hand.key = make_key(2, true); hand.key_by_hand = true;
+        follow_renamed(hand, renamed_take(hand.path));
+        read_sample_name(hand);
+        expect(hand.key == make_key(2, true) && hand.tempo == 800, "a key set by hand stays; the tempo from the new name");
+    }
+
+    // ---- file -------------------------------------------------------------------------------------------------------
+    void file() {
+        auto project = std::make_unique<Project>();
+        auto bank = std::make_unique<PatternBank>();
+        starting_project(*project, *bank);
+        auto& a = project->samples.edit(3);
+        std::snprintf(a.path, sizeof(a.path), "/card/x/261212-1-74bpm-Fm.wav");
+        a.key = make_key(5, true); a.key_by_hand = true; a.tempo = 740; a.tempo_by_hand = true; a.name_read = true;
+        a.tuning = -24; a.tuning_from = tuning_named; a.sound_read = true;
+        auto& b = project->samples.edit(4000);
+        std::snprintf(b.path, sizeof(b.path), "/card/x/Loop.wav");
+        b.name_read = true; b.sound_read = true; b.tuning = 9; b.tuning_from = tuning_heard;
+        load_sound(project->tracks[2], EngineKind::Sampler, 0); // Found OS 0.10.34: a pad moved into the key, kept in PMAT
+        project->tracks[2].pads[5].sample = 3; project->tracks[2].pads[5].key_matched = true;
+        project->tracks[2].pads[6].sample = 3;
+        const auto bytes = save_project(*project, *bank);
+        auto back = std::make_unique<Project>();
+        auto back_bank = std::make_unique<PatternBank>();
+        expect(load_project(bytes, *back, *back_bank).empty(), "SKEY: the file opens");
+        const auto& ra = back->samples[3];
+        const auto& rb = back->samples[4000];
+        expect(ra.key == make_key(5, true) && ra.key_by_hand && ra.tempo == 740 && ra.tempo_by_hand && ra.name_read && ra.tuning == -24
+                   && ra.tuning_from == tuning_named && ra.sound_read,
+               "SKEY: a take's key, tempo, tuning and what set them, back");
+        expect(rb.key == key_none && rb.tempo == 0 && !rb.key_by_hand && rb.name_read && rb.tuning == 9 && rb.tuning_from == tuning_heard,
+               "SKEY: a slot past 64, its heard tuning");
+        expect(back->tracks[2].pads[5].key_matched && !back->tracks[2].pads[6].key_matched, "PMAT: the moved pad marked, its neighbour not");
+        // An older build's file: the section left out, as a build before 0.10.33 writes it.
+        std::vector<uint8_t> older(bytes.begin(), bytes.begin() + 8);
+        bool cut = false;
+        for (size_t at = 8; at + 8 <= bytes.size();) {
+            const uint32_t n = uint32_t(bytes[at + 4]) | uint32_t(bytes[at + 5]) << 8 | uint32_t(bytes[at + 6]) << 16 | uint32_t(bytes[at + 7]) << 24;
+            const bool skey = !std::memcmp(&bytes[at], "SKEY", 4) || !std::memcmp(&bytes[at], "PMAT", 4); // and 0.10.34's
+            if (!skey) older.insert(older.end(), bytes.begin() + std::ptrdiff_t(at), bytes.begin() + std::ptrdiff_t(at + 8 + n));
+            cut |= skey;
+            at += 8 + n;
+        }
+        auto old = std::make_unique<Project>();
+        expect(cut && load_project(older, *old, *back_bank).empty(), "an older build's file opens");
+        const auto& o = old->samples[3];
+        expect(!old->tracks[2].pads[5].key_matched && old->tracks[2].pads[5].used(), "an older build's file: no pad marked moved");
+        expect(std::string(o.path) == "/card/x/261212-1-74bpm-Fm.wav" && o.key == key_none && o.tempo == 0 && !o.key_by_hand && !o.tempo_by_hand
+                   && !o.name_read && !o.sound_read && o.tuning_from == tuning_unknown,
+               "an older build's file: nothing set, its name and sound to read");
+        // Nothing read and nothing by hand: no section at all.
+        auto plain = std::make_unique<Project>();
+        starting_project(*plain, *bank);
+        std::snprintf(plain->samples.edit(0).path, sizeof(SampleRef::path), "/card/x/Kick.wav");
+        const auto plain_bytes = save_project(*plain, *bank);
+        const std::string tag = "SKEY";
+        expect(std::search(plain_bytes.begin(), plain_bytes.end(), tag.begin(), tag.end()) == plain_bytes.end(), "no key read: no SKEY written");
+    }
+};
+
+} // namespace
+
+int key_check() {
+    auto check = std::make_unique<KeyCheck>(); // its engine host is large: off the stack
+    return check->run() ? 1 : 0;
+}
+
+} // namespace melodee

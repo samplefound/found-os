@@ -33,6 +33,7 @@
 #include "melodee/shell/roll_take.h"
 #include "melodee/shell/generate_source.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/sample_key_jobs.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/engine/arp.h"
 #include "melodee/engine/auto_probe.h"
@@ -1245,6 +1246,28 @@ void on_stage(Snapshot& s, unsigned track, StageKind kind) {
     on_stage(s, track, f.at.group, f.at.sub);
     if (t.engine == EngineKind::Plugin) plugin_panel(s, t.plugin, t.plugin == 0 ? "Melodee Poly" : "Plug-in", "VST3", true, PluginStatus::Ready);
 }
+// Found OS 0.10.33, a sample's key on TUNE (mockups/sample-key): track 4 a Sample track, pad A01 the file `stem` in his
+// SamplesToChop folder, read from its name, its tuning measured 12 cents sharp (as the mockup's example's was), the
+// sequence in hand in C Minor; `slices` pads of it (A01 on) when it is chopped. Plain demo names (AGENTS.md: the
+// guide's pictures are drawn from these); the waveform is the preview's own break.
+void key_scene(Snapshot& s, const char* stem, unsigned slices = 1) {
+    sample_kind(s);
+    auto& t = s.project.tracks[3];
+    auto& ref = s.project.samples.edit(4);
+    std::snprintf(ref.path, sizeof(ref.path), "/media/card/MPC-Sample/Samples/SamplesToChop/2024_01_14/%s.wav", stem);
+    std::snprintf(ref.name, sizeof(ref.name), "%s", stem);
+    read_sample_name(ref);
+    read_sample_heard(ref, true, true, 12);
+    ref.frames = 230087; // the break's length
+    for (auto& pad : t.pads) pad = PadSound {};
+    for (unsigned n = 0; n < slices; ++n) {
+        t.pads[n].sample = 4;
+        if (slices > 1) { t.pads[n].start = ref.frames * n / slices; t.pads[n].end = ref.frames * (n + 1) / slices; }
+    }
+    t.last_pad = 0;
+    s.project.scene = 0; s.project.scenes[0].root = 0; s.project.scenes[0].scale = 1; // C Minor
+    on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true;
+}
 // Track 4 as a KEYGROUP track on Stage's `kind`: the .exs choir (or the break as one WAV across the keys, or Book of
 // Memories, Found OS) on its one sound, pad 1.
 enum class KeygroupSound { Choir, Wav, Bom };
@@ -1515,6 +1538,50 @@ const Preview previews[] {
     {"stagesampleb1", [](Shell&, Snapshot& s) { sample_kind(s); on_stage(s, 3, StageKind::Trim); s.sample = break_sample(); s.playing = true; }},
     {"stagesampleb2", [](Shell&, Snapshot& s) { sample_kind(s); on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true; }},
     {"stagesampleb3", [](Shell&, Snapshot& s) { sample_kind(s); on_stage(s, 3, StageKind::Play); s.sample = break_sample(); s.playing = true; }},
+    // Found OS 0.10.33, a sample's key on TUNE: mockups/sample-key's five screens (1-name to 5-named), the press refused
+    // three times, and the longest key line and SHIFT label (G# Pelog Selis; A# Minor moved to C# Minor at 132.5 BPM).
+    {"stagesamplekey", [](Shell&, Snapshot& s) { key_scene(s, "Soul Loop-93.00bpm-Gm"); }},
+    {"stagesamplekeyshift", [](Shell&, Snapshot& s) { key_scene(s, "Soul Loop-93.00bpm-Gm"); s.ui.shift = true; }},
+    {"stagesamplekeymoved", [](Shell&, Snapshot& s) {
+         key_scene(s, "Soul Loop-93.00bpm-Gm", 4);
+         for (unsigned n = 0; n < 4; ++n) { auto& pad = s.project.tracks[3].pads[n]; pad.pitch = 5; pad.fine = -12; pad.warp = warp_seq; pad.own_tempo = 930; pad.key_matched = true; } // Found OS 0.10.34: Seq
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "4 PADS TO C MINOR"); s.ui.notice_at = s.now;
+     }},
+    {"stagesampletake", [](Shell&, Snapshot& s) { key_scene(s, "261212-1-xxxbpm-yy"); }},
+    {"stagesampletakeshift", [](Shell&, Snapshot& s) { key_scene(s, "261212-1-xxxbpm-yy"); s.ui.shift = true; }},
+    {"stagesamplenamed", [](Shell&, Snapshot& s) {
+         key_scene(s, "261212-1-74bpm-Fm");
+         auto& ref = s.project.samples.edit(4); ref.key_by_hand = ref.tempo_by_hand = true;
+     }},
+    {"stagesamplekeyfirst", [](Shell&, Snapshot& s) {
+         key_scene(s, "261212-1-xxxbpm-yy"); s.ui.shift = true;
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", key_first_notice); s.ui.notice_at = s.now;
+     }},
+    {"stagesamplekeyscale", [](Shell&, Snapshot& s) { // a Chromatic sequence: TO KEY, dim, and the press's notice
+         key_scene(s, "Soul Loop-93.00bpm-Gm"); s.ui.shift = true; s.project.scenes[0].scale = chromatic_scale;
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", key_scale_notice); s.ui.notice_at = s.now;
+     }},
+    // Found OS 0.10.34: FOLLOW On turns the press off (dim, its notice); no tempo (its notice); a pad on Warp's Seq shows
+    // the tempo it plays at; and the moved screen as 0.10.34 leaves it (WARP Seq).
+    {"stagesamplefollowon", [](Shell&, Snapshot& s) {
+         key_scene(s, "Soul Loop-93.00bpm-Gm"); s.ui.shift = true; s.project.tracks[3].params[sampler::Follow] = 1;
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", key_follow_notice); s.ui.notice_at = s.now;
+     }},
+    {"stagesamplekeytempo", [](Shell&, Snapshot& s) {
+         key_scene(s, "261212-1-xxxbpm-Fm"); s.ui.shift = true;
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", key_tempo_notice); s.ui.notice_at = s.now;
+     }},
+    {"stagesamplekeyseq", [](Shell&, Snapshot& s) {
+         key_scene(s, "Soul Loop-93.00bpm-Gm"); s.tempo = 1200; s.project.tempo = 1200; // "93 -> 120 BPM" needs 2 px more than the line has beside NAME: dropped
+         auto& pad = s.project.tracks[3].pads[0]; pad.warp = warp_seq; pad.own_tempo = 930; pad.key_matched = true;
+     }},
+    {"stagesamplekeylong", [](Shell&, Snapshot& s) {
+         key_scene(s, "Long Loop Name Here-132.50bpm-A#m"); s.ui.shift = true;
+         s.project.tracks[3].pads[0].pitch = 3; s.project.scenes[0].root = 8; s.project.scenes[0].scale = 29; // G# Pelog Selis
+     }},
+    {"stagesamplekeylongline", [](Shell&, Snapshot& s) {
+         key_scene(s, "Long Loop Name Here-132.50bpm-A#m"); s.project.tracks[3].pads[0].pitch = 3;
+     }},
     {"stagesamplefollow", [](Shell&, Snapshot& s) {
          sample_kind(s); on_stage(s, 3, StageKind::Follow); s.sample = break_sample(); s.playing = true; s.project.tracks[3].params[sampler::Follow] = 1;
      }},
@@ -2835,6 +2902,10 @@ const Preview previews[] {
     }},
     {"settingssampling", [](Shell&, Snapshot& s) { // the sampling rows: how Audio Recall cuts, when a take ends on its own
         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 5; s.ui.settings_cursor = Settings::RecallGrabRow;
+    }},
+    {"settingstimezone", [](Shell&, Snapshot& s) { // Found OS 0.10.33: TIME ZONE, the takes' date, set to Arizona's
+        s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 5; s.ui.settings_cursor = Settings::TimeZone;
+        s.ui.settings.time_zone = -7;
     }},
     {"settingsmirror", [](Shell&, Snapshot& s) { // SCREEN's rows with Screen Mirror on at 1280 x 960, 60 fps, a computer showing it
         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::MirrorSize;
@@ -4443,6 +4514,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-song-check")) return song_check(); // Found OS 0.10.10: Song as blocks
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-chop-check")) return chop_check(); // Found OS 0.10.10: chops in the project
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-template-check")) return template_check(); // Found OS 0.10.32: the track template
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-key-check")) return key_check(); // Found OS 0.10.33: a sample's key
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-fix-check")) return fix_check(); // Found OS 0.10.24: Fix on Roll
     if (argc == 4 && !std::strcmp(argv[1], "--sequence-convert")) return sequence_convert(argv[2], argv[3]); // Found OS 0.10: an older project, on the Mac
     if (argc == 3 && !std::strcmp(argv[1], "--sequence-play")) return sequence_play(argv[2]); // Found OS 0.10: what each track plays, SEQ 2 then 1

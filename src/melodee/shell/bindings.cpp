@@ -9,6 +9,7 @@
 #include "melodee/engine/command.h"
 #include "melodee/model/note_edits.h"
 #include "melodee/model/song_blocks.h"
+#include "melodee/model/sample_key.h"
 #include "melodee/shell/midi_ports.h"
 #include "melodee/shell/midi_config_rows.h"
 #include "melodee/shell/input_choices.h"
@@ -38,6 +39,7 @@
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/pad_context.h"
 #include <algorithm>
+#include <cmath>
 
 namespace melodee {
 namespace {
@@ -323,6 +325,7 @@ bool pad_reset_value(const Binding& b, int& value) {
 bool erase_resets(const Binding& b) {
     int value = 0;
     return b.kind == Kind::Param || b.kind == Kind::KnobParam || b.kind == Kind::PluginParam || b.kind == Kind::Lock
+        || b.kind == Kind::SampleTempo // Found OS 0.10.34: a sample's tempo back to Not set
         || pad_reset_value(b, value);
 }
 
@@ -545,9 +548,19 @@ std::array<Binding, 3> pad_page_shift(const Project& project, const Track& track
     case PageId::EnvelopePage: case PageId::FilterEnvPage:
         if (!pad.used()) return {};
         return {Binding {}, Binding {Kind::PadDecayFrom, 0, 0, 1, pad.decay_from_start ? 0 : 1}, Binding {}};
-    case PageId::PadPage:
+    case PageId::PadPage: { // Found OS 0.10.33: SHIFT + K1 KEY and SHIFT + K2 BPM, the sample's own (shell/sample_key_jobs.h)
         if (!pad.used()) return {};
-        return {Binding {}, Binding {}, Binding {Kind::PadBeats, 0, 0, int(max_pad_beats), pad.beats}};
+        const Binding beats {Kind::PadBeats, 0, 0, int(max_pad_beats), pad.beats};
+        const unsigned slot = pad.sample % sample_slots;
+        const auto& ref = project.samples[slot];
+        if (!ref.used() || ref.instrument()) return {Binding {}, Binding {}, beats};
+        // Found OS 0.10.34 (Worn PK, 2026-12-12: "only allow whole numbers"; "most samples are going to be in the 65 to 150
+        // range"): BPM in whole BPM, 55 to 182, one a knob step across its 128; a tempo read from a name keeps its own
+        // (the card shows it as read), and the knob snaps it into the range. Not set: ERASE + K2 (shell.cpp).
+        const int bpm = ref.tempo ? std::clamp(int(std::lround(ref.tempo / 10.0)), 55, 182) : 55;
+        return {Binding {Kind::SampleKey, int32_t(slot), 0, 24, ref.key == key_none ? 0 : ref.key + 1},
+                Binding {Kind::SampleTempo, int32_t(slot), 55, 182, bpm}, beats};
+    }
     case PageId::PlayPage: // Shift + K2 Pad Link (row 1), Shift + K3 the loop's seam crossfade (roadmap P3)
         if (!pad.used()) return {};
         return {Binding {}, ui.sampler_row ? Binding {} : Binding {Kind::PadLink, 0, 0, 16, pad.link},

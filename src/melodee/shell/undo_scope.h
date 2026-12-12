@@ -26,10 +26,10 @@ namespace melodee {
 class Context;
 
 struct UndoScope {
-    enum class Kind : uint8_t { None, Pad, Mix, Chain, Master, Sound, Song, Chop, Pattern, Tempo, Render, Generate }; // Render: Found OS, a track's Render settings; Generate: Found OS 0.9, its Generate settings
+    enum class Kind : uint8_t { None, Pad, Mix, Chain, Master, Sound, Song, Chop, Pattern, Tempo, Render, Generate, Sample }; // Render: Found OS, a track's Render settings; Generate: Found OS 0.9, its Generate settings; Sample: Found OS 0.10.33, a sample's key and tempo (index: its slot)
     Kind kind = Kind::None;
     uint8_t track = 0;
-    uint16_t index = 0; // Pad: the kit pad (0..127); Chain: the chain's number; Pattern: the track's pattern
+    uint16_t index = 0; // Pad: the kit pad (0..127); Chain: the chain's number; Pattern: the track's pattern; Sample: the slot
     bool none() const { return kind == Kind::None; }
     bool operator==(const UndoScope& o) const { return kind == o.kind && track == o.track && index == o.index; }
     bool operator!=(const UndoScope& o) const { return !(*this == o); }

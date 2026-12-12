@@ -16,8 +16,10 @@ that is a track's part of sequence 3.
 Press **SEQ** to open the sequence pages. **B1**–**B3** are **SEQUENCES**,
 **ROLL** and **MOTION**. **SEQ** opens the page last open on the selected
 track (Sequences until you open another). On one of these pages, **SEQ**
-goes to Sequences. **SHIFT** + **SEQ** opens Step Edit (see
-[The editors](#the-editors)).
+goes to Sequences. Step Edit opens from the Menu (see
+[The editors](#the-editors)). **SHIFT** + **SEQ** opens the mixer's
+[Overview](mixer-and-effects.md#overview), not Step Edit as the panel
+prints.
 
 **Sequences** shows the bank's 16 sequences, laid out as the pads: pad 1
 bottom left, pad 13 top left. **PAD BANK** steps the bank, A–H.
@@ -278,9 +280,11 @@ places the notes.
 
 ## The editors
 
-**B2** (**ROLL**) and **B3** (**MOTION**) open the editors. Press **SHIFT** +
-**SEQ** for **Step Edit**, on any page. They edit the selected track's notes
-in the sequence in hand.
+**B2** (**ROLL**) and **B3** (**MOTION**) open the editors. For **Step
+Edit**, hold the encoder for the Menu, press **B3** (**GO**) and press pad 7,
+on any page. The panel prints STEP EDIT under **SEQ**, but in Found OS
+**SHIFT** + **SEQ** opens the mixer's Overview. They edit the selected
+track's notes in the sequence in hand.
 
 The header of Roll, Motion and Step Edit names the sequence they edit
 (**SEQ 20**). It is amber while another sequence plays. The length card is
@@ -588,7 +592,9 @@ nothing, and the pads only play. **B2** has no job.
 
 **Step Edit**
 
-Press **SHIFT** + **SEQ** to open **Step Edit**, the step editor. It shows the
+Open **Step Edit**, the step editor, from the Menu: hold the encoder, press
+**B3** (**GO**), then pad 7. (**SHIFT** + **SEQ**, printed STEP EDIT on the
+panel, opens the mixer's Overview in Found OS.) It shows the
 caret's bar: each step's notes stack by pitch and grow taller with velocity.
 Ratchet hits sit side by side. A step can show an accent dot, a tie arc, a
 slide sign, a lock square, a condition ring and the playhead tick. The caret's
@@ -656,8 +662,8 @@ In both modes:
   11/16, 13/16 and 15/16).
 - **−** / **+** change the octave (on a kit, the bank; on a keygroup or
   plug-in track, nothing: **PAD BANK** changes the octave).
-- Encoder push, **SEQ** or **SHIFT** + **SEQ** go back to Sequences, Roll
-  or Motion, whichever was open last on the track.
+- Encoder push or **SEQ** go back to Sequences, Roll or Motion, whichever
+  was open last on the track.
 
 ![SHIFT held on Step Edit](../images/screens/stepeditshift.png)
 
@@ -729,7 +735,7 @@ own against the other pads.
 
 ![A lane of 6 steps](../images/screens/stepslane.png)
 
-1. Press **SHIFT** + **SEQ** to open Step Edit.
+1. Open Step Edit: hold the encoder, press **B3** (**GO**), then pad 7.
 2. Press **SHIFT** + **B1** (**PADS**) for STEPS mode.
 3. Hold **SAMPLE** and press the pad whose lane you want to set.
 4. Hold **SHIFT** and turn **K1** (**LANE**) to set the lane's length in

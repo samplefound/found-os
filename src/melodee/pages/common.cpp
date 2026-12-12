@@ -24,6 +24,7 @@
 #include "melodee/model/chords.h"
 #include "melodee/model/mod_matrix.h"
 #include "melodee/model/scales.h"
+#include "melodee/model/sample_key.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/roll_fix.h"
 #include "melodee/render/render_chords.h"
@@ -719,6 +720,16 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     }
     case Kind::PadBeats: c.label = "# BEATS"; c.value = b.value ? juce::String(b.value) : juce::String("Auto"); break;
+    // Found OS 0.10.33, TUNE's SHIFT + K1 and K2 (mockups/sample-key 2-shift): the sample's key, Not set, C Major .. B Minor;
+    // its tempo. Found OS 0.10.34: the tempo as the sample has it (a name's tenths kept, "114.6"; a hand's whole, "115"),
+    // Not set where it has none.
+    case Kind::SampleKey: c.label = "KEY"; c.value = key_name(b.value - 1); break;
+    case Kind::SampleTempo: {
+        c.label = "BPM";
+        const unsigned tenths = s.project.samples[unsigned(std::max(b.id, 0)) % sample_slots].tempo;
+        c.value = tenths ? juce::String(tempo_text(tenths)) : juce::String("Not set");
+        break;
+    }
     case Kind::LayerPick: { // roadmap P3: the layer in hand, empty ones said so
         const auto& pad = track.pads[track.last_pad % sampler_pads];
         c.label = "LAYER"; c.value = juce::String(b.value + 1);

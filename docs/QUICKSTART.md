@@ -115,7 +115,8 @@ encoder to open it (the page **SAMPLE** opens), where the pads play it.
 
 ![The mixer's overview](images/screens/overview.png)
 
-To mix the tracks, press **PAD FX** and **KNOB FX** together to open the
+To mix the tracks, press **SHIFT** + **SEQ**, or **PAD FX** and **KNOB FX**
+together, to open the
 mixer. It opens on the overview. Hold **+** for the strips: every track is
 a strip, the selected one lit. Hold **+** again to see its card (its sends,
 EQ or compressor); hold **−** to go back, card to strips to overview. Press
@@ -199,6 +200,11 @@ point.
 
 To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling.md#chop).
 
+On **TUNE**, the line above the knobs shows the sample's key and tempo, read
+from its file name (`Soul Loop-93.00bpm-Gm`). **SHIFT** + **B3** moves the
+sample into your sequence's key. See
+[A sample's key](guide/kits-and-sampling.md#a-samples-key).
+
 ## 6. Record a beat
 
 1. Press **SEQ** to open **Sequences**. If Roll or Motion opens instead,
@@ -235,8 +241,9 @@ Recording options:
   first: recorded notes land on the track's Q.
 - **SHIFT** + **TAP TEMPO**: set the metronome to Off, On or Rec.
 
-To edit the notes, press **B2** (**ROLL**) for the piano roll, or **SHIFT** +
-**SEQ** for **Step Edit**. In Step Edit, press **SHIFT** + **B1** (**PADS**)
+To edit the notes, press **B2** (**ROLL**) for the piano roll, or open
+**Step Edit** from the Menu (hold the encoder, press **B3** (**GO**), then
+pad 7). In Step Edit, press **SHIFT** + **B1** (**PADS**)
 for **STEPS** mode: each pad sets or clears a step of the bar. On a kit,
 STEPS edits the last pad you hit.
 

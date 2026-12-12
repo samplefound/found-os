@@ -72,6 +72,9 @@
 //   --melodee-template-check         Found OS 0.10.32: the track template (a new project's 14 named, empty tracks, their
 //                                    types, Clear Track), the plug-in and keygroup swap, the Export wheel and 24-bit
 //                                    stems (src/melodee/template_check.cpp)
+//   --melodee-key-check              Found OS 0.10.33: a sample's key (roadmap item 8): names read, the move rule, TUNE's
+//                                    line, SHIFT row, KEY and BPM and press through the shell, takes' folder and number,
+//                                    TIME ZONE, names filled in, a renamed take found, the file's SKEY (src/melodee/key_check.cpp)
 //   --melodee-fix-check              Found OS 0.10.24: Fix on Roll through the shell: K3 PITCH in the key and SHIFT + K3
 //                                    SEMITONE, marked notes, a kit's CHANCE, CHANCE on the TRIG row, notes heard, Follow's
 //                                    key, the catch, the page drawn (src/melodee/fix_check.cpp)
@@ -92,6 +95,7 @@ int overview_check(); // --melodee-overview-check (Found OS 0.10)
 int song_check(); // --melodee-song-check (Found OS 0.10.10)
 int chop_check(); // --melodee-chop-check (Found OS 0.10.10)
 int template_check(); // --melodee-template-check (Found OS 0.10.32)
+int key_check(); // --melodee-key-check (Found OS 0.10.33)
 int fix_check(); // --melodee-fix-check (Found OS 0.10.24)
 int kit_check(); // --melodee-kit-check (Found OS 0.9.1)
 int padfx_check(); // --melodee-padfx-check (Found OS 0.9.2)

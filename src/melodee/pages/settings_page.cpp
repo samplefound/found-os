@@ -58,7 +58,7 @@ const std::array<Door, 8> doors {{
                                   Settings::MirrorSize, Settings::MirrorRate)},
     {Icon::Speaker, "AUDIO", ROWS(Settings::Headphones, Settings::SampleRate, Settings::AudioBuffer, Settings::UsbVolume, Settings::UsbOut, Settings::UsbDirect, Settings::DirectLevel)},
     {Icon::Mic, "SAMPLING", ROWS(Settings::RecallGrabRow, Settings::RecallGap, Settings::RecallTrimEnd, Settings::TakeAutoEnd, Settings::AutoEndAfter,
-                                 Settings::SilenceBelow)},
+                                 Settings::SilenceBelow, Settings::TimeZone)}, // Found OS 0.10.33: TIME ZONE, the takes' date
     {Icon::Din, "MIDI", {none}},  // MIDI Config's own page
     {Icon::Info, "ABOUT", {none}}, // the About page
 }};

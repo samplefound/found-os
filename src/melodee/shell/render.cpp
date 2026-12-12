@@ -21,6 +21,7 @@
 // samples) and no second core is pinned while the live engine runs. The
 // render takes as long as the music; Stop drops it.
 #include "melodee/engine/engine_host.h"
+#include "melodee/model/sample_key.h"
 #include "melodee/shell/stems_name.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/sample_library.h"
@@ -70,6 +71,10 @@ void Context::resample_song(unsigned kit) {
     SampleLibrary::Render job;
     job.slot = uint16_t(slot);
     job.frames = uint32_t(std::min<double>(song_frames, most)) + 1;
+    { // Found OS 0.10.33: named with the song's first sequence's tempo and key, as the stems' folder takes its tempo
+        const unsigned seq = project.song.block_count ? project.song.blocks[0].sequence % pattern_count : project.scene % pattern_count;
+        std::snprintf(job.tail, sizeof(job.tail), "%s", resample_tail(project.scene_tempo(seq), project.scene_root(seq), project.scene_scale(seq)).c_str());
+    }
     if (!library->render(job)) { drop_file(slot); notice("Resample: busy"); return; }
     ui.render_resume = false;
     if (ui.recording) set_recording(false);
@@ -102,6 +107,11 @@ void Context::resample_pad(unsigned kit) {
     SampleLibrary::Render job;
     job.slot = uint16_t(slot);
     job.frames = uint32_t(ticks * tick_frames) + 1;
+    { // Found OS 0.10.33 (Worn PK, 2026-12-12: "a resample is named with its sequence's tempo and key"): the sequence in
+      // hand's key and the tempo it plays at, exactly, so the name reads back as both ("RESAMPLE 3-90bpm-Cm")
+        const unsigned seq = project.scene % pattern_count;
+        std::snprintf(job.tail, sizeof(job.tail), "%s", resample_tail(tempo_now(), project.scene_root(seq), project.scene_scale(seq)).c_str());
+    }
     if (!library->render(job)) { drop_file(slot); notice("Resample: busy"); return; }
     ui.render_resume = host.playing() && !host.song_playing();
     if (ui.recording) set_recording(false);

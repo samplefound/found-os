@@ -18,20 +18,22 @@ using B = SurfaceButton;
 
 std::string name_of(unsigned pattern) { return "P" + std::to_string(pattern % pattern_count + 1); }
 
-// Shift + Seq: Step Edit under the editor; again, back to the editor.
-void step_edit(Context& c) {
+// Found OS 0.10.34 (Worn PK, 2026-12-12: "Let's remove the Shift+SEQ combo to access step edit and make this the way you
+// access Overview"): Shift + Seq opens the mixer's OVERVIEW; again, back to where it was opened from, as a page opened by
+// its own button goes back. The panel prints STEP EDIT under SEQ: this one Shift job differs from its print, his call.
+// Step Edit stays on the Menu's GO (pad 7); PAD FX + KNOB FX still opens the OVERVIEW.
+void overview_toggle(Context& c) {
     auto& ui = c.ui;
     ui.shift_used = true;
-    if (ui.page == PageId::StepEdit) { c.open(seq_editor_page(ui)); return; }
-    if (ui.page == PageId::Roll) roll_select(c.pattern(), ui, roll_lane(c.track())); // the note in focus is the event chosen
-    c.open(PageId::StepEdit);
+    if (ui.page == PageId::Overview) { c.back(); return; }
+    c.open(PageId::Overview);
 }
 } // namespace
 
 void seq_press(Context& c, bool pressed) {
     auto& ui = c.ui;
     if (pressed) {
-        if (ui.shift) { step_edit(c); return; }
+        if (ui.shift) { overview_toggle(c); return; }
         ui.seq_held = true; ui.seq_used = false; ui.seq_left = false;
         ui.seq_down = c.now;
         ui.chain_building = false; // the first pad tapped in this hold starts a chain
@@ -48,7 +50,7 @@ void seq_press(Context& c, bool pressed) {
     // A COPY armed under SEQ waits for SEQ's pads: let go of SEQ away from Sequences, and it is off.
     if (ui.copying == UiState::Copying::Scenes && ui.page != PageId::Scenes) { ui.stop_copying(); c.notice("Copy off"); }
     if (!tap) return;
-    if (ui.shift) step_edit(c); // Shift came down during the tap
+    if (ui.shift) overview_toggle(c); // Shift came down during the tap
     else c.open(seq_tap_page(ui));
 }
 

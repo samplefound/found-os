@@ -168,6 +168,10 @@ struct Binding {
         // chord as dealt, else 1 + family * 4 + step. B1 SUS, B2 COLOR and B3 FLIP set it (Context::render_version_key);
         // no card.
         RenderVersion,
+        // Found OS 0.10.33, a sample's key on Stage's TUNE (shell/sample_key_jobs.h), SHIFT + K1 and K2, id the pad's
+        // sample slot: its key (0 not set, 1..12 C..B Major, 13..24 C..B Minor) and its tempo, each set by hand. Found OS
+        // 0.10.34: the tempo in whole BPM, 55..182 (ERASE + K2: Not set).
+        SampleKey, SampleTempo,
     };
     Kind kind = Kind::None;
     int32_t id = 0;      // Param: the parameter
@@ -193,7 +197,7 @@ struct Binding {
 };
 // Kind is two bytes (Found OS 0.10.28; a byte held 255 kinds of its 256 by 0.10.25) and Binding::key() keeps a track
 // in four bits and a kind in twelve; new kinds go on the end.
-static_assert(unsigned(Binding::Kind::RedoBars) < 4096 && track_count <= 16, "Binding::key() keeps a kind in 12 bits, a track in 4");
+static_assert(unsigned(Binding::Kind::SampleTempo) < 4096 && track_count <= 16, "Binding::key() keeps a kind in 12 bits, a track in 4");
 
 // Found OS, the Render layout on Keys (shell/render_pads.h): its cards for `track` (K1 the last pad's voicing, K2
 // Strum, K3 Direction; while Minus is held Deviation alone on K1, while Plus is held Humanize alone on K1), its Shift

@@ -38,8 +38,11 @@ A level shows at once and falls back by 60 dB a second.
 
 ## The mixer
 
-Press **PAD FX** and **KNOB FX** together, from any page, to open the
-mixer. It is also pad 9 (**MIXER**) on the Menu's **GO**.
+Press **SHIFT** + **SEQ**, or **PAD FX** and **KNOB FX** together, from
+any page, to open the mixer. **SHIFT** + **SEQ** again goes back to the page
+you came from. (The panel prints STEP EDIT under **SEQ**: in Found OS this
+one **SHIFT** job differs from its print.) It is also pad 9 (**MIXER**) on
+the Menu's **GO**.
 
 The mixer always opens on its **OVERVIEW**. Found OS opens on it too: when
 it starts, when you open a project and after a new project's **START**.

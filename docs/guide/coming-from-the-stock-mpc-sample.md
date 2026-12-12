@@ -16,12 +16,15 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
   RECORD** records a sample, **SAMPLE SELECT** opens the browser, **NOTE
   REPEAT** repeats, **16 LEVELS** spreads a pad over all 16 pads, **MUTE**
   mutes, **LOOP** loops the current pad.
-- The printed **SHIFT** jobs work as on the stock app: **SHIFT** + **SAMPLE**
-  opens Input Config, **SHIFT** + **SEQ** opens Step Edit, **SHIFT** +
-  **ERASE** copies, **SHIFT** + **PAD FX** opens Flex Beat, **SHIFT** +
+- The printed **SHIFT** jobs work as on the stock app, but one:
+  **SHIFT** + **SAMPLE** opens Input Config, **SHIFT** + **ERASE** copies, **SHIFT** + **PAD FX** opens Flex Beat, **SHIFT** +
   **CHOP** sets Note On, **SHIFT** + **LOOP** reverses the pad, **SHIFT** +
   **16 LEVELS** sets the type, **SHIFT** + **TAP TEMPO** sets the metronome,
   **SHIFT** + **PLAY** continues, **SHIFT** + **−** / **+** undo and redo.
+  The one that differs: **SHIFT** + **SEQ**, printed STEP EDIT, opens the
+  mixer's [Overview](mixer-and-effects.md#overview) (press it again to go
+  back). Step Edit is pad 7 on the Menu's **GO**, and Roll writes a note
+  at a step too.
 - The **SHIFT** + pad jobs printed under the pads work as on the stock app.
   The one change is **Pad 8**: it opens Settings, and MIDI Config is one of
   its pages.
@@ -76,7 +79,7 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
 | **SHIFT** + **SEQ RECORD** brings the last loop into the sequence. | The same: **SHIFT** + **SEQ RECORD** (Recall) puts the last phrase you played into the sequence in hand, on each track that played, as if recorded. |
 | **SAMPLE RECORD** records a sample. | On a kit, the same. On a keygroup, plug-in or MIDI track, **SAMPLE RECORD** opens the **FREEZE** sheet, which freezes the track to audio (see [Freeze a track](tracks.md#freeze-a-track)). On an audio track it opens the track's **INPUT**. |
 | No looper. | Press **LOOP** and **16 LEVELS** together to open the **Looper** (in Full). |
-| No mixer. | Press **PAD FX** and **KNOB FX** together to open the [mixer](mixer-and-effects.md#the-mixer): every track, submix, bus, the input and the master, with sends, effects, EQ and a compressor. |
+| No mixer. | Press **SHIFT** + **SEQ**, or **PAD FX** and **KNOB FX** together, to open the [mixer](mixer-and-effects.md#the-mixer): every track, submix, bus, the input and the master, with sends, effects, EQ and a compressor. |
 | Power off with **POWER**. | A short press of **POWER** opens the Exit screen: stay, power off, or go back to the stock app. |
 
 ![Stage on a kit: AMP ENV, as in Sample mode](../images/screens/stagekitampenv.png)

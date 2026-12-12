@@ -86,7 +86,9 @@ has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
 
 **TUNE**: **K1** semitones, **K2** fine tune in cents, **K3** Warp (Off,
 50–200 %, or Seq to fit the sample to the tempo). **SHIFT** + **K3** sets
-the number of beats in the sample.
+the number of beats in the sample. TUNE also shows the sample's key and
+tempo, and moves the sample into the key of your sequence (see
+[A sample's key](#a-samples-key)).
 
 **AMP ENV**: **K1** attack, **K2** decay (release in Note On mode), **K3**
 velocity sensitivity. At 100 %, a hit at velocity 64 plays 6 dB below a
@@ -108,7 +110,9 @@ are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
 to play chords. An instrument loaded on an empty pad is Poly.
 
 **FOLLOW** (Sample tracks): the kit follows the project tempo. **K1** on or
-off, **K2** the mode (Beats, Tones or Tape), **K3** how pitch follows.
+off, **K2** the mode (Beats, Tones or Tape), **K3** how pitch follows. A
+sample with a tempo of its own (see [A sample's key](#a-samples-key))
+follows from that tempo.
 
 ![FOLLOW](../images/screens/stagekitfollow.png)
 
@@ -138,6 +142,96 @@ pads in the track's color.
 A kit's Stage has no **COLOR**, **CLOUD** or **KIT FILT** page. A project
 saved with an older version opens with every pad's Cloud off and the kit
 filter open, and on a Drum track with Follow off.
+
+## A sample's key
+
+Found OS reads a sample's key and tempo from its file name. It never guesses
+them from the sound. You set them by hand on **TUNE** when the name does not
+have them.
+
+![TUNE with a sample's key](../images/screens/stagesamplekey.png)
+
+On **TUNE**, the line above the knobs shows **KEY**, the key and the tempo,
+then where they came from: **NAME** or **BY HAND**. When **PITCH** moves the
+key, an arrow shows the key the pad plays in now (**G Minor** → **C Minor**).
+A sample with no key shows **KEY not set · SHIFT + K1**.
+
+A name gives a key and a tempo like these:
+
+| File name | Key | Tempo |
+| --- | --- | --- |
+| `Soul Loop-93.00bpm-Gm` | G Minor | 93 BPM |
+| `Soul Loop-Bm-137bpm` | B Minor | 137 BPM |
+| `Soul Loop_D major-65bpm` | D Major | 65 BPM |
+| `Soul Loop-Strings-118.00bpm-Dminor` | D Minor | 118 BPM |
+| `Soul Loop-Am` | A Minor | none |
+
+- Found OS splits the name at each `-` and `_`. The tempo is a number
+  followed by `bpm` (`93.00bpm`, `137BPM`).
+- The key is a note letter (with `#` or `b`), then nothing or `maj`,
+  `major` or `M` for major, or `m`, `min` or `minor` for minor. It counts
+  when it sits next to the tempo, before or after it. In a name with no
+  tempo, it counts when it is the last part and says major or minor.
+- A part like `434hz` gives the sample's tuning.
+
+Hold **SHIFT** on **TUNE**:
+
+![SHIFT on TUNE](../images/screens/stagesamplekeyshift.png)
+
+- **SHIFT** + **K1** (**KEY**): the sample's key, **Not set**, then
+  **C Major** to **B Major** and **C Minor** to **B Minor**.
+- **SHIFT** + **K2** (**BPM**): the sample's tempo in whole BPM, 55 to
+  182, one BPM for each step of the knob. After turning **K2**, keep
+  **SHIFT** held and turn the encoder to move it one BPM at a time. To set
+  it back to **Not set**, hold **ERASE** and **SHIFT** and turn **K2**. A
+  tempo read from a file name stays as the name gives it (**114.6**, or
+  **240** past the range) until you turn **K2**.
+- **SHIFT** + **K3** (**# BEATS**): as before.
+
+A key or tempo you set wins over the file name, and the project keeps it.
+Each turn is one undo step.
+
+**SHIFT** + **B3** moves the sample into the key of the sequence in hand,
+and locks it to the tempo. Its label names that key (**TO C MINOR**). It
+is dim until the sample has a key and a tempo, and while the kit's
+**FOLLOW** is on.
+
+![After SHIFT + B3](../images/screens/stagesamplekeymoved.png)
+
+- **PITCH** moves the sample the fewest semitones (6 down to 5 up) that
+  give its notes the most notes in common with the sequence's scale. G
+  Minor into C Minor is +5. A minor sample in a major sequence goes to its
+  relative minor: G Minor into C Major is +2, to A Minor.
+- **FINE** takes off the sample's tuning, when Found OS can measure it in
+  the sound or the name gives it. Otherwise **FINE** stays as it is.
+- **WARP** goes from Off to **Seq**, so the pad plays at the sequence's
+  tempo from the sample's own tempo, its length fitted to the bars. Found
+  OS takes the sample's tempo, or half or twice it, whichever is nearest
+  the sequence's, so it stretches the least. A Warp that is already on
+  stays as it is.
+- A pad moved this way always stretches as **Tones** does, whatever the
+  kit's **FOLLOW** mode (Beats, Tones or Tape). Turn its **WARP** by hand
+  and it goes back to the kit's mode.
+- On **Seq**, the line above the knobs shows the tempo it plays at when
+  there is room: **93 → 120 BPM**.
+- Every pad of the track that plays the sample moves with it, the slices
+  of a chop too. The notice counts them: **4 PADS TO C MINOR**. One press
+  is one undo step.
+- Press it again after the sequence's key changes: it moves from the
+  sample's own key, so the result is the same each time.
+
+When **SHIFT** + **B3** can't move the sample, it says why and changes
+nothing, checking in this order:
+
+1. No key set: **SET THE KEY FIRST: SHIFT + K1**.
+2. No tempo set: **SET THE TEMPO FIRST: SHIFT + K2**.
+3. A sequence in Chromatic, the scale with all 12 notes, has no key to
+   move into: the label reads **TO KEY**, and the press says **PICK A
+   SCALE FOR THE SEQUENCE**. Give the sequence a key and scale first (see
+   [A sequence's tempo and key](sequencing.md#a-sequences-tempo-and-key)).
+4. The kit's **FOLLOW** is on: **TURN FOLLOW OFF FIRST**. **FOLLOW** keeps
+   the whole kit in time by its own mode; the key match keeps each pad it
+   moves in time by itself, so use one or the other.
 
 ## The Pads page
 
@@ -427,7 +521,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
-| **B3** (**TO PADS**) | Put each slice on its own pad, from A01 on a Sample track, all in mute group 1 (or the first free group when the track already uses 1), the chopped pad taken off. No notes are written. The MENU's **TO PADS AS** has Poly, Thru, Kit and notes. |
+| **B3** (**TO PADS**) | Put each slice on its own pad, from the first empty pad of the chopped pad's bank, all in mute group 1 (or the first free group when the track already uses 1), the chopped pad taken off. No notes are written. The MENU's **TO PADS AS** has Poly, Thru, Kit and notes. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `FoundOS/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
 | **SHIFT** + **B3** (**MERGE**) | Join the slice to the one before. |
@@ -541,10 +635,13 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
 ### Slices on pads
 
 Press **B3** (**TO PADS**). Each slice goes on its own pad, from the first
-empty pad on, and Stage opens on slice 1:
+empty pad of the bank of the pad you chopped, and Stage opens on slice 1:
 
-- The pad you chopped is taken off first, so on a Sample track the slices
-  start on **A01**. Slice 17 goes on **B01**, and so on.
+- The pad you chopped is taken off first, so a sample chopped on **A01**
+  starts on **A01**, and one chopped on **B01** starts on **B01**, even with
+  empty pads left in bank A. The slices go on through the later banks
+  (slice 17 of a chop on A01 goes on **B01**), and only when those are full
+  go back to the first empty pad from **A01**.
 - Every slice is in **mute group 1**, so one stops the one before. If
   another pad on the same track already uses group 1 (a kit's hats, say), the
   slices take the first free group, and the notice says which. A group only
@@ -637,22 +734,58 @@ where two slices touch.
 
 ## Record a sample
 
-Press **SAMPLE RECORD** on a kit to open **Record**.
-
 ![Record](../images/screens/record.png)
 
-1. Use **K1** to choose the source, **K2** the length (Free, Seq, or 1–16
-   bars) and **K3** the threshold.
-2. Tap a pad, or push the encoder to record onto the first empty pad.
-   Recording starts at the threshold, or when the sequence comes round if the
-   length is Seq. To start at once, push the encoder again.
-3. Tap other pads during the take to cut it there.
-4. To stop, tap the pad again, press **STOP** or push the encoder. To stop
+1. Hit an empty pad. Its page offers **SAMPLE SELECT** or **SAMPLE
+   RECORD**.
+2. Press **SAMPLE RECORD**. **Record** opens with the take ready on that
+   pad: the notice says **WAITING, TO A07**. It starts at the threshold, or
+   when the sequence comes round if the length is Seq. To start it at
+   once, push the encoder.
+3. To record onto another pad instead, tap that pad before the take
+   starts.
+4. Tap other pads during the take to cut it there.
+5. To stop, tap the pad again, press **STOP** or push the encoder. To stop
    and open **TRIM**, press **SAMPLE RECORD**.
 
-Takes are saved in `FoundOS/Samples/Recorded`. With a card, a take can run up to 6
-hours; without one, 60 seconds. With the length Free, a take also ends by
-itself after a quiet stretch.
+When the last pad you hit holds a sound, **SAMPLE RECORD** opens
+**Record** and waits: tap the pad to record onto, or push the encoder to
+record onto the first empty pad. Nothing is recorded over a sound until
+you tap its pad.
+
+On **Record**, **K1** sets the source, **K2** the length (Free, Seq, or
+1 to 16 bars) and **K3** the threshold. Set them first: opening **Record**
+with **SAMPLE RECORD** on an empty pad gets the take ready at once.
+
+With a card, a take can run up to 6 hours; without one, 60 seconds. With
+the length Free, a take also ends by itself after a quiet stretch.
+
+### Where takes go and how to name them
+
+Takes go into `MPC-Sample/Samples/SamplesToChop`, in a folder for the day
+(`2026_12_12`). A take is named for the day, its number that day, and two
+places for its tempo and key: `261212-1-xxxbpm-yy.wav`. Found OS dates it by
+the MPC's clock and **Time zone** in Settings (see
+[Settings](settings.md)).
+
+![A new take](../images/screens/stagesampletake.png)
+
+To name a take's tempo and key, either:
+
+- Set them on **TUNE** with **SHIFT** + **K1** and **SHIFT** + **K2**. When
+  the project is saved, Found OS renames the file to hold them:
+  `261212-1-74bpm-Fm.wav`. Change them later and the name follows:
+  `261212-1-74bpm-Fm` set to 75 BPM becomes `261212-1-75bpm-Fm`, and set
+  back to **Not set** it becomes `261212-1-xxxbpm-Fm` again. Found OS
+  leaves the name as it is when another project uses the file, or when a
+  file already has the new name. Other files only have their `xxxbpm` and
+  `yy` filled in.
+- Or rename the file on your computer. Keep its first part
+  (`261212-1-`) and replace `xxx` and `yy`: `261212-1-74bpm-Fm.wav`. A
+  project that used the take finds it again by that first part and reads
+  its new name.
+
+![Its key and tempo set by hand](../images/screens/stagesamplenamed.png)
 
 On Record, **B1** (**MONITOR**) sets monitoring, **B2** (**INPUT**) opens
 Input Config, and **B3** (**FREEZE**) opens the FREEZE sheet to
@@ -689,7 +822,9 @@ the pads play that track.
   the next empty pad.
 - **Resample** (**SHIFT** + **Pad 11**, then a pad): records the sequence in
   hand with every track playing onto the pad you press. On the Song page,
-  it records the song. On a plug-in or MIDI track, **SHIFT** + **Pad 11**
+  it records the song. The file is named with the sequence's tempo and key
+  (`RESAMPLE 3-90bpm-Cm`), so **TUNE** reads them back. A sequence in a
+  scale with no major or minor, such as Chromatic, gives `yy` for the key. On a plug-in or MIDI track, **SHIFT** + **Pad 11**
   opens **AUTO SAMPLE** instead (see
   [Auto sample a plug-in](instrument-and-midi-tracks.md#auto-sample-a-plug-in)).
 - **Trim Sample** (**SHIFT** + **Pad 13**): save the pad's region as a new

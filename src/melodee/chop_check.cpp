@@ -219,6 +219,53 @@ public:
             c.undo();
             pump();
             t.pads[15] = PadSound {};
+            // Found OS 0.10.34 (Worn PK, 2026-12-12: "I then went to bank B to load another sample to chop. Expectation was
+            // those chops would be on Bank B"): the slices go from the first free pad of the chopped pad's bank, on through
+            // the later banks, and only then from A01. This replaces 0.10.23's rule, from the first free pad from A01,
+            // which put these on A09.
+            const PadSound whole = t.pads[0];
+            for (unsigned n = 1; n < 8; ++n) { t.pads[n] = whole; t.pads[n].start = 1000 * n; } // A01-A08 taken: a chop before
+            t.pads[16] = whole; // the sample on B01
+            t.bank = 1;
+            t.last_pad = 16;
+            tap(SurfaceButton::Chop);
+            pump();
+            tap(SurfaceButton::TopRight);
+            pump();
+            bool on_b = true;
+            for (unsigned n = 16; n < 21; ++n) on_b = on_b && t.pads[n].used() && t.pads[n].sample == 0;
+            expect(on_b && t.pads[16].end && t.pads[16].end <= 11025u && !t.pads[8].used() && !t.pads[21].used() && t.last_pad == 16, "chopped on B01, A01-A08 taken: the slices on B01-B05, A09 left empty");
+            c.undo();
+            pump();
+            expect(t.pads[16].used() && t.pads[16].end == whole.end && !t.pads[17].used(), "one undo: the whole sample back on B01");
+            t.pads[16] = PadSound {};
+            // Chopped on H16 with H01-H15 taken: slice 1 there (the chopped pad goes first), then from A01's first free, A09.
+            for (unsigned n = 112; n < 127; ++n) { t.pads[n] = whole; t.pads[n].start = 10 * n; }
+            t.pads[127] = whole;
+            t.bank = 7;
+            t.last_pad = 127;
+            tap(SurfaceButton::Chop);
+            pump();
+            tap(SurfaceButton::TopRight);
+            pump();
+            expect(t.pads[127].used() && t.pads[127].end && t.pads[8].used() && t.pads[9].used() && t.pads[10].used() && t.pads[11].used() && !t.pads[12].used(),
+                   "chopped on H16, bank H full: slice 1 on H16, then from A01's first free: A09-A12");
+            c.undo();
+            pump();
+            // No pad holds the region chopped: from the first free pad of the bank in view (C).
+            for (unsigned n = 112; n < 128; ++n) t.pads[n] = PadSound {};
+            t.bank = 2;
+            t.last_pad = 40; // C09, empty
+            ui.chop_sample = 0; ui.chop_from = 5; ui.chop_to = 0; // a region no pad holds
+            c.chop_to_pads(SlicePlay::Poly, false, 1);
+            pump();
+            bool on_c = true;
+            for (unsigned n = 32; n < 37; ++n) on_c = on_c && t.pads[n].used();
+            expect(on_c && !t.pads[8].used(), "no pad chopped, bank C in view: the slices from C01");
+            c.undo();
+            pump();
+            for (unsigned n = 1; n < 8; ++n) t.pads[n] = PadSound {};
+            t.bank = 0; t.last_pad = 0;
         }
 
         std::printf("MELODEE_CHOP_CHECK checks=%u failed=%u\n", checks, failures);

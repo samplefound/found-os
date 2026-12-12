@@ -13,7 +13,7 @@ Previous: [Coming from the stock MPC Sample](coming-from-the-stock-mpc-sample.md
 5. Level meters: the mix, left and right, before **MAIN VOLUME**; the input on Record and Input Config, and while a recording waits or runs.
 6. **K1**, **K2**, **K3**: set the card above each knob. **SHIFT**: a card's second value. **K1** jumps through any list.
 7. **SAMPLE**: Stage, the track's sound pages. Hold: Pads or Keys. **SHIFT**: Input Config.
-8. **SEQ**: Sequences, Roll or Motion. Hold: the pads pick the sequence that plays next. **SHIFT**: Step Edit.
+8. **SEQ**: Sequences, Roll or Motion. Hold: the pads pick the sequence that plays next. **SHIFT**: the mixer's Overview (the panel prints STEP EDIT here: in Found OS this one **SHIFT** job differs from its print; Step Edit is pad 7 on the Menu's **GO**).
 9. **PAD FX**: Pad FX. With **KNOB FX**: the mixer. **SHIFT**: Flex Beat.
 10. **KNOB FX**: Knob FX on or off. **SHIFT**: effect chains.
 11. **SHIFT**: hold for the jobs printed under the buttons and pads.
@@ -81,7 +81,7 @@ the right edge. **K1** jumps through any list.
 | Encoder (push) | Open the item under the cursor, or move to the next card. It acts when you let go. |
 | Encoder (hold) | Open the **Menu** (see below). |
 | **SHIFT** + encoder push | Go back one page. In the project list: up a folder, and back a page only at the top. |
-| The button that opened a page | On Fader, Time Correct, Compressor, Settings, Song, Project, Input Config, Step Edit, the sample browser and the FREEZE sheet, press it again to close the page. |
+| The button that opened a page | On Fader, Time Correct, Compressor, Settings, Song, Project, Input Config, the Overview (**SHIFT** + **SEQ**), the sample browser and the FREEZE sheet, press it again to close the page. |
 | **−** / **+** | Change the octave on play pages, the bank on kit pages, or move through a list. |
 | **SHIFT** + **−** / **+** | Undo / redo. |
 

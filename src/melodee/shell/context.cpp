@@ -32,6 +32,7 @@
 #include "melodee/shell/roll_chord.h"
 #include "melodee/shell/roll_fix.h"
 #include "melodee/shell/roll_take.h"
+#include "melodee/shell/sample_key_jobs.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/sound_list.h"
@@ -109,6 +110,7 @@ void Context::save_project_to(const std::string& path) {
     save_loop_files(*this, path); // the loops' lengths into the project, their audio beside it (docs/LOOPER.md)
     keep_chop();                  // Chop's slices into the project (Found OS 0.10.10: never into their WAV files)
     free_unused_samples();        // and no slot nothing uses (roadmap P3)
+    fill_sample_names(*this, path); // Found OS 0.10.33: a take's name filled in with the key and tempo set by hand
     PluginStates states;
     if (plugins) states = plugins->states(); // each plug-in's state as it is now, beside the project
     // Save As: its prints copied (F2d); an imported project's first save: its takes copied in (F3)
@@ -965,10 +967,12 @@ void Context::apply(const Binding& b, int value) {
     case Kind::PadFilterType: pad().filter = PadFilter(value); send_pad(ui.track, t.last_pad); break;
     case Kind::PadWarp:
         pad().warp = warp_of_card(value);
+        pad().key_matched = false; // Found OS 0.10.34: Warp by hand lets go of the key match's stretch (shell/sample_key_jobs.h)
         if (pad().warp == warp_seq && !pad().beats && !pad().own_tempo) follow_tempos(); // Seq needs the pad's own tempo
         send_pad(ui.track, t.last_pad);
         break;
     case Kind::PadBeats: pad().beats = uint8_t(value); send_pad(ui.track, t.last_pad); break;
+    case Kind::SampleKey: case Kind::SampleTempo: set_sample_key(*this, b, value); break; // Found OS 0.10.33: TUNE's SHIFT + K1, K2
     case Kind::PadLoopXfade: pad().loop_xfade = uint8_t(std::clamp(value, 0, int(max_loop_xfade))); send_pad(ui.track, t.last_pad); break;
     case Kind::PadColour: pad().colour = colour_at(value, pad().colour); break; // lights and screens only: the engine plays on
     case Kind::LayerPick: ui.pad_layer = uint8_t(unsigned(value) % pad_layers); break;
@@ -1913,6 +1917,10 @@ void Context::apply_edit(const Edit& e, bool after) {
         generate_tick(); // the groove built as it was, the engine told what is printed
     }
     if (const auto& m = after ? e.name_after : e.name_before) { auto& tr = project.tracks[e.track % track_count]; tr.set_name(m->text); tr.named = m->named; }
+    if (const auto& m = after ? e.sample_after : e.sample_before; m && e.sample >= 0) { // Found OS 0.10.33: a sample's key and tempo
+        set_sample_key_state(project.samples.edit(unsigned(e.sample) % sample_slots), *m);
+        refollow_sample(*this, unsigned(e.sample));
+    }
     if (const auto& m = after ? e.master_after : e.master_before) restore_master(*m);
     if (const auto& m = after ? e.chop_after : e.chop_before) restore_chop(*m);
     // (Found OS 0.10: pattern_was, a pattern Chop's TO PADS made another of the track's play, is no longer made: a
@@ -2238,9 +2246,11 @@ void Context::follow_tempos() {
         uint32_t end = pad.end ? pad.end : frames, length = end > pad.start ? end - pad.start : 0;
         if (length < 4410) continue; // a hit, not a loop: it keeps its speed
         // The sample's found tempo, in the octave nearest the project's and exact at whole bars of the region; else
-        // the number of bars that puts it nearest the project's tempo (shell/follow_tempo.h).
+        // the number of bars that puts it nearest the project's tempo (shell/follow_tempo.h). Found OS 0.10.33: the
+        // sample's own tempo, from its name or set by hand on TUNE, in place of the one found in its sound.
         const auto beats = library ? library->slot(pad.sample % sample_slots).beats : BeatGrid {};
-        pad.own_tempo = follow_tempo(length, beats.found() ? beats.tempo : 0, project.tempo);
+        const uint16_t own = project.samples[pad.sample % sample_slots].tempo;
+        pad.own_tempo = follow_tempo(length, own ? own : beats.found() ? beats.tempo : 0, project.tempo);
         send_pad(ui.track, n);
     }
 }
@@ -2286,6 +2296,19 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern, uint8_t forced_gro
         edit.pads_after.emplace_back(uint8_t(pad), pad_state(t, pad));
     };
     if (chopped_pad >= 0) lay(unsigned(chopped_pad), PadSound {}); // Found OS 0.10.23: the original goes, in the same undo
+    // Found OS 0.10.34 (Worn PK, 2026-12-12: "I then went to bank B to load another sample to chop. Expectation was those
+    // chops would be on Bank B"): the slices go from the first free pad of the chopped pad's bank (the bank in view when
+    // no chopped pad is found), on through the later banks, and only then from A01. This replaces 0.10.23's "from the
+    // first free one" (from A01).
+    const unsigned from_pad = (chopped_pad >= 0 ? unsigned(chopped_pad) / 16 : t.bank % sampler_banks) * 16;
+    unsigned looked = 0; // pads looked at, in that order
+    auto next_free = [&]() -> unsigned { // sampler_pads: none left
+        for (; looked < sampler_pads; ++looked) {
+            const unsigned n = (from_pad + looked) % sampler_pads;
+            if (!t.pads[n].used()) { ++looked; return n; }
+        }
+        return sampler_pads;
+    };
     unsigned pad = 0, laid = 0;
     std::string said;
     if (play == SlicePlay::Kit) { // one pad a sound, kicks first; the hats in one mute group
@@ -2296,7 +2319,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern, uint8_t forced_gro
         const auto sounds = kit_sounds(ui.slices, frames, loaded.hits, loaded.hit_count, loaded.autos, &sound_of);
         std::vector<int> note(sounds.size(), -1);
         for (size_t k = 0; k < sounds.size(); ++k) {
-            while (pad < sampler_pads && t.pads[pad].used()) ++pad;
+            pad = next_free();
             if (pad >= sampler_pads) break;
             const auto& sound = sounds[k];
             PadSound one = slice_pad(parent, ui.slices, sound.slice, frames, SlicePlay::Poly, group);
@@ -2312,7 +2335,7 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern, uint8_t forced_gro
     } else {
         int first = -1;
         for (unsigned n = 0; n < ui.slices.count && n < max_slices; ++n) {
-            while (pad < sampler_pads && t.pads[pad].used()) ++pad; // from the first free pad on
+            pad = next_free(); // from the first free pad of the bank on
             if (pad >= sampler_pads) break;
             lay(pad, slice_pad(parent, ui.slices, n, frames, play, group));
             keys[n] = int(sampler_first_note + pad);

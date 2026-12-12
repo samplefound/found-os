@@ -4,6 +4,7 @@
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/stage_map.h"
+#include <algorithm>
 
 namespace melodee {
 using Kind = Binding::Kind;
@@ -109,6 +110,8 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     // never plays Generate (Freeze is refused while a pattern of it is live).
     case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity:
         return of(S::Generate, ui);
+    // Found OS 0.10.33: TUNE's SHIFT + K1 KEY and SHIFT + K2 BPM, the sample's own key and tempo (its slot)
+    case Kind::SampleKey: case Kind::SampleTempo: return of(S::Sample, ui, unsigned(std::max(b.id, 0)) % sample_slots);
     default: return {};
     }
 }
@@ -203,6 +206,7 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Render: return "T" + std::to_string(s.track + 1) + " Render";
     case S::Generate: return "T" + std::to_string(s.track + 1) + " Generate";
     case S::Pattern: return "T" + std::to_string(s.track + 1) + " SEQ " + std::to_string(s.index + 1);
+    case S::Sample: return "Sample key"; // Found OS 0.10.33
     default: (void)project; return {};
     }
 }
