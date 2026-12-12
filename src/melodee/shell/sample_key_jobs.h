@@ -32,6 +32,15 @@ void read_sample_heard(SampleRef& ref, bool read, bool known, int cents);
 // Its file found under a new name (model/take_files.h renamed_take()): the path and name follow, and the name is read
 // again.
 void follow_renamed(SampleRef& ref, const std::string& path);
+// Found OS 0.10.35: the name a file made from this sample goes by (Trim Sample's, Extract's, Save Sample's first
+// suggestion): its file's whole name with its tempo and key, a key or tempo set by hand put in (model/sample_key.h
+// made_name_with()), `tail` after it, only the title cut past `most` characters.
+constexpr size_t derived_name_most = 120; // a file's name (SampleJob::name holds 127)
+std::string derived_sample_name(const SampleRef& ref, const std::string& tail, size_t most);
+// Found OS 0.10.35: a file Found OS made, whose name follows what a hand sets (fill_sample_names()): one in its Samples
+// folder (`samples`, the library's root, <card>/FoundOS/Samples; empty: by that name) and its folders (trimmed,
+// extracted, saved, resampled, recalled), or a take by its name ("261212-1-"). Any other file is his own.
+bool found_os_made(const std::string& path, const std::string& samples = "");
 
 // The line above TUNE's knobs, as parts drawn left to right (pages/stage_page.cpp): "KEY", the key, an arrow and the
 // key it sounds in when the pad's PITCH moves it, the tempo, where they came from; or "KEY", "not set" and the hint.

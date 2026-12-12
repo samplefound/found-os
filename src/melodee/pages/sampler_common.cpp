@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/pages/sampler_common.h"
+#include "melodee/shell/context.h"
+#include "melodee/shell/sample_key_jobs.h"
 #include "melodee/ui/widgets.h"
 #include <algorithm>
 #include <array>
@@ -31,6 +33,9 @@ SoftKeys sampler_keys(PageId page, juce::Colour c) {
 }
 
 void sampler_soft(Context& c, int key) {
+    // Found OS 0.10.35 (Worn PK, 2026-12-12): SHIFT + B3 on any of these pages, the key match, as on Stage
+    // (shell/sample_key_jobs.h move_sample_to_key()).
+    if (c.ui.shift && key == 2 && c.track().engine == EngineKind::Sampler && key_press_pad(c.project, c.ui.track)) { move_sample_to_key(c); return; }
     c.open(sampler_next(c.ui.page, unsigned(key)));
     c.ui.sampler_row = 0;
 }

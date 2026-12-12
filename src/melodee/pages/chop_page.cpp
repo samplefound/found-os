@@ -48,6 +48,7 @@
 // it, where it has one), the slice's at the bottom right.
 #include "melodee/engine/engine_host.h"
 #include "melodee/pages/common.h"
+#include "melodee/shell/chop_place.h"
 #include "melodee/pages/pages.h"
 #include "melodee/pages/sampler_common.h"
 #include "melodee/shell/chop.h"
@@ -252,12 +253,13 @@ void draw(Paint& p, const Snapshot& s) {
     p.g.restoreState();
     if (sounding >= 0) draw_heads(p, x, y, w, wh, from, to, &head, 1);
     // Over the slice in hand, the pad it lands on as a chip (taking Manual's cuts: the scissors); its length below right.
+    // Found OS 0.10.35 (Worn PK's 0.10.34 note 10): where TO PADS lays it, by the one placement it lays them by
+    // (shell/chop_place.h): the chopped pad's bank, the chopped pad taken off first, the later banks, then from A01.
     juce::String lands;
     if (!taking) {
         const auto& track = s.track();
-        unsigned pad = 0, n = 0;
-        for (; pad < sampler_pads; ++pad) if (!track.pads[pad].used() && n++ == selected) break;
-        if (pad < sampler_pads) { char label[4]; pad_label(pad, label); lands = juce::String(label); }
+        const auto landing = slice_pads(track, chopped_pad(track, s.ui.chop_sample, s.ui.chop_from, s.ui.chop_to), unsigned(selected) + 1);
+        if (landing.size() > size_t(selected)) { char label[4]; pad_label(landing[size_t(selected)], label); lands = juce::String(label); }
     }
     auto chip_style = caps_text(colour::bg);
     float cw = 4 + 10 + (lands.isEmpty() ? 0 : 3 + p.width(lands, chip_style)) + 5;
@@ -295,9 +297,8 @@ void draw(Paint& p, const Snapshot& s) {
         CardSheet m;
         m.chip = "TO PADS"; m.chip_colour = c; m.accent = c;
         m.title = juce::String(slices.count) + " slices";
-        unsigned first = 0;
-        while (first < sampler_pads && s.track().pads[first].used()) ++first;
-        if (first < sampler_pads) { char label[4]; pad_label(first, label); m.detail = "from " + juce::String(label); }
+        const auto landing = slice_pads(s.track(), chopped_pad(s.track(), s.ui.chop_sample, s.ui.chop_from, s.ui.chop_to), 1); // Found OS 0.10.35
+        if (!landing.empty()) { char label[4]; pad_label(landing[0], label); m.detail = "from " + juce::String(label); }
         m.items[0] = card_item(Icon::Layers, slice_play_name(SlicePlay::Poly), "overlap");
         m.items[1] = card_item(Icon::OneShot, slice_play_name(SlicePlay::Mono), "one at a time");
         m.items[2] = card_item(Icon::ArrowRight, slice_play_name(SlicePlay::Thru), "on to the end");

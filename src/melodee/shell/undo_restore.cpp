@@ -20,6 +20,7 @@ bool same(const SoundState& a, const SoundState& b) { return a == b; }
 bool same(const MasterState& a, const MasterState& b) { return a == b; }
 bool same(const ChopState& a, const ChopState& b) { return a == b; }
 bool same(const TempoState& a, const TempoState& b) { return a == b; }
+bool same(const KeyState& a, const KeyState& b) { return a == b; } // Found OS 0.10.35
 bool same(const RenderSettings& a, const RenderSettings& b) { return a == b; }
 bool same(const GenerateSettings& a, const GenerateSettings& b) { return a == b; } // Found OS 0.9
 bool same(const SampleKeyState& a, const SampleKeyState& b) { return a == b; } // Found OS 0.10.33
@@ -45,6 +46,7 @@ std::unique_ptr<Edit> Context::scope_edit(const UndoScope& s, const std::string&
     case S::Song: e->song_before = std::make_unique<Song>(project.song); break;
     case S::Chop: e->chop_before = std::make_unique<ChopState>(chop_of(ui)); break;
     case S::Tempo: e->tempo_before = std::make_unique<TempoState>(tempo_of(project)); break;
+    case S::Key: e->key_before = std::make_unique<KeyState>(key_of(project)); break; // Found OS 0.10.35
     case S::Render: e->render_before = std::make_unique<RenderSettings>(project.tracks[s.track % track_count].render); break; // Found OS
     case S::Generate: e->generate_before = std::make_unique<GenerateSettings>(project.tracks[s.track % track_count].generate); break; // Found OS 0.9
     case S::Sample: // Found OS 0.10.33: a sample's key and tempo
@@ -82,6 +84,7 @@ bool Context::finish_scope(Edit& e) {
     part(e.song_before, e.song_after, project.song);
     part(e.chop_before, e.chop_after, chop_of(ui));
     part(e.tempo_before, e.tempo_after, tempo_of(project));
+    part(e.key_before, e.key_after, key_of(project)); // Found OS 0.10.35
     part(e.render_before, e.render_after, project.tracks[e.track % track_count].render);
     part(e.generate_before, e.generate_after, project.tracks[e.track % track_count].generate); // Found OS 0.9
     if (e.sample >= 0) part(e.sample_before, e.sample_after, sample_key_of(project.samples[unsigned(e.sample) % sample_slots])); // Found OS 0.10.33

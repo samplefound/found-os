@@ -489,14 +489,24 @@ void key_row(Paint& p, const Snapshot& s, const PadSound& pad, float length_w) {
 // SHIFT on a kit pad's TUNE (mockups/sample-key 2-shift): B3 the press, named for where it goes (TO C MINOR), dim
 // wherever it would refuse (Found OS 0.10.34: no key, no tempo, FOLLOW On); in a sequence with no key (Chromatic) TO
 // KEY, dim. A scale's name too long for the key says the key's root alone (TO G#).
-ui::SoftKeys tune_keys(Paint& p, const Snapshot& s) {
+// Found OS 0.10.35 (Worn PK, 2026-12-12: "we can add that shift function to the other pages where you would be working
+// with a sample"): the same B3 on every page of a kit pad's Stage where SHIFT + B3 has no other job; `keys` keeps the
+// page's own SHIFT jobs on B1 and B2 (TRIM's LOOP LOCK and NORMALIZE, LAYERS' LOAD and CLEAR).
+void key_on_b3(Paint& p, const Snapshot& s, SoftKeys& keys) {
     std::string label = key_press_label(s.project);
     if (key_press_scale(s.project) && p.width(juce::String(label), caps_text(colour::text, type::soft)) > zone::width / 3.0f - 8) {
         const unsigned seq = s.project.scene % pattern_count;
         label = std::string("TO ") + note_letter(s.project.scene_root(seq));
     }
-    SoftKeys keys {{"", "", juce::String(label)}, -1, colour_of(s)};
-    if (key_press_state(s.project, s.ui.track) != KeyPress::Move) keys.tints[2] = colour::dim;
+    keys.labels[2] = juce::String(label);
+    keys.dots[2] = 0; keys.dot_at[2] = 0; keys.glyphs[2] = {}; keys.icons[2] = {}; keys.after[2] = {};
+    keys.toggles &= uint8_t(~4u); keys.lit &= uint8_t(~4u);
+    keys.tints[2] = key_press_state(s.project, s.ui.track) != KeyPress::Move ? colour::dim : juce::Colour {};
+    if (keys.active == 2) keys.active = -1;
+}
+ui::SoftKeys tune_keys(Paint& p, const Snapshot& s) {
+    SoftKeys keys {{"", "", ""}, -1, colour_of(s)};
+    key_on_b3(p, s, keys);
     return keys;
 }
 
@@ -1215,7 +1225,11 @@ void draw(Paint& p, const Snapshot& s) {
             keys = SoftKeys {{"LOOP LOCK", "NORMALIZE", ""}, -1, c}; keys.toggles = 1; keys.lit = sampler_pad(s).loop_lock ? 1 : 0; keys.leds[0] = c;
         }
     if (s.ui.shift && page.kind == StageKind::Layers && t.engine == EngineKind::Sampler) keys = layers_keys(s);
+    // Found OS 0.10.33, TUNE's SHIFT + B3; Found OS 0.10.35: on every page of a kit pad's Stage, B1 and B2 as they were
+    // there with SHIFT held (TRIM's and LAYERS' own SHIFT jobs, the page groups elsewhere; TUNE's none, its mockup).
     if (s.ui.shift && !frozen && page.kind == StageKind::Tune && t.engine == EngineKind::Sampler) keys = tune_keys(p, s); // Found OS 0.10.33
+    else if (s.ui.shift && !frozen && t.engine == EngineKind::Sampler && t.used() && key_press_pad(s.project, s.ui.track))
+        key_on_b3(p, s, keys);
     if (s.ui.shift && !frozen && t.engine == EngineKind::Plugin && stage_plugin_page(page.kind)) keys = plugin_shift_keys(s);
     if (!t.used()) { // what it becomes: B1 BACK to the types, or CANCEL to the nearest track that is not empty
         bool any = s.ui.new_sources;
@@ -1282,6 +1296,12 @@ void soft(Context& c, int key) {
         if (key == 2) c.deep_freeze(c.ui.track); // freeze plan F2d
         return;
     }
+    // Found OS 0.10.35: SHIFT + B3 matches the key on every page of a kit pad's Stage (TUNE's since 0.10.33); SHIFT + B1
+    // and B2 do what they did there: TRIM's and LAYERS' jobs below, the page groups elsewhere, nothing on TUNE.
+    if (c.ui.shift && !c.frozen(c.ui.track) && c.track().engine == EngineKind::Sampler && c.track().used() && key_press_pad(c.project, c.ui.track)) {
+        if (key == 2) { move_sample_to_key(c); return; }
+        if (page.kind == StageKind::Tune) return;
+    }
     if (c.ui.shift && page.kind == StageKind::Trim && c.track().engine == EngineKind::Sampler && !zones) {
         if (key == 0) c.toggle_loop_lock(); // Shift + B1, as on the MPC's Trim
         if (key == 1) c.normalize();        // Shift + B2 (Found OS: no Shift + B3 STEMS, stem separation is gone)
@@ -1290,10 +1310,6 @@ void soft(Context& c, int key) {
     if (c.ui.shift && page.kind == StageKind::Layers && c.track().engine == EngineKind::Sampler) {
         if (key == 0) c.layer_load();  // Shift + B1: Samples, Push onto the layer in hand
         if (key == 1) c.layer_clear(); // Shift + B2
-        return;
-    }
-    if (c.ui.shift && page.kind == StageKind::Tune && c.track().engine == EngineKind::Sampler) { // Found OS 0.10.33
-        if (key == 2) move_sample_to_key(c); // Shift + B3 TO C MINOR (shell/sample_key_jobs.h); B1 and B2 have no Shift job here
         return;
     }
     c.stage_tick(UINT32_MAX); // a sound still waiting to load lands first
@@ -1420,9 +1436,13 @@ void kit_page(Paint& p, const Snapshot& s, StageKind kind, int row) {
     if (kind == StageKind::Follow) h.left.push_back(follow_pill(s));
     if (kind == StageKind::Layers) h.left.push_back(layers_pill(s));
     h.right.push_back(tag_of(s, s.ui.track));
-    frame(p, s, s.ui.shift && kind == StageKind::Layers ? layers_keys(s)
-              : s.ui.shift && kind == StageKind::Tune && s.track().engine == EngineKind::Sampler ? tune_keys(p, s) // Found OS 0.10.33
-              : sampler_keys(s.ui.page, colour_of(s)), h);
+    // Found OS 0.10.35: SHIFT + B3, the key match, on every one of these pages (TUNE's since 0.10.33); B1 and B2 as they were.
+    auto keys = s.ui.shift && kind == StageKind::Layers ? layers_keys(s) : sampler_keys(s.ui.page, colour_of(s));
+    if (s.ui.shift && s.track().engine == EngineKind::Sampler && key_press_pad(s.project, s.ui.track)) {
+        if (kind == StageKind::Tune) keys = tune_keys(p, s);
+        else key_on_b3(p, s, keys);
+    }
+    frame(p, s, keys, h);
     StagePage page {"", kind, StagePicture::Wave};
     wave_picture(p, s, page);
     if (row >= 0) page_dots(p, zone::width - zone::pad - 64, bottom - 9, 2, row, colour_of(s), true); // beside the length

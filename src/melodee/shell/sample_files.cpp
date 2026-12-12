@@ -60,12 +60,12 @@ SampleJob job(SampleJob::Kind kind, unsigned source, int target, uint32_t from, 
     return j;
 }
 
-// The pad's name with a word after it, fitting a slot's name.
-std::string derived(const SampleRef& ref, const std::string& tail) {
-    std::string base = ref.name[0] ? ref.name : "SAMPLE";
-    size_t room = sizeof(ref.name) - 1 > tail.size() ? sizeof(ref.name) - 1 - tail.size() : 0;
-    return base.substr(0, room) + tail;
-}
+// The file a Trim Sample or an Extract makes: the source file's whole name with a word after it. Found OS 0.10.35 (Worn
+// PK, 2026-12-12: "Yes, fix the names"): its tempo and key kept, and a key or tempo set by hand on the source put in
+// (model/sample_key.h made_name_with()), only its title cut to fit; it used to be the 27-character name a slot shows,
+// cut to fit the word, so "Lantern-120.00bpm-Cm" trimmed to "Lantern-120.00bpm--Trimmed", its key gone. The slot's
+// own name may still be cut; the file's is not.
+std::string derived(const SampleRef& ref, const std::string& tail) { return derived_sample_name(ref, tail, derived_name_most); }
 } // namespace
 
 int Context::hold_file(const std::string& name, unsigned t, int pad, uint8_t land) {

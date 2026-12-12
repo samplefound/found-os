@@ -26,6 +26,10 @@ enum class DeleteWhat : uint8_t { File, Folder, Program, Plugin, PluginFolder };
 
 // Erase tapped on Samples or on the plug-in picker: the question asked (false: nothing under the cursor).
 bool samples_erase(Context& c);
+// Found OS 0.10.35: what holds the file at `path` (or anything in it) in the open project, the slots nothing holds freed
+// first: 0 nothing, 1 a pad's layer, a file being made or Chop ("In use by this project"), 2 an undo or redo alone (the
+// question names the cost: DELETE clears undo first).
+int sample_hold(Context& c, const std::string& path);
 bool plugins_erase(Context& c);
 // B3 on the question: deleted on the library's thread; its notice says how it went.
 void delete_asked(Context& c);

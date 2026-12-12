@@ -39,6 +39,7 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/sampler_map.h"
 #include "melodee/shell/pad_gap.h"
+#include "melodee/shell/chop_place.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/name_suggest.h"
@@ -127,9 +128,7 @@ void Context::save_project_to(const std::string& path) {
 // holds and Chop is not on is freed as the project is saved, its chop with it, and let go of by the library: the file
 // keeps only what plays. Nothing is deleted from the card.
 unsigned Context::free_unused_samples() {
-    auto used = samples_in_use(project, edits);
-    for (const auto& f : pending_files) if (f.slot >= 0) used[size_t(f.slot) % sample_slots] = true;
-    if (ui.chop_sample < sample_slots) used[ui.chop_sample] = true;
+    const auto used = samples_held(true);
     unsigned freed = 0;
     for (unsigned n = 0; n < sample_slots; ++n) {
         if (!project.samples[n].used() || used[n]) continue;
@@ -139,6 +138,15 @@ unsigned Context::free_unused_samples() {
         ++freed;
     }
     return freed;
+}
+
+// What holds each sample slot now: a pad's layer, a file being made (a take among them), Chop; `with_undo`, and an undo or
+// redo that could bring it back onto a pad (Found OS 0.10.35: the browser's delete asks about undo alone).
+std::array<bool, sample_slots> Context::samples_held(bool with_undo) const {
+    auto used = samples_in_use(project, with_undo ? &edits : nullptr);
+    for (const auto& f : pending_files) if (f.slot >= 0) used[size_t(f.slot) % sample_slots] = true;
+    if (ui.chop_sample < sample_slots) used[ui.chop_sample] = true;
+    return used;
 }
 
 void Context::save_project() { save_project_to(project_path.empty() && store ? store->free_path("") : project_path); }
@@ -363,6 +371,7 @@ void Context::browse_for_track() {
 
 void Context::open(PageId page) {
     ui.track_copy.open = false; // Found OS 0.10.5: Copy Tracks is Sequences' alone, and closes when a page opens
+    if (ui.copying == UiState::Copying::TrackSeq && page != PageId::Overview) ui.stop_copying(); // Found OS 0.10.35: the Overview's COPY too
     if (page == PageId::Patterns) page = PageId::Scenes; // Found OS 0.10: Patterns is gone (a sequence owns its notes); Sequences in its place
     if (page == PageId::Samples) browse_for_track();
     // A PLUGIN track's sounds are the plug-ins on the card (Sample Select, or Sounds from anywhere).
@@ -1338,7 +1347,9 @@ void Context::save_sample() {
     if (t.engine != EngineKind::Sampler || !sound.used()) { notice("Save Sample: no sample"); return; }
     if (refuse_instrument("Save Sample")) return;
     const auto& ref = project.samples[sound.sample % sample_slots];
-    open_name(NameTarget::Sample, ref.name, sizeof(project.name) - 1, false); // a file's name may run as long as a project's
+    // Found OS 0.10.35: the name suggested is the file's own with its tempo and key, a key or tempo set by hand put in,
+    // only the title cut to fit the Name sheet (shell/sample_key_jobs.h derived_sample_name()).
+    open_name(NameTarget::Sample, derived_sample_name(ref, "", sizeof(project.name) - 1), sizeof(project.name) - 1, false); // a file's name may run as long as a project's
 }
 
 // Shift + Sample Select on the Samples browser: the kit's bank in view as a
@@ -1938,6 +1949,10 @@ void Context::apply_edit(const Edit& e, bool after) {
         project.home_tempo = m->home ? m->home : project.home_tempo;
         if (project.tempo != m->tempo) { project.tempo = m->tempo; send({Type::Tempo, 0, 0, 0, int16_t(project.tempo)}); }
     }
+    if (const auto& m = after ? e.key_after : e.key_before) { // Found OS 0.10.35: the live key and scale, each sequence's own
+        for (unsigned n = 0; n < pattern_count; ++n) { project.scenes[n].root = m->roots[n]; project.scenes[n].scale = m->scales[n]; }
+        project.root = m->root; project.scale = m->scale;
+    }
     for (const auto& [t, value] : after ? e.generates_after : e.generates_before) project.tracks[t % track_count].generate = value; // Found OS 0.10
     if (!(after ? e.generates_after : e.generates_before).empty()) generate_tick();
     // Found OS 0.10: one length a sequence. The patterns put back leave every empty one of theirs at the length of those
@@ -2263,16 +2278,14 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern, uint8_t forced_gro
     if (!frames || (play == SlicePlay::Kit && !library)) return;
     // The pad chopped (the last pad, a region of the sample inside the chop's or the region itself; else the first
     // holding the region): each slice takes its values.
-    auto chopped = [&](const PadSound& p) { return p.sample == ui.chop_sample && p.start == ui.chop_from && p.end == ui.chop_to; };
     PadSound parent;
     parent.sample = ui.chop_sample;
-    const auto& last = t.pads[t.last_pad % sampler_pads];
     // Found OS 0.10.23 (Worn PK, 2026-12-06: "I'd prefer the original sample goes away once it is chopped"): the pad
     // chopped goes, so the slices start where it was (A01 on a Sample track). Its chop stays with the sample in the
     // project (CHP2): loaded again, onto any pad, the sample opens Chop on the same cuts (sample_slot() finds its slot).
-    int chopped_pad = -1;
-    if (last.used() && last.sample == ui.chop_sample) { parent = last; chopped_pad = int(t.last_pad % sampler_pads); }
-    else for (unsigned n = 0; n < sampler_pads; ++n) if (chopped(t.pads[n])) { parent = t.pads[n]; chopped_pad = int(n); break; }
+    // Found OS 0.10.35: the pad chopped found as Chop's chip finds it (shell/chop_place.h), one placement for both.
+    const int chopped_pad = melodee::chopped_pad(t, ui.chop_sample, ui.chop_from, ui.chop_to);
+    if (chopped_pad >= 0) parent = t.pads[unsigned(chopped_pad)];
     uint8_t group = forced_group ? forced_group : slice_group(parent, t.pads); // MONO and THRU: one at a time; KIT: the hats
     if (forced_group) { // Found OS 0.10.23 (Worn PK, 2026-12-06: "Keep group 1 with the fallback"): another pad on this
         // track in that group already (a kit's hats, say; a group never reaches another track): the first free one.
@@ -2300,15 +2313,10 @@ void Context::chop_to_pads(SlicePlay play, bool with_pattern, uint8_t forced_gro
     // chops would be on Bank B"): the slices go from the first free pad of the chopped pad's bank (the bank in view when
     // no chopped pad is found), on through the later banks, and only then from A01. This replaces 0.10.23's "from the
     // first free one" (from A01).
-    const unsigned from_pad = (chopped_pad >= 0 ? unsigned(chopped_pad) / 16 : t.bank % sampler_banks) * 16;
-    unsigned looked = 0; // pads looked at, in that order
-    auto next_free = [&]() -> unsigned { // sampler_pads: none left
-        for (; looked < sampler_pads; ++looked) {
-            const unsigned n = (from_pad + looked) % sampler_pads;
-            if (!t.pads[n].used()) { ++looked; return n; }
-        }
-        return sampler_pads;
-    };
+    // Found OS 0.10.35: where they land, as Chop's chip and the TO PADS sheet say it (shell/chop_place.h slice_pads()).
+    const std::vector<unsigned> landing = slice_pads(t, chopped_pad, sampler_pads);
+    size_t looked = 0; // the landing places used, in order
+    auto next_free = [&]() -> unsigned { return looked < landing.size() ? landing[looked++] : sampler_pads; }; // sampler_pads: none left
     unsigned pad = 0, laid = 0;
     std::string said;
     if (play == SlicePlay::Kit) { // one pad a sound, kicks first; the hats in one mute group

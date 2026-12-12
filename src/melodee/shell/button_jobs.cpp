@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/button_jobs.h"
+#include "melodee/shell/sampler_map.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/erase_copy.h"
@@ -67,12 +68,9 @@ bool button_has_shift_job(const Project& project, const UiState& ui, SurfaceButt
         return kind == StageKind::Trim || kind == StageKind::Layers;
     }
     case B::TopRight: { // (Found OS: no STEMS on a kit pad's TRIM, stem separation is gone)
-        // Found OS 0.10.33: TO C MINOR on a kit pad's TUNE, the sample moved into the sequence's key (shell/sample_key_jobs.h)
-        if (kit && key_press_pad(project, ui.track)) {
-            const auto& tr = project.tracks[ui.track % track_count];
-            if (ui.page == PageId::PadPage || (ui.page == PageId::Stage && stage_page_now(ui, tr, stage_skip(project, ui, tr)).kind == StageKind::Tune))
-                return true;
-        }
+        // Found OS 0.10.33: TO C MINOR on a kit pad's TUNE, the sample moved into the sequence's key (shell/sample_key_jobs.h);
+        // Found OS 0.10.35 (Worn PK, 2026-12-12): on every page of a kit pad's Stage, and the old sampler pages Stage stands for
+        if (kit && key_press_pad(project, ui.track) && (ui.page == PageId::Stage || is_sampler_page(ui.page))) return true;
         return (ui.page == PageId::Chop && kit) || ui.page == PageId::Punch || ui.page == PageId::StepEdit || ui.page == PageId::ModPage; // Merge; QUANTIZE on Pad FX; INSERT on Step Edit; ADD on MOD and MACRO
     }
     case B::SampleRecord: return kit;                                            // Audio Recall

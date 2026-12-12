@@ -818,7 +818,15 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     if (knob_owns(project, ui)) return knob_bindings(project, true);
     switch (ui.page) {
     case PageId::Mixer: return mixer_cards(project, ui, true);
-    case PageId::Overview: return {}; // Found OS 0.10: the Mixer's OVERVIEW, no knob cards (settled by Worn PK, 2026-11-30)
+    case PageId::Overview: { // Found OS 0.10.35 (Worn PK, 2026-12-12: "can we add the key, scale, tempo to the overview page as
+        // a shift menu so you don't have to always go to a track to make these changes"): SHIFT + K1 KEY, K2 SCALE, K3
+        // TEMPO, the sequence in hand's own, as SAMPLE held on a keygroup track and Sequences' K2 set them (a key or
+        // scale set back to the project's follows the project's again); the plain knobs still do nothing (2026-11-30).
+        const unsigned scene = project.scene % pattern_count;
+        return {Binding {Kind::Root, overview_key_id, 0, 11, project.root},
+                Binding {Kind::Scale, overview_key_id, 0, int(scales().size()) - 1, project.scale},
+                Binding {Kind::SceneTempo, int32_t(scene), 30, 300, int((project.scene_tempo(scene) + 5) / 10)}};
+    }
     case PageId::Looper: { // Shift: feedback, Quantize, After take (the loop's sheet too); on MIX Shift + K3 the bus
         unsigned l = ui.loop % loop_tracks;
         if (!project.looper.on) return {};

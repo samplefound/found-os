@@ -136,6 +136,13 @@ struct TempoState {
     uint16_t home = 0;
     bool operator==(const TempoState& o) const { return tempo == o.tempo && scenes == o.scenes && home == o.home; }
 };
+// Found OS 0.10.35: the key and scale, live and each sequence's own (Scene::root, scale; scene_home where it follows the
+// project's), for the Overview's SHIFT + K1 KEY and K2 SCALE, each turn one undo.
+struct KeyState {
+    uint8_t root = 0, scale = 0;
+    std::array<uint8_t, pattern_count> roots {}, scales {};
+    bool operator==(const KeyState& o) const { return root == o.root && scale == o.scale && roots == o.roots && scales == o.scales; }
+};
 // Chop's slices of the region in hand (UI state, not saved).
 struct ChopState {
     Slices slices {};
@@ -210,6 +217,7 @@ struct Edit {
     std::unique_ptr<MasterState> master_before, master_after;
     std::unique_ptr<ChopState> chop_before, chop_after;
     std::unique_ptr<TempoState> tempo_before, tempo_after; // the wheel, K1, B1 / B3, Minus / Plus and Tap Tempo
+    std::unique_ptr<KeyState> key_before, key_after;       // Found OS 0.10.35: the Overview's SHIFT + K1 KEY and K2 SCALE
     std::unique_ptr<RenderSettings> render_before, render_after; // Found OS: a track's Render settings (`track`), Keys' cards and wheel
     std::unique_ptr<GenerateSettings> generate_before, generate_after; // Found OS 0.9: its Generate settings (`track`): GENERATE's cards and wheel, PRINT, a take
     std::vector<std::pair<uint8_t, GenerateSettings>> generates_before, generates_after; // Found OS 0.10: several tracks' (a sequence copied)
@@ -265,14 +273,15 @@ private:
 
 // Roadmap P3: the sample slots in use: every kit pad's layers, and every pad an undo or redo could bring back (and
 // Chop's region one could), so a slot freed on save is never one an edit would play again.
-inline std::array<bool, sample_slots> samples_in_use(const Project& project, const History& edits) {
+// Found OS 0.10.35: `edits` null, the pads alone (the browser's delete asks what holds a file besides undo).
+inline std::array<bool, sample_slots> samples_in_use(const Project& project, const History* edits) {
     std::array<bool, sample_slots> used {};
     auto mark = [&](const PadSound& p) {
         if (p.used()) used[p.sample % sample_slots] = true;
         for (const auto& l : p.layers) if (l.used()) used[l.sample % sample_slots] = true;
     };
     for (const auto& t : project.tracks) for (const auto& p : t.pads) mark(p);
-    edits.each([&](const Edit& e) {
+    if (edits) edits->each([&](const Edit& e) {
         mark(e.pad_before.sound); mark(e.pad_after.sound);
         for (const auto& kept : e.pads_before) mark(kept.second.sound);
         for (const auto& kept : e.pads_after) mark(kept.second.sound);
@@ -281,6 +290,7 @@ inline std::array<bool, sample_slots> samples_in_use(const Project& project, con
     });
     return used;
 }
+inline std::array<bool, sample_slots> samples_in_use(const Project& project, const History& edits) { return samples_in_use(project, &edits); }
 
 inline std::string pad_text(const char* verb, unsigned pad) {
     char label[4]; pad_label(pad, label);

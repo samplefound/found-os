@@ -19,11 +19,13 @@
 //
 // The header: OVERVIEW, the tracks in view and the project's name, nothing more. B1-B3 are the mixer's SENDS, EQ and
 // COMP, none lit: each opens the strips on that block (Claude's call, open to Worn PK's review). The pads pick the
-// track, as the mixer's do (an empty one: its new-track cards; Erase + pad clears one, asked first), and a track in
-// the other half flips the view to it; PAD BANK flips it (shell/pad_bank.cpp). The encoder turned picks the next track,
-// pushed opens it (Found OS 0.10.2: the page a SAMPLE tap opens; an empty one, its cards). The knobs do nothing here
-// (shell/bindings.cpp); the fader is the selected track's level, as on the mixer. Plus held: the strips; on them,
-// Minus held comes back here (shell/mixer_channels.h MixerLadder).
+// track, as the mixer's do (an empty one: its new-track cards), and a track in the other half flips the view to it;
+// PAD BANK flips it (shell/pad_bank.cpp). Found OS 0.10.35: COPY (SHIFT + ERASE) and ERASE held make the pads the
+// sequences, for the selected track's part of one (shell/erase_copy.h). The encoder turned picks the next track,
+// pushed opens it (Found OS 0.10.2: the page a SAMPLE tap opens; an empty one, its cards). The plain knobs do nothing
+// here; SHIFT + K1 KEY, K2 SCALE, K3 TEMPO set the sequence in hand's (Found OS 0.10.35, shell/bindings.cpp); the fader
+// is the selected track's level, as on the mixer. Plus held: the strips; on them, Minus held comes back here
+// (shell/mixer_channels.h MixerLadder).
 #include "melodee/model/scales.h"
 #include "melodee/model/scene_links.h"
 #include "melodee/pages/common.h"
@@ -129,7 +131,13 @@ void draw(Paint& p, const Snapshot& s) {
     // a held key's cards (PAD BANK's, Knob FX's) sit over its last rows.
     Header h = header_of(s);
     h.left.push_back(chip("OVERVIEW", colour::text));
-    h.left.push_back(pill(half ? "TRACKS 9-16" : "TRACKS 1-8", colour::mid));
+    // Found OS 0.10.35: while COPY is armed, what it copies (the pads are the sequences it goes to); while ERASE is
+    // held, what a pad erases from; else the tracks in view.
+    const unsigned in_hand = s.project.scene % pattern_count;
+    if (s.ui.copying == UiState::Copying::TrackSeq)
+        h.left.push_back(pill("COPY TRACK " + juce::String(selected + 1) + juce::String::fromUTF8(" \xc2\xb7 SEQ ") + juce::String(in_hand + 1), colour::text));
+    else if (s.ui.erase && s.project.tracks[selected].used()) h.left.push_back(pill("ERASE TRACK " + juce::String(selected + 1), colour::rec));
+    else h.left.push_back(pill(half ? "TRACKS 9-16" : "TRACKS 1-8", colour::mid));
     const juce::String name(s.project.name);
     if (name.isNotEmpty()) h.right.push_back(label(shortened(p, name, plain(colour::text, type::body, Weight::Medium), header_room(p, h)), colour::text));
     SoftKeys keys {{"SENDS", basic ? "" : "EQ", basic ? "" : "COMP"}, -1, colour_of(s)};
@@ -137,13 +145,16 @@ void draw(Paint& p, const Snapshot& s) {
     frame(p, s, keys, h);
 }
 
-// A pad: its track, as the mixer's SELECT; an empty one opens its new-track cards (back here once it is made), and Erase
-// + pad asks to clear one. A track in the other half flips the view to it (Context::select_track).
+// A pad: its track, as the mixer's SELECT; an empty one opens its new-track cards (back here once it is made). A track in
+// the other half flips the view to it (Context::select_track). Found OS 0.10.35: while COPY is armed, or ERASE held, the
+// pads are the sequences (shell/erase_copy.h overview_copy_pad(), overview_erase_pad()); ERASE + pad no longer asks to
+// clear the pad's track (PAD BANK held + ERASE + pad still does).
 void pad(Context& c, unsigned pad, uint8_t, bool down) {
     if (!down) return;
+    if (c.ui.copying == UiState::Copying::TrackSeq) { overview_copy_pad(c, pad); return; }
+    if (c.ui.erase) { overview_erase_pad(c, pad); return; }
     c.select_track(pad % track_count);
-    if (c.ui.erase) ask_clear_track(c);
-    else offer_new_track(c);
+    offer_new_track(c);
 }
 
 // The wheel: the next track, as on the mixer's tracks (Claude's call).

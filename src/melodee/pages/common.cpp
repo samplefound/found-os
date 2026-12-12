@@ -264,7 +264,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     }
     case Kind::PadSend: c.label = juce::String("SEND ") + char('A' + unsigned(b.id) % bus_count); c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::PadOut: c.label = "OUTPUT"; c.value = b.value ? "SUB " + juce::String(b.value) : juce::String("KIT"); break;
-    case Kind::Root: c.label = "ROOT"; c.value = note_letter(unsigned(b.value)); break;
+    case Kind::Root: c.label = b.id == overview_key_id ? "KEY" : "ROOT"; c.value = note_letter(unsigned(b.value)); break; // Found OS 0.10.35: the Overview's KEY
     case Kind::Scale: c.label = "SCALE"; c.value = scales()[size_t(b.value)].name; break;
     // Found OS 0.10, the Tempo page's Shift row: the project's own key, scale and tempo, for sequences made from now on.
     case Kind::HomeRoot: c.label = "PROJ KEY"; c.label_mixed = "Project key"; c.value = note_letter(unsigned(b.value)); break;

@@ -304,6 +304,20 @@ void Context::record_tick(uint32_t at) {
         settings_save_at = 0;
         if (store) store->save_settings(ui.settings.text());
     }
+    // Found OS 0.10.35 (Worn PK, 2026-12-12: "this should be automatic and not require the user to hit stop. that's dumb
+    // and unintuitive"): leaving Record ends what is there by itself, as STOP does: a take armed or cued and not started
+    // is let go (its slot freed below), one recording stops and is kept. On the unit an armed take left behind on C02 kept
+    // SAMPLE RECORD flashing, held Autosave back as recording, and so kept its file "in use"; it could also have started
+    // recording onto C02 by itself had audio come in. Once a take: the recorder is told once and goes Idle. Input Config
+    // (Record's B2 INPUT, the same cards) counts as Record, so the gain can be set while a take waits (Claude's call).
+    {
+        const auto state = host.recorder().state();
+        if (state == State::Idle) rec_left = false;
+        else if (!page && ui.page != PageId::InputConfig && !rec_left && (state == State::Armed || state == State::Cued || state == State::Recording)) {
+            send({Type::RecordStop});
+            rec_left = true;
+        }
+    }
     // A take armed and let go before it recorded: its slot is free again.
     if (ui.rec_slot >= 0 && host.recorder().state() == State::Idle && host.recorder().frames() == 0 && at - rec_armed_at > 100) {
         drop_file(ui.rec_slot);

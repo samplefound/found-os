@@ -174,6 +174,8 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
                        : what == DeleteWhat::Program ? "The program and its samples go."
                        : plugin ? "The plug-in goes." : "The file goes.",
                        "Undo can't bring it back."};
+        // Found OS 0.10.35: only undo still holds it (shell/delete_jobs.cpp), so undo is cleared with it; the cost named.
+        if (s.ui.delete_undo && !plugin) sheet.lines[1] = "Only undo holds it: undo is cleared.";
         sheet.chip = juce::String::fromUTF8(s.ui.ask_name.data()).toUpperCase();
         sheet.chip_colour = colour::sec;
         verb = "DELETE";

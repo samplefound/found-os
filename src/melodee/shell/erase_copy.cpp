@@ -16,6 +16,7 @@
 #include "melodee/shell/track_copy.h"
 #include "melodee/model/scene_links.h"
 #include "melodee/model/scales.h"
+#include "melodee/model/sequence_columns.h"
 #include <algorithm>
 #include <string>
 
@@ -110,6 +111,16 @@ void copy_press(Context& c, bool kit_pads, bool key_pads) {
     case CopyHere::Project: if (!project_copy(c)) c.notice("Copy: pick a project"); return;
     case CopyHere::Effect: chain_copy(c); return;
     case CopyHere::Slice: c.extract_slice(); return;
+    case CopyHere::TrackSeq: { // Found OS 0.10.35: the Overview's, the selected track in the sequence in hand
+        const unsigned t = ui.track % track_count, from = c.project.scene % pattern_count;
+        if (!overview_part_holds(c.project, c.patterns, t, from)) {
+            c.notice("Track " + std::to_string(t + 1) + " is empty in SEQ " + std::to_string(from + 1));
+            return;
+        }
+        arm(UiState::Copying::TrackSeq);
+        c.notice("Copy track " + std::to_string(t + 1) + ": pick a sequence");
+        return;
+    }
     case CopyHere::None: break;
     }
     c.notice("Nothing to copy here");
@@ -178,6 +189,46 @@ void scene_copy_pad(Context& c, unsigned pad) {
     ui.stop_copying();
     if (n == from) { c.notice("Copy: pick another sequence"); return; } // Found OS 0.10.4: within the header's 31
     c.copy_scene(from, n);
+}
+
+void overview_copy_pad(Context& c, unsigned pad) {
+    auto& ui = c.ui;
+    const unsigned t = ui.track % track_count, from = c.project.scene % pattern_count, into = ui.pad_pattern(pad);
+    if (into == from) { c.notice("Copy: pick another sequence"); return; } // as Copy Tracks says it
+    const auto sheet = ui.track_copy; // Sequences' Copy Tracks, as it was
+    ui.track_copy.from = uint8_t(from);
+    ui.track_copy.into = uint8_t(into);
+    ui.track_copy.picked = uint16_t(1u << t);
+    const bool done = c.copy_tracks();
+    ui.track_copy = sheet;
+    ui.track_copy.open = false;
+    if (!done) return;
+    const std::string what = "Track " + std::to_string(t + 1) + ": SEQ " + std::to_string(from + 1) + " to SEQ " + std::to_string(into + 1);
+    if (auto* e = c.edits.latest()) e->what = "Copy " + what;
+    c.notice(what);
+}
+
+void overview_erase_pad(Context& c, unsigned pad) {
+    auto& ui = c.ui;
+    ui.erase_used = true; // its release erases nothing more
+    const unsigned t = ui.track % track_count, n = ui.pad_pattern(pad);
+    if (!c.project.tracks[t].used()) { c.notice("Track " + std::to_string(t + 1) + " is empty"); return; }
+    if (ui.recording) { c.notice("Erase: not in a take"); return; }
+    const Pattern& was = c.patterns.at[t][n];
+    if (!pattern_holds(was)) { c.notice("Track " + std::to_string(t + 1) + " is empty in SEQ " + std::to_string(n + 1)); return; }
+    c.close_gesture();
+    const std::string track = "Track " + std::to_string(t + 1), seq = "SEQ " + std::to_string(n + 1);
+    const std::string undo = "Erase " + track + " in " + seq; // the undo list's name for it
+    c.edit_pattern(t, n, undo.c_str(), [&] {
+        Pattern erased = was; // its length, Q, feel and program stay: the sound is kept
+        erased.events.clear();
+        erased.motion.clear();
+        erased.punches.clear();
+        erased.audio = AudioRegion {};
+        erased.free = false;
+        c.restore_pattern(t, n, erased);
+    });
+    c.notice(track + " erased in " + seq); // TRACK 16 ERASED IN SEQ 128: 27, within the notice's 31
 }
 
 bool erase_selected_pad(Context& c) {

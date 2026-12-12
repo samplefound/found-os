@@ -8,6 +8,7 @@
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/sample_lists.h"
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
 
@@ -30,11 +31,13 @@ std::string owned_folder(const std::string& path) {
     return tail ? (file.parent_path() / (file.stem().string() + tail)).string() : std::string();
 }
 
-// A sample slot of the open project plays `path`, something in it, or something in its data folder.
-bool sample_in_use(const Context& c, const std::string& path) {
+// A sample slot of the open project plays `path`, something in it, or something in its data folder. Found OS 0.10.35:
+// `held`, only the slots something holds (Context::samples_held()).
+bool sample_in_use(const Context& c, const std::string& path, const std::array<bool, sample_slots>* held = nullptr) {
     const std::string data = owned_folder(path);
-    for (const auto& ref : c.project.samples) {
-        if (!ref.used()) continue;
+    for (unsigned n = 0, span = unsigned(c.project.samples.span()); n < span; ++n) {
+        const auto& ref = c.project.samples[n];
+        if (!ref.used() || (held && !(*held)[n])) continue;
         std::string file = ref.path;
         part_of_file(ref.path, &file); // "<file>#<pad>": a pad of a program (shell/sample_lists.h)
         if (within(file, path) || (!data.empty() && within(file, data))) return true;
@@ -48,12 +51,26 @@ bool plugin_in_use(const Context& c, const std::string& path) {
     return false;
 }
 
-void ask_delete(Context& c, const std::string& path, const std::string& name, DeleteWhat what) {
+// Found OS 0.10.35 (Worn PK's 0.10.34 testing, 2026-12-12: "I still can't delete the recorded sample, despite it not being
+// loaded on any pads on the track. it's been deleted from every pad and the project saved"): a slot stays in the project
+// while an undo or redo could put it back (Context::free_unused_samples()), so the file read as in use. Now a slot nothing
+// at all holds is freed first; one a pad, a layer, a file being made or Chop holds still refuses; one only undo holds
+// asks, the cost named, and DELETE clears undo, frees the slot, then deletes (an undo step left pointing at a freed slot
+// could play another sample later).
+void ask_delete(Context& c, const std::string& path, const std::string& name, DeleteWhat what, bool undo = false) {
     c.delete_path = path;
+    c.ui.delete_undo = undo;
     std::snprintf(c.ui.ask_name.data(), c.ui.ask_name.size(), "%s", name.c_str());
     ask(c, UiState::Ask::DeleteFile, int(what));
 }
 } // namespace
+
+int sample_hold(Context& c, const std::string& path) {
+    if (c.free_unused_samples()) c.dirty = true; // what nothing holds goes now, not at the next save
+    const auto held = c.samples_held(false);
+    if (sample_in_use(c, path, &held)) return 1;
+    return sample_in_use(c, path) ? 2 : 0;
+}
 
 bool samples_erase(Context& c) {
     if (!c.library) return false;
@@ -72,9 +89,10 @@ bool samples_erase(Context& c) {
         c.notice("Delete: not in Found OS folder");
         return true;
     }
-    if (sample_in_use(c, file.path)) { c.notice("In use by this project"); return true; }
+    const int hold = sample_hold(c, file.path);
+    if (hold == 1) { c.notice("In use by this project"); return true; }
     const bool program = !file.folder && !owned_folder(file.path).empty();
-    ask_delete(c, file.path, name, file.folder && !file.presets ? DeleteWhat::Folder : program ? DeleteWhat::Program : DeleteWhat::File);
+    ask_delete(c, file.path, name, file.folder && !file.presets ? DeleteWhat::Folder : program ? DeleteWhat::Program : DeleteWhat::File, hold == 2);
     return true;
 }
 
@@ -95,8 +113,19 @@ void delete_asked(Context& c) {
     if (!c.library || c.delete_path.empty()) return;
     const auto what = DeleteWhat(c.ui.ask_target);
     const bool plugin = what == DeleteWhat::Plugin || what == DeleteWhat::PluginFolder;
-    // Asked again here: the project may have taken it up since the question.
-    if (plugin ? plugin_in_use(c, c.delete_path) : sample_in_use(c, c.delete_path)) { c.notice("In use by this project"); c.delete_path.clear(); return; }
+    // Asked again here: the project may have taken it up since the question. Found OS 0.10.35: held by undo alone and
+    // asked so, undo is cleared and the slot freed first.
+    if (plugin ? plugin_in_use(c, c.delete_path) : sample_in_use(c, c.delete_path)) {
+        const int hold = plugin ? 1 : sample_hold(c, c.delete_path);
+        if (hold == 1 || (hold == 2 && !c.ui.delete_undo)) { c.notice("In use by this project"); c.delete_path.clear(); return; }
+        if (hold == 2) {
+            c.close_gesture();
+            c.edits.clear();
+            c.free_unused_samples();
+            c.dirty = true;
+        }
+    }
+    c.ui.delete_undo = false;
     if (!plugin) { c.stop_preview(); c.library->preview({}); } // what was heard of it stops
     c.library->remove(c.delete_path);
     c.delete_path.clear();

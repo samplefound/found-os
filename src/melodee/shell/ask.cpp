@@ -121,7 +121,7 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
     if (ui.ask == UiState::Ask::Unfreeze) return "Its sound plays live again; prints stay until what made them changes.";
     if (ui.ask == UiState::Ask::CopySequence) return "What it holds is replaced; Shift + Minus brings it back.";
     if (ui.ask == UiState::Ask::ClearSequence) return "Every track's notes in it go; Shift + Minus brings them back.";
-    if (ui.ask == UiState::Ask::DeleteFile) return "It goes from the card. Undo can't bring it back.";
+    if (ui.ask == UiState::Ask::DeleteFile) return ui.delete_undo ? "Only undo holds it: undo is cleared, then it goes." : "It goes from the card. Undo can't bring it back.";
     if (ui.ask == UiState::Ask::ReplacePlugin) return "Its sound and settings go. Undo brings them back.";
     if (ui.ask == UiState::Ask::Rechop)
         return std::to_string(ui.ask_target) + (ui.ask_target == 1 ? " slice hit changes" : " slice hits change") + " sound. Undo brings them back.";

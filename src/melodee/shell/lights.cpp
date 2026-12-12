@@ -690,8 +690,11 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     {
         auto state = host.recorder().state();
         bool blink = (now / 250) % 2;
-        set(B::SampleRecord, state == TakeRecorder::State::Recording ? L::Bright
-                      : state == TakeRecorder::State::Armed || state == TakeRecorder::State::Cued ? (blink ? L::Bright : L::Dim)
+        // Found OS 0.10.35: it flashes on Record alone; off it a take is ended (Context::record_tick()), and until the
+        // recorder says so the light is what it would be with none.
+        const bool here = ui.page == PageId::Record || ui.page == PageId::InputConfig; // Record's B2 INPUT counts as Record
+        set(B::SampleRecord, here && state == TakeRecorder::State::Recording ? L::Bright
+                      : here && (state == TakeRecorder::State::Armed || state == TakeRecorder::State::Cued) ? (blink ? L::Bright : L::Dim)
                       : job(B::SampleRecord) ? L::Dim : L::Off);
     }
     on(B::PadFx, ui.page == PageId::Punch || ui.page == PageId::FlexBeat || ui.engaged_count || host.flex_playing());

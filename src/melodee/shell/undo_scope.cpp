@@ -64,6 +64,12 @@ TempoState tempo_of(const Project& p) {
     state.home = p.home_tempo;
     return state;
 }
+KeyState key_of(const Project& p) {
+    KeyState state;
+    state.root = p.root; state.scale = p.scale;
+    for (unsigned n = 0; n < pattern_count; ++n) { state.roots[n] = p.scenes[n].root; state.scales[n] = p.scenes[n].scale; }
+    return state;
+}
 UndoScope binding_scope(const Project& project, const UiState& ui, const Binding& b) {
     using S = UndoScope::Kind;
     switch (b.kind) {
@@ -89,6 +95,9 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
         return of(S::Master, ui);
     case Kind::SongPattern: case Kind::SongLength: return b.id >= 0 ? of(S::Song, ui) : UndoScope {};
     case Kind::Tempo: case Kind::SceneTempo: case Kind::HomeTempo: return of(S::Tempo, ui); // Found OS 0.10: a sequence's tempo, the home one
+    // Found OS 0.10.35: the Overview's SHIFT + K1 KEY and K2 SCALE, each turn one undo; the same cards elsewhere (SAMPLE
+    // held on a keygroup track, Pads) keep none, as before.
+    case Kind::Root: case Kind::Scale: return b.id == overview_key_id ? of(S::Key, ui) : UndoScope {};
     case Kind::SongTempo: case Kind::SongTempoShape: return of(S::Song, ui); // roadmap P5: the song's tempo lane
     case Kind::StepLength: case Kind::StepVelocity: case Kind::StepChance: case Kind::EventVelocity: case Kind::EventLength:
     case Kind::EventChance: case Kind::StepRatchet: case Kind::StepRamp: case Kind::StepPitchRamp: case Kind::EventRatchet:
@@ -207,6 +216,7 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Generate: return "T" + std::to_string(s.track + 1) + " Generate";
     case S::Pattern: return "T" + std::to_string(s.track + 1) + " SEQ " + std::to_string(s.index + 1);
     case S::Sample: return "Sample key"; // Found OS 0.10.33
+    case S::Key: return "Key"; // Found OS 0.10.35
     default: (void)project; return {};
     }
 }

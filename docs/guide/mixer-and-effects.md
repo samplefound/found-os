@@ -77,9 +77,25 @@ is on a band, its number bold. The selected track's row is outlined.
 | **B1**, **B2**, **B3** | Open the strips on **SENDS**, **EQ** or **COMP**. |
 | Hold **+** | The strips. |
 | **K1**–**K3** | Nothing. |
+| **SHIFT** + **K1** (**KEY**), **K2** (**SCALE**), **K3** (**TEMPO**) | The key, scale and tempo of the sequence in hand, as on **Sequences** and with **SAMPLE** held on a keygroup track. Set a key or scale back to the project's and the sequence follows the project's again. The cards show while you hold **SHIFT**. Each turn is one undo step. |
 | Fader | The level of the selected track. |
 | **SEQ** held + pad | Pick a sequence, as on any page. |
-| **ERASE** + pad | Clear that track (asks first). |
+| **SHIFT** + **ERASE** (**COPY**) | Copy the selected track's part of the sequence in hand. The pads are then the sequences (1 to 16, as with **SEQ** held). Press a pad to copy the track into that sequence: its notes there are replaced, repeated or cut to that sequence's length, with its Motion, kept punches and Generate. Each copy is one undo step; the notice names the track and both sequences (**TRACK 1: SEQ 2 TO SEQ 3**). It stays ready for another. **COPY** again, **ERASE** or another page ends it. |
+| **ERASE** held + pad | The pads are the sequences. A pad erases the selected track's notes, Motion, kept punches and take in that sequence (**TRACK 1 ERASED IN SEQ 3**). Its sound stays. No question; one undo step. |
+| **PAD BANK** held + **ERASE** + pad | Clear that track: its sound and notes everywhere (asks first). |
+
+![COPY on the overview](../images/screens/overviewcopy.png)
+
+While **COPY** is ready, the header says what it copies (**COPY TRACK 6 ·
+SEQ 3**). The pad of the sequence in hand is white, a sequence the copy
+would replace something in is red, and one it lands in clean shows the
+track's color. While **ERASE** is held, the header says **ERASE TRACK 6**
+and the sequences the track has something in are red.
+
+Copy several tracks at once, or pick the sequences with knobs, with Copy
+Tracks on **Sequences** (see [Copy tracks](sequencing.md#copy-tracks)).
+
+![SHIFT on the overview](../images/screens/overviewshift.png)
 
 ### Strips and cards
 

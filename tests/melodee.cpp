@@ -1595,7 +1595,8 @@ void button_remap() {
         CHECK(menu_here(*project, m, items) == 0 && std::string(menu_page_name(PageId::Tempo)).empty());
     }
     // Found OS: no stem separation (Worn PK, "No stem splitting"): a kit pad holding a sample offers no STEMS, in the
-    // MENU on Stage or on Shift + B3 of its TRIM.
+    // MENU on Stage or on Shift + B3 of its TRIM. Found OS 0.10.35 replaces "no Shift + B3 job on TRIM": there it is the key
+    // match now, as on every page of a kit pad's Stage (Worn PK, 2026-12-12), never STEMS.
     {
         auto kit = std::make_unique<Project>();
         auto& track = kit->tracks[0];
@@ -1609,6 +1610,9 @@ void button_remap() {
         CHECK(stage_page_now(m, track, StageSkip {}).kind == StageKind::Trim); // Stage opens on a kit pad's TRIM
         const unsigned count = menu_here(*kit, m, items);
         for (unsigned n = 0; n < count; ++n) CHECK(items[n].job != MenuJob::Stems);
+        CHECK(button_has_shift_job(*kit, m, SurfaceButton::TopRight, true)); // the key match (key_check.cpp pages())
+        kit->samples.edit(0).path[0] = 0; // no sample on the pad: no Shift + B3 job, as before
+        track.pads[0] = PadSound {};
         CHECK(!button_has_shift_job(*kit, m, SurfaceButton::TopRight, true));
     }
     // Background save (shell/autosave.h): a changed project, nothing running, the controls quiet for a moment.

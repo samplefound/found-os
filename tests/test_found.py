@@ -191,8 +191,9 @@ class FoundTests(unittest.TestCase):
     def test_overview_through_the_shell(self):
         """Found OS 0.10, the Mixer's OVERVIEW (settled by Worn PK, 2026-11-30): the page at power-on, after a project
         opens and after START; the hold + / hold - ladder; the pads picking tracks and flipping the half, PAD BANK, SEQ
-        held; the knobs changing nothing; B1-B3 to the strips; its cells drawn against pattern_holds
-        (src/melodee/overview_check.cpp)."""
+        held; the plain knobs changing nothing; B1-B3 to the strips; its cells drawn against pattern_holds. Found OS 0.10.35:
+        SHIFT + K1 KEY, K2 SCALE, K3 TEMPO of the sequence in hand, each one undo; COPY of the selected track's part of the
+        sequence in hand into the sequence a pad names; ERASE held + pad erasing its part of one (src/melodee/overview_check.cpp)."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
@@ -206,7 +207,7 @@ class FoundTests(unittest.TestCase):
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
-        names = ["overview", "overviewhalf", "overviewempty", "overviewlong", "overviewmuted"]
+        names = ["overview", "overviewhalf", "overviewempty", "overviewlong", "overviewmuted", "overviewcopy", "overviewerase", "overviewshift"]
         with tempfile.TemporaryDirectory() as temp:
             done = subprocess.run([str(binary), "--melodee-preview", temp, *names], capture_output=True, text=True, timeout=300)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -328,7 +329,9 @@ class FoundTests(unittest.TestCase):
         """Found OS 0.10.10 (Worn PK, 2026-12-01: "Sample chops should only exist within the project and not affect the main
         sample"): a WAV chopped before read once, chopped again and saved, its SHA-256 unchanged then and a moment after,
         the chop back from the project, another project seeing the WAV's, an MPC 3 export's copy given the project's; Found OS
-        0.10.34: TO PADS from the chopped pad's bank, on through the later banks, then from A01 (src/melodee/chop_check.cpp)."""
+        0.10.34: TO PADS from the chopped pad's bank, on through the later banks, then from A01; 0.10.35: Chop's chip and TO
+        PADS sheet against where TO PADS lays the slices, Trim Sample's name keeping its tempo and key, and the browser's
+        delete of a file only undo holds (src/melodee/chop_check.cpp)."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
@@ -358,7 +361,9 @@ class FoundTests(unittest.TestCase):
         and number by TIME ZONE, a take's name filled in as the project is saved (and when not), a renamed take found
         again, and the project file's SKEY with an older build's file. Found OS 0.10.34: the press locking the tempo (WARP Seq,
         the pad marked to stretch the Tones way, PMAT), its refusals in order, whole BPM 55 to 182 and ERASE + K2, one-step
-        recording, and a take's name following later changes (src/melodee/key_check.cpp)."""
+        recording, and a take's name following later changes. Found OS 0.10.35: trimmed, extracted and saved samples' names
+        keeping their tempo and key, SHIFT + B3 on every page of a kit pad's Stage, leaving Record ending the take, and every
+        file Found OS made following a hand's key and tempo (src/melodee/key_check.cpp)."""
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")

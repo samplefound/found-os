@@ -179,6 +179,7 @@ public:
     void normalize();         // Shift + B2 on Trim: the region's loudest point to 0 dB, one undo
     void keep_chop();         // Chop's slices as its sample's chop, the project's own (Found OS 0.10.10: never into the WAV): before its region changes or a save
     unsigned free_unused_samples(); // roadmap P3, as the project is saved: slots nothing uses any more freed; how many
+    std::array<bool, sample_slots> samples_held(bool with_undo) const; // Found OS 0.10.35: the slots held (pads, files being made, Chop; and undo)
     bool restore_chop();      // the sample's chop (the project's own: its WAV's slices as first read, or changed here), whatever the pad's region; false: none
     void layer_load();        // Shift + B1 on Layers (roadmap P3): Samples, its Push onto the layer in hand
     void layer_clear();       // Shift + B2 on Layers: the layer in hand (2-4) taken off the pad
@@ -680,6 +681,7 @@ public:
     uint32_t settings_save_at = 0;                        // ms; 0 nothing waiting
     uint32_t settings_wait_at = 0;                        // ms: K1 last moved ui.settings_wait_row's value
     uint32_t rec_armed_at = 0;                            // ms
+    bool rec_left = false;                                // Found OS 0.10.35: Record was left with a take there, its stop sent (record_tick())
     bool monitor_sent = false, monitor_known = false;
     int taken_sent = -1;                                  // InputTaken as last sent; -1 not yet
     int loop_monitor_sent = -1;

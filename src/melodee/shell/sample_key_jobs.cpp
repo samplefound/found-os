@@ -44,6 +44,19 @@ void read_sample_heard(SampleRef& ref, bool read, bool known, int cents) {
     ref.tuning_from = known ? tuning_heard : tuning_unknown;
 }
 
+std::string derived_sample_name(const SampleRef& ref, const std::string& tail, size_t most) {
+    std::string stem = ref.path[0] == '/' ? fs::path(ref.path).stem().string() : std::string();
+    if (stem.empty()) stem = ref.name[0] ? ref.name : "SAMPLE";
+    return made_name_with(stem, ref.key, ref.key_by_hand, ref.tempo, ref.tempo_by_hand, tail, most);
+}
+
+bool found_os_made(const std::string& path, const std::string& samples) {
+    if (!take_prefix(fs::path(path).filename().string()).empty()) return true;
+    if (samples.empty()) return path.find("/FoundOS/Samples/") != std::string::npos;
+    const std::string folder = samples.back() == '/' ? samples : samples + "/";
+    return path.compare(0, folder.size(), folder) == 0;
+}
+
 void follow_renamed(SampleRef& ref, const std::string& path) {
     std::snprintf(ref.path, sizeof(ref.path), "%s", path.c_str());
     std::snprintf(ref.name, sizeof(ref.name), "%s", fs::path(path).stem().string().c_str());
@@ -213,10 +226,10 @@ unsigned fill_sample_names(Context& c, const std::string& project_file) {
         const fs::path was(ref.path);
         const std::string stem = was.stem().string();
         // Found OS 0.10.34: a take's name follows what a hand set, later changes and Not set too; any other name only
-        // has its placeholders filled.
-        const std::string filled = !take_prefix(was.filename().string()).empty()
-                                       ? take_name_with(stem, ref.key, ref.key_by_hand, ref.tempo, ref.tempo_by_hand)
-                                       : filled_name(stem, ref.key, ref.tempo);
+        // has its placeholders filled. Found OS 0.10.35 (his 0.10.34 note 9): every file Found OS made follows so, a
+        // name with no part for a value rebuilt as "<title>-<tempo>bpm-<key>[-<rest>]"; his own files never are.
+        const std::string filled = found_os_made(ref.path, c.library ? c.library->root() : std::string()) ? made_name_with(stem, ref.key, ref.key_by_hand, ref.tempo, ref.tempo_by_hand)
+                                                           : filled_name(stem, ref.key, ref.tempo);
         if (filled == stem) continue; // nothing waits to be filled in, or nothing set to fill it with
         const fs::path now = was.parent_path() / (filled + was.extension().string());
         std::error_code error;

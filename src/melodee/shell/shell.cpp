@@ -915,6 +915,7 @@ void Shell::end_copy_away() {
     case UiState::Copying::Steps: here = ui_.page == PageId::StepEdit && ui_.step_pads; break;
     case UiState::Copying::Notes: here = ui_.page == PageId::Roll; break;
     case UiState::Copying::Scenes: here = ui_.page == PageId::Scenes || ui_.seq_held; break; // Found OS 0.10: SEQ held's pads too
+    case UiState::Copying::TrackSeq: here = ui_.page == PageId::Overview; break; // Found OS 0.10.35: the Overview's alone
     default: break;
     }
     if (ui_.copying != UiState::Copying::Off && !here) ui_.stop_copying();

@@ -196,6 +196,16 @@ and locks it to the tempo. Its label names that key (**TO C MINOR**). It
 is dim until the sample has a key and a tempo, and while the kit's
 **FOLLOW** is on.
 
+**SHIFT** + **B3** does this on every page of a kit pad's Stage, not only
+**TUNE**: **TRIM**, **LAYERS**, **AMP ENV**, **FILTER**, **FILT ENV**,
+**PLAYBACK**, **FOLLOW**, **MIX**, **SENDS** and **FX**. Its label shows
+there while you hold **SHIFT**. **SHIFT** + **B1** and **B2** stay as they
+were: **LOOP LOCK** and **NORMALIZE** on **TRIM**, **LOAD** and **CLEAR**
+on **LAYERS**. The key line stays on **TUNE**. On Chop, **SHIFT** + **B3**
+is still **MERGE**.
+
+![SHIFT on MIX](../images/screens/stagesamplekeymix.png)
+
 ![After SHIFT + B3](../images/screens/stagesamplekeymoved.png)
 
 - **PITCH** moves the sample the fewest semitones (6 down to 5 up) that
@@ -415,8 +425,15 @@ there.
 - An MPC 3 track file (`.xty`) or program goes with its own data folder, so
   an auto sampled keygroup goes whole. To delete one, press **ERASE** on its
   folder in `FoundOS/Samples/Keygroups`, or on its `.xty` inside.
-- A file the open project uses is not deleted (**In use by this project**).
-  Take it off its pad or track first, or open another project.
+- A file the open project uses is not deleted (**In use by this project**):
+  one on a pad or a layer, a take still being written, or the sample open on
+  Chop. Take it off its pad or track first, or open another project.
+- A file that is on no pad any more, but that undo could still put back on
+  one, asks first with the cost named: **Only undo holds it: undo is
+  cleared.** **DELETE** clears the undo history, then deletes the file.
+  **CANCEL** keeps both.
+
+![Delete a file only undo holds](../images/screens/samplesdeleteundo.png)
 - Only files on the card can be deleted, and not the folders at the top of
   the card or anything in the `FoundOS` folder outside `FoundOS/Samples`.
   Plug-ins are deleted in the plug-in picker, projects on the Project page.
@@ -522,7 +539,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. |
 | **B1** (**CANCEL**) | Leave without changing the pads. |
 | **B3** (**TO PADS**) | Put each slice on its own pad, from the first empty pad of the chopped pad's bank, all in mute group 1 (or the first free group when the track already uses 1), the chopped pad taken off. No notes are written. The MENU's **TO PADS AS** has Poly, Thru, Kit and notes. |
-| **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `FoundOS/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
+| **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `FoundOS/Samples/Edits` and put it on the next empty pad. The file is named from the sample's file with the slice after it, its tempo and key kept (`Lantern-120.00bpm-Cm-Slice 3`). **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
 | **SHIFT** + **B3** (**MERGE**) | Join the slice to the one before. |
 | **ERASE** + pad | Take a slice out: it joins the one before (pad 1's joins the one after), and the pads after it move down one. **ERASE** on its own takes out the selected slice. |
@@ -635,7 +652,13 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
 ### Slices on pads
 
 Press **B3** (**TO PADS**). Each slice goes on its own pad, from the first
-empty pad of the bank of the pad you chopped, and Stage opens on slice 1:
+empty pad of the bank of the pad you chopped, and Stage opens on slice 1.
+Before you press it, the chip over the selected slice names the pad that
+slice goes on (**B01**), and the **TO PADS AS** sheet says where the slices
+start (**from B01**):
+
+![Chopped on B01](../images/screens/chopbank.png)
+
 
 - The pad you chopped is taken off first, so a sample chopped on **A01**
   starts on **A01**, and one chopped on **B01** starts on **B01**, even with
@@ -747,6 +770,11 @@ where two slices touch.
 4. Tap other pads during the take to cut it there.
 5. To stop, tap the pad again, press **STOP** or push the encoder. To stop
    and open **TRIM**, press **SAMPLE RECORD**.
+6. Leaving **Record** for another page ends the take by itself: a take
+   still waiting is called off and its pad stays empty, and a take that is
+   recording stops and is kept, as **STOP** does. **Input Config** (**B2**)
+   counts as **Record**. **SAMPLE RECORD** flashes only while you are on
+   **Record**.
 
 When the last pad you hit holds a sound, **SAMPLE RECORD** opens
 **Record** and waits: tap the pad to record onto, or push the encoder to
@@ -778,8 +806,14 @@ To name a take's tempo and key, either:
   `261212-1-74bpm-Fm` set to 75 BPM becomes `261212-1-75bpm-Fm`, and set
   back to **Not set** it becomes `261212-1-xxxbpm-Fm` again. Found OS
   leaves the name as it is when another project uses the file, or when a
-  file already has the new name. Other files only have their `xxxbpm` and
-  `yy` filled in.
+  file already has the new name.
+- Every file Found OS made follows the same way: a take, a resample, and a
+  trimmed, extracted or saved sample (the files in `FoundOS/Samples` and
+  its folders). Where its name has no place for the tempo or the key, Found
+  OS adds one after the title: `Lantern-120.00bpm--trimmed 2` with
+  **C Minor** set becomes `Lantern-120.00bpm-Cm-trimmed 2`, and `Brk-Trimmed`
+  with 90 BPM and **A Minor** set becomes `Brk-90bpm-Am-Trimmed`. Your own
+  files are never renamed; only their `xxxbpm` and `yy` are filled in.
 - Or rename the file on your computer. Keep its first part
   (`261212-1-`) and replace `xxx` and `yy`: `261212-1-74bpm-Fm.wav`. A
   project that used the take finds it again by that first part and reads
@@ -828,9 +862,14 @@ the pads play that track.
   opens **AUTO SAMPLE** instead (see
   [Auto sample a plug-in](instrument-and-midi-tracks.md#auto-sample-a-plug-in)).
 - **Trim Sample** (**SHIFT** + **Pad 13**): save the pad's region as a new
-  file in `FoundOS/Samples/Edits` and set the pad to all of it.
+  file in `FoundOS/Samples/Edits` and set the pad to all of it. The new file
+  is named from the sample's file with `-Trimmed` after it, its tempo and
+  key kept: `Lantern-120.00bpm-Cm` gives `Lantern-120.00bpm-Cm-Trimmed`. A key
+  or tempo you set on **TUNE** goes into the name. A long name has its title
+  shortened, never its tempo or key.
 - **Save Sample** (**SHIFT** + **SAMPLE SELECT**): name the pad's region and
-  save it as a WAV file in `FoundOS/Samples`.
+  save it as a WAV file in `FoundOS/Samples`. The name it suggests is the
+  sample's file name, with a key or tempo you set in it.
 
 ## 16 Levels
 

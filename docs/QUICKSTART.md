@@ -112,6 +112,11 @@ which of sequences 1 to 8 it has something in. **PAD BANK** shows the other
 eight. Found OS opens on it when it starts, when you open a project and after
 a new project's **START**. A pad or the encoder picks a track; push the
 encoder to open it (the page **SAMPLE** opens), where the pads play it.
+**SHIFT** + **ERASE** copies the selected track's part of the sequence in
+hand into the sequence whose pad you press next; hold **ERASE** and press a
+sequence's pad to erase the track's part of it. Hold **SHIFT** to set the
+sequence's key, scale and tempo with **K1**, **K2** and **K3** (see
+[Overview](guide/mixer-and-effects.md#overview)).
 
 ![The mixer's overview](images/screens/overview.png)
 
@@ -201,8 +206,8 @@ point.
 To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling.md#chop).
 
 On **TUNE**, the line above the knobs shows the sample's key and tempo, read
-from its file name (`Soul Loop-93.00bpm-Gm`). **SHIFT** + **B3** moves the
-sample into your sequence's key. See
+from its file name (`Soul Loop-93.00bpm-Gm`). **SHIFT** + **B3**, on any of
+the pad's Stage pages, moves the sample into your sequence's key. See
 [A sample's key](guide/kits-and-sampling.md#a-samples-key).
 
 ## 6. Record a beat

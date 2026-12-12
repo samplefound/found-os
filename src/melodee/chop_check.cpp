@@ -7,19 +7,26 @@
 // again (Chop's slices kept, as Chop leaves them) and saved: the WAV's SHA-256 the same, then and a moment after (the
 // write Found OS 0.10.9 made was on a thread of its own); opened again: the chop the project's (CHP2), not the WAV's;
 // another project using the same file sees the WAV's slices; an MPC 3 export writes the project's slices into its copy
-// and the original stays as it was. Run by tests/test_found.py.
+// and the original stays as it was. Found OS 0.10.35: Chop's chip and TO PADS sheet against where TO PADS lays the
+// slices, Trim Sample's file name keeping its tempo and key, and the browser's delete when only undo holds a file. Run
+// by tests/test_found.py.
 #include "melodee/tools.h"
 #include "drivers/platform.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/engine/engine_info.h"
 #include "melodee/model/project_file.h"
+#include "melodee/shell/chop_place.h"
+#include "melodee/shell/delete_jobs.h"
+#include "melodee/shell/history.h"
 #include "melodee/shell/mpc3_export.h"
+#include "melodee/shell/sample_key_jobs.h"
 #include "melodee/shell/mpc_wav_slices.h"
 #include "melodee/shell/project_kits.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
 #include "surface/leds.h"
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -266,6 +273,110 @@ public:
             pump();
             for (unsigned n = 1; n < 8; ++n) t.pads[n] = PadSound {};
             t.bank = 0; t.last_pad = 0;
+
+            // Found OS 0.10.35 (Worn PK's 0.10.34 note 10: "the chops landed on the next open pad starting at A06, but when
+            // I pressed to Pads, they landed on B01 through B08 as intended. Need to clean that up"): Chop's "lands on"
+            // chip and the TO PADS sheet's "from" line say what TO PADS does, by the one placement it lays them by
+            // (shell/chop_place.h). Each case: the pads slice_pads() names before B3, against where B3 laid the slices.
+            auto said_then_laid = [&](const std::string& what, unsigned first) {
+                tap(SurfaceButton::Chop);
+                pump();
+                const unsigned count = ui.slices.count;
+                const int chopped = chopped_pad(t, ui.chop_sample, ui.chop_from, ui.chop_to);
+                const auto landing = slice_pads(t, chopped, count);
+                std::array<PadSound, sampler_pads> was;
+                for (unsigned n = 0; n < sampler_pads; ++n) was[n] = t.pads[n];
+                tap(SurfaceButton::TopRight); // B3 TO PADS
+                pump();
+                std::vector<unsigned> laid;
+                for (unsigned n = 0; n < sampler_pads; ++n)
+                    if (std::memcmp(&was[n], &t.pads[n], sizeof(PadSound)) != 0 && t.pads[n].used()) laid.push_back(n);
+                std::vector<unsigned> said(landing.begin(), landing.end());
+                std::sort(said.begin(), said.end());
+                bool ordered = landing.size() == count;
+                for (size_t k = 1; k < landing.size(); ++k) ordered = ordered && t.pads[landing[k]].start > t.pads[landing[k - 1]].start;
+                expect(!landing.empty() && landing[0] == first && laid == said && ordered,
+                       what + ": said " + (landing.empty() ? std::string("none") : std::to_string(landing[0])) + ", laid there in order");
+                c.undo();
+                pump();
+            };
+            for (unsigned n = 0; n < 5; ++n) { t.pads[n] = whole; t.pads[n].start = 1000 * (n + 1); } // A01-A05 another chop's: A06 free
+            t.pads[16] = whole;
+            t.bank = 1; t.last_pad = 16;
+            said_then_laid("chopped on B01, A06 free (his report)", 16);
+            t.pads[16] = PadSound {};
+            t.pads[5] = whole; t.bank = 0; t.last_pad = 5; // chopped on A06 itself: it goes first
+            said_then_laid("chopped on A06", 5);
+            for (unsigned n = 0; n < 6; ++n) t.pads[n] = PadSound {};
+            t.pads[0] = whole; t.bank = 0; t.last_pad = 0;
+            said_then_laid("chopped on A01, the kit empty", 0);
+            expect(slice_pads(t, -1, 3) == std::vector<unsigned> {1, 2, 3} && slice_pads(t, 0, 2) == std::vector<unsigned> {0, 1},
+                   "the placement alone: A01 taken and not chopped, from A02; chopped, from A01");
+
+            // Found OS 0.10.35 (Worn PK, 2026-12-12: "Yes, fix the names"): Trim Sample names its file from the source file's
+            // whole name, its tempo and key kept, a key set by hand put in; only the slot's own name is cut to 27.
+            {
+                auto& ref = c.project.samples.edit(3);
+                ref = SampleRef {};
+                std::snprintf(ref.path, sizeof(ref.path), "%s", (samples / "Lantern-120.00bpm-Cm.wav").c_str());
+                std::snprintf(ref.name, sizeof(ref.name), "%s", "Lantern-120.00bpm-Cm");
+                ref.frames = frames;
+                ref.key = make_key(0, true); ref.tempo = 1200;
+                t.pads[12] = PadSound {}; t.pads[12].sample = 3; t.pads[12].start = 1000;
+                t.last_pad = 12;
+                const size_t waiting = std::count_if(c.pending_files.begin(), c.pending_files.end(), [](const Context::PendingFile& f) { return f.slot >= 0; });
+                c.trim_sample();
+                int held = -1;
+                for (const auto& f : c.pending_files) if (f.slot >= 0 && f.pad == 12) held = f.slot;
+                const std::string want = "Lantern-120.00bpm-Cm-Trimmed";
+                expect(held >= 0 && std::string(c.project.samples[unsigned(held)].name) == want.substr(0, 27)
+                           && derived_sample_name(c.project.samples[3], "-Trimmed", derived_name_most) == want,
+                       "Trim Sample: Lantern-120.00bpm-Cm-Trimmed, its key kept (" + std::string(held >= 0 ? c.project.samples[unsigned(held)].name : "") + ")");
+                if (held >= 0) c.drop_file(held);
+                auto& hand = c.project.samples.edit(3);
+                hand.key = make_key(2, true); hand.key_by_hand = true;
+                expect(derived_sample_name(c.project.samples[3], "-Trimmed", derived_name_most) == "Lantern-120.00bpm-Dm-Trimmed",
+                       "a key set by hand (D Minor) goes into the trimmed file's name");
+                expect(std::count_if(c.pending_files.begin(), c.pending_files.end(), [](const Context::PendingFile& f) { return f.slot >= 0; }) == std::ptrdiff_t(waiting),
+                       "the check's trim let go");
+                t.pads[12] = PadSound {};
+            }
+
+            // Found OS 0.10.35 (Worn PK, 2026-12-12: "I still can't delete the recorded sample, despite it not being loaded on
+            // any pads on the track"): the browser's delete asks what holds the file. On a pad: in use. Taken off the pad
+            // with undo still able to put it back: undo alone holds it, and DELETE, asked so, clears undo and frees the
+            // slot. A slot nothing holds is freed at once.
+            {
+                const fs::path take = samples / "261212-3-xxxbpm-yy.wav";
+                write_wav(take, 4410);
+                auto& ref = c.project.samples.edit(5);
+                ref = SampleRef {};
+                std::snprintf(ref.path, sizeof(ref.path), "%s", take.c_str());
+                std::snprintf(ref.name, sizeof(ref.name), "%s", "261212-3-xxxbpm-yy");
+                ref.frames = 4410;
+                t.pads[9] = PadSound {}; t.pads[9].sample = 5;
+                ui.page = PageId::Samples;
+                expect(sample_hold(c, take.string()) == 1, "on A10: in use by this project");
+                c.delete_pad(9);
+                expect(!t.pads[9].used() && c.edits.size() > 0, "A10 deleted, one undo");
+                expect(sample_hold(c, take.string()) == 2 && c.project.samples[5].used(), "off every pad, undo still holding it: undo alone");
+                c.delete_path = take.string(); ui.ask_target = int(DeleteWhat::File); ui.delete_undo = false;
+                ui.notice[0] = 0;
+                delete_asked(c);
+                expect(std::string(ui.notice) == "In use by this project" && c.edits.size() > 0, "asked without the cost: refused, undo kept");
+                c.delete_path = take.string(); ui.delete_undo = true;
+                ui.notice[0] = 0;
+                delete_asked(c);
+                expect(c.edits.size() == 0 && !c.edits.can_redo() && !c.project.samples[5].used() && c.delete_path.empty() && !ui.delete_undo
+                           && std::string(ui.notice) != "In use by this project",
+                       "asked with the cost: undo cleared, the slot freed, the file sent to go");
+                auto& loose = c.project.samples.edit(6);
+                loose = SampleRef {};
+                std::snprintf(loose.path, sizeof(loose.path), "%s", (samples / "Loose.wav").c_str());
+                std::snprintf(loose.name, sizeof(loose.name), "%s", "Loose");
+                expect(sample_hold(c, (samples / "Loose.wav").string()) == 0 && !c.project.samples[6].used(), "a slot nothing holds: freed, nothing to ask beyond the usual");
+                ui.page = PageId::Stage;
+            }
         }
 
         std::printf("MELODEE_CHOP_CHECK checks=%u failed=%u\n", checks, failures);

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/model/project.h"
+#include "melodee/model/scales.h"
+#include "melodee/model/sequence_columns.h"
 #include "melodee/plugin/plugin_screen.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/ui_state.h"
@@ -32,7 +34,7 @@ class Context;
 
 // What Shift + Erase copies here. Pads, Tracks, Keys, Steps and Scenes arm a copy (the source, then
 // where); the rest copy at once.
-enum class CopyHere : uint8_t { None, Pads, Tracks, Keys, Steps, Scenes, Block, Project, Effect, Slice }; // Found OS 0.10: Patterns gone (never saved); 0.10.21: Clip is Block
+enum class CopyHere : uint8_t { None, Pads, Tracks, Keys, Steps, Scenes, Block, Project, Effect, Slice, TrackSeq }; // Found OS 0.10: Patterns gone (never saved); 0.10.21: Clip is Block; 0.10.35: TrackSeq, the Overview's
 
 // `kit_pads`: the pads play the selected kit (Shell::kit_pads); `key_pads`: they play a synth's keys (Shell::key_pads).
 inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pads, bool key_pads) {
@@ -58,6 +60,7 @@ inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pa
         return ui.fx_cursor[UiState::cursor_of(n)] < project.chain(n).count() ? CopyHere::Effect : CopyHere::None;
     }
     case PageId::Chop: return t.engine == EngineKind::Sampler && ui.slices.count ? CopyHere::Slice : CopyHere::None;
+    case PageId::Overview: return t.used() ? CopyHere::TrackSeq : CopyHere::None; // Found OS 0.10.35: the selected track's part of the sequence in hand
     default: break;
     }
     if (kit_pads) return CopyHere::Pads;
@@ -93,6 +96,26 @@ void key_copy_pad(Context& c, unsigned pad);
 void step_copy_pad(Context& c, unsigned pad);
 // A pad on Sequences while a sequence copy waits (Copying::Scenes): the sequence to copy, then where.
 void scene_copy_pad(Context& c, unsigned pad);
+// Found OS 0.10.35 (Worn PK, 2026-12-12: "it could be as simple as you only copy the track from the selected track and seq
+// and say which seq to add it to from the overview page. the copy tracks on the sequence page can remain as-is with more
+// options"): on the Overview, COPY (SHIFT + ERASE) arms a copy of the selected track's part of the sequence in hand, no
+// sheet; while it is armed the pads are the sequences (1 to 16 of the bank in view, as with SEQ held), and a pad copies
+// it there as Copy Tracks does (Context::copy_tracks(): that track's notes there replaced, repeated or cut to its
+// length, its Motion, kept punches and Generate live carried), one undo, the notice naming the track and both
+// sequences. It stays armed for another (Claude's call); COPY again, ERASE or another page lets it go.
+void overview_copy_pad(Context& c, unsigned pad);
+// Found OS 0.10.35 (Worn PK, 2026-12-12: "we should also have the ability to erase a sequence from the selected track"):
+// on the Overview, ERASE held makes the pads the sequences, and a pad erases the selected track's notes, Motion, kept
+// punches and take in that sequence, its sound kept; no question, one undo. This replaces ERASE + pad clearing the
+// track there (asked); PAD BANK held + ERASE + pad still does that, there and everywhere.
+void overview_erase_pad(Context& c, unsigned pad);
+// The selected track's part of sequence n holds something to copy or erase: notes, Motion, punches, a take, or Generate
+// playing live there. Inline: the pads' lights read it too (shell/pad_lights.cpp, built alone in the host tests).
+inline bool overview_part_holds(const Project& project, const PatternBank& patterns, unsigned track, unsigned n) {
+    track %= track_count; n %= pattern_count;
+    const auto& t = project.tracks[track];
+    return pattern_holds(patterns.at[track][n]) || (generate_pads(t) && !t.generate.printed.test(n));
+}
 // Erase + Seq Record on a kit: every note of the selected pad (the 16 Levels pad under 16 Levels, else the last
 // pad) out of the pattern, once B3 says so. False when there is none to erase.
 bool erase_selected_pad(Context& c);

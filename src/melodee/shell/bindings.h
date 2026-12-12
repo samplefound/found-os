@@ -195,6 +195,9 @@ struct Binding {
         return min + (position * (max - min) + 63) / 127;
     }
 };
+// Found OS 0.10.35: the Overview's SHIFT + K1 KEY and K2 SCALE are Root and Scale with this id: drawn KEY, each turn
+// one undo (shell/undo_scope.cpp); with id 0 (SAMPLE held on a keygroup track, Pads) they are as before.
+constexpr int32_t overview_key_id = 1;
 // Kind is two bytes (Found OS 0.10.28; a byte held 255 kinds of its 256 by 0.10.25) and Binding::key() keeps a track
 // in four bits and a kind in twelve; new kinds go on the end.
 static_assert(unsigned(Binding::Kind::SampleTempo) < 4096 && track_count <= 16, "Binding::key() keeps a kind in 12 bits, a track in 4");

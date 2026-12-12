@@ -39,6 +39,7 @@ void cloud_draw(Paint& p, const Snapshot& s) { kit_page(p, s, StageKind::Cloud, 
 void layers_draw(Paint& p, const Snapshot& s) { kit_page(p, s, StageKind::Layers, -1); }
 // LAYERS (roadmap P3): Shift + B1 LOAD onto the layer in hand, Shift + B2 CLEAR it; the B keys else as the group's.
 void layers_soft(Context& c, int key) {
+    if (c.ui.shift && key == 2) { sampler_soft(c, key); return; } // Found OS 0.10.35: the key match (sampler_soft)
     if (c.ui.shift && key == 0) { c.layer_load(); return; }
     if (c.ui.shift && key == 1) { c.layer_clear(); return; }
     sampler_soft(c, key);

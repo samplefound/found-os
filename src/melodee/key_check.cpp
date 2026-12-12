@@ -23,6 +23,14 @@
 //             taken and another project naming the file each leave it; the project's path follows; 0.10.34: a take's
 //             name follows later changes and Not set, any other name only its placeholders
 //   found     a take renamed on the Mac found again by the first part of its name, its new name read, a hand's key kept
+//   derived   Found OS 0.10.35: a trimmed, extracted or saved sample's name from the source file's whole name, its tempo
+//             and key kept, a hand's key or tempo put in, only the title cut; Save Sample's suggestion on the Name sheet
+//   pages     Found OS 0.10.35: SHIFT + B3 the key match on every page of a kit pad's Stage and the old sampler pages,
+//             TRIM's and LAYERS' SHIFT + B1 and B2 beside it; Chop keeps MERGE
+//   leave     Found OS 0.10.35: leaving Record lets an armed take go and stops one recording, kept; the light never
+//             flashes off Record
+//   made      Found OS 0.10.35: the name of every file Found OS made follows a hand's key and tempo at save, rebuilt
+//             where a part is missing; his own files only have their placeholders filled
 //   file      SKEY through the project file, and an older build's file with nothing set
 #include "melodee/tools.h"
 #include "drivers/platform.h"
@@ -42,6 +50,7 @@
 #include "melodee/shell/shell.h"
 #include "melodee/shell/snapshot.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/usage_log.h"
 #include "melodee/ui/paint.h"
 #include "melodee/ui/tokens.h"
 #include "runtime/screen.h"
@@ -131,14 +140,18 @@ public:
         start();
         names();
         text();
+        derived();
         move();
         line();
         press();
+        pages();
         cards();
         record();
+        leave();
         takes();
         zone();
         rename();
+        made();
         found();
         file();
         std::printf("MELODEE_KEY_CHECK checks=%u failed=%u\n", checks, failures);
@@ -331,6 +344,49 @@ private:
         expect(key_press_label(c().project).rfind("TO ", 0) == 0, "the press's label starts TO");
     }
 
+    // ---- derived ----------------------------------------------------------------------------------------------------
+    // Found OS 0.10.35 (Worn PK, 2026-12-12: "Yes, fix the names"): Trim Sample, Extract and Save Sample name the new file
+    // from the source file's whole name: the title cut, never the tempo and key; a key or tempo set by hand goes in. It used
+    // to be the 27-character name a slot shows, so "Lantern-120.00bpm-Cm" trimmed to "Lantern-120.00bpm--Trimmed".
+    void derived() {
+        auto ref_of = [](const char* path, const char* name) {
+            SampleRef ref;
+            std::snprintf(ref.path, sizeof(ref.path), "%s", path);
+            std::snprintf(ref.name, sizeof(ref.name), "%s", name);
+            read_sample_name(ref);
+            return ref;
+        };
+        const auto a = ref_of("/card/FoundOS/Samples/Lantern-120.00bpm-Cm.wav", "Lantern-120.00bpm-Cm");
+        expect(derived_sample_name(a, "-Trimmed", derived_name_most) == "Lantern-120.00bpm-Cm-Trimmed", "trimmed: Lantern-120.00bpm-Cm-Trimmed");
+        expect(derived_sample_name(a, "-Slice 3", derived_name_most) == "Lantern-120.00bpm-Cm-Slice 3", "extracted: Lantern-120.00bpm-Cm-Slice 3");
+        auto hand = a;
+        hand.key = int8_t(make_key(2, true)); hand.key_by_hand = true; hand.tempo = 1000; hand.tempo_by_hand = true;
+        expect(derived_sample_name(hand, "-Trimmed", derived_name_most) == "Lantern-100bpm-Dm-Trimmed", "a hand's key and tempo go in");
+        const auto bare = ref_of("/card/x/Brk 5.wav", "Brk 5");
+        expect(derived_sample_name(bare, "-Trimmed", derived_name_most) == "Brk 5-Trimmed", "a name with neither: as it was, the word after it");
+        auto bare_hand = bare;
+        bare_hand.key = int8_t(make_key(9, true)); bare_hand.key_by_hand = true;
+        expect(derived_sample_name(bare_hand, "-Trimmed", derived_name_most) == "Brk 5-xxxbpm-Am-Trimmed", "neither, a key set by hand: rebuilt with it");
+        // 27 characters of a slot's name would have cut both parts here; only the title is cut, past the room given.
+        const auto long_one = ref_of("/card/x/The Longest Title Anyone Typed-93.00bpm-Gm.wav", "The Longest Title Anyone Ty");
+        const std::string cut = derived_sample_name(long_one, "-Slice 12", 31);
+        expect(cut.size() <= 31 && cut.find("-93.00bpm-Gm-Slice 12") != std::string::npos && cut.rfind("The Long", 0) == 0,
+               "past the room: the title cut, the tempo, key and word kept (" + cut + ")");
+        expect(derived_sample_name(long_one, "-Trimmed", derived_name_most) == "The Longest Title Anyone Typed-93.00bpm-Gm-Trimmed",
+               "the file's name from the file, not the slot's 27 characters");
+        // Save Sample's suggestion on the Name sheet: the file's own name with a hand's key in it.
+        kit_scene();
+        blocks(40);
+        auto& r = c().project.samples.edit(0);
+        r.key = int8_t(make_key(2, true)); r.key_by_hand = true;
+        c().save_sample();
+        const std::string text(ui().name.text, ui().name.length);
+        expect(ui().name.open() && text == "Loop-93bpm-Dm", "Save Sample suggests Loop-93bpm-Dm (" + text + ")");
+        ui().name = NameEntry {};
+        r.key = int8_t(make_key(7, true)); r.key_by_hand = false;
+        read_sample_name(r);
+    }
+
     // ---- move -------------------------------------------------------------------------------------------------------
     void move() {
         const int8_t g_minor = make_key(7, true), c_major = make_key(0, false);
@@ -500,9 +556,58 @@ private:
         shift_tap(B::TopRight);
         expect(notice() == "TO C MINOR" && t.pads[4].pitch == 3, "one pad (A Minor into C Minor, +3): TO C MINOR (" + notice() + ")");
         t.last_pad = 0;
-        // Off TUNE, SHIFT + B3 is not the press.
+        // Found OS 0.10.35 replaces "off TUNE, SHIFT + B3 is not the press" (Worn PK, 2026-12-12): it is on every page of
+        // a kit pad's Stage (pages() below); off a kit's pages it is still not.
         stage_go(ui(), c().track(), StageKind::Trim);
-        expect(!button_has_shift_job(c().project, ui(), B::TopRight, true, false), "on TRIM: no SHIFT + B3 job");
+        expect(button_has_shift_job(c().project, ui(), B::TopRight, true, false), "on TRIM: SHIFT + B3 the press too (0.10.35)");
+        c().open(PageId::Overview);
+        expect(!button_has_shift_job(c().project, ui(), B::TopRight, true, false), "on the Overview: no SHIFT + B3 job");
+        c().open(PageId::Stage);
+        stage_go(ui(), c().track(), StageKind::Tune);
+    }
+
+    // ---- pages ------------------------------------------------------------------------------------------------------
+    // Found OS 0.10.35 (Worn PK, 2026-12-12: "Yeah, I think we can add that shift function to the other pages where you
+    // would be working with a sample and assigning it to pads"): SHIFT + B3 matches the key on every page of a kit pad's
+    // Stage, its label shown and lit while SHIFT is held; B1 and B2 as they were (TRIM's LOOP LOCK and NORMALIZE, LAYERS'
+    // LOAD and CLEAR, the page groups elsewhere); the old sampler pages Stage stands for do the same. Chop keeps MERGE.
+    void pages() {
+        for (const StageKind kind : {StageKind::Trim, StageKind::Layers, StageKind::AmpEnv, StageKind::Filter, StageKind::FiltEnv,
+                                     StageKind::Play, StageKind::Follow, StageKind::PadMix, StageKind::Sends, StageKind::Fx}) {
+            kit_scene();
+            blocks(40); // the pads sent drained, as the unit's engine takes them (a queue left full drops later commands)
+            stage_go(ui(), c().track(), kind);
+            const auto& t = c().track();
+            const std::string name = stage_page_now(ui(), t, stage_skip(c().project, ui(), t)).key;
+            expect(stage_page_now(ui(), t, stage_skip(c().project, ui(), t)).kind == kind, name + ": Stage on it");
+            const auto plain = drawn();
+            button(B::Shift, true);
+            const auto keys = drawn();
+            const bool b12 = kind == StageKind::Trim ? keys[0] == "LOOP LOCK" && keys[1] == "NORMALIZE"
+                           : kind == StageKind::Layers ? keys[0] == "LOAD" && keys[1] == "CLEAR" : keys[0] == plain[0] && keys[1] == plain[1];
+            expect(keys[2] == "TO C MINOR" && b12, name + ", SHIFT held: " + keys[0] + " / " + keys[1] + " / " + keys[2]);
+            expect(button_has_shift_job(c().project, ui(), B::TopRight, true, false), name + ", SHIFT held: B3 lit");
+            tap(B::TopRight);
+            button(B::Shift, false);
+            expect(t.pads[0].key_matched && t.pads[0].pitch == 5 && t.pads[5].pitch == 5 && notice() == "5 PADS TO C MINOR", name + ": SHIFT + B3 moved the sample's pads (" + notice() + ")");
+            undo();
+            expect(!t.pads[0].key_matched && t.pads[0].pitch == 0, name + ": one undo");
+        }
+        for (const PageId page : {PageId::PlayPage, PageId::PadMix, PageId::EnvelopePage}) {
+            kit_scene();
+            blocks(40);
+            c().open(page);
+            button(B::Shift, true); tap(B::TopRight); button(B::Shift, false);
+            expect(ui().page == page && c().track().pads[0].key_matched, "the old sampler page " + std::string(usage_page_name(page)) + ": SHIFT + B3 the key match");
+            undo();
+        }
+        kit_scene();
+        blocks(40);
+        c().open(PageId::Chop);
+        button(B::Shift, true);
+        expect(drawn()[2] == "MERGE", "Chop, SHIFT held: B3 MERGE as it was (" + drawn()[2] + ")");
+        button(B::Shift, false);
+        c().open(PageId::Stage);
         stage_go(ui(), c().track(), StageKind::Tune);
     }
 
@@ -605,7 +710,8 @@ private:
         tap(B::SampleRecord);
         blocks(4);
         expect(ui().page == PageId::Record && ui().rec_pad == 6 && ui().rec_slot >= 0 && host.recorder().state() == State::Armed,
-               "SAMPLE RECORD on an empty A07: Record open, the take armed there, waiting (" + std::to_string(ui().rec_pad) + ")");
+               "SAMPLE RECORD on an empty A07: Record open, the take armed there, waiting (" + std::to_string(ui().rec_pad) + ", page "
+                   + std::string(usage_page_name(ui().page)) + ", slot " + std::to_string(ui().rec_slot) + ", state " + std::to_string(int(host.recorder().state())) + ")");
         expect(notice() == "Waiting, to A07", "its notice: Waiting, to A07 (" + notice() + ")");
         const int slot = ui().rec_slot;
         tap_pad(9);
@@ -626,6 +732,63 @@ private:
         expect(ui().page == PageId::Record && ui().rec_slot < 0 && host.recorder().state() == State::Idle, "A01 holds a sound: nothing armed, a tap waited for");
         tap(B::SampleRecord);
         blocks(4);
+        ui().settings.input.threshold = -30;
+        c().open(PageId::Stage);
+        stage_go(ui(), c().track(), StageKind::Tune);
+    }
+
+    // ---- leave ------------------------------------------------------------------------------------------------------
+    // Found OS 0.10.35 (Worn PK, 2026-12-12: "this should be automatic and not require the user to hit stop. that's dumb
+    // and unintuitive"): leaving Record ends what is there: an armed take let go, its slot freed; one recording stopped
+    // and kept, as STOP does. SAMPLE RECORD's light never flashes off Record.
+    int light(B b) { // the button's light now, read from what a fresh set of lights would send
+        auto probe = std::make_unique<SurfaceLights>();
+        shell->lights(*probe, now);
+        int value = -1;
+        probe->update([&](const MidiPacket& m) { if (m.bytes[1] == surface_buttons[size_t(b)].number) value = m.bytes[2]; return true; }, 1000);
+        return value;
+    }
+    void leave() {
+        using State = TakeRecorder::State;
+        auto& t = c().track();
+        ui().settings.input.threshold = -20; // it waits
+        ui().settings.input.source = InputSource::Mic;
+        t.bank = 0; t.last_pad = 6; // A07, empty
+        c().open(PageId::Stage);
+        tap(B::SampleRecord);
+        blocks(4);
+        const int slot = ui().rec_slot;
+        expect(ui().page == PageId::Record && slot >= 0 && host.recorder().state() == State::Armed, "armed on A07, waiting");
+        const int on_a = light(B::SampleRecord);
+        now += 250;
+        const int on_b = light(B::SampleRecord);
+        expect(on_a != on_b, "on Record, armed: SAMPLE RECORD flashes");
+        c().open(PageId::InputConfig); // Record's B2 INPUT: still Record
+        blocks(10);
+        expect(host.recorder().state() == State::Armed && ui().rec_slot == slot, "Input Config (Record's B2): the take still waits");
+        c().open(PageId::Stage); // left by another page, nothing pressed to stop it
+        const int off_a = light(B::SampleRecord);
+        now += 250;
+        const int off_b = light(B::SampleRecord);
+        expect(off_a == off_b, "off Record, the recorder not yet told: the light does not flash");
+        blocks(60);
+        expect(host.recorder().state() == State::Idle && ui().rec_slot < 0 && !c().project.samples[unsigned(slot)].used() && !t.pads[6].used(),
+               "Record left with a take armed: let go, its slot free, A07 empty");
+        expect(!c().host_recording(), "and nothing holds Autosave back as recording");
+        // A take recording: stopped and kept.
+        t.last_pad = 6;
+        c().open(PageId::Stage);
+        tap(B::SampleRecord);
+        blocks(4);
+        tap(B::WheelPush); // at once
+        blocks(40);
+        expect(host.recorder().state() == State::Recording, "the encoder: recording");
+        const int kept = ui().rec_slot;
+        c().open(PageId::Overview);
+        blocks(60);
+        expect(host.recorder().state() != State::Recording && host.recorder().state() != State::Armed && host.recorder().frames() > 0
+                   && ui().rec_slot == kept && kept >= 0,
+               "Record left while recording: stopped, the take kept (state " + std::to_string(int(host.recorder().state())) + ")");
         ui().settings.input.threshold = -30;
         c().open(PageId::Stage);
         stage_go(ui(), c().track(), StageKind::Tune);
@@ -772,6 +935,61 @@ private:
                "a take's parts found where they are: tempo, the key beside it, before or after");
         for (const auto& l : later) { t.pads[l.slot - 10] = PadSound {}; p.samples.edit(l.slot) = SampleRef {}; }
         for (const auto& s : slots) { t.pads[s.slot - 10] = PadSound {}; p.samples.edit(s.slot) = SampleRef {}; }
+    }
+
+    // ---- made -------------------------------------------------------------------------------------------------------
+    // Found OS 0.10.35 (his 0.10.34 note 9: "I have key and BPM set for the trimmed sample and saving the project did not
+    // update the name. Most likely because it has --trimmed in the name"): a file Found OS made (in its Samples folder, or
+    // a take by its name) follows what a hand sets as the project is saved, rebuilt as <title>-<tempo>bpm-<key>[-<rest>]
+    // where a part is missing; his own files keep their names but for placeholders. Same guards as takes.
+    void made() {
+        auto& p = c().project;
+        auto& t = p.tracks[1];
+        load_sound(t, EngineKind::Sampler, 0);
+        const fs::path edits = folder / "card" / "FoundOS" / "Samples" / "Edits", recorded = folder / "card" / "FoundOS" / "Samples" / "Recorded";
+        fs::create_directories(edits); fs::create_directories(recorded);
+        struct Made { unsigned slot; fs::path dir; const char* file; int key; bool key_hand; unsigned tempo; bool tempo_hand; const char* want; };
+        const Made made[] {
+            {30, edits, "Lantern-120.00bpm--trimmed 2.wav", make_key(0, true), true, 0, false, "Lantern-120.00bpm-Cm-trimmed 2.wav"}, // his report's shape
+            {31, edits, "Lantern-120.00bpm-Cm-Trimmed.wav", key_none, false, 1000, true, "Lantern-100bpm-Cm-Trimmed.wav"},
+            {32, edits, "Brk 5-Trimmed.wav", make_key(9, true), true, 900, true, "Brk 5-90bpm-Am-Trimmed.wav"},             // no part: rebuilt
+            {33, edits, "Brk 6-Slice 2.wav", key_none, false, 900, true, "Brk 6-90bpm-yy-Slice 2.wav"},                    // the tempo alone
+            {34, recorded, "RESAMPLE 2-90bpm-Cm.wav", make_key(2, true), true, 0, false, "RESAMPLE 2-90bpm-Dm.wav"},       // a resample
+            {35, chop, "Loop5-Slice 2.wav", make_key(9, true), true, 900, true, "Loop5-Slice 2.wav"},                      // his own: as it is
+            {36, chop, "Loop6-xxxbpm-yy.wav", make_key(9, true), true, 900, true, "Loop6-90bpm-Am.wav"},                   // his own: placeholders filled
+        };
+        for (const auto& m : made) {
+            touch(m.dir / m.file);
+            auto& ref = p.samples.edit(m.slot);
+            ref = SampleRef {};
+            std::snprintf(ref.path, sizeof(ref.path), "%s", (m.dir / m.file).c_str());
+            std::snprintf(ref.name, sizeof(ref.name), "%s", fs::path(m.file).stem().c_str());
+            read_sample_name(ref);
+            if (m.key_hand) { ref.key = int8_t(m.key); ref.key_by_hand = true; }
+            if (m.tempo_hand) { ref.tempo = uint16_t(m.tempo); ref.tempo_by_hand = true; }
+            t.pads[m.slot - 30].sample = uint16_t(m.slot);
+        }
+        touch(edits / "Brk 7-90bpm-Am-Trimmed.wav"); // the name it would take, already there
+        {
+            auto& ref = p.samples.edit(37);
+            ref = SampleRef {};
+            std::snprintf(ref.path, sizeof(ref.path), "%s", (edits / "Brk 7-Trimmed.wav").c_str());
+            touch(edits / "Brk 7-Trimmed.wav");
+            ref.key = int8_t(make_key(9, true)); ref.key_by_hand = true; ref.tempo = 900; ref.tempo_by_hand = true;
+            t.pads[7].sample = 37;
+        }
+        expect(found_os_made((edits / "x.wav").string()) && found_os_made((chop / "261212-4-xxxbpm-yy.wav").string())
+                   && !found_os_made((chop / "Loop5.wav").string()) && found_os_made("/s/Edits/x.wav", "/s") && !found_os_made("/sx/x.wav", "/s"),
+               "made by Found OS: its Samples folder and takes; his own folders not");
+        const fs::path own = projects / "M.mldp";
+        c().save_project_to(own.string());
+        for (const auto& m : made)
+            expect(std::string(p.samples[m.slot].path) == (m.dir / m.want).string() && fs::exists(m.dir / m.want),
+                   std::string(m.file) + " saved: " + fs::path(p.samples[m.slot].path).filename().string() + " (want " + m.want + ")");
+        expect(std::string(p.samples[37].path) == (edits / "Brk 7-Trimmed.wav").string() && fs::exists(edits / "Brk 7-Trimmed.wav"),
+               "its new name taken: left as it is");
+        for (unsigned n = 0; n < 8; ++n) t.pads[n] = PadSound {};
+        for (unsigned n = 30; n < 38; ++n) p.samples.edit(n) = SampleRef {};
     }
 
     // ---- found ------------------------------------------------------------------------------------------------------

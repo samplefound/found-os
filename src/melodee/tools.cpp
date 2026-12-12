@@ -1268,6 +1268,17 @@ void key_scene(Snapshot& s, const char* stem, unsigned slices = 1) {
     s.project.scene = 0; s.project.scenes[0].root = 0; s.project.scenes[0].scale = 1; // C Minor
     on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true;
 }
+// Found OS 0.10.35: Chop on track 4's B01 (the break, slice 1 in hand), A01 to A05 holding slices of it, so A06 is free.
+void chop_bank_scene(Snapshot& s) {
+    s.ui.page = PageId::Chop; s.ui.track = 3; s.sample = break_sample(); s.ui.chop_sample = 4;
+    s.ui.slices = chop(ChopMode::Regions, 8, 0, 0, s.sample.frames, s.sample.hits, s.sample.hit_count, 920);
+    s.ui.chop_mode = ChopMode::Regions; s.ui.chop_slice = 0; s.ui.chop_from = 0; s.ui.chop_to = 0;
+    auto& t = s.project.tracks[3];
+    for (auto& pad : t.pads) pad = PadSound {};
+    for (unsigned n = 0; n < 5; ++n) { t.pads[n].sample = 4; t.pads[n].start = s.sample.frames * n / 5; t.pads[n].end = s.sample.frames * (n + 1) / 5; }
+    t.pads[16].sample = 4;
+    t.last_pad = 16; t.bank = 1;
+}
 // Track 4 as a KEYGROUP track on Stage's `kind`: the .exs choir (or the break as one WAV across the keys, or Book of
 // Memories, Found OS) on its one sound, pad 1.
 enum class KeygroupSound { Choir, Wav, Bom };
@@ -1547,6 +1558,10 @@ const Preview previews[] {
          for (unsigned n = 0; n < 4; ++n) { auto& pad = s.project.tracks[3].pads[n]; pad.pitch = 5; pad.fine = -12; pad.warp = warp_seq; pad.own_tempo = 930; pad.key_matched = true; } // Found OS 0.10.34: Seq
          std::snprintf(s.ui.notice, sizeof(s.ui.notice), "4 PADS TO C MINOR"); s.ui.notice_at = s.now;
      }},
+    // Found OS 0.10.35: SHIFT + B3 on the other pages of a kit pad's Stage, TRIM's LOOP LOCK and NORMALIZE beside it, and
+    // MIX with B1 and B2 empty, as on TUNE.
+    {"stagesamplekeytrim", [](Shell&, Snapshot& s) { key_scene(s, "Soul Loop-93.00bpm-Gm"); on_stage(s, 3, StageKind::Trim); s.ui.shift = true; }},
+    {"stagesamplekeymix", [](Shell&, Snapshot& s) { key_scene(s, "Soul Loop-93.00bpm-Gm"); on_stage(s, 3, StageKind::PadMix); s.ui.shift = true; }},
     {"stagesampletake", [](Shell&, Snapshot& s) { key_scene(s, "261212-1-xxxbpm-yy"); }},
     {"stagesampletakeshift", [](Shell&, Snapshot& s) { key_scene(s, "261212-1-xxxbpm-yy"); s.ui.shift = true; }},
     {"stagesamplenamed", [](Shell&, Snapshot& s) {
@@ -1648,6 +1663,11 @@ const Preview previews[] {
     // blank); the longest it draws (names past their room, a 31-letter project name beside a tempo with a tenth).
     {"overview", [](Shell&, Snapshot& s) { overview_scene(s, 6, 0, 3); }},
     {"overviewnew", [](Shell&, Snapshot& s) { template_new_scene(s); }}, // Found OS 0.10.32
+    // Found OS 0.10.35: COPY armed on track 6 in SEQ 3 (the pads the sequences it goes to); ERASE held; SHIFT held, its
+    // KEY, SCALE and TEMPO cards for the sequence in hand.
+    {"overviewcopy", [](Shell&, Snapshot& s) { overview_scene(s, 6, 0, 3); s.ui.copying = UiState::Copying::TrackSeq; }},
+    {"overviewerase", [](Shell&, Snapshot& s) { overview_scene(s, 6, 0, 3); s.ui.erase = true; }},
+    {"overviewshift", [](Shell&, Snapshot& s) { overview_scene(s, 6, 0, 3); s.ui.shift = true; }},
     {"overviewhalf", [](Shell&, Snapshot& s) { overview_scene(s, 10, 1, 3); }},
     {"overviewmuted", [](Shell&, Snapshot& s) { // Found OS 0.10.21: track 5 muted in SEQ 3 (the Stage 3b mockup's 2B)
          overview_scene(s, 6, 0, 3);
@@ -2321,6 +2341,14 @@ const Preview previews[] {
          s.ui.ask = UiState::Ask::DeleteFile; s.ui.ask_target = int(DeleteWhat::Program);
          std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "Huge Saw.xty");
      }},
+    {"samplesdeleteundo", [](Shell&, Snapshot& s) { // Found OS 0.10.35: a take only undo still holds, the cost named
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/MPC-Sample/Samples/SamplesToChop";
+         s.files_folder = s.sample_root + "/2024_01_14"; s.files_top = false;
+         s.files.push_back({s.files_folder + "/240114-3-xxxbpm-yy.wav", "240114-3-xxxbpm-yy", 0, false});
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 0;
+         s.ui.ask = UiState::Ask::DeleteFile; s.ui.ask_target = int(DeleteWhat::File); s.ui.delete_undo = true;
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "240114-3-xxxbpm-yy.wav");
+     }},
     {"samplesdeletefolder", [](Shell&, Snapshot& s) { // a folder: all in it goes
          s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/FoundOS/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
@@ -2484,6 +2512,10 @@ const Preview previews[] {
          s.ui.chop_mode = ChopMode::Regions;
          s.ui.chop_slice = 4; s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
+    // Found OS 0.10.35 (Worn PK's 0.10.34 note 10): chopped on B01 with A06 still free, the chip and the TO PADS sheet say
+    // where the slices land, B01 on, as TO PADS lays them (shell/chop_place.h).
+    {"chopbank", [](Shell&, Snapshot& s) { chop_bank_scene(s); }},
+    {"chopbanksheet", [](Shell&, Snapshot& s) { chop_bank_scene(s); s.ui.sheet_open = true; }},
     {"chopmanual", [](Shell&, Snapshot& s) { // Manual: pad 1 is playing the region, three cuts tapped so far
          s.ui.page = PageId::Chop; s.ui.track = 3; s.sample = break_sample(); s.ui.chop_sample = 4;
          s.ui.chop_mode = ChopMode::Manual;

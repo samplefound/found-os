@@ -6,6 +6,7 @@
 // for a loss or a recording; Faint, Dim, Mid and Full for how much; a blink
 // for a wait, a flare for a sound, a pulse for the count.
 #include "melodee/shell/pad_lights.h"
+#include "melodee/shell/erase_copy.h"
 #include "melodee/model/sequence_columns.h"
 #include "melodee/shell/features.h"
 #include "melodee/engine/engine_host.h"
@@ -405,6 +406,17 @@ Look scenes_look(const PadScene& s, unsigned pad) {
     if (!kept) return Look {};
     if (!with) return lit(faint);
     return with == 1 ? lit(faint) : with < 4 ? lit(dim) : lit(mid);
+}
+
+// Found OS 0.10.35, the Overview with COPY armed or ERASE held: a pad a sequence of the bank in view, for the selected
+// track's part of it. ERASE: red where it holds something to erase, dark where not. COPY: the one in hand white, red
+// where the copy would replace something, the track's color where it lands clean.
+Look overview_seq_look(const PadScene& s, unsigned pad) {
+    const unsigned n = s.ui.pad_pattern(pad), t = s.ui.track % track_count;
+    const bool holds = overview_part_holds(s.project, s.patterns, t, n);
+    if (s.ui.erase && s.ui.copying != UiState::Copying::TrackSeq) return pattern_holds(s.patterns.at[t][n]) ? red(dim) : Look {};
+    if (n == s.project.scene % pattern_count) return white(full);
+    return holds ? red(faint) : track(t, faint);
 }
 
 // ---- SONG, Found OS 0.10.10 (the mockup's screen 6): a pad a sequence of the bank in view, as on Sequences. The
@@ -886,7 +898,9 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
             switch (ui.page) {
             case PageId::Looper: look = loop_look(s, pad, false); break;
             case PageId::Mixer: look = mixer_look(s, pad, false); break;
-            case PageId::Overview: look = tracks_look(s, pad); break; // Found OS 0.10: the sixteen tracks, as the mixer's first row
+            case PageId::Overview: // Found OS 0.10: the sixteen tracks, as the mixer's first row; 0.10.35: COPY or ERASE, the sequences
+                look = s.ui.copying == UiState::Copying::TrackSeq || s.ui.erase ? overview_seq_look(s, pad) : tracks_look(s, pad);
+                break;
             case PageId::Song: look = song_look(s, pad); break;
             case PageId::Scenes: look = s.ui.track_copy_open() ? track_copy_look(s, pad) : scenes_look(s, pad); break; // roadmap P5
             case PageId::StepEdit: look = s.ui.step_pads ? steps_look(s, pad) : step_edit_look(s, snd, pad); break; // the bar's steps, or the keys

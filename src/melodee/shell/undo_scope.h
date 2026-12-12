@@ -26,7 +26,7 @@ namespace melodee {
 class Context;
 
 struct UndoScope {
-    enum class Kind : uint8_t { None, Pad, Mix, Chain, Master, Sound, Song, Chop, Pattern, Tempo, Render, Generate, Sample }; // Render: Found OS, a track's Render settings; Generate: Found OS 0.9, its Generate settings; Sample: Found OS 0.10.33, a sample's key and tempo (index: its slot)
+    enum class Kind : uint8_t { None, Pad, Mix, Chain, Master, Sound, Song, Chop, Pattern, Tempo, Render, Generate, Sample, Key }; // Key: Found OS 0.10.35, the key and scale (the Overview's SHIFT + K1, K2) // Render: Found OS, a track's Render settings; Generate: Found OS 0.9, its Generate settings; Sample: Found OS 0.10.33, a sample's key and tempo (index: its slot)
     Kind kind = Kind::None;
     uint8_t track = 0;
     uint16_t index = 0; // Pad: the kit pad (0..127); Chain: the chain's number; Pattern: the track's pattern; Sample: the slot
@@ -60,6 +60,7 @@ SoundState sound_of(const Track& track);
 MasterState master_of(const Project& project);
 ChopState chop_of(const UiState& ui);
 TempoState tempo_of(const Project& project);
+KeyState key_of(const Project& project); // Found OS 0.10.35
 constexpr uint32_t gesture_quiet_ms = 2000; // a control left this long: its next turn is a new step
 
 // A press on a page as one undo step: made before the press, finish() after it.

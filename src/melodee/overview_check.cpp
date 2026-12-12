@@ -9,7 +9,8 @@
 // its half, PAD BANK flips it, SEQ held still picks sequences; the knobs change nothing; B1-B3 open the strips on their
 // block. Its cells, drawn, against pattern_holds (model/sequence_columns.h): Motion alone fills one, a blank sequence
 // has none; a track muted in a sequence, in that cell alone a ring in its color with a red slash (Found OS 0.10.21). Run by
-// tests/test_found.py.
+// tests/test_found.py. Found OS 0.10.35: SHIFT + K1 KEY, K2 SCALE, K3 TEMPO; COPY of the selected track's part of the
+// sequence in hand into the sequence a pad names; ERASE held, the pads the sequences to erase its part from.
 #include "melodee/tools.h"
 #include "drivers/platform.h"
 #include "melodee/engine/engine_host.h"
@@ -82,12 +83,12 @@ public:
         expect(ui.page == PageId::Overview && ui.overview_half == 0 && ui.track == 0, "power-on: its project on the OVERVIEW, tracks 1-8 (page " + page() + ")");
         expect(!ui.loading, "power-on: loaded");
 
-        // The knobs do nothing: no card, plain or with Shift, and a sweep of each changes nothing in the project.
+        // The knobs do nothing: no card, and a sweep of each changes nothing in the project. Found OS 0.10.35 replaces "with
+        // Shift or without" (Worn PK, 2026-12-12): with SHIFT held they are KEY, SCALE and TEMPO (below).
         {
             bool idle = true;
-            for (bool shift : {false, true})
-                for (const auto& b : page_bindings(c.project, ui, c.pattern(), shift)) idle &= !b.bound();
-            expect(idle, "the knobs: no card on the OVERVIEW, with Shift or without");
+            for (const auto& b : page_bindings(c.project, ui, c.pattern(), false)) idle &= !b.bound();
+            expect(idle, "the plain knobs: no card on the OVERVIEW");
             const auto before = save_project(c.project, c.patterns);
             const size_t edits = c.edits.size();
             for (auto k : {SurfaceControl::K1, SurfaceControl::K2, SurfaceControl::K3})
@@ -100,6 +101,114 @@ public:
             drawn(keys, knobs);
             expect(keys[0] == "SENDS" && keys[1] == "EQ" && keys[2] == "COMP", "B1-B3 drawn: SENDS, EQ, COMP (" + keys[0] + " / " + keys[1] + " / " + keys[2] + ")");
             expect(knobs[0].empty() && knobs[1].empty() && knobs[2].empty(), "no knob card drawn");
+        }
+
+        // Found OS 0.10.35 (Worn PK, 2026-12-12: "can we add the key, scale, tempo to the overview page as a shift menu so
+        // you don't have to always go to a track to make these changes"): SHIFT + K1 KEY, K2 SCALE, K3 TEMPO of the sequence
+        // in hand, drawn only while SHIFT is held, each turn one undo; a key set back to the project's follows it again.
+        {
+            c.pick_sequence(0);
+            const auto cards = page_bindings(c.project, ui, c.pattern(), true);
+            expect(cards[0].kind == Binding::Kind::Root && cards[0].id == overview_key_id && cards[1].kind == Binding::Kind::Scale
+                       && cards[2].kind == Binding::Kind::SceneTempo && cards[2].id == 0,
+                   "SHIFT: K1 KEY, K2 SCALE, K3 TEMPO of SEQ 1");
+            button(B::Shift, true);
+            std::array<std::string, 3> keys, knobs;
+            drawn(keys, knobs);
+            expect(knobs[0] == "KEY" && knobs[1] == "SCALE" && knobs[2] == "TEMPO", "SHIFT held: KEY, SCALE, TEMPO drawn (" + knobs[0] + " / " + knobs[1] + " / " + knobs[2] + ")");
+            const unsigned home = c.project.home_root;
+            const size_t edits = c.edits.size();
+            turn(0, int(home + 2) % 12);
+            rest();
+            expect(c.project.scene_root(0) == (home + 2) % 12 && c.project.scenes[0].root == (home + 2) % 12 && c.project.root == (home + 2) % 12
+                       && c.edits.size() == edits + 1 && c.edits.last()->what == "Key",
+                   "SHIFT + K1: SEQ 1's own key, live, one undo named Key");
+            const int bpm = cards[2].at(40); // a whole BPM the knob lands on
+            turn(2, bpm);
+            rest();
+            expect(c.project.scene_tempo(0) == unsigned(bpm) * 10 && c.edits.size() == edits + 2,
+                   "SHIFT + K3: SEQ 1's tempo " + std::to_string(bpm) + ", one more undo (" + std::to_string(c.project.scene_tempo(0)) + ")");
+            const unsigned scale = c.project.scale, own_scale = c.project.scenes[0].scale; // its own, or the project's it follows
+            turn(1, int(scale + 1));
+            rest();
+            expect(c.project.scenes[0].scale == scale + 1 && c.edits.size() == edits + 3, "SHIFT + K2: its scale, one more undo");
+            button(B::Shift, false);
+            drawn(keys, knobs);
+            expect(knobs[0].empty() && knobs[1].empty() && knobs[2].empty(), "SHIFT let go: no card");
+            button(B::Shift, true); tap(B::Minus); tap(B::Minus); button(B::Shift, false);
+            expect(c.project.scenes[0].scale == own_scale && c.project.scale == scale && c.project.scene_tempo(0) != unsigned(bpm) * 10,
+                   "two undos: the scale, then the tempo, back (scale " + std::to_string(c.project.scenes[0].scale) + " / " + std::to_string(c.project.scale)
+                       + " want " + std::to_string(scale) + ", tempo " + std::to_string(c.project.scene_tempo(0)) + ", edits " + std::to_string(c.edits.size()) + ")");
+            button(B::Shift, true);
+            turn(0, int(home));
+            rest();
+            button(B::Shift, false);
+            expect(c.project.scenes[0].root == scene_home && c.project.root == home, "the key set back to the project's: it follows the project's again");
+            while (c.edits.size() > edits) { button(B::Shift, true); tap(B::Minus); button(B::Shift, false); if (!c.edits.size()) break; }
+        }
+
+        // Found OS 0.10.35, COPY on the OVERVIEW (Worn PK, 2026-12-12: "it could be as simple as you only copy the track from the
+        // selected track and seq and say which seq to add it to from the overview page"): SHIFT + ERASE arms a copy of track
+        // 1's part of SEQ 1; the pads are the sequences; a pad copies it there (one undo, the notice naming both), and it
+        // stays armed; COPY again, ERASE or another page lets it go.
+        {
+            c.pick_sequence(0);
+            c.select_track(0);
+            const auto notes = c.patterns.at[0][0].events;
+            button(B::Shift, true); tap(B::Erase); button(B::Shift, false);
+            expect(ui.copying == UiState::Copying::TrackSeq && std::string(ui.notice) == "Copy track 1: pick a sequence", "COPY: armed (" + std::string(ui.notice) + ")");
+            const size_t edits = c.edits.size();
+            tap_pad(2);
+            expect(c.patterns.at[0][2].events == notes && std::string(ui.notice) == "Track 1: SEQ 1 to SEQ 3" && c.edits.size() == edits + 1
+                       && c.project.scene == 0 && ui.page == PageId::Overview,
+                   "pad 3: track 1 copied into SEQ 3, one undo (" + std::string(ui.notice) + ")");
+            expect(ui.copying == UiState::Copying::TrackSeq, "still armed for another");
+            tap_pad(3);
+            expect(c.patterns.at[0][3].events == notes && c.edits.size() == edits + 2, "pad 4: into SEQ 4 too, its own undo");
+            tap_pad(0);
+            expect(std::string(ui.notice) == "Copy: pick another sequence" && c.edits.size() == edits + 2, "pad 1, the one it comes from: nothing");
+            bool others = true;
+            for (unsigned t = 1; t < track_count; ++t) others &= !pattern_holds(c.patterns.at[t][2]);
+            expect(others, "the other tracks in SEQ 3 untouched");
+            button(B::Shift, true); tap(B::Erase); button(B::Shift, false);
+            expect(ui.copying == UiState::Copying::Off, "COPY again: let go");
+            button(B::Shift, true); tap(B::Minus); button(B::Shift, false);
+            expect(!pattern_holds(c.patterns.at[0][3]) && pattern_holds(c.patterns.at[0][2]), "undo: SEQ 4's copy gone, SEQ 3's kept");
+            button(B::Shift, true); tap(B::Erase); button(B::Shift, false);
+            tap(B::Erase);
+            expect(ui.copying == UiState::Copying::Off && pattern_holds(c.patterns.at[0][2]), "armed, ERASE: let go, nothing erased");
+            button(B::Shift, true); tap(B::Erase); button(B::Shift, false);
+            hold(B::Plus); // the strips
+            expect(ui.copying == UiState::Copying::Off, "armed, another page: let go (page " + page() + ")");
+            hold(B::Minus);
+            expect(ui.page == PageId::Overview, "back on the OVERVIEW");
+            c.select_track(1); // a keygroup with nothing in SEQ 1
+            button(B::Shift, true); tap(B::Erase); button(B::Shift, false);
+            expect(ui.copying == UiState::Copying::Off && std::string(ui.notice) == "Track 2 is empty in SEQ 1", "a track with nothing there: nothing armed (" + std::string(ui.notice) + ")");
+            c.select_track(2); // no sound
+            button(B::Shift, true); tap(B::Erase); button(B::Shift, false);
+            expect(ui.copying == UiState::Copying::Off && std::string(ui.notice) == "Nothing to copy here", "an empty track: nothing to copy");
+            c.select_track(0);
+
+            // ERASE held (Worn PK, 2026-12-12: "we should also have the ability to erase a sequence from the selected
+            // track"): the pads are the sequences, a pad erases track 1's part of it, its sound kept, no question, one undo.
+            // This replaces ERASE + pad asking to clear the pad's track here (PAD BANK held + ERASE + pad still does).
+            const size_t before = c.edits.size();
+            button(B::Erase, true); tap_pad(2); button(B::Erase, false);
+            expect(!pattern_holds(c.patterns.at[0][2]) && c.patterns.at[0][0].events == notes && c.project.tracks[0].used()
+                       && ui.ask == UiState::Ask::None && c.edits.size() == before + 1 && std::string(ui.notice) == "Track 1 erased in SEQ 3",
+                   "ERASE + pad 3: track 1's notes in SEQ 3 gone, SEQ 1's and its sound kept, no question, one undo (" + std::string(ui.notice) + ")");
+            expect(ui.track == 0 && ui.page == PageId::Overview, "the track stays picked");
+            button(B::Erase, true); tap_pad(4); button(B::Erase, false);
+            expect(std::string(ui.notice) == "Track 1 is empty in SEQ 5" && c.edits.size() == before + 1, "ERASE + pad 5, nothing there: said, no undo");
+            button(B::Shift, true); tap(B::Minus); button(B::Shift, false);
+            expect(c.patterns.at[0][2].events == notes, "undo: SEQ 3's notes back");
+            button(B::Shift, true); tap(B::Minus); button(B::Shift, false);
+            expect(!pattern_holds(c.patterns.at[0][2]), "undo again: the copy into SEQ 3 gone too");
+            button(B::PadBank, true); button(B::Erase, true); tap_pad(0); button(B::Erase, false); button(B::PadBank, false);
+            expect(ui.ask == UiState::Ask::ClearTrack, "PAD BANK held + ERASE + pad: still asks to clear the track");
+            tap(B::TopLeft); // CANCEL
+            expect(ui.ask == UiState::Ask::None && c.project.tracks[0].used(), "canceled: track 1 kept");
         }
 
         // The pads pick the track, as the mixer's SELECT: one in the other half flips the view to it; PAD BANK flips it.
@@ -388,6 +497,25 @@ private:
         shell->surface(e, now);
     }
     void tap_pad(unsigned p) { pad(p, true); pad(p, false); }
+    // Found OS 0.10.35: K1-K3 turned to the position nearest `value`, the pot first reported where the card stands (as the
+    // key check does); then still past the gesture's quiet, so it is one undo.
+    void turn(unsigned n, int value) {
+        auto& c = shell->context();
+        const auto b = page_bindings(c.project, shell->ui(), c.pattern(), shell->ui().shift)[n];
+        if (!b.bound()) { expect(false, "K" + std::to_string(n + 1) + " has a card"); return; }
+        int to = 0;
+        for (int p = 0; p <= 127; ++p) if (std::abs(b.at(p) - value) < std::abs(b.at(to) - value)) to = p;
+        const int seat = int(b.fraction() * 127 + 0.5f);
+        const auto k = n == 0 ? SurfaceControl::K1 : n == 1 ? SurfaceControl::K2 : SurfaceControl::K3;
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(k);
+        e.input.value = uint8_t(seat);
+        e.syncing = true;
+        shell->surface(e, now);
+        for (int p = seat; p != to;) { p += to > p ? 1 : -1; knob(k, p); }
+    }
+    void rest() { now += 2500; shell->lights(*lights, now); shell->context().close_gesture(); }
     void knob(SurfaceControl k, int value) {
         SurfaceEvent e;
         e.input.kind = SurfaceInput::Kind::Control;

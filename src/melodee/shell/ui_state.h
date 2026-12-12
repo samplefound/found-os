@@ -537,7 +537,7 @@ struct UiState {
     // Tracks), one key's notes onto another key (a synth's play pages, Roll,
     // Step Edit), or one step onto another (Steps). Armed, then the source,
     // then the target (shell/erase_copy.h).
-    enum class Copying : uint8_t { Off, Pads, Patterns, Tracks, Keys, Steps, Notes, Scenes }; // Notes: Roll's marked notes, Push pastes; Scenes: Sequences' pads
+    enum class Copying : uint8_t { Off, Pads, Patterns, Tracks, Keys, Steps, Notes, Scenes, TrackSeq }; // Notes: Roll's marked notes, Push pastes; Scenes: Sequences' pads; TrackSeq (Found OS 0.10.35): the Overview's, the selected track's part of the sequence in hand, the pads the sequences it goes to
     Copying copying = Copying::Off;
     int16_t copy_from = -1;   // the kit pad, pattern, track, key, step or sequence picked first, -1 until then
     uint8_t copy_track = 0;   // Patterns: the track the pattern is copied from
@@ -550,6 +550,7 @@ struct UiState {
     Ask ask = Ask::None;
     int32_t ask_target = 0;
     std::array<char, 48> ask_name {}; // DeleteFile: the file's or the folder's name
+    bool delete_undo = false;         // Found OS 0.10.35, DeleteFile: only undo holds it, so DELETE clears undo first (shell/delete_jobs.cpp)
     // The Looper (docs/LOOPER.md, shell/looper_jobs.cpp): the loop selected, the page's view (0 LOOPS, 1 MIX),
     // its sheet (B3 MORE, shell/loop_sheet.h); Loop down (held, the pads are the loop grid on any page,
     // loop_grip once held long or a grid pad hit: its release then does nothing) and whether it went down on Song;
