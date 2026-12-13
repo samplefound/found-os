@@ -681,8 +681,10 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PadLoop: c.label = "LOOP"; c.value = b.value ? "On" : "Off"; break;
     case Kind::PadMono: c.label = "VOICES"; c.value = b.value ? "Mono" : "Poly"; break;
     case Kind::PadLink: {
-        char label[4]; pad_label(track.last_pad / 16 * 16 + unsigned(b.value + 15) % 16, label);
-        c.label = "PAD LINK"; c.value = b.value ? juce::String(label) : juce::String("Off");
+        std::array<uint8_t, sampler_pads> links {}; // Found OS 0.10.37: any pad of the kit with a sound
+        const unsigned count = link_choices(track.pads, track.last_pad, links);
+        char label[4]; pad_label(b.value > 0 && unsigned(b.value) <= count ? links[size_t(b.value - 1)] : 0, label);
+        c.label = "PAD LINK"; c.value = b.value > 0 && unsigned(b.value) <= count ? juce::String(label) : juce::String("Off");
         break;
     }
     case Kind::PadOffset: c.label = "OFFSET"; c.value = juce::String(b.value); c.unit = "%"; break;

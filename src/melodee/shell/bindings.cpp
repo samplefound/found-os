@@ -561,10 +561,12 @@ std::array<Binding, 3> pad_page_shift(const Project& project, const Track& track
         return {Binding {Kind::SampleKey, int32_t(slot), 0, 24, ref.key == key_none ? 0 : ref.key + 1},
                 Binding {Kind::SampleTempo, int32_t(slot), 55, 182, bpm}, beats};
     }
-    case PageId::PlayPage: // Shift + K2 Pad Link (row 1), Shift + K3 the loop's seam crossfade (roadmap P3)
+    case PageId::PlayPage: { // Shift + K2 Pad Link (row 1: Off and the kit's other pads with a sound, Found OS 0.10.37), Shift + K3 the loop's seam crossfade (roadmap P3)
         if (!pad.used()) return {};
-        return {Binding {}, ui.sampler_row ? Binding {} : Binding {Kind::PadLink, 0, 0, 16, pad.link},
+        std::array<uint8_t, sampler_pads> links {}; // no other pad with a sound: the card stays, Off both ways
+        return {Binding {}, ui.sampler_row ? Binding {} : Binding {Kind::PadLink, 0, 0, std::max(1, int(link_choices(track.pads, track.last_pad, links))), link_choice(track.pads, track.last_pad)},
                 Binding {Kind::PadLoopXfade, 0, 0, int(max_loop_xfade), pad.loop_xfade}};
+    }
     case PageId::LayersPage: { // Shift + K1 how a hit picks; Shift + K2 / K3 the layer's tune and level (layer 1's are the pad's)
         if (!pad.used()) return {};
         unsigned n = ui.pad_layer % pad_layers;

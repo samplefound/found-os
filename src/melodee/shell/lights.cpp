@@ -471,7 +471,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             pad_gain.store(pad.gain, std::memory_order_relaxed);
             unsigned layers = 0;
             for (unsigned n = 0; n < pad_layers; ++n) layers += pad.layer(n).used();
-            p3_bits.store(layers | uint32_t(pad.layer_play) << 4 | uint32_t(pad.loop_xfade) << 8, std::memory_order_relaxed); // roadmap P3
+            p3_bits.store(layers | uint32_t(pad.layer_play) << 4 | uint32_t(pad.loop_xfade) << 8 // roadmap P3; Found OS 0.10.37: the linked pad + 1
+                          | uint32_t(link_target(pad, t.last_pad) + 1) << 16, std::memory_order_relaxed);
         }
         pad_frames.store(pad.used() ? project_->samples[pad.sample % sample_slots].frames : 0, std::memory_order_relaxed);
         { // phase 6: Input Config, the take, renders

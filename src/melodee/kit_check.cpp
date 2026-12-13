@@ -21,7 +21,10 @@
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
+#include "melodee/shell/bindings.h"
+#include "melodee/shell/mpc3_export.h"
 #include "melodee/shell/mpc_program.h"
+#include "melodee/shell/mpc_project.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
@@ -64,6 +67,7 @@ public:
         big_folder_programs();
         loaded_kit_settings();
         held_punch_sheet();
+        simult_kit();
         std::printf("MELODEE_KIT_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);
@@ -207,6 +211,22 @@ private:
             text += "    </PadNoteMap>\n";
         }
         return text + "  </Program>\n</MPCVObject>\n";
+    }
+    // Found OS 0.10.37: a kit with simult targets, as Drum Kit Vault's: A01 Kick and A02 Snare each play B01 Noise with
+    // them (SimultTarget1 17), A03 Clap's first target past an empty one is A02, A04 Kick names itself.
+    static std::string simult_program() {
+        std::string text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MPCVObject>\n  <Version>\n    <File_Version>2.1</File_Version>\n"
+                           "    <Application>MPC-V</Application>\n  </Version>\n  <Program type=\"Drum\">\n"
+                           "    <ProgramName>Vault</ProgramName>\n    <Instruments>\n";
+        struct Pad { int number; const char* name; int first, second; };
+        const Pad pads[] {{1, "Kick", 17, 0}, {2, "Snare", 17, 0}, {3, "Clap", 0, 2}, {4, "Kick", 4, 0}, {17, "Noise", 0, 0}};
+        for (const auto& p : pads)
+            text += "      <Instrument number=\"" + std::to_string(p.number) + "\">\n        <MuteGroup>0</MuteGroup>\n"
+                    "        <SimultTarget1>" + std::to_string(p.first) + "</SimultTarget1>\n        <SimultTarget2>" + std::to_string(p.second) +
+                    "</SimultTarget2>\n        <SimultTarget3>0</SimultTarget3>\n        <SimultTarget4>0</SimultTarget4>\n"
+                    "        <Layers>\n          <Layer number=\"1\">\n            <Active>True</Active>\n            <Volume>1.000000</Volume>\n"
+                    "            <SampleName>" + p.name + "</SampleName>\n          </Layer>\n        </Layers>\n      </Instrument>\n";
+        return text + "    </Instruments>\n  </Program>\n</MPCVObject>\n";
     }
     static std::vector<std::pair<int, int>> fit() { return {{0, 40}, {4, 36}, {1, 41}, {5, 37}}; }
     static PadNotes fitted() {
@@ -573,6 +593,118 @@ private:
         for (const auto& i : issues) why += " " + i.text.toStdString();
         expect(issues.empty(), "every string on the sheet fits (" + std::to_string(issues.size()) + ":" + why + ")");
         shell->project().tracks[0].layout = PadLayout::Scale;
+    }
+
+    // Found OS 0.10.37 (roadmap item 9, Worn PK 2026-12-12: "Yes, all picks"): an MPC kit's simult targets come in as
+    // Pad Link, onto any pad of the kit (Drum Kit Vault's pads each play B01's noise layer with them). PLAYBACK's
+    // SHIFT + K2 steps through Off and the kit's other pads with a sound. A link into another bank is kept in PLNK, which
+    // an older build skips (the pad plays alone there); an MPC 3 export writes it back as the pad's first simult target.
+    void simult_kit() {
+        for (const char* name : {"Kick", "Snare", "Clap", "Noise"}) write_wav(samples / (std::string(name) + ".wav"));
+        write_text(samples / "Vault.xpm", simult_program());
+        auto& c = shell->context();
+        auto& ui = shell->ui();
+        auto& project = shell->project();
+        c.select_track(2);
+        c.open(PageId::Samples);
+        list();
+        int row = -1;
+        for (size_t n = 0; n < library->files().size(); ++n)
+            if (library->files()[n].kit && library->files()[n].name == "VAULT") row = int(n);
+        expect(row >= 0, "the kit with simult targets is listed");
+        if (row < 0) return;
+        ui.files_cursor = uint16_t(row);
+        tap(SurfaceButton::WheelPush);
+        pump();
+        auto& t = project.tracks[2];
+        expect(t.pads[0].used() && t.pads[16].used() && link_target(t.pads[0], 0) == 16 && link_target(t.pads[1], 1) == 16,
+               "A01 and A02 play B01 with them, the kit's simult target");
+        expect(t.pads[0].link_pad == 17 && !t.pads[0].link, "a link into another bank kept as that pad (link_pad), not in the bank");
+        expect(link_target(t.pads[2], 2) == 1 && t.pads[2].link == 2 && !t.pads[2].link_pad, "A03: its first target past an empty one, A02, in its bank");
+        expect(link_target(t.pads[3], 3) < 0 && link_target(t.pads[16], 16) < 0, "A04 naming itself, and B01, link to none");
+
+        // PAD LINK on PLAYBACK (SHIFT + K2): Off, then the kit's other pads with a sound, A02 A03 A04 B01.
+        t.last_pad = 0;
+        c.open(PageId::Stage);
+        stage_go(ui, t, StageKind::Play);
+        auto shown = [&](const Binding& b) {
+            auto snap = std::make_unique<Snapshot>();
+            shell->snapshot(*snap, now);
+            ui::KnobCard card;
+            describe_card(*snap, b, card);
+            return card.label.toStdString() + " " + card.value.toStdString();
+        };
+        auto link_card = [&] { return page_bindings(project, ui, c.pattern(), true)[1]; };
+        auto k2 = link_card();
+        expect(k2.kind == Binding::Kind::PadLink && k2.min == 0 && k2.max == 4 && k2.value == 4,
+               "SHIFT + K2 PAD LINK: Off and four pads, at B01 (" + std::to_string(k2.max) + ", " + std::to_string(k2.value) + ")");
+        expect(shown(k2) == "PAD LINK B01", "the card says B01 (" + shown(k2) + ")");
+        expect(k2.at(0) == 0 && k2.at(127) == 4, "the knob's travel reaches Off and B01");
+        c.apply(k2, 1);
+        expect(t.pads[0].link == 2 && !t.pads[0].link_pad && shown(link_card()) == "PAD LINK A02", "turned to A02: a link in the bank");
+        c.apply(link_card(), 0);
+        expect(link_target(t.pads[0], 0) < 0 && shown(link_card()) == "PAD LINK Off", "turned to Off: none");
+        c.apply(link_card(), 4);
+        expect(t.pads[0].link_pad == 17 && !t.pads[0].link, "turned to B01 again: another bank's pad");
+        { // a kit of one pad: PAD LINK stays on SHIFT + K2, Off both ways
+            auto& lone = project.tracks[5];
+            const auto kept = lone;
+            lone.engine = EngineKind::Sampler; lone.kit_kind = KitType::Drum;
+            lone.pads = {};
+            lone.pads[3].sample = t.pads[0].sample;
+            lone.last_pad = 3;
+            c.select_track(5);
+            stage_go(ui, lone, StageKind::Play);
+            const auto one = link_card();
+            expect(one.kind == Binding::Kind::PadLink && one.bound() && one.value == 0 && shown(one) == "PAD LINK Off",
+                   "a kit of one pad: PAD LINK Off, still on the card (" + shown(one) + ")");
+            c.apply(one, 1);
+            expect(link_target(lone.pads[3], 3) < 0, "and turning it links to nothing");
+            lone = kept;
+            c.select_track(2);
+            stage_go(ui, t, StageKind::Play);
+        }
+
+        // Kept in the project's file; an older build's file (no PLNK) plays A01 alone and A03's link in its bank still.
+        const auto bytes = save_project(project, c.patterns);
+        auto back = std::make_unique<Project>();
+        auto back_bank = std::make_unique<PatternBank>();
+        expect(load_project(bytes, *back, *back_bank).empty() && link_target(back->tracks[2].pads[0], 0) == 16
+                   && link_target(back->tracks[2].pads[1], 1) == 16 && link_target(back->tracks[2].pads[2], 2) == 1,
+               "saved and opened: A01 and A02 to B01, A03 to A02");
+        std::vector<uint8_t> older(bytes.begin(), bytes.begin() + 8);
+        bool cut = false;
+        for (size_t at = 8; at + 8 <= bytes.size();) {
+            const uint32_t n = uint32_t(bytes[at + 4]) | uint32_t(bytes[at + 5]) << 8 | uint32_t(bytes[at + 6]) << 16 | uint32_t(bytes[at + 7]) << 24;
+            const bool plnk = !std::memcmp(&bytes[at], "PLNK", 4);
+            if (!plnk) older.insert(older.end(), bytes.begin() + std::ptrdiff_t(at), bytes.begin() + std::ptrdiff_t(at + 8 + n));
+            cut |= plnk;
+            at += 8 + n;
+        }
+        auto old = std::make_unique<Project>();
+        expect(cut && load_project(older, *old, *back_bank).empty() && link_target(old->tracks[2].pads[0], 0) < 0
+                   && link_target(old->tracks[2].pads[2], 2) == 1,
+               "without PLNK, as an older build reads it: A01 alone, A03 still to A02");
+
+        // An MPC 3 export, read back by Found OS's own MPC 3 reader: the links as simult targets.
+        const fs::path mpc = folder / "MPC 3 link";
+        std::error_code error;
+        fs::create_directories(mpc, error);
+        Mpc3Export report;
+        const std::string why = export_mpc3_project(project, c.patterns, mpc.string(), "Link", report);
+        std::ifstream in(mpc / "Link.xpj", std::ios::binary);
+        const std::vector<uint8_t> xpj {std::istreambuf_iterator<char>(in), {}};
+        auto read = std::make_unique<Project>();
+        auto read_bank = std::make_unique<PatternBank>();
+        MpcImport imported;
+        const std::string read_why = import_mpc_project(xpj, (mpc / "Link.xpj").string(), *read, *read_bank, imported);
+        int found = -1;
+        for (unsigned n = 0; n < track_count; ++n)
+            if (read->tracks[n].pads[16].used() && read->tracks[n].pads[2].used()) found = int(n);
+        expect(why.empty() && read_why.empty() && found >= 0 && link_target(read->tracks[size_t(found)].pads[0], 0) == 16
+                   && link_target(read->tracks[size_t(found)].pads[2], 2) == 1,
+               "an MPC 3 export keeps them as simult targets, read back (" + why + read_why + ")");
+        c.select_track(0);
     }
 };
 

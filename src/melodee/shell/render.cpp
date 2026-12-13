@@ -232,8 +232,10 @@ void Context::song_pad_stems() {
         for (unsigned pad = 0; pad < sampler_pads; ++pad) { // a linked pad plays with it, and what that one links to
             if (!hit[pad]) continue;
             unsigned at = pad;
-            for (unsigned k = 0; k < 16 && tr.pads[at].link; ++k) {
-                at = at / 16 * 16 + (tr.pads[at].link - 1u) % 16;
+            for (unsigned k = 0; k < sampler_pads; ++k) { // Found OS 0.10.37: onto any pad of the kit
+                const int linked = link_target(tr.pads[at], at);
+                if (linked < 0) break;
+                at = unsigned(linked);
                 if (hit[at]) break;
                 hit[at] = true;
             }

@@ -971,7 +971,13 @@ void Context::apply(const Binding& b, int value) {
     }
     case Kind::PadLoop: pad().loop = value != 0; send_pad(ui.track, t.last_pad); break;
     case Kind::PadMono: pad().mono = value != 0; send_pad(ui.track, t.last_pad); break;
-    case Kind::PadLink: pad().link = uint8_t(value); send_pad(ui.track, t.last_pad); break;
+    case Kind::PadLink: { // Found OS 0.10.37: Off, or a pad of link_choices(), any bank's
+        std::array<uint8_t, sampler_pads> links {};
+        const unsigned count = link_choices(t.pads, t.last_pad, links);
+        set_link_target(pad(), t.last_pad, value > 0 && unsigned(value) <= count ? int(links[size_t(value - 1)]) : -1);
+        send_pad(ui.track, t.last_pad);
+        break;
+    }
     case Kind::PadDecayFrom: pad().decay_from_start = value == 0; send_pad(ui.track, t.last_pad); break;
     case Kind::PadFilterType: pad().filter = PadFilter(value); send_pad(ui.track, t.last_pad); break;
     case Kind::PadWarp:

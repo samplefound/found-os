@@ -1662,8 +1662,13 @@ the file holds, to the bit.
     keeps the length for the whole kit).
   - Play: Mono / Poly, mute group 1–16, offset; Shift + K2 Pad Link; row 2
     Note On, reverse, loop. Pad Link chains (roadmap P3): a linked pad's own
-    link plays too, and so on through the bank, each pad once (a chain that
-    comes back round stops there; a muted pad is silent but links on).
+    link plays too, and so on, each pad once (a chain that comes back round
+    stops there; a muted pad is silent but links on). Found OS 0.10.37: onto
+    any pad of the kit, Off and the other pads with a sound on the knob
+    (`link_choices()` in `model/sampler.h`); a link in the bank stays `link`
+    (1-16, moving with a copied bank), another bank's is `link_pad` (PLNK);
+    an MPC kit's first simult target loads into it and an MPC 3 export
+    writes it back.
     Shift + K3 (either row) **XFADE** (roadmap P3): the loop's seam
     crossfaded over 0–250 ms, the same time at any rate: as the end nears it
     fades into what lies before the loop point (reversed: past the end);

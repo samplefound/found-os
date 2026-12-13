@@ -104,7 +104,10 @@ LPF2, LPF4, HPF2, HPF4, BPF2, BPF4).
 **AMP ENV**.
 
 **PLAYBACK**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
-**SHIFT** + **K2**: Pad Link. **SHIFT** + **K3** (**XFADE**): the loop's
+**SHIFT** + **K2**: **PAD LINK**, a pad that plays with this one: **Off**, or
+any other pad of the kit that holds a sound, in any bank (a kit from an MPC
+brings its own). A linked pad's own link plays too, each pad once.
+**SHIFT** + **K3** (**XFADE**): the loop's
 crossfade, **Off** or 1 to 250 ms. New pads
 are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
 to play chords. An instrument loaded on an empty pad is Poly.
@@ -367,9 +370,16 @@ On a Drum track, press **SAMPLE SELECT** to open the browser. It lists only
 MPC drum kits (`.xpm`, or `.xty` from MPC 3, each with a pads icon) and
 folders, and **STARRED** and **RECENT** show only kits too. Push the encoder
 on a kit to load it whole, at once: every pad, the kit's pad note map (so a
-kit fitted for Generate keeps its roles), and its pad colors and sends. The
-kit replaces every pad of the track as one undo; the track's part of every
-sequence and its mixer strip stay. Nothing else is asked.
+kit fitted for Generate keeps its roles), its pad colors and sends, and the
+pad each pad plays with it on the MPC (its simult, as **PAD LINK**: a Drum Kit
+Vault kit's pads each play B01's noise layer too). The kit replaces every pad
+of the track as one undo; the track's part of every sequence and its mixer
+strip stay. Nothing else is asked.
+
+What an MPC kit holds that Found OS doesn't play stays behind: the kit's own
+effects (set yours on **SHIFT** + **KNOB FX**), and its pads' mute targets
+(its mute groups do come across), LFOs, pitch envelopes, amp hold,
+randomness and velocity to filter, start, pitch or attack.
 
 From **SAMPLE SELECT** a Drum track loads no bank files and no single
 samples. **LAYERS**' **LOAD** still loads a sample onto a pad's layer, and
