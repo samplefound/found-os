@@ -72,6 +72,7 @@ is on a band, its number bold. The selected track's row is outlined.
 | --- | --- |
 | Pads | Select a track. No sound. A track of the other eight shows those eight. An empty track opens its [new track cards](tracks.md#make-a-new-track); once it is made, you come back here. |
 | **PAD BANK** | Tracks 1-8 or 9-16. |
+| **−** / **+** | The sequence before or after the one in hand, as with **SEQ** held. While a sequence plays, the one picked takes over when it ends. **SHIFT** + **−** / **+**: undo, redo. |
 | Encoder | Turn: select the next track. Push: open the selected track, the page **SAMPLE** opens, where the pads play it. On an empty track: its [new track cards](tracks.md#make-a-new-track). |
 | **SHIFT** + encoder push | Name the selected track. |
 | **B1**, **B2**, **B3** | Open the strips on **SENDS**, **EQ** or **COMP**. |

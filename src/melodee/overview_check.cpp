@@ -407,6 +407,28 @@ public:
             expect(tag.text == "DKV 124", "the header's tag names track 1 DKV 124, as loaded (" + tag.text.toStdString() + ")");
         }
 
+        // Found OS 0.10.36 (Worn PK, 2026-12-12: "+ and - moves through the sequences"): Minus / Plus tapped pick the
+        // sequence before or after, as with SEQ held, the page staying the OVERVIEW; at SEQ 1 Minus says so and stays;
+        // SHIFT + Minus / Plus are still undo and redo, never a pick. Last, since a pick makes a sequence never made.
+        {
+            c.open(PageId::Overview);
+            const unsigned was = c.project.scene % pattern_count;
+            while (c.project.scene % pattern_count) tap(B::Minus);
+            expect(c.project.scene % pattern_count == 0 && ui.page == PageId::Overview, "Minus: back to SEQ 1, on the OVERVIEW");
+            tap(B::Minus);
+            expect(c.project.scene % pattern_count == 0 && std::string(ui.notice) == "SEQ 1 is the first", "Minus at SEQ 1: it stays, and says so (" + std::string(ui.notice) + ")");
+            tap(B::Plus);
+            expect(c.project.scene % pattern_count == 1 && ui.page == PageId::Overview, "Plus tapped: SEQ 2, still the OVERVIEW (not the strips)");
+            tap(B::Plus);
+            expect(c.project.scene % pattern_count == 2, "Plus again: SEQ 3");
+            tap(B::Minus);
+            expect(c.project.scene % pattern_count == 1, "Minus: SEQ 2");
+            button(B::Shift, true); tap(B::Plus); tap(B::Minus); button(B::Shift, false);
+            expect(c.project.scene % pattern_count == 1, "SHIFT + Plus / Minus: undo and redo, no pick");
+            while (c.project.scene % pattern_count > was) tap(B::Minus);
+            while (c.project.scene % pattern_count < was) tap(B::Plus);
+        }
+
         std::printf("MELODEE_OVERVIEW_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);

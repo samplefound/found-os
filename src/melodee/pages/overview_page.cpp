@@ -24,8 +24,8 @@
 // sequences, for the selected track's part of one (shell/erase_copy.h). The encoder turned picks the next track,
 // pushed opens it (Found OS 0.10.2: the page a SAMPLE tap opens; an empty one, its cards). The plain knobs do nothing
 // here; SHIFT + K1 KEY, K2 SCALE, K3 TEMPO set the sequence in hand's (Found OS 0.10.35, shell/bindings.cpp); the fader
-// is the selected track's level, as on the mixer. Plus held: the strips; on them, Minus held comes back here
-// (shell/mixer_channels.h MixerLadder).
+// is the selected track's level, as on the mixer. Minus / Plus tapped pick the sequence before or after (Found OS
+// 0.10.36); Plus held: the strips; on them, Minus held comes back here (shell/mixer_channels.h MixerLadder).
 #include "melodee/model/scales.h"
 #include "melodee/model/scene_links.h"
 #include "melodee/pages/common.h"
@@ -36,6 +36,7 @@
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/sample_mode.h"
 #include <algorithm>
+#include <string>
 
 namespace melodee {
 namespace {
@@ -176,8 +177,15 @@ void soft(Context& c, int key) {
     c.open(PageId::Mixer);
 }
 
-// Minus / Plus tapped: nothing (held, Plus the strips: shell/mixer_channels.h).
-void nudge(Context&, int) {}
+// Minus / Plus tapped: the sequence before or after the one in hand, picked as with SEQ held (shell/seq_layer.cpp:
+// playing, it waits for the one playing to end). Found OS 0.10.36 (Worn PK, 2026-12-12: "+ and - moves through the
+// sequences"). Held, Plus the strips (shell/mixer_channels.h); SHIFT + Minus / Plus undo and redo before this.
+void nudge(Context& c, int way) {
+    const int from = int(c.project.scene % pattern_count);
+    const int to = std::clamp(from + (way > 0 ? 1 : -1), 0, int(pattern_count) - 1);
+    if (to == from) { c.notice(way > 0 ? "SEQ " + std::to_string(pattern_count) + " is the last" : std::string("SEQ 1 is the first")); return; }
+    c.pick_sequence(unsigned(to));
+}
 } // namespace
 
 const PageSpec overview_page {draw, pad, wheel, push, soft, nudge};
