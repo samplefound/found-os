@@ -132,8 +132,8 @@ Each file of the source keeps the license and copyright its header names:
 - Melodee's files: Kerem Kiliç's copyright, AGPL-3.0-only in src/ and
   base/, MIT in core/ (licenses/ellic-core-LICENSE.txt).
 - Generate's and Render's engines, in src/melodee/generate/ and
-  src/melodee/render/: Sample Found's, under the PolyForm Shield License
-  1.0.0 in each folder's LICENSE.md.
+  src/melodee/render/: AGPL-3.0-only, Copyright (C) 2026 Sample Found,
+  in each folder's LICENSE.md.
 
 The licenses folder also holds the licenses of what the program carries:
 JUCE, the VST3 SDK, the CLAP headers, the LV2 libraries, the runtime for

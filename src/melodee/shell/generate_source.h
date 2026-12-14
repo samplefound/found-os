@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Sample Found
 // Found OS 0.9: the Generate layout on a kit (Worn PK, 2026-11-28). The kit's pads still play the kit; beside them the
 // engine's live source (core engine/live_source.h) plays the track's groove on the bar, from Generate's own engine
-// (src/melodee/generate/generate_groove.h, Generate for MPC's plugin without its host; PolyForm Shield, Sample Found's).
+// (src/melodee/generate/generate_groove.h, Generate for MPC's plugin without its host; Sample Found's).
 //
 // Two sides, as the plugin has them. The MIDI thread owns each Generate track's Groove: update() builds it again when
 // the track's settings change (the groove, Feel, the takes and densities; a printed bit is not a sound) and hands the

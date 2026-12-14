@@ -92,10 +92,9 @@ class FoundTests(unittest.TestCase):
             self.assertIn("generate ok", result.stdout)
 
     def test_generate_engine_is_generates_own(self):
-        """src/melodee/generate: Generate for MPC's statistics and license, unchanged (f732783). Change them in Generate, then copy them again."""
+        """src/melodee/generate: Generate for MPC's statistics, unchanged (f732783). Change them in Generate, then copy them again."""
         import hashlib
-        want = {"gen_stats.h": "eda40c7fcfed480af11ba08932f682e1c230b9139b245601a135bcaa6c7d5163",
-                "LICENSE.md": "448c0e1397a83d78a53844919b00c98af5dffa7120ef6646d657065e94ac8861"}
+        want = {"gen_stats.h": "eda40c7fcfed480af11ba08932f682e1c230b9139b245601a135bcaa6c7d5163"}
         for name, digest in want.items():
             got = hashlib.sha256((ROOT / "src/melodee/generate" / name).read_bytes()).hexdigest()
             self.assertEqual(got, digest, name + " differs from Generate's own")

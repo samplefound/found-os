@@ -9,7 +9,7 @@
 // key and scale), the echo guard and burst cap (nothing here routes Render's own notes back into it), the MIDI port,
 // and the knob bookkeeping. Octave and Voice-lead stay at Render's defaults with no control (Worn PK, 2026-11-26).
 //
-// Sample Found's, under the PolyForm Shield License 1.0.0 like the engine beside it (LICENSE.md), not the AGPL.
+// Copyright (C) 2026 Sample Found, AGPL-3.0-only like the engine beside it and the rest of Found OS (LICENSE.md).
 #pragma once
 #include <cmath>
 #include <cstdint>

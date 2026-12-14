@@ -10,10 +10,9 @@ these two files are still the same as Render's, byte for byte.
   engine.h       sha256 56063660b51d28da...
   engine_data.h  sha256 df81c05c56b8d03b...
 
-LICENSE: these two files are Sample Found's, under the PolyForm Shield License 1.0.0 (LICENSE.md
-beside them), not the AGPL that covers the rest of Found OS. A Found OS build with them inside is
-for Worn PK's own unit. Sharing such a build is a license decision to make first (Worn PK's call,
-recorded in ~/_MPCdev/MPC-WORK-TO-DATE.md).
+LICENSE: every file in this folder is Sample Found's, under the AGPL-3.0-only like the rest of
+Found OS (LICENSE.md beside them), relicensed from the PolyForm Shield License 1.0.0 on 2026-12-14,
+earlier commits included. Render for MPC and Render's other copies keep their own license.
 
 What Found OS adds around them, once written (render_chords.h, in this folder), is a port of the parts of Render's
 plugin (render_vst.c) that turn the engine into sixteen pads: dealing rows, a pad's voicing, Genre

@@ -18,7 +18,7 @@
  * own session, after Found OS's is confirmed on the Sample: Worn PK, 2026-12-08). Nothing here draws a random number,
  * and nothing in engine.h is changed: with no version set, a pad plays exactly what Render deals.
  *
- * Sample Found's, under the PolyForm Shield License 1.0.0 like the engine beside it (LICENSE.md), not the AGPL. */
+ * Copyright (C) 2026 Sample Found, AGPL-3.0-only like the engine beside it and the rest of Found OS (LICENSE.md). */
 #pragma once
 /* Included after engine.h (render_chords.h does), which has no guard of its own. */
 

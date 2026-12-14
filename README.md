@@ -85,4 +85,4 @@ Each file keeps the license and copyright its header names:
 
 - **Files Sample Found wrote for Found OS:** AGPL-3.0-only, Copyright (C) 2026 Sample Found.
 - **Melodee's files:** Kerem Kiliç's copyright, AGPL-3.0-only in `src/` and `base/`, MIT in `core/`.
-- **Generate's and Render's engines,** in `src/melodee/generate/` and `src/melodee/render/`: Sample Found's, under the PolyForm Shield License 1.0.0 in each folder's `LICENSE.md`.
+- **Generate's and Render's engines,** in `src/melodee/generate/` and `src/melodee/render/`: AGPL-3.0-only, Copyright (C) 2026 Sample Found, in each folder's `LICENSE.md`. They were under the PolyForm Shield License 1.0.0 until 2026-12-14, and the AGPL covers those earlier commits too.

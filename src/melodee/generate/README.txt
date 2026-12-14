@@ -1,20 +1,18 @@
 Generate's grooves in Found OS
 ==============================
 
-gen_stats.h and LICENSE.md are Generate for MPC's own, copied unchanged from ~/_mpc-vst-generate at its commit
-f732783 (2026-11-20; its vst/ last changed in 0428225, 2026-11-12, Generate 1.3): gen_stats.h from vst/, LICENSE.md
-from the repository's root. gen_stats.h is the statistics Generate's page measured from the Groove MIDI Dataset
+gen_stats.h is Generate for MPC's own, copied unchanged from ~/_mpc-vst-generate's vst/ at its commit f732783
+(2026-11-20; its vst/ last changed in 0428225, 2026-11-12, Generate 1.3). gen_stats.h is the statistics Generate's page measured from the Groove MIDI Dataset
 (Google LLC, CC BY 4.0, credited in its own header) and from a notebook of written drum patterns, read out of the page
 by Generate's tools/extract_stats.py, so it is never edited here: change it in Generate and copy it again.
-tests/test_found.py checks that these two files are still Generate's, byte for byte.
+tests/test_found.py checks that it is still Generate's, byte for byte.
 
   gen_stats.h  sha256 eda40c7fcfed480a...
-  LICENSE.md   sha256 448c0e1397a83d78...
 
-LICENSE: gen_stats.h and generate_groove.h are Sample Found's, under the PolyForm Shield License 1.0.0 (LICENSE.md
-beside them), not the AGPL that covers the rest of Found OS. A Found OS build with them inside is for Worn PK's own
-unit. Sharing such a build is a license decision to make first (Worn PK's call), and the dataset's CC BY credit would
-have to travel with it.
+LICENSE: gen_stats.h and generate_groove.h are Sample Found's, under the AGPL-3.0-only like the rest of Found OS
+(LICENSE.md beside them), relicensed from the PolyForm Shield License 1.0.0 on 2026-12-14, earlier commits included.
+Generate for MPC and Generate's other copies keep their own license. The dataset's CC BY credit travels with
+gen_stats.h.
 
 What Found OS adds around them (generate_groove.h, in this folder) is a port of the plugin's engine (generate_vst.c,
 1.3), function for function under the plugin's names: a groove from the seed of its number, the takes, the

@@ -25,7 +25,7 @@
 // gives the same bits as the plugin's own Live III build (README.txt beside this has the measurements). So keep each
 // expression's shape: a double sum split across two statements, or reordered, can move a time's last bit.
 //
-// Sample Found's, under the PolyForm Shield License 1.0.0 like gen_stats.h beside it (LICENSE.md), not the AGPL.
+// Copyright (C) 2026 Sample Found, AGPL-3.0-only like gen_stats.h beside it and the rest of Found OS (LICENSE.md).
 #pragma once
 #include <cmath>
 #include <cstddef>
