@@ -154,6 +154,7 @@
 #include "melodee/plugin/page_library.h"
 #include "melodee/plugin/nam.h"
 #include "melodee/plugin/preset_rows.h"
+#include "melodee/plugin/user_presets.h"
 #include <algorithm>
 #include <tuple>
 #include <array>
@@ -7468,6 +7469,84 @@ void preset_folders() {
     CHECK(none.empty() && preset_rows(none, "", -1).empty() && none.begin() == none.end());
 }
 
+// Found OS 0.10.43: a plug-in track's sound as a U- preset (plugin/user_presets.h). The file reads back as written,
+// state byte for byte; a damaged, cut-off or later file is refused, never half read; names land on the card's files
+// as FAT sees them (case ignored, no dot or space at the ends); PRESETS lists the U- rows first, before folders, and
+// opens on one picked last.
+void user_presets() {
+    const char* const words[] {"", "f", "fo", "foo", "foob", "fooba", "foobar"};
+    const char* const coded[] {"", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"}; // RFC 4648's vectors
+    for (unsigned n = 0; n < 7; ++n) {
+        std::vector<uint8_t> bytes(words[n], words[n] + std::strlen(words[n])), back;
+        CHECK(base64_encode(bytes) == coded[n]);
+        CHECK(base64_decode(coded[n], back) && back == bytes);
+    }
+    std::vector<uint8_t> junk;
+    CHECK(!base64_decode("Zg=", junk) && !base64_decode("Z===", junk) && !base64_decode("Zm9v=A==", junk) && !base64_decode("Zm9!", junk));
+
+    UserPreset p;
+    p.name = "Jura Brass"; p.plugin = "KR-106"; p.format = "LV2"; p.id = -123456789;
+    for (unsigned n = 0; n < 1000; ++n) p.state.push_back(uint8_t((n * 7919u) >> 3));
+    const auto text = write_user_preset(p);
+    CHECK(text.rfind("Found OS preset 1\n", 0) == 0 && text.find('\r') == std::string::npos && text.back() == '\n');
+    UserPreset q;
+    std::string why;
+    CHECK(read_user_preset(text, q, &why));
+    CHECK(q.name == p.name && q.plugin == p.plugin && q.format == p.format && q.id == p.id && q.state == p.state);
+    auto changed = [&](const std::string& from, const std::string& to) { auto t = text; auto at = t.find(from); if (at != std::string::npos) t.replace(at, from.size(), to); return t; };
+    { // one character of the state changed: the check refuses it
+        auto t = text; auto at = t.find("state=") + 10; t[at] = t[at] == 'A' ? 'B' : 'A';
+        CHECK(!read_user_preset(t, q, &why) && why == "damaged state");
+    }
+    CHECK(!read_user_preset(text.substr(0, text.size() - 1), q, &why) && why == "cut off");      // the last line cut short
+    CHECK(!read_user_preset(text.substr(0, text.find("state=")), q, &why) && why == "a line missing"); // no state at all
+    CHECK(!read_user_preset(changed("bytes=1000", "bytes=999"), q, &why) && why == "damaged state");
+    CHECK(!read_user_preset(changed("Found OS preset 1", "Found OS preset 2"), q, &why) && why == "a later Found OS's preset");
+    CHECK(!read_user_preset(changed("name=Jura Brass\n", ""), q, &why) && why == "a line missing");
+    CHECK(!read_user_preset(changed("name=Jura Brass", "name= . "), q, &why) && why == "no name");
+    CHECK(!read_user_preset("<?xml version=\"1.0\"?><pluginstate/>", q, &why) && why == "not a Found OS preset");
+    CHECK(read_user_preset(changed("id=", "color=red\nid="), q) && q.state == p.state); // a later layout's key: skipped
+    { // a file with Windows line ends, as a computer may write it
+        std::string crlf;
+        for (char c : text) { if (c == '\n') crlf += '\r'; crlf += c; }
+        CHECK(read_user_preset(crlf, q, &why) && q.name == p.name && q.state == p.state);
+    }
+    UserPreset lines = p;
+    lines.name = "Two\nLines";
+    CHECK(read_user_preset(write_user_preset(lines), q) && q.name == "Two Lines");
+
+    CHECK(user_preset_stem(" Jura Brass. ") == "Jura Brass" && user_preset_stem(". .").empty() && user_preset_stem("A/B:C") == "A_B_C");
+    CHECK(same_user_preset("Jura", "JURA") && same_user_preset("Jura.", "jura") && !same_user_preset("Jura", "Jura 2"));
+    CHECK(user_preset_folder("KR-106", "LV2") == "KR-106 LV2" && user_preset_folder("a:b*", "VST3") == "a_b_ VST3");
+    CHECK(user_preset_folder(" ", "CLAP") == "Plug-in CLAP");
+    CHECK(user_preset_start("U-Jura Brass") == "Jura Brass" && user_preset_start("Factory/Basses/Deep") == "Deep");
+    CHECK(user_preset_start("A11 Brass") == "A11 Brass" && user_preset_start("A name far longer than the sheet holds").size() == user_preset_name_most);
+    CHECK(user_preset_row("Jura") == "U-Jura");
+    { // a name cut to the sheet's room where a character starts: 22 letters then "é" (two bytes) keeps the 22
+        const std::string cut = user_preset_start("ABCDEFGHIJKLMNOPQRSTUV\xc3\xa9 Brass");
+        CHECK(cut == "ABCDEFGHIJKLMNOPQRSTUV");
+    }
+
+    // PRESETS: the user's first, before the plug-in's folders and presets; numbered past every program and .xpl.
+    static_assert(user_preset_first > (1 << 20) + 4096, "U- numbers never meet an .xpl preset's");
+    const int u = user_preset_first;
+    PluginProgramList list({{u, "U-Jura", "", true}, {u + 1, "U-Pad", "", true}, {0, "Init", ""}, {1, "Deep", "Factory"},
+                            {2, "Sub", "Factory"}});
+    auto top = preset_rows(list, "", u + 1);
+    CHECK(top.size() == 4);
+    CHECK(!top[0].folder && top[0].user && top[0].name == "U-Jura" && top[0].at == 0 && !top[0].current);
+    CHECK(top[1].user && top[1].name == "U-Pad" && top[1].current);
+    CHECK(top[2].folder && top[2].name == "Factory" && top[2].count == 2 && !top[2].user);
+    CHECK(!top[3].folder && !top[3].user && top[3].name == "Init");
+    CHECK(preset_rows(list, "Factory", u + 1).size() == 2); // none of the user's inside a folder
+    auto place = preset_place(list, u + 1);
+    CHECK(place.folder.empty() && place.row == 1);
+    CHECK(preset_row_of_folder(list, "Factory", -1) == 2);
+    CHECK(program_keyed(list, "U-Pad") == u + 1 && program_key(list[1]) == "U-Pad");
+    PluginProgramList only({{u, "U-Mine", "", true}}); // a plug-in with no presets of its own
+    CHECK(preset_rows(only, "", -1).size() == 1 && preset_rows(only, "", -1)[0].user);
+}
+
 // Neural Amp Modeler (plugin/nam.h): its pages from Melodee's library, Model, Cab and Output first, the tone stack
 // next, the rest in its own order, Slim among them; long names shorter on the cards; its two folders made under the home.
 void nam_page() {
@@ -13219,6 +13298,7 @@ int main() {
     pattern_motion();
     kit_lanes();
     preset_folders();
+    user_presets();
     nam_page();
     card_plugin_paths();
     qlink_pages();

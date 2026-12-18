@@ -7,6 +7,7 @@
 #include "melodee/plugin/vst2_instance.h"
 #include "melodee/plugin/plugin_pages.h"
 #include "melodee/plugin/plugin_skin.h"
+#include "melodee/plugin/user_presets.h"
 #include "melodee/shell/track_template.h"
 #include "melodee/shell/menu.h"
 #include "melodee/shell/mixer_channels.h"
@@ -1418,6 +1419,22 @@ void stage_plugin(Snapshot& s, StageKind kind, bool presets) {
 
 // PRESETS for Surge XT, a CLAP plug-in whose presets are files in folders (plugin/preset_rows.h): Factory Presets'
 // folders as Surge XT ships them, with their counts, the first Leads by name, and Third Party Presets beside it.
+// Found OS 0.10.43: PRESETS for a demo synth on track 7, the user's two first, U-Jura Brass loaded.
+void user_presets_scene(Snapshot& s) {
+    auto& t = s.project.tracks[6];
+    t.engine = EngineKind::Plugin; t.plugin = 3; t.set_name("Synth Keys");
+    s.ui.page = PageId::PluginPresets; s.ui.track = 6; s.ui.presets_back = PageId::Stage; s.ui.presets_entry = 3;
+    std::snprintf(s.project.plugins[3].path, plugin_path_length, "/media/card/FoundOS/Plugins/Poly Synth");
+    plugin_panel(s, 3, "Poly Synth", "LV2", true, PluginStatus::Ready);
+    auto& v = s.presets;
+    v.entry = 3;
+    std::vector<PluginProgram> list {{user_preset_first, "U-Jura Brass", {}, true}, {user_preset_first + 1, "U-Soft Pad", {}, true}};
+    const char* names[] {"Brass 1", "Brass 2", "Strings", "Organ", "Bass", "Lead"};
+    for (int i = 0; i < 6; ++i) list.push_back({i, names[i], {}});
+    v.list = PluginProgramList(std::move(list));
+    v.current = user_preset_first; s.ui.presets_cursor = 0;
+}
+
 void surge_presets(Snapshot& s) {
     s.ui.page = PageId::PluginPresets; s.ui.track = 0; s.ui.presets_back = PageId::Stage; s.ui.presets_entry = 0;
     auto& t = s.project.tracks[0];
@@ -1947,6 +1964,19 @@ const Preview previews[] {
          surge_presets(s);
          std::snprintf(s.ui.presets_folder.data(), s.ui.presets_folder.size(), "Factory Presets/Leads");
          s.ui.presets_cursor = 3;
+     }},
+    // Found OS 0.10.43: the user's own presets (plugin/user_presets.h), on a demo plug-in on track 7 (Synth Keys)
+    {"pluginpresetsuser", [](Shell&, Snapshot& s) { // PRESETS: two saved as U-, first, then the plug-in's own; U-Jura Brass loaded
+         user_presets_scene(s);
+     }},
+    {"presetname", [](Shell&, Snapshot& s) { // SHIFT + SAMPLE SELECT on a plug-in track: SAVE PRESET, the name typed
+         user_presets_scene(s); s.ui.page = PageId::Stage;
+         s.ui.name.start(NameTarget::PluginPreset, "Jura Brass", user_preset_name_most, false);
+     }},
+    {"askpresetreplace", [](Shell&, Snapshot& s) { // SAVE on a name saved before: asked first
+         user_presets_scene(s);
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "U-Jura Brass");
+         s.ui.ask = UiState::Ask::ReplacePreset; s.ui.ask_target = 3;
      }},
     {"pickerplugins", [](Shell&, Snapshot& s) { // the effect picker on the Plug-ins family
          s.ui.page = PageId::Rack; s.ui.track = 0; s.ui.picker_open = true; s.ui.picker_family = uint8_t(Family::Plugins); s.ui.picker_items = true;
@@ -4630,6 +4660,7 @@ std::optional<int> run_tool(int argc, char** argv) {
         return companion_render(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-dsp-bench")) return dsp_bench(argc, argv);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-print-spike")) return print_spike(argc, argv);
+    if (argc >= 2 && !std::strcmp(argv[1], "--melodee-preset-check")) return preset_check(argc, argv); // Found OS 0.10.43: U- presets
     if (argc >= 3 && !std::strcmp(argv[1], "--melodee-bench")) {
         std::vector<std::string> names(argv + 3, argv + argc);
         return bench(unsigned(std::max(1, std::atoi(argv[2]))), names);

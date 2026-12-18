@@ -11,6 +11,8 @@
 // Presets in folders (a CLAP plug-in's files: Surge XT's Basses, Leads ...)
 // list as those folders, each with how many it holds; Push opens one, B1
 // comes back out, and the folder holding the one picked last has its check.
+// Found OS 0.10.43: the user's own presets, saved with SHIFT + SAMPLE SELECT on
+// a plug-in track (plugin/user_presets.h), list first as "U-" and their names.
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/plugin/plugin_rack.h"
@@ -48,9 +50,11 @@ void draw(Paint& p, const Snapshot& s) {
         p.text(v.finding ? "LOOKING" : "NONE", 0, zone::picture_y + 76, zone::width, 14, caps_text(colour::dim), juce::Justification::centred);
         return;
     }
-    const bool folders = !inside.empty() || rows.front().folder; // numbered in the folder, else by the plug-in's numbers
+    // Numbered in the folder, else by the plug-in's numbers. Found OS 0.10.43: the user's own presets ("U-", first) have
+    // no number, and the plug-in's are numbered after them as before.
+    const bool folders = !inside.empty() || std::any_of(rows.begin(), rows.end(), [](const PresetRow& r) { return r.folder; });
     unsigned folder_rows = 0;
-    for (const auto& r : rows) folder_rows += r.folder ? 1 : 0;
+    for (const auto& r : rows) folder_rows += r.folder || r.user ? 1 : 0;
     unsigned count = unsigned(rows.size()), cursor = std::min<unsigned>(s.ui.presets_cursor, count - 1);
     unsigned first = cursor < 2 ? 0 : std::min(cursor - 2, count > visible ? count - visible : 0);
     for (unsigned row = 0; row < visible && first + row < count; ++row) {
@@ -65,7 +69,8 @@ void draw(Paint& p, const Snapshot& s) {
             r.chevron = true;
             if (x.current) r.fact_icon = Icon::Check;
         } else {
-            r.number = juce::String(folders ? int(first + row - folder_rows) + 1 : v.list[x.at].index + 1);
+            // A U- row's number cell is blank, its name in line with the numbered rows' names below it.
+            r.number = x.user ? juce::String(" ") : juce::String(folders ? int(first + row - folder_rows) + 1 : v.list[x.at].index + 1);
             if (x.current) r.fact_icon = v.loading ? Icon::Clock : Icon::Check;
         }
         p.g.saveState();

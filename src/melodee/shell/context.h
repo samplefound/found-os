@@ -154,6 +154,16 @@ public:
     void rename_project(const std::string& path, const std::string& name); // Rename on the file sheet
     void name_marker(unsigned bar);                         // Shift + Push on a marker
     void save_sound();                                      // Shift + Sample Select away from Sounds, synth tracks
+    // Found OS 0.10.43: Shift + Sample Select on a plug-in track: its sound as a U- preset (plugin/user_presets.h).
+    // save_plugin_preset() opens the Name sheet; save_preset_named() saves, asking first over a name in use;
+    // preset_ask_answered() the question's answer (B3 REPLACE, else the name back on the sheet); presets_saved_tick()
+    // each save's outcome as a notice, its row kept with the project.
+    void save_plugin_preset();
+    void save_preset_named(const std::string& name);
+    void preset_ask_answered(bool replace);
+    void presets_saved_tick();
+    std::string preset_pending;                             // the name asked about (Ask::ReplacePreset)
+    uint8_t preset_pending_entry = no_plugin;
     void save_sample();                                     // Shift + Sample Select on a kit: the Name sheet for Save Sample
     void save_bank();                                       // Shift + Sample Select on Samples: the Name sheet for Save Bank
     std::string name_path;                                  // Rename: the file being renamed

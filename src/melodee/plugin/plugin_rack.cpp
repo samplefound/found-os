@@ -15,6 +15,7 @@
 #include "melodee/plugin/plugin_runner.h"
 #include "melodee/plugin/plugin_support.h"
 #include "melodee/plugin/rate_bridge.h"
+#include "melodee/plugin/user_presets.h"
 #include "melodee/plugin/nam.h"
 #include "melodee/plugin/vst2_bridge_instance.h"
 #include "melodee/plugin/vst2_instance.h"
@@ -33,6 +34,7 @@
 #include <fstream>
 #include <functional>
 #include <system_error>
+#include <fcntl.h>
 #include <unistd.h>
 #if defined(__GLIBC__)
 #include <malloc.h>
@@ -409,6 +411,46 @@ juce::File clap_preset_cache(const std::string& home, const std::string& id) {
     return juce::File(juce::String((fs::path(home) / ".cache" / "melodee" / ("clap-presets-" + name + ".txt")).string()));
 }
 
+// Found OS 0.10.43: the user's own presets (plugin/user_presets.h). Their folder on the card ("" none), and what one
+// holds for a plug-in: its rows ("U-" and the file's name, in name order, numbered from user_preset_first), each row's
+// file, and the name of every preset file in the folder, whoever it is for, so a save never lands on one without
+// asking. A row is named by its file (Claude's call, open to review), so a file renamed on a computer renames the row.
+fs::path user_preset_root(const std::string& card_top) {
+    if (card_top.empty()) return {};
+    return fs::path(card_top) / "FoundOS" / "Presets";
+}
+struct UserPresetList {
+    std::vector<PluginProgram> rows;
+    std::vector<std::string> files, stems;
+};
+UserPresetList scan_user_presets(const std::string& folder, const std::string& format, int32_t id) {
+    UserPresetList out;
+    if (folder.empty()) return out;
+    std::vector<std::pair<std::string, std::string>> found; // name, file
+    std::error_code e;
+    for (auto it = fs::directory_iterator(folder, e); !e && it != fs::directory_iterator(); it.increment(e)) {
+        const auto name = it->path().filename().string();
+        auto ext = it->path().extension().string();
+        for (auto& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+        std::error_code f;
+        if (name.empty() || name[0] == '.' || ext != user_preset_ext || !it->is_regular_file(f)) continue; // ._ files too
+        out.stems.push_back(it->path().stem().string());
+        UserPreset preset;
+        if (!read_user_preset(text_of(it->path(), user_preset_bytes_most), preset)) continue;
+        if (preset.format != format || preset.id != id) continue; // another plug-in's, or another format's
+        found.emplace_back(it->path().stem().string(), it->path().string());
+        if (found.size() >= 4096) break;
+    }
+    std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) {
+        return juce::String(a.first).compareNatural(juce::String(b.first)) < 0;
+    });
+    for (size_t n = 0; n < found.size(); ++n) {
+        out.rows.push_back({user_preset_first + int(n), user_preset_row(found[n].first), {}, true});
+        out.files.push_back(found[n].second);
+    }
+    return out;
+}
+
 // Where plug-ins keep presets and settings: Melodee/Plugin Data on the card,
 // as their home folder. They lay it out as on a Linux computer: most under
 // .config (TONE3000: .config/TONE3000/Presets), which a Mac's Finder hides.
@@ -637,6 +679,22 @@ public:
     bool switching = false;              // a pick queued for the rack's thread (under the rack's lock)
     bool finding = false;                // a CLAP plug-in's presets still being looked for (under the rack's lock)
     std::vector<std::string> preset_files; // an MPC plug-in's .xpl presets, program xpl_first on (under the rack's lock)
+    // Found OS 0.10.43 (plugin/user_presets.h), under the rack's lock: the programs found as before (`base`), the user's
+    // own presets for it (rows, files, every file name in its folder), who it is as a preset file names it, and the
+    // folder. `programs` is the user's rows, then the rest.
+    PluginProgramList base;
+    std::vector<PluginProgram> user_rows;
+    std::vector<std::string> user_files, user_stems;
+    std::string preset_folder, preset_plugin, preset_format; // preset_folder: its name under FoundOS/Presets
+    int32_t preset_id = 0;
+    void use_user_presets(UserPresetList list) {
+        user_rows = std::move(list.rows);
+        user_files = std::move(list.files);
+        user_stems = std::move(list.stems);
+        std::vector<PluginProgram> all(user_rows);
+        all.insert(all.end(), base.begin(), base.end());
+        programs = PluginProgramList(std::move(all));
+    }
 
 private:
     // The engine host's clock at its block's start (engine/effects.h, EffectClock), counted on by the device frames
@@ -1132,6 +1190,8 @@ void PluginRack::select_program(unsigned entry, int program) {
         e.live->program = program;
         e.live->switching = true;
         for (const auto& p : e.live->programs) if (p.index == program) { e.preset = program_key(p); break; }
+        if (program >= user_preset_first && size_t(program - user_preset_first) < e.live->user_files.size())
+            job.path = e.live->user_files[size_t(program - user_preset_first)];
         job.generation = e.generation;
     }
     push(std::move(job));
@@ -1144,18 +1204,34 @@ void PluginRack::select_program(unsigned entry, int program) {
 // after another has gone through first: the controller takes the change from
 // JUCE's message thread (60 times a second) and the processor at its next
 // block, hence the wait.
-void PluginRack::switch_program(unsigned entry, uint32_t generation, int program) {
+void PluginRack::switch_program(unsigned entry, uint32_t generation, int program, const std::string& user_file) {
     juce::AudioPluginInstance* instance = nullptr;
     std::string preset_file; // an MPC plug-in's .xpl
+    std::string format;
+    int32_t id = 0;
     {
         std::lock_guard<std::mutex> held(lock);
         auto& e = entries[entry];
         if (e.generation != generation || !e.live) return; // changed since: the plug-in it was for is gone
         instance = e.live->instance.get(); // freed only on this thread, so it outlives the switch
-        if (program >= xpl_first && size_t(program - xpl_first) < e.live->preset_files.size())
+        if (program >= xpl_first && program < user_preset_first && size_t(program - xpl_first) < e.live->preset_files.size())
             preset_file = e.live->preset_files[size_t(program - xpl_first)];
+        format = e.live->preset_format;
+        id = e.live->preset_id;
     }
-    if (!preset_file.empty()) { // its state, as the plug-in's VST2 host saves one (picked again: loaded again)
+    if (program >= user_preset_first) { // Found OS 0.10.43: a U- preset, its state as saved (picked again: loaded again)
+        UserPreset preset;
+        if (user_file.empty() || !read_user_preset(text_of(user_file, user_preset_bytes_most), preset) || preset.format != format
+            || preset.id != id || preset.state.empty()) { // gone, damaged or changed on a computer since it was listed
+            {
+                std::lock_guard<std::mutex> held(lock);
+                screen_notices.push_back("Preset can't be read"); // a notice holds 31 characters
+            }
+            reread_user_presets({}, int(entry)); // its row goes, and with it the check
+        } else {
+            instance->setStateInformation(preset.state.data(), int(preset.state.size()));
+        }
+    } else if (!preset_file.empty()) { // its state, as the plug-in's VST2 host saves one (picked again: loaded again)
         auto preset = xpl_preset_in(text_of(preset_file, xpl_most));
         if (!preset.state.empty()) instance->setStateInformation(preset.state.data(), int(preset.state.size()));
     } else if (program >= 0 && program < instance->getNumPrograms()) {
@@ -1171,6 +1247,182 @@ void PluginRack::switch_program(unsigned entry, uint32_t generation, int program
         if (e.generation == generation && e.live && e.live->instance.get() == instance) e.live->switching = false;
     }
     changed();
+}
+
+// Found OS 0.10.43: the user's own presets (plugin/user_presets.h). Rack thread: each open plug-in's list read again
+// from the card, those whose folder is `folder` ("" any) or the one in `only` (-1 any); the U- row one plays kept by its
+// file (its number moves when the list does), none when the file has gone.
+void PluginRack::reread_user_presets(const std::string& folder, int only) {
+    struct Want { unsigned entry; PluginHandle* live; std::string path, format; int32_t id; };
+    std::vector<Want> wants;
+    {
+        std::lock_guard<std::mutex> held(lock);
+        const auto root = user_preset_root(card_top);
+        for (unsigned n = 0; n < max_plugins; ++n) {
+            auto* h = entries[n].live;
+            if (!h || (only >= 0 && unsigned(only) != n) || (!folder.empty() && h->preset_folder != folder)) continue;
+            wants.push_back({n, h, root.empty() ? std::string() : (root / h->preset_folder).string(), h->preset_format, h->preset_id});
+        }
+    }
+    for (auto& w : wants) {
+        auto list = scan_user_presets(w.path, w.format, w.id);
+        std::lock_guard<std::mutex> held(lock);
+        auto* h = entries[w.entry].live;
+        if (h != w.live) continue; // let go since: freed only on this thread, so the pointer says it all
+        // The file it plays, read now under the lock the new list goes in under: a pick made while the card was read
+        // (Stage's wheel, then PRESETS opening) keeps its check.
+        std::string playing;
+        if (h->program >= user_preset_first && size_t(h->program - user_preset_first) < h->user_files.size())
+            playing = h->user_files[size_t(h->program - user_preset_first)];
+        h->use_user_presets(std::move(list));
+        if (playing.empty()) continue;
+        h->program = -1;
+        for (size_t k = 0; k < h->user_files.size(); ++k) if (h->user_files[k] == playing) h->program = user_preset_first + int(k);
+    }
+    changed();
+}
+
+void PluginRack::refresh_presets(unsigned entry) {
+    if (entry >= max_plugins) return;
+    push({Job::Kind::UserPresets, entry, 0, {}, 0, 0});
+}
+
+bool PluginRack::has_card() const {
+    std::lock_guard<std::mutex> held(lock);
+    return !card_top.empty();
+}
+
+// MIDI thread: the save asked for the plug-in in `entry` now, done on the rack's thread (save_user_preset()).
+void PluginRack::save_preset(unsigned entry, const std::string& name, bool replace) {
+    if (entry >= max_plugins) return;
+    Job job {Job::Kind::SavePreset, entry, 0, name, 0, replace ? 1 : 0};
+    {
+        std::lock_guard<std::mutex> held(lock);
+        job.generation = entries[entry].generation;
+    }
+    push(std::move(job));
+}
+
+bool PluginRack::preset_taken(unsigned entry, const std::string& name) const {
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live) return false;
+    return std::any_of(e.live->user_stems.begin(), e.live->user_stems.end(), [&](const std::string& s) { return same_user_preset(s, name); });
+}
+
+bool PluginRack::take_preset_saved(PresetSaved& out) {
+    std::lock_guard<std::mutex> held(lock);
+    if (presets_saved.empty()) return false;
+    out = std::move(presets_saved.front());
+    presets_saved.pop_front();
+    return true;
+}
+
+namespace {
+// The whole of `text` into `path` and onto the card: a hidden file beside it first, synced, then renamed over it, so a
+// card pulled midway leaves the old file or none, never half of one. Then read back and compared ("check every file
+// where it lands"). "" done, else why not (short: a notice holds 31 characters).
+std::string write_preset_file(const fs::path& path, const std::string& text) {
+    std::error_code e;
+    fs::create_directories(path.parent_path(), e);
+    if (!fs::is_directory(path.parent_path(), e)) return "no Presets folder";
+    const fs::path part = path.parent_path() / ("." + path.filename().string() + ".part");
+    int fd = ::open(part.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return "card refused it";
+    bool ok = true;
+    for (size_t at = 0; ok && at < text.size();) {
+        ssize_t n = ::write(fd, text.data() + at, text.size() - at);
+        if (n <= 0) ok = false;
+        else at += size_t(n);
+    }
+    ok = ::fsync(fd) == 0 && ok;
+    ok = ::close(fd) == 0 && ok;
+    if (ok) {
+        fs::rename(part, path, e);
+        ok = !e;
+    }
+    if (!ok) { fs::remove(part, e); return "card refused it"; }
+    if (int dir = ::open(path.parent_path().c_str(), O_RDONLY | O_DIRECTORY); dir >= 0) { ::fsync(dir); ::close(dir); }
+    if (text_of(path, user_preset_bytes_most) != text) return "read back wrong";
+    return {};
+}
+} // namespace
+
+// Rack thread: the plug-in's state as it is now into FoundOS/Presets/<plug-in> <FORMAT>/<name>.fosp, never over a file
+// of that name unless the job says so (the shell asked), then the list read again with it as the preset playing. The
+// outcome goes to take_preset_saved().
+void PluginRack::save_user_preset(const Job& job) {
+    PresetSaved out;
+    out.entry = uint8_t(job.entry);
+    out.generation = job.generation;
+    UserPreset preset;
+    preset.name = job.path;
+    std::string folder;
+    auto done = [&](const std::string& message) {
+        out.message = message;
+        {
+            std::lock_guard<std::mutex> held(lock);
+            presets_saved.push_back(out);
+        }
+        changed();
+    };
+    const auto stem = user_preset_stem(preset.name);
+    if (stem.empty()) { done("Name it with a letter or number"); return; }
+    {
+        std::lock_guard<std::mutex> held(lock);
+        auto& e = entries[job.entry];
+        if (e.generation != job.generation || !e.live || e.status != PluginStatus::Ready) { done("Plug-in not open: not saved"); return; }
+        const auto root = user_preset_root(card_top);
+        if (root.empty()) { done("Not saved: no card"); return; }
+        folder = (root / e.live->preset_folder).string();
+        preset.plugin = e.live->preset_plugin;
+        preset.format = e.live->preset_format;
+        preset.id = e.live->preset_id;
+        juce::MemoryBlock block; // as states() takes it for the project
+        e.live->instance->getStateInformation(block);
+        preset.state.assign(static_cast<const uint8_t*>(block.getData()), static_cast<const uint8_t*>(block.getData()) + block.getSize());
+    }
+    if (preset.state.empty()) { done("Plug-in gave nothing to save"); return; }
+    fs::path path = fs::path(folder) / (stem + user_preset_ext);
+    std::error_code e;
+    // Never over a file without the shell having asked: one of that name, case ignored, as the card's file system sees
+    // it. Replaced, the file keeps its own name on the card, capitals and all.
+    bool there = false;
+    for (auto it = fs::directory_iterator(folder, e); !e && it != fs::directory_iterator(); it.increment(e)) {
+        auto ext = it->path().extension().string();
+        for (auto& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+        const auto name = it->path().filename().string();
+        if (name.empty() || name[0] == '.') continue; // ._ files, as the list skips them
+        if (ext == user_preset_ext && same_user_preset(it->path().stem().string(), stem)) { there = true; path = it->path(); }
+    }
+    if (there && job.id != 1) { // the shell's list was behind the card: read again, so the next try asks first
+        reread_user_presets({}, int(job.entry));
+        done("Not saved: name in use");
+        return;
+    }
+    const auto text = write_user_preset(preset);
+    if (text.size() > user_preset_bytes_most) { done("Not saved: sound too big"); return; } // it couldn't be read back
+    if (auto why = write_preset_file(path, text); !why.empty()) { done("Not saved: " + why); return; }
+    // Replaced under other capitals ("SHELL ONE" over "Shell One"), the file keeps its name: on the card's file systems
+    // a rename that changes only capitals is the same file, and rename() does nothing (POSIX), found in the check.
+    // Every open plug-in of this folder lists it now (KR-106 on two tracks, the critic's bug 2), each keeping its row.
+    reread_user_presets(fs::path(folder).filename().string(), -1);
+    {
+        std::lock_guard<std::mutex> held(lock);
+        auto& en = entries[job.entry];
+        if (en.generation == job.generation && en.live) {
+            int index = -1;
+            for (size_t n = 0; n < en.live->user_files.size(); ++n)
+                if (same_user_preset(fs::path(en.live->user_files[n]).stem().string(), path.stem().string())) index = user_preset_first + int(n);
+            if (index >= 0) { // what plays is what was saved: its row has the check
+                en.live->program = index;
+                for (const auto& p : en.live->programs) if (p.index == index) { en.preset = out.key = program_key(p); break; }
+            }
+        }
+    }
+    out.ok = true;
+    done("Saved " + user_preset_row(path.stem().string()));
 }
 
 // Rack thread, before a plug-in's library opens: $HOME on the card, made if
@@ -1280,8 +1532,10 @@ void PluginRack::run() {
             break;
         }
         case Job::Kind::Probe: probe_listed(); break;
-        case Job::Kind::Program: switch_program(job.entry, job.generation, job.id); break;
+        case Job::Kind::Program: switch_program(job.entry, job.generation, job.id, job.path); break;
         case Job::Kind::Presets: find_presets(job.entry, job.generation); break;
+        case Job::Kind::SavePreset: save_user_preset(job); break;
+        case Job::Kind::UserPresets: reread_user_presets({}, int(job.entry)); break;
         }
         free_retired();
     }
@@ -1513,7 +1767,15 @@ void PluginRack::load(const Job& job) {
     handle->stage = stage.string();
     handle->format = file.format;
     handle->maker = description.manufacturerName.trim().toStdString();
-    handle->programs = named_programs(*handle->instance);
+    handle->programs = handle->base = named_programs(*handle->instance);
+    // Found OS 0.10.43: its own presets saved on this card, before the plug-in's (plugin/user_presets.h).
+    handle->preset_plugin = description.name.trim().toStdString();
+    if (handle->preset_plugin.empty()) handle->preset_plugin = file.name.empty() ? fs::path(file.path).stem().string() : file.name;
+    handle->preset_format = format_tag(file.format);
+    handle->preset_id = description.uniqueId;
+    handle->preset_folder = user_preset_folder(handle->preset_plugin, handle->preset_format);
+    if (auto root = user_preset_root(top); !root.empty())
+        handle->use_user_presets(scan_user_presets((root / handle->preset_folder).string(), handle->preset_format, handle->preset_id));
     // A CLAP plug-in's presets, or an MPC plug-in folder's .xpl files: looked for once it plays (find_presets()).
     handle->finding = file.format == PluginFormat::Clap || has_mpc_presets(file);
     handle->folder = file.path;
@@ -1566,7 +1828,7 @@ void PluginRack::find_presets(unsigned entry, uint32_t generation) {
         if (e.generation != generation || !e.live) return; // changed since: the plug-in it was for is gone
         instance = e.live->instance.get(); // freed only on this thread, so it outlives this
         clap = dynamic_cast<ClapInstance*>(instance);
-        own = e.live->programs;
+        own = e.live->base; // its own programs only: `programs` holds the U- rows too
         folder = e.live->folder;
     }
     std::vector<PluginProgram> list;
@@ -1587,7 +1849,8 @@ void PluginRack::find_presets(unsigned entry, uint32_t generation) {
         std::lock_guard<std::mutex> held(lock);
         auto& e = entries[entry];
         if (e.generation == generation && e.live && e.live->instance.get() == instance) {
-            e.live->programs = PluginProgramList(std::move(list));
+            e.live->base = PluginProgramList(std::move(list));
+            e.live->use_user_presets({e.live->user_rows, e.live->user_files, e.live->user_stems}); // theirs first, as at opening
             e.live->preset_files = std::move(files);
             e.live->finding = false;
             if (e.live->program < 0) e.live->program = program_keyed(e.live->programs, e.preset); // as at opening

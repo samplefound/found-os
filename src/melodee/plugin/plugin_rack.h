@@ -126,6 +126,24 @@ public:
     // presets are files: listed once the rack has looked for them (`finding`).
     PluginPrograms programs(unsigned entry) const;
     void select_program(unsigned entry, int program);
+    // Found OS 0.10.43: the user's own presets (plugin/user_presets.h), first among the programs as "U-" rows, read
+    // from FoundOS/Presets/<plug-in> <FORMAT> on the card each time the plug-in opens and after each save. MIDI thread:
+    // save_preset() the plug-in's whole state as it is now under `name`, written on the rack's thread; never over a
+    // file of that name unless `replace` (the shell asks first: preset_taken(), the card's names with case ignored).
+    // take_preset_saved(): each save's outcome, once (`key` the row it is now, "U-name"). False when none waits.
+    struct PresetSaved {
+        uint8_t entry = no_plugin;
+        uint32_t generation = 0;
+        bool ok = false;
+        std::string key, message;
+    };
+    void save_preset(unsigned entry, const std::string& name, bool replace);
+    bool preset_taken(unsigned entry, const std::string& name) const;
+    bool take_preset_saved(PresetSaved& out);
+    // The list read again from the card (PRESETS or the Name sheet opening: a file renamed or deleted on a computer),
+    // on the rack's thread; has_card(): a card to save onto. Any thread.
+    void refresh_presets(unsigned entry);
+    bool has_card() const;
     PluginStatus status(unsigned entry) const;
     int instrument(unsigned entry) const; // 1, 0, or -1 while not known
     // A drum plug-in's voices (plugin/drum_map.h) on `entry`; none for any other.
@@ -168,20 +186,24 @@ private:
         PluginFile file;
     };
     struct Job {
-        enum class Kind : uint8_t { Load, Unload, Browse, Probe, Program, Sleep, Presets } kind = Kind::Browse;
+        enum class Kind : uint8_t { Load, Unload, Browse, Probe, Program, Sleep, Presets, SavePreset, UserPresets } kind = Kind::Browse;
         unsigned entry = 0;
         uint32_t generation = 0;
         std::string path;
         double rate = 0;
         int32_t id = 0;
         std::string row {}; // Browse: the row to find again (browse())
+        // Program: a user preset's file, named when it was picked (path), so a save that lists again can't move it.
+        // SavePreset: the name (path), and id 1 to replace a file of that name.
     };
     void run();                                     // the rack's thread
     void load(const Job& job);
     void unload(unsigned entry, uint32_t generation);
     void sleep(unsigned entry, uint32_t generation); // freeze plan F2d: its state taken, then let go as unload() does
-    void switch_program(unsigned entry, uint32_t generation, int program);
+    void switch_program(unsigned entry, uint32_t generation, int program, const std::string& user_file);
     void find_presets(unsigned entry, uint32_t generation); // a CLAP plug-in's, once it plays
+    void save_user_preset(const Job& job);          // Found OS 0.10.43: save_preset()'s file, then the lists again
+    void reread_user_presets(const std::string& folder, int only); // the U- lists read again (plugin_rack.cpp)
     std::string use_plugin_home();                  // before a plug-in opens: $HOME on the card; it ("" no card)
     void list(const std::string& folder, const std::string& row, int32_t row_id); // `row` as in browse()
     void probe_listed();                            // instrument or effect, for listed plug-ins not known yet
@@ -237,6 +259,7 @@ private:
     uint32_t companion_sessions = 0;
     std::set<std::string> companion_stopped;
     std::vector<std::string> screen_notices;
+    std::deque<PresetSaved> presets_saved;          // Found OS 0.10.43: save_preset()'s outcomes, for the shell
     std::map<std::string, std::vector<std::string>> screen_problems;
     std::string screen_problems_written;
     std::thread screen_thread;

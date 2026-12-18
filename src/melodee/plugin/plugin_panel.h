@@ -89,6 +89,8 @@ struct PluginProgram {
     int index = 0;
     std::string name;
     std::string folder;
+    // Found OS 0.10.43: a preset of the user's own (plugin/user_presets.h), "U-" and its name: listed first.
+    bool user = false;
 };
 // The list shared rather than copied: a plug-in may have thousands of presets
 // (Surge XT), and the pages take it with every frame. Never changed once made.

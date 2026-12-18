@@ -1360,6 +1360,7 @@ void Context::name_marker(unsigned bar) {
 
 void Context::save_sound() {
     auto& t = track();
+    if (t.engine == EngineKind::Plugin) { save_plugin_preset(); return; } // Found OS 0.10.43: the plug-in's own sound
     if (t.engine == EngineKind::None || t.sampled() || !store) return; // a kit's or keygroup's sounds are files
     open_name(NameTarget::Sound, t.name, name_length - 1, true);
 }
@@ -1443,6 +1444,7 @@ void Context::finish_name() {
         break;
     }
     case NameTarget::Sample: save_sample_as(text); break;
+    case NameTarget::PluginPreset: save_preset_named(text); break; // Found OS 0.10.43 (shell/plugin_jobs.cpp)
     case NameTarget::Bank: {
         auto& t = track();
         if (!library || t.engine != EngineKind::Sampler) break;

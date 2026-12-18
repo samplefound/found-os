@@ -175,6 +175,48 @@ it reads only new or changed files.
 The project saves each plug-in's state, so presets and edits come back when
 you load the project.
 
+### Your own presets
+
+Save a plug-in track's sound as a preset of your own, and load it in any
+project.
+
+1. Set the sound: pick a preset on **PRESETS**, then turn its controls on
+   **EDIT**.
+2. Press **SHIFT** + **SAMPLE SELECT**. The Name sheet opens as **SAVE
+   PRESET** with the plug-in's name. It starts with the name of the preset
+   you started from, or the track's name.
+3. Type a name and press **B3** (**SAVE**). The screen says "Saved
+   U-Jura Brass".
+
+![SAVE PRESET on the Name sheet](../images/screens/presetname.png)
+
+Your presets list first on **PRESETS**, as **U-** and the name, with no
+number, in every project that uses the plug-in. Push to load one, as any
+preset.
+
+![Your own presets first on PRESETS](../images/screens/pluginpresetsuser.png)
+
+- A preset holds the plug-in's whole sound. The track's name, volume and
+  effects are not part of it.
+- A name you saved before asks "Replace U-Jura Brass?" first. **B3**
+  (**REPLACE**) saves over it, and undo can't bring the old sound back.
+  **B1** (**CANCEL**) puts the name back on the Name sheet to change.
+  Capitals don't make a new name: "jura brass" saves over Jura Brass, which
+  keeps its name.
+- Presets live on the card in `FoundOS/Presets`, a folder for each
+  plug-in and format (`Ultramaster KR-106 LV2`, `Dexed VST3`), a `.fosp`
+  file each. Deleting or reinstalling the plug-in on the Device page leaves
+  them. A preset saved from one format of a plug-in loads only in that
+  format.
+- Found OS can't rename or delete a preset yet. With the card in a
+  computer, rename or delete its `.fosp` file; **PRESETS** lists it by its
+  file's name the next time it opens.
+- On a deep-frozen track (**DEEP FREEZE**) the screen says "Save Preset:
+  unfreeze it first", and with no card in, "Save Preset: no card".
+- Effect plug-ins in a chain have no Save preset.
+
+![Replace U-Jura Brass?](../images/screens/askpresetreplace.png)
+
 ## Drum machine plug-ins
 
 A plug-in track has no **Drums** layout, so a drum machine plug-in plays

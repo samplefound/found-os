@@ -113,6 +113,24 @@ class PluginHostTests(unittest.TestCase):
                             str(ROOT / "tests/lv2_fixture/tone.cpp"), "-o", str(bundle / "tone.so")], check=True)
             compile_and_run(self, temp, bundle, "tests/lv2_host.cpp", [], "lv2 ok")
 
+    def test_user_presets_against_lv2_fixture(self):
+        """Found OS 0.10.43: a sound saved as a U- preset and loaded back through the rack and the shell
+        (src/melodee/preset_check.cpp), on the LV2 fixture: its two presets are Quiet and Loud."""
+        melodee = ROOT / "build/foundos"
+        if not melodee.is_file():
+            self.skipTest("needs build/foundos")
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "card/FoundOS/Plugins/Tone.lv2"
+            bundle.mkdir(parents=True)
+            for name in ("manifest.ttl", "tone.ttl", "presets.ttl"):
+                shutil.copy(ROOT / "tests/lv2_fixture" / name, bundle / name)
+            subprocess.run([os.environ.get("CXX", "g++"), *FLAGS, "-Wno-parentheses", "-shared", "-fPIC",
+                            str(ROOT / "tests/lv2_fixture/tone.cpp"), "-o", str(bundle / "tone.so")], check=True)
+            result = subprocess.run([str(melodee), "--melodee-preset-check", str(Path(temp) / "card"), str(bundle)],
+                                    capture_output=True, text=True, timeout=600, env={**os.environ, "HOME": temp})
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("preset check: 0 failed", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

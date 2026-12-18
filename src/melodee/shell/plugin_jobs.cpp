@@ -21,6 +21,7 @@
 #include "melodee/plugin/plugin_files.h"
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/plugin/preset_rows.h"
+#include "melodee/plugin/user_presets.h"
 #include "melodee/shell/instrument_swap.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/screen_view.h"
@@ -257,6 +258,7 @@ void Context::toggle_plugin_transport(unsigned entry) {
 
 void Context::open_plugin_presets(unsigned entry) {
     if (!plugins || entry >= max_plugins) return;
+    plugins->refresh_presets(entry); // Found OS 0.10.43: U- presets as the card has them now (one renamed on a computer)
     if (ui.preset_due && ui.presets_entry == entry) { // Stage's turn still to load: now, as the cursor means a row here
         ui.preset_due = 0;
         choose_plugin_program(ui.presets_cursor);
@@ -317,6 +319,64 @@ void Context::pick_plugin_program(unsigned entry, int program) {
         std::snprintf(project.plugins[entry].preset, sizeof(project.plugins[0].preset), "%s", program_key(p).c_str());
         dirty = true;
         return;
+    }
+}
+
+// Found OS 0.10.43: a plug-in track's sound saved as a U- preset (plugin/user_presets.h), SHIFT + SAMPLE SELECT
+// (Worn PK, 2026-12-18: "agree - use the shift command Save Sample"). The plug-in's whole state, nothing of the
+// track's: not its name, volume or effects (Claude's call, open to his review; a template track's name is a stem's).
+// The Name sheet starts on the preset picked last, a U- one's own name, else the track's name (Claude's call).
+void Context::save_plugin_preset() {
+    const auto& t = track();
+    if (!plugins || t.engine != EngineKind::Plugin || t.plugin >= max_plugins) return;
+    if (plugins->asleep(t.plugin)) { notice("Save Preset: unfreeze it first"); return; } // deep-frozen: its plug-in let go
+    if (plugins->status(t.plugin) != PluginStatus::Ready) { notice("Save Preset: plug-in not open"); return; }
+    if (!plugins->has_card()) { notice("Save Preset: no card"); return; } // said before a name is typed, not after
+    plugins->refresh_presets(t.plugin); // the names on the card now, for the question on SAVE
+    const std::string picked = project.plugins[t.plugin].preset;
+    const auto listed = plugins->programs(t.plugin);
+    std::string start = program_keyed(listed.list, picked) >= 0 ? user_preset_start(picked) : std::string(); // one that failed to load is gone
+    if (user_preset_stem(start).empty()) start = std::string(t.name, strnlen(t.name, sizeof(t.name)));
+    open_name(NameTarget::PluginPreset, start, user_preset_name_most, false);
+}
+
+// A name the plug-in's folder has already (case ignored, as the card sees it) is asked about first, never replaced
+// without a word.
+void Context::save_preset_named(const std::string& name) {
+    const auto& t = track();
+    if (!plugins || t.engine != EngineKind::Plugin || t.plugin >= max_plugins) return;
+    if (user_preset_stem(name).empty()) { notice("Name it with a letter or number"); return; }
+    if (plugins->preset_taken(t.plugin, name)) {
+        preset_pending = name;
+        preset_pending_entry = t.plugin;
+        std::snprintf(ui.ask_name.data(), ui.ask_name.size(), "%s", user_preset_row(name).c_str());
+        ask(*this, UiState::Ask::ReplacePreset, int(t.plugin));
+        return;
+    }
+    plugins->save_preset(t.plugin, name, false);
+}
+
+// B3 REPLACE saves over it; CANCEL puts the name back on the sheet to change (Claude's call, open to review: names are
+// slow to type on the pads).
+void Context::preset_ask_answered(bool replace) {
+    const std::string name = preset_pending;
+    const uint8_t entry = preset_pending_entry;
+    preset_pending.clear();
+    preset_pending_entry = no_plugin;
+    if (!plugins || entry >= max_plugins) return;
+    if (replace) { plugins->save_preset(entry, name, true); return; }
+    if (track().engine == EngineKind::Plugin && track().plugin == entry) open_name(NameTarget::PluginPreset, name, user_preset_name_most, false);
+}
+
+// Each save's outcome said; a saved one is the preset playing, so its row is kept with the project as a pick is.
+void Context::presets_saved_tick() {
+    PluginRack::PresetSaved saved;
+    while (plugins->take_preset_saved(saved)) {
+        if (saved.ok && saved.entry < max_plugins && !saved.key.empty() && saved.generation == plugins->live_generation(saved.entry)) {
+            std::snprintf(project.plugins[saved.entry].preset, sizeof(project.plugins[0].preset), "%s", saved.key.c_str());
+            dirty = true;
+        }
+        if (!saved.message.empty()) notice(saved.message);
     }
 }
 
@@ -406,6 +466,7 @@ void Context::plugins_tick(uint32_t at) {
         plugins->screen_view(view);
     }
     companion_requests();
+    presets_saved_tick();
     if (at - plugin_panel_at < 50) return; // the cards' texts twenty times a second
     plugin_panel_at = at;
     { // the selected track's drum voices, for Keys and the pad lights (loaded after the pick, so asked each time)

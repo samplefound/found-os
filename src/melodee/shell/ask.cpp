@@ -26,6 +26,7 @@ bool ask_button(Context& c, SurfaceButton button) {
     if (button == B::WheelPush) button = ui.ask_pick == 2 ? B::TopRight : B::TopLeft; // the key the wheel highlights
     if (button == B::TopLeft) { // Cancel
         if (ui.ask == UiState::Ask::Rechop) c.chop_pending = nullptr; // the slices stay as they are
+        if (ui.ask == UiState::Ask::ReplacePreset) { ui.ask = UiState::Ask::None; c.preset_ask_answered(false); return true; } // the name back
         ui.ask = UiState::Ask::None;
         return true;
     }
@@ -57,6 +58,7 @@ bool ask_button(Context& c, SurfaceButton button) {
         if (unsigned(ui.ask_target) < view.files.size()) { ui.plugin_replace = true; c.choose_plugin(view.files[size_t(ui.ask_target)]); }
         ui.plugin_replace = false;
     }
+    else if (kind == UiState::Ask::ReplacePreset) c.preset_ask_answered(true); // Found OS 0.10.43: over the file of that name
     else if (kind == UiState::Ask::Rechop) { // issue 24 (3b): the change asked about, and no more asking this visit
         ui.chop_rechop_ok = true;
         auto change = std::move(c.chop_pending);
@@ -92,6 +94,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::Rechop: return std::string("Rechop ") + (ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].name : "") + "?";
     case UiState::Ask::CopySequence: return "Copy SEQ " + std::to_string(project.scene % pattern_count + 1) + " to SEQ " + std::to_string(ui.ask_target % pattern_count + 1) + "?";
     case UiState::Ask::ClearSequence: return "Clear SEQ " + std::to_string(ui.ask_target % pattern_count + 1) + "?";
+    case UiState::Ask::ReplacePreset: return std::string("Replace ") + ui.ask_name.data() + "?";
     default: return {};
     }
 }
@@ -123,6 +126,7 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
     if (ui.ask == UiState::Ask::ClearSequence) return "Every track's notes in it go; Shift + Minus brings them back.";
     if (ui.ask == UiState::Ask::DeleteFile) return ui.delete_undo ? "Only undo holds it: undo is cleared, then it goes." : "It goes from the card. Undo can't bring it back.";
     if (ui.ask == UiState::Ask::ReplacePlugin) return "Its sound and settings go. Undo brings them back.";
+    if (ui.ask == UiState::Ask::ReplacePreset) return "The saved preset takes this sound. Undo can't bring the old one back.";
     if (ui.ask == UiState::Ask::Rechop)
         return std::to_string(ui.ask_target) + (ui.ask_target == 1 ? " slice hit changes" : " slice hits change") + " sound. Undo brings them back.";
     if (ui.ask == UiState::Ask::NewProject)

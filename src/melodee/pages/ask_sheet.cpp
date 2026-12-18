@@ -192,6 +192,15 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         verb = "REPLACE"; verb_glyph = Icon::Swap;
         break;
     }
+    case Ask::ReplacePreset: { // Found OS 0.10.43: a U- preset saved under a name in use (shell/plugin_jobs.cpp)
+        sheet.icon = Icon::Layers;
+        sheet.title = "Replace " + juce::String::fromUTF8(s.ui.ask_name.data()) + "?";
+        sheet.lines = {"The saved preset takes this sound.", "Undo can't bring the old one back."};
+        sheet.chip = plugin_name(s, unsigned(s.ui.ask_target)).toUpperCase();
+        sheet.chip_colour = colour_of(s);
+        verb = "REPLACE"; verb_glyph = Icon::Swap;
+        break;
+    }
     case Ask::Rechop: { // issue 24 (3b): Chop renumbers slices that slice hits play (Context::chop_change)
         unsigned hits = unsigned(std::max(0, int(s.ui.ask_target)));
         sheet.icon = Icon::Scissors;

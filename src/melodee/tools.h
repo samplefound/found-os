@@ -78,12 +78,19 @@
 //   --melodee-fix-check              Found OS 0.10.24: Fix on Roll through the shell: K3 PITCH in the key and SHIFT + K3
 //                                    SEMITONE, marked notes, a kit's CHANCE, CHANCE on the TRIG row, notes heard, Follow's
 //                                    key, the catch, the page drawn (src/melodee/fix_check.cpp)
+//   --melodee-preset-check CARD PLUGIN...  Found OS 0.10.43: a plug-in track's sound saved as a U- preset into
+//                                    CARD/FoundOS/Presets and loaded back, through the rack, the engine host and the
+//                                    shell, on each plug-in: the file, its state, its row, a name in use, the sound
+//                                    as saved, and a U- load under a held chord against a factory one
+//                                    (src/melodee/preset_check.cpp; MELODEE_PRESET_PROBE=1: only whether the
+//                                    plug-in's own preset pick repeats)
 // Returns the exit code, or nothing when argv names neither.
 namespace melodee {
 std::optional<int> run_tool(int argc, char** argv);
 int monkey(unsigned first, unsigned seeds, unsigned moves); // --melodee-monkey: seeds first.., the failures' moves printed
 int dsp_bench(int argc, char** argv); // --melodee-dsp-bench
 int print_spike(int argc, char** argv); // --melodee-print-spike
+int preset_check(int argc, char** argv); // --melodee-preset-check (Found OS 0.10.43, src/melodee/preset_check.cpp)
 int render_check(); // --melodee-render-check (Found OS)
 int instrument_check(); // --melodee-instrument-check (Found OS)
 int project_check(); // --melodee-project-check (Found OS)

@@ -26,7 +26,7 @@ inline unsigned name_suggestions(const NameEntry& e, std::array<const char*, max
         if (e.date_suggestion[0] && std::strcmp(e.date_suggestion, e.first_suggestion) != 0 && n < max_suggestions) out[n++] = e.date_suggestion;
         break;
     case NameTarget::Marker: case NameTarget::Scene: add(Song::marker_names, Song::marker_name_count); break; // a scene: a part
-    case NameTarget::Sound: add(sounds, 7); break;
+    case NameTarget::Sound: case NameTarget::PluginPreset: add(sounds, 7); break; // Found OS 0.10.43: a U- preset too
     case NameTarget::Bank: add(banks, 6); break;
     case NameTarget::Track: add(tracks, 8); break;
     case NameTarget::None: case NameTarget::Sample: break; // a sample keeps its own name first

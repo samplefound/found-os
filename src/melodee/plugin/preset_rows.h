@@ -20,6 +20,7 @@ struct PresetRow {
     size_t at = 0;         // a preset: its place in the list; a folder: the first preset's inside it
     unsigned count = 0;    // a folder: the presets inside it, at any depth
     bool current = false;  // the preset picked last, or the folder it is inside
+    bool user = false;     // Found OS 0.10.43: a preset of the user's own ("U-"), listed first at the top
 };
 
 // The folder above `folder` ("" the top).
@@ -56,12 +57,17 @@ inline std::string preset_location_folder(std::string_view name) {
 }
 
 // The rows of `inside` ("" the top): the folders in it, in the order the list first reaches them, then its presets
-// in the list's order. `current`: the program picked last (PluginPrograms::current).
+// in the list's order. `current`: the program picked last (PluginPrograms::current). Found OS 0.10.43: at the top, the
+// user's own presets (PluginProgram::user) come before everything, folders included (Claude's call, open to review).
 inline std::vector<PresetRow> preset_rows(const PluginProgramList& list, std::string_view inside, int current) {
-    std::vector<PresetRow> folders, presets;
+    std::vector<PresetRow> users, folders, presets;
     for (size_t n = 0; n < list.size(); ++n) {
         const auto& p = list[n];
         std::string_view f = p.folder;
+        if (p.user && f.empty()) {
+            if (inside.empty()) users.push_back({false, p.name, n, 0, p.index == current, true});
+            continue;
+        }
         if (f == inside) {
             presets.push_back({false, p.name, n, 0, p.index == current});
             continue;
@@ -82,7 +88,8 @@ inline std::vector<PresetRow> preset_rows(const PluginProgramList& list, std::st
         if (p.index == current) row->current = true;
     }
     folders.insert(folders.end(), presets.begin(), presets.end());
-    return folders;
+    users.insert(users.end(), folders.begin(), folders.end());
+    return users;
 }
 
 // Where PRESETS opens on the program picked last: its folder and its row there. Not found (or none picked yet):

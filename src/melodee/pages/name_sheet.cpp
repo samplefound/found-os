@@ -9,7 +9,7 @@
 // name is how much of its room it takes. B1 cancels, B2 is Aa, B3 SAVE or
 // Push keeps it. Opens for Save and Rename on Project, Shift +
 // Push on a Song marker, Save sound, Save Sample and Save Bank (Shift +
-// Sample Select).
+// Sample Select), and Save preset on a plug-in track (Found OS 0.10.43).
 #include "melodee/engine/engine_info.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
@@ -20,7 +20,7 @@ using namespace ui;
 
 void draw_name_sheet(Paint& p, const Snapshot& s) {
     const auto& e = s.ui.name;
-    bool sound = e.target == NameTarget::Sound || e.target == NameTarget::Sample || e.target == NameTarget::Bank;
+    bool sound = e.target == NameTarget::Sound || e.target == NameTarget::Sample || e.target == NameTarget::Bank || e.target == NameTarget::PluginPreset;
     auto accent = sound ? colour_of(s) : colour::text;
     p.fill(0, 0, zone::width, zone::knobs_y, colour::bg);
     soft_keys(p, {{"CANCEL", e.caps_only ? "" : "Aa", e.target == NameTarget::NewProject ? "KEEP" : "SAVE"}, e.lower ? 1 : 2, accent, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}});
@@ -34,6 +34,8 @@ void draw_name_sheet(Paint& p, const Snapshot& s) {
     case NameTarget::Marker: what = "MARKER " + juce::String::fromUTF8("\xc2\xb7 BAR ") + juce::String(s.ui.song_cursor + 1); break;
     case NameTarget::Sound: what = "SAVE SOUND " + juce::String::fromUTF8("\xc2\xb7 ") + engine_info(s.track().engine).name; break;
     case NameTarget::Sample: what = "SAVE SAMPLE"; break;
+    // Found OS 0.10.43: a plug-in track's sound as a U- preset (shell/plugin_jobs.cpp), named for its plug-in
+    case NameTarget::PluginPreset: what = "SAVE PRESET " + juce::String::fromUTF8("\xc2\xb7 ") + plugin_name(s, s.track().plugin).toUpperCase(); break;
     case NameTarget::Bank: what = "SAVE BANK " + juce::String::fromUTF8("\xc2\xb7 ") + juce::String::charToString(juce::juce_wchar('A' + s.track().bank % sampler_banks)); break;
     case NameTarget::Mixdown: { // what Song's Export makes (the wheel's choice)
         static const char* const made[] {"AUDIO MIXDOWN", "AUDIO MIXDOWN", "AUDIO MIXDOWN", "STEMS", "MIDI FILE", "MPC 3 PROJECT", "ABLETON LIVE SET"};
