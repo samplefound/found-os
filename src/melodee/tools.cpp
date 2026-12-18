@@ -1055,6 +1055,20 @@ void render_scene(Snapshot& s, int held = -1) {
     s.ui.held_pads = s.render_chords.held;
 }
 
+// Found OS 0.10.38, chord tones (shell/chord_tones.h; mockups/borrowed/ c1): track 5 on Render played `name` (G B D F)
+// last (tracks 1 and 2 share the template's red, so not track 2); track 1 in D on Scale shows its notes with a stripe
+// in track 5's color and the name in the header; F3 held.
+void chord_tones_scene(Snapshot& s, const char* name) {
+    s.ui.page = PageId::Keys; s.ui.track = 0; s.playing = true;
+    s.project.root = 2;
+    s.project.tracks[4] = s.project.tracks[0];
+    s.project.tracks[4].layout = PadLayout::Render; s.project.tracks[4].levels = false;
+    s.project.tracks[0].layout = PadLayout::Scale; s.project.tracks[0].levels = false;
+    const uint8_t keys[] {67, 71, 74, 77};
+    chord_tones_heard(s.ui.chord_tones, 4, keys, 4, name);
+    s.ui.held_pads = 1u << 9;
+}
+
 // Found OS 0.9, GENERATE (pages/generate_page.cpp; the mockup's screens): track 4's kit on Generate, the mockup's groove
 // 44 (Neon_Snap as Generate writes it) with Kick Take 4, Snare Take 2 and Hats Take 7, its map fitted as an HHDP kit's
 // (the kick, snare and hats on A01-A04, their old notes on A05-A08), playing in the second bar. Built here as the MIDI
@@ -1267,6 +1281,39 @@ void key_scene(Snapshot& s, const char* stem, unsigned slices = 1) {
     t.last_pad = 0;
     s.project.scene = 0; s.project.scenes[0].root = 0; s.project.scenes[0].scale = 1; // C Minor
     on_stage(s, 3, StageKind::Tune); s.sample = break_sample(); s.playing = true;
+}
+// Found OS 0.10.39, the keys heard on TUNE (Worn PK, 2026-12-13): a take not yet named, its chords C#m F#m G# E B D#m
+// F# A (6 fit C# Minor, 5 B Major's notes), its beats at 93 BPM. Drawn from these, the guide's picture of it.
+void heard_scene(Snapshot& s) {
+    key_scene(s, "261213-1-xxxbpm-yy");
+    const int8_t chords[] {13, 18, 8, 4, 11, 15, 6, 9};
+    const size_t count = s.sample.frames / chord_hop + 1;
+    s.sample.chords.read = true;
+    s.sample.chords.label.assign(count, chord_none);
+    for (size_t n = 0; n < count; ++n) s.sample.chords.label[n] = chords[std::min<size_t>(7, n * 8 / count)];
+    s.sample.beats.tempo = 930;
+    for (uint32_t at = 0; at < s.sample.frames; at += uint32_t(44100 * 60 / 93.0)) s.sample.beats.at.push_back(at);
+    s.sample.beats.pulse_from = 0; s.sample.beats.pulse_to = s.sample.beats.at.back();
+}
+// Found OS 0.10.40: his first take on 0.10.39 (Worn PK, 2026-12-15, 20.9 s), its 19 chord runs as core's finder read
+// them (10 fit F Minor, 10 fit D# Minor) and its beats at 133.6 BPM; `times` over, a whole song's three-digit counts.
+// On 0.10.39 the length beside the line left no room for the tempo.
+void heard_take_scene(Snapshot& s, unsigned times) {
+    key_scene(s, "261215-1-xxxbpm-yy");
+    const std::pair<int8_t, uint32_t> runs[] {{0, 24576}, {23, 38912}, {22, 32768}, {10, 28672}, {6, 49152}, {1, 36864},
+        {12, 45056}, {7, 32768}, {12, 36864}, {10, 73728}, {6, 24576}, {1, 38912}, {0, 73728}, {12, 36864}, {17, 26624},
+        {10, 26624}, {15, 24576}, {8, 49152}, {11, 38912}};
+    std::vector<int8_t> labels;
+    for (unsigned n = 0; n < times; ++n)
+        for (const auto& [chord, frames] : runs) labels.insert(labels.end(), frames / chord_hop, chord);
+    s.sample.frames = uint32_t(labels.size() * chord_hop);
+    s.project.samples.edit(4).frames = s.sample.frames;
+    s.sample.chords.read = true;
+    s.sample.chords.label = labels;
+    s.sample.beats = BeatGrid {};
+    s.sample.beats.tempo = 1336;
+    for (double at = 0; at < s.sample.frames; at += 44100.0 * 60 / 133.6) s.sample.beats.at.push_back(uint32_t(at));
+    s.sample.beats.pulse_from = 0; s.sample.beats.pulse_to = s.sample.beats.at.back();
 }
 // Found OS 0.10.35: Chop on track 4's B01 (the break, slice 1 in hand), A01 to A05 holding slices of it, so A06 is free.
 void chop_bank_scene(Snapshot& s) {
@@ -1563,6 +1610,15 @@ const Preview previews[] {
     {"stagesamplekeytrim", [](Shell&, Snapshot& s) { key_scene(s, "Soul Loop-93.00bpm-Gm"); on_stage(s, 3, StageKind::Trim); s.ui.shift = true; }},
     {"stagesamplekeymix", [](Shell&, Snapshot& s) { key_scene(s, "Soul Loop-93.00bpm-Gm"); on_stage(s, 3, StageKind::PadMix); s.ui.shift = true; }},
     {"stagesampletake", [](Shell&, Snapshot& s) { key_scene(s, "261212-1-xxxbpm-yy"); }},
+    {"stagesampleheard", [](Shell&, Snapshot& s) { heard_scene(s); }}, // Found OS 0.10.39
+    {"stagesampleheardshift", [](Shell&, Snapshot& s) { heard_scene(s); s.ui.shift = true; }},
+    {"stagesampleheardset", [](Shell&, Snapshot& s) { // after SHIFT + B1
+         heard_scene(s); auto& ref = s.project.samples.edit(4); ref.key = 13; ref.key_by_hand = true;
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", "KEY C# MINOR"); s.ui.notice_at = s.now;
+     }},
+    {"stagesampleheardbeats", [](Shell&, Snapshot& s) { heard_scene(s); s.project.tracks[3].pads[0].beats = 8; }}, // # BEATS: exact, no "~"
+    {"stagesampleheardtake", [](Shell&, Snapshot& s) { heard_take_scene(s, 1); }}, // Found OS 0.10.40: his 19-chord take
+    {"stagesampleheardsong", [](Shell&, Snapshot& s) { heard_take_scene(s, 7); }}, // and seven times over, 133 chords
     {"stagesampletakeshift", [](Shell&, Snapshot& s) { key_scene(s, "261212-1-xxxbpm-yy"); s.ui.shift = true; }},
     {"stagesamplenamed", [](Shell&, Snapshot& s) {
          key_scene(s, "261212-1-74bpm-Fm");
@@ -1732,6 +1788,8 @@ const Preview previews[] {
     // Found OS, the Render layout's Chords page: pad 5 the last played; pad 10 held; Shift (Genre, Size, Bass); Minus
     // held (the wheel's Deviation); Plus held (the wheel's Humanize).
     {"keysrender", [](Shell&, Snapshot& s) { render_scene(s); }},
+    {"keyschordtones", [](Shell&, Snapshot& s) { chord_tones_scene(s, "G7"); }},          // Found OS 0.10.38
+    {"keyschordtoneslong", [](Shell&, Snapshot& s) { chord_tones_scene(s, "Gm7b5/Db"); }}, // the longest name heard
     {"keysrenderheld", [](Shell&, Snapshot& s) { render_scene(s, 9); }},
     {"keysrendershift", [](Shell&, Snapshot& s) { render_scene(s); s.ui.shift = true; }},
     {"keysrenderminus", [](Shell&, Snapshot& s) { render_scene(s); s.ui.render_nudge = -1; }},
@@ -3247,6 +3305,12 @@ const Preview previews[] {
          auto& pad = s.project.tracks[3].pads[8]; pad.start = 18000; pad.end = 150000;
          s.project.samples.edit(pad.sample % sample_slots).frames = s.sample.frames;
          s.ui.trim_zoom = 35; s.ui.trim_focus = 0; s.ui.last_pot = 0; s.ui.turning = 0; s.ui.turned_at = s.now;
+     }},
+    {"trimtoend", [](Shell&, Snapshot& s) { // Found OS 0.10.41: K2 last turned, a pad plays Play to End
+         on_stage(s, 3, 0, 0); s.sample = break_sample();
+         auto& pad = s.project.tracks[3].pads[8]; pad.start = 18000; pad.end = 150000;
+         s.project.samples.edit(pad.sample % sample_slots).frames = s.sample.frames;
+         s.ui.trim_focus = 1; s.ui.last_pot = 1; s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
     {"ampenv", [](Shell&, Snapshot& s) { s.ui.page = PageId::EnvelopePage; s.ui.track = 3; s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.attack = 20; pad.decay = 70; pad.velocity_sense = 60; s.ui.turning = 1; s.ui.turned_at = s.now; }},

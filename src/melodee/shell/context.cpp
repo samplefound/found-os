@@ -8,6 +8,7 @@
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/model/song_blocks.h"
+#include "melodee/model/take_files.h"
 #include "melodee/model/sequence_columns.h"
 #include "melodee/shell/follow_tempo.h"
 #include "melodee/shell/mute_mode.h"
@@ -37,6 +38,7 @@
 #include "melodee/shell/shell.h"
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/features.h"
 #include "melodee/shell/sampler_map.h"
 #include "melodee/shell/pad_gap.h"
 #include "melodee/shell/chop_place.h"
@@ -70,12 +72,14 @@ void Context::send(const Command& command) {
     if ((command.type == Type::AllNotesOff || command.type == Type::SoundOff) && render_state)
         render_off(command.track < track_count ? int(command.track) : -1);
     ++sent;
+    if (command.type == Type::Audition) { ++auditions; last_audition = command; } // Found OS 0.10.41: for the checks
+    if (command.type == Type::PadStop) ++pad_stops;
     // Anything but playing changes the project (the metronome is Melodee's setting, not the project's).
     switch (command.type) {
     case Type::NoteOn: case Type::NoteOff: case Type::AllNotesOff: case Type::Wheel: case Type::Bend: case Type::Pressure:
     case Type::Control: case Type::Audition: case Type::PadNote: case Type::Play: case Type::Stop: case Type::Reload:
     case Type::RecordArm: case Type::RecordNow: case Type::RecordStop: case Type::RecordAutoEnd: case Type::Locate: case Type::Recorded:
-    case Type::Click: case Type::MuteMode: case Type::SoundOff: break; // Found OS 0.10.16: STOP twice changes no project
+    case Type::Click: case Type::MuteMode: case Type::SoundOff: case Type::PadStop: break; // Found OS 0.10.16: STOP twice changes no project; 0.10.42: nor a pad stopped
     // Nor what only tells the engine how things stand or passes a gesture on: the input's route and level (Input
     // Config is a setting), a MIDI track's audio input (sent again every second), a keygroup's found root, MIDI
     // clock and MTC in, a Note Repeat or arp key, a Pad FX pressed or let go. A project left alone is not saved
@@ -223,6 +227,7 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     scene_waiting = -1; takeover = {};        // Found OS 0.10: and a sequence waiting to take over
     take_edit.reset(); take_track = -1;
     free_take = {}; // a Free pattern growing in the project before
+    tones_at = {};  // Found OS 0.10.38: chord tones start again (UiState's chord is new above)
     for (auto& h : held_notes) h.key = -1;
     ui.lead_pattern = project.tracks[0].pattern; // as the audio thread starts it
     free_retired();
@@ -531,6 +536,15 @@ void Context::release_pad(unsigned pad) {
     ui.track = selected;
 }
 
+// Found OS 0.10.42 (Worn PK, 2026-12-17, his 0.10.41 step 1: "If you play the sample on Start and then move to End, the
+// sample continues to play that began on Start. Sample playback needs to stop once you move between Start and End"):
+// TRIM's point in focus moved (a knob, the encoder, a push), so what the pad in hand plays fades out, Play to End too.
+void Context::stop_trim_pad() {
+    const auto& t = track();
+    if (t.engine != EngineKind::Sampler) return;
+    send({Type::PadStop, ui.track, 0, uint16_t(t.last_pad % sampler_pads)});
+}
+
 void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
     pad %= 16;
     release_pad(pad);
@@ -570,6 +584,15 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
         }
         unsigned kit = t.bank % sampler_banks * 16 + pad;
         t.last_pad = uint8_t(kit);
+        // Found OS 0.10.41: on TRIM with END the point last turned, Play to End (shell/zoom_view.h): the pad's last
+        // second, once, on the audition voice at the pad's speed and pitch, as Chop auditions; nothing written.
+        if (ui.page == PageId::Stage && stage_page_now(ui, t, stage_skip(project, ui, t)).kind == StageKind::Trim)
+            if (const PlayRegion r = play_to_end(project, ui); !r.empty()) {
+                Command a {Type::Audition, ui.track, 0, uint16_t(kit + 1), int16_t(velocity)};
+                a.pad.sample = t.pads[kit].sample; a.pad.start = r.from; a.pad.end = r.to;
+                send(a);
+                return;
+            }
         pad_keys[pad][0] = int16_t(sampler_first_note + kit);
         key(pad_keys[pad][0], velocity, true);
         return;
@@ -1309,6 +1332,11 @@ unsigned Context::user_sound_count(EngineKind engine) const {
 
 void Context::open_name(NameTarget target, const std::string& initial, unsigned limit, bool capitals) {
     ui.name.start(target, initial.c_str(), limit, capitals);
+    // Found OS 0.10.40: a project's name suggests today's date, "26-1215", by the clock and TIME ZONE a take's name uses.
+    if (target == NameTarget::ProjectSave || target == NameTarget::ProjectSaveAs || target == NameTarget::ProjectRename || target == NameTarget::NewProject) {
+        const std::string day = take_day(std::time(nullptr), ui.settings.time_zone).prefix; // "261215"
+        std::snprintf(ui.name.date_suggestion, sizeof(ui.name.date_suggestion), "%s-%s", day.substr(0, 2).c_str(), day.substr(2).c_str());
+    }
     ui.sheet_open = false;
 }
 

@@ -143,6 +143,17 @@ inline TrimHandles trim_handles(const Project& project, const UiState& ui) {
     h.loop = std::clamp(pad.loop_point(), h.start, h.end);
     return h;
 }
+// Found OS 0.10.41 (Worn PK, 2026-12-15: "When END last turned"), the Live 3's Play to End (its guide, p. 289: "the
+// part of the sample just before the end point to the end point"): on TRIM, once the end is the point last turned, a
+// pad plays the last second before its end point, up to it (the region whole when it is shorter). Empty otherwise.
+constexpr uint32_t play_to_end_frames = 44100;
+struct PlayRegion { uint32_t from = 0, to = 0; bool empty() const { return from >= to; } };
+inline PlayRegion play_to_end(const Project& project, const UiState& ui) {
+    if (ui.trim_focus % 3 != 1) return {};
+    const auto h = trim_handles(project, ui);
+    if (!h.frames || h.end <= h.start) return {};
+    return {h.end - std::min(h.end - h.start, play_to_end_frames), h.end};
+}
 inline uint32_t trim_key(const UiState& ui, const Project& project) {
     const auto& t = project.tracks[ui.track % track_count];
     unsigned pad = t.last_pad % sampler_pads;
@@ -191,6 +202,11 @@ inline bool focus_handle(UiState& ui, const Binding& b) {
     bool moved = ui.chop_focus != chop || !ui.chop_fine;
     ui.chop_focus = uint8_t(chop); ui.chop_fine = true;
     return moved;
+}
+// Found OS 0.10.42: a TRIM point's knob or zoom (focus_handle() moving TRIM's focus stops the pad: Context::stop_trim_pad()).
+inline bool trim_handle_kind(Binding::Kind k) {
+    using K = Binding::Kind;
+    return k == K::PadStart || k == K::PadEnd || k == K::PadLoopPoint || k == K::TrimZoom;
 }
 inline bool handle_kind(Binding::Kind k) {
     using K = Binding::Kind;

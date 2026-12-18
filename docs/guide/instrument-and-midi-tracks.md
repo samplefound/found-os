@@ -375,6 +375,24 @@ The key and scale belong to the project. The layout belongs to each track.
 To play the scale on a MIDI keyboard's white keys, see
 [Play the scale on the white keys](midi-and-sync.md#play-the-scale-on-the-white-keys).
 
+### Chord tones
+
+When a project has a Render track, the last Render chord you hear lights its
+notes on a keygroup or plug-in track's pads, in Scale or Chromatic, so you
+can play a melody over it. It counts whether you play the chord yourself or
+the sequence plays it.
+
+![Chord tones on Keys: G7 from track 5](../images/screens/keyschordtones.png)
+
+- The chord's notes light in the Render track's color, in every octave, a
+  root among them too. The other pads light as before.
+- On **Keys** each of those pads has a stripe in that color, and the header
+  names the chord after the bank (**G7**).
+- They stay lit until the next chord.
+- In Chromatic, a chord note outside the key lights too.
+- It only lights the pads: a pad still plays its one note.
+- To turn it off: **Settings** > **PADS** > **Chord tones**.
+
 ## Chords
 
 Render is the only way to chords. On a keygroup or plug-in track, tap

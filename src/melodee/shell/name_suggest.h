@@ -19,6 +19,12 @@ inline unsigned name_suggestions(const NameEntry& e, std::array<const char*, max
     static const char* const tracks[] {"DRUMS", "BASS", "KEYS", "LEAD", "PAD", "VOX", "GUITAR", "FX"};
     auto add = [&](const char* const* list, unsigned count) { for (unsigned k = 0; k < count && n < max_suggestions; ++k) out[n++] = list[k]; };
     switch (e.target) {
+    // Found OS 0.10.40 (Worn PK, 2026-12-15: "The only suggest I would want is the current date in this format yy-mmdd.
+    // I don't use anything else when creating tracks until I move them over to Logic to finish"): a project's name, the
+    // one in the box and then today's date, not the word list.
+    case NameTarget::ProjectSave: case NameTarget::ProjectSaveAs: case NameTarget::ProjectRename: case NameTarget::NewProject:
+        if (e.date_suggestion[0] && std::strcmp(e.date_suggestion, e.first_suggestion) != 0 && n < max_suggestions) out[n++] = e.date_suggestion;
+        break;
     case NameTarget::Marker: case NameTarget::Scene: add(Song::marker_names, Song::marker_name_count); break; // a scene: a part
     case NameTarget::Sound: add(sounds, 7); break;
     case NameTarget::Bank: add(banks, 6); break;

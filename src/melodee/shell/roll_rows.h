@@ -58,5 +58,8 @@ void roll_fit_most(UiState& ui, std::vector<int> keys);
 // Each frame: while the sequence plays on a melody track's Roll, a chord of the selected track that started since the
 // last look, in the steps in view, part of it off the rows: the rows centered on it (shell/roll_fix.cpp).
 void roll_follow_play(Context& c);
+// Found OS 0.10.38, chord tones (shell/chord_tones.h): a chord that started on a Render track the sequence plays, since
+// the last look, is the chord heard (the newest of them across the tracks; a muted note or track plays none).
+void chord_tones_follow(Context& c);
 
 } // namespace melodee

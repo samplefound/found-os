@@ -50,7 +50,7 @@ constexpr int8_t none = -1;
 #define ROWS(...) {__VA_ARGS__, none}
 const std::array<Door, 8> doors {{
     {Icon::Pads, "PADS", ROWS(Settings::PadResponse, Settings::PadPressure, Settings::RepeatVelocity, Settings::PadLights, Settings::PadFade,
-                              Settings::TapLight)},
+                              Settings::TapLight, Settings::ChordTonesRow)}, // Found OS 0.10.38
     {Icon::Pattern, "SEQ", ROWS(Settings::RecQuantize, Settings::SeqFollow, Settings::NotePreview, Settings::MuteKind, Settings::DoubleSeq,
                             Settings::CaptureBars, Settings::CaptureQuantize, Settings::Autosave)},
     {Icon::Knob, "KNOBS", ROWS(Settings::KnobTakeover, Settings::KnobFxTakeover, Settings::FaderTakeover)},

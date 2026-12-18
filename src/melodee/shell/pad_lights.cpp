@@ -211,6 +211,10 @@ Look keys_base(const PadScene& s, unsigned pad) {
     // (in_hand), red while it writes.
     if (render_pads(t)) return track(selected_index(s), pad == render_last_pad(s.ui.chord_pad) ? mid : dim);
     if (key < 0) return {}; // Found OS: an instrument's pad past MIDI 127, silent and dark (model/scales.h pad_note())
+    // Found OS 0.10.38 (shell/chord_tones.h): the last Render chord heard, its notes in that track's color at Mid, a root
+    // among them too; the rest as before.
+    if (chord_tones_shown(s.project, s.ui.chord_tones, s.ui.settings.chord_tones, t) && chord_tone(s.ui.chord_tones, key))
+        return track(unsigned(s.ui.chord_tones.track), mid);
     return note_look(s.project, selected_index(s), key_degree(s.project, t, key));
 }
 // 16 Levels: what each pad plays of the one sound, from the lowest pad's to the highest's.

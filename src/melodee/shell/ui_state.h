@@ -7,6 +7,7 @@
 #include "melodee/plugin/plugin_panel.h"
 #include "melodee/shell/auto_sample.h"
 #include "melodee/shell/chop.h"
+#include "melodee/shell/chord_tones.h"
 #include "melodee/shell/name_entry.h"
 #include "melodee/shell/settings.h"
 #include <array>
@@ -480,6 +481,7 @@ struct UiState {
     bool delete_armed = false;    // the file sheet's Delete asks once more
     uint8_t project_sort = 0;     // 0 newest first, 1 by name
     int8_t chord_pad = -1;        // Chord: the pad played last (Found OS: Render's last pad too, K1 VOICING's)
+    ChordTones chord_tones;       // Found OS 0.10.38: the last Render chord heard, lit on the melody pads (shell/chord_tones.h)
     // Found OS, the Render layout on Keys: Minus (-1) or Plus (+1) held, 0 neither. Meanwhile the wheel sets Deviation
     // or Humanize and the knob strip shows that one card; `render_nudge_turned`: it did, so its release does not also
     // do the tap's job (shell/shell.cpp). Found OS 0.9: the same on GENERATE, Minus the Ghosts take, Plus Feel.

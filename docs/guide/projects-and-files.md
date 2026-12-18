@@ -34,7 +34,8 @@ can change its own (see
   and so on, until you give it one. **B2** (**NAME**) opens the Name sheet
   (**NAME NEW PROJECT**): type the name and press **B3** (**KEEP**), or
   **B1** (**CANCEL**) to leave the name as it was. **K1** (**SUGGEST**)
-  brings back the free one. A name a project on the card already has shows
+  brings back the free one, or today's date (**26-1215** on December 15,
+  2026). A name a project on the card already has shows
   with **2** after it, the name it saves as; nothing on the card is replaced.
 - **K1** (**TEMPO**) by a whole BPM, the encoder by 0.1 BPM.
 - **K2** (**KEY**) and **K3** (**SCALE**). The keys show two octaves from C:
@@ -134,7 +135,9 @@ marker, sequence or track.
 
 - The pads type like phone keys. Each pad shows the letter it types next.
   Pad 14 types a space, pad 15 switches to digits, pad 16 deletes.
-- Turn the encoder to move the cursor. **K1** chooses a suggested name.
+- Turn the encoder to move the cursor. **K1** chooses a suggested name. For
+  a project, that's the name it has or today's date as year-monthday
+  (**26-1215**), by Settings' **Time zone**.
 - **K2**, or **SHIFT** + encoder, changes the character under the cursor.
 - **ERASE** deletes. **SHIFT** + **ERASE** clears the name.
 - **B2** switches between capitals and lower case.

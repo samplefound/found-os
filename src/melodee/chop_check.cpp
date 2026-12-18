@@ -25,6 +25,8 @@
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/stage_map.h"
+#include "melodee/shell/zoom_view.h"
 #include "surface/leds.h"
 #include <algorithm>
 #include <array>
@@ -376,6 +378,54 @@ public:
                 std::snprintf(loose.name, sizeof(loose.name), "%s", "Loose");
                 expect(sample_hold(c, (samples / "Loose.wav").string()) == 0 && !c.project.samples[6].used(), "a slot nothing holds: freed, nothing to ask beyond the usual");
                 ui.page = PageId::Stage;
+            }
+
+            // Found OS 0.10.41 (Worn PK, 2026-12-15: "When END last turned"; the Live 3's Play to End, its guide p. 289):
+            // on TRIM, once K2 (END) is the point last turned, a pad plays the last second before its end point, up to it,
+            // on the audition voice; K1 turned, the pad plays as before, from its start.
+            {
+                // What a pad asks the engine for is read from the command (Context::last_audition): a check has no sample
+                // in its engine (SampleLibrary::service() runs on the unit's service thread alone), so no voice to read.
+                t.pads[0] = PadSound {}; t.pads[0].sample = 0; t.last_pad = 0; t.bank = 0; ui.track = 0;
+                if (!c.project.samples[0].frames) c.project.samples.edit(0).frames = frames;
+                ui.page = PageId::Stage;
+                stage_go(ui, t, StageKind::Trim);
+                auto turn_one = [&](SurfaceControl k, int seat, int to) { // the pot reported where its card stands, then a click
+                    SurfaceEvent e;
+                    e.input.kind = SurfaceInput::Kind::Control; e.input.index = uint8_t(k); e.input.value = uint8_t(seat); e.syncing = true;
+                    now += 20; shell->surface(e, now);
+                    e.syncing = false; e.input.value = uint8_t(to);
+                    now += 20; shell->surface(e, now);
+                };
+                auto hit = [&](int pad) {
+                    for (bool down : {true, false}) {
+                        SurfaceEvent e;
+                        e.pad = pad; e.midi.status = uint8_t(down ? 0x90 : 0x80); e.midi.key = uint8_t(pad); e.midi.value = down ? 100 : 0;
+                        now += 30; shell->surface(e, now);
+                        if (down) shell->lights(*lights, now);
+                    }
+                    shell->lights(*lights, now);
+                };
+                const uint32_t stops = c.pad_stops;
+                turn_one(SurfaceControl::K2, 127, 126); // END from the file's end, a click in
+                // Found OS 0.10.42 (his 0.10.41 step 1): START to END, what the pad played stops; a second turn of K2 no more.
+                expect(c.pad_stops == stops + 1, "K2 turned from START: the pad stopped once (" + std::to_string(c.pad_stops - stops) + ")");
+                turn_one(SurfaceControl::K2, 126, 125);
+                expect(c.pad_stops == stops + 1, "K2 again, END still in focus: nothing more stopped");
+                const auto h = trim_handles(c.project, ui);
+                expect(ui.trim_focus == 1 && h.end < frames && h.end > 44100, "K2 turned: END in focus (" + std::to_string(h.end) + ")");
+                const uint32_t before = c.auditions;
+                hit(0);
+                const auto& a = c.last_audition;
+                expect(c.auditions == before + 1 && a.index == 1 && a.pad.sample == 0 && a.pad.start == h.end - 44100 && a.pad.end == h.end,
+                       "Play to End: A01's last second up to END, on the audition voice at the pad's speed (" + std::to_string(a.pad.start) + " to "
+                           + std::to_string(a.pad.end) + ", end " + std::to_string(h.end) + ")");
+                turn_one(SurfaceControl::K1, 0, 1); // the start a click in: START in focus
+                const uint32_t then = c.auditions;
+                hit(0);
+                expect(ui.trim_focus == 0 && c.auditions == then, "K1 turned: the pad plays as itself again, no audition");
+                expect(c.pad_stops == stops + 2, "END to START: Play to End stopped too (" + std::to_string(c.pad_stops - stops) + " stops)");
+                t.pads[0] = PadSound {};
             }
         }
 

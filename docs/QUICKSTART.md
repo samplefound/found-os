@@ -206,7 +206,9 @@ point.
 To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling.md#chop).
 
 On **TUNE**, the line above the knobs shows the sample's key and tempo, read
-from its file name (`Soul Loop-93.00bpm-Gm`). **SHIFT** + **B3**, on any of
+from its file name (`Soul Loop-93.00bpm-Gm`). With no key in the name, it
+shows the keys the sample's chords fit and the tempo it hears; **SHIFT** +
+**B1** or **B2** takes one of the keys. **SHIFT** + **B3**, on any of
 the pad's Stage pages, moves the sample into your sequence's key. See
 [A sample's key](guide/kits-and-sampling.md#a-samples-key).
 

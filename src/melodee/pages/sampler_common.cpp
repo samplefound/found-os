@@ -228,7 +228,11 @@ void sampler_rows_wheel(Context& c, int delta) {
     if (sampler_map_wheel(c, delta)) return;
     c.ui.sampler_row = uint8_t(std::clamp(c.ui.sampler_row + delta, 0, 1));
 }
-void sampler_bank(Context& c, int way) { c.track().bank = uint8_t((c.track().bank + sampler_banks + way) % sampler_banks); }
+void sampler_bank(Context& c, int way) {
+    auto& t = c.track();
+    t.bank = uint8_t((t.bank + sampler_banks + way) % sampler_banks);
+    t.last_pad = uint8_t(t.bank * 16); // Found OS 0.10.42: the bank's first pad in hand, as PAD BANK's (shell/pad_bank.cpp)
+}
 
 ui::WaveSides wave_sides(const Snapshot& s) {
     ui::WaveSides sides;

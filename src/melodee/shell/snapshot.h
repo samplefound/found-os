@@ -55,6 +55,8 @@ struct RenderChords {
 };
 // The chords of `grid` into `out` (shell/render_jobs.cpp); `held` and `last` are the caller's.
 void render_chords_of(const render::Grid& grid, RenderChords& out);
+// A Render chord's name as the Chords page shows it: no voicing (" +2"), "(add9)" as "add9" (shell/render_jobs.cpp).
+std::string render_shown_name(const render::PadChord& c);
 
 // Found OS 0.9, the Generate layout on a kit (pages/generate_page.cpp): the selected track's groove as the MIDI thread
 // last built it (shell/generate_source.h), copied by Shell::snapshot(), which never builds it. Its number (0..99, shown

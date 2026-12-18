@@ -45,7 +45,8 @@ the same pages as a [keygroup track](instrument-and-midi-tracks.md#keygroup-trac
 and **FX** is the same page as a keygroup's **FX**. Press the lit key again
 to go to its next page. Each track remembers its last page. Press
 **SAMPLE** on Stage to go back to **TRIM**. Press **−** / **+** to change
-the bank.
+the bank. A new bank, by **−** / **+** or **PAD BANK**, selects its first
+pad (**C01** for bank C), so Stage shows that pad until you hit another.
 
 In Basic, a kit pad has the stock app's seven pages and **FX**: **TRIM** on
 **B1**, **TUNE**, **AMP ENV**, **FILTER** and **FILT ENV** on **B2**, and
@@ -62,6 +63,11 @@ In Basic, a kit pad has the stock app's seven pages and **FX**: **TRIM** on
   travel further.
 - **SHIFT** + **K1**–**K3**: zoom in at that point.
 - **SHIFT** + **B1**: Loop Lock. **SHIFT** + **B2**: Normalize.
+- After you turn **K2**, the line under the waveform says **PLAY TO END**
+  and a pad plays the last second before the end point, up to it, once.
+  Use it to hear where the sample ends while you trim. Turn **K1** or **K3**
+  and the pad plays from the start again. Moving between the start, the end
+  and the loop point stops whatever the pad is playing.
 
 A stereo sample's waveform shows both sides, left above right, on every
 Stage page and on Chop.
@@ -148,9 +154,10 @@ filter open, and on a Drum track with Follow off.
 
 ## A sample's key
 
-Found OS reads a sample's key and tempo from its file name. It never guesses
-them from the sound. You set them by hand on **TUNE** when the name does not
-have them.
+Found OS reads a sample's key and tempo from its file name. When the name has
+no key, **TUNE** shows the keys the sample's chords fit and the tempo it
+hears, for your ear to choose from (see [Keys heard](#keys-heard)). Nothing is
+set until you press for it. You can also set them by hand on **TUNE**.
 
 ![TUNE with a sample's key](../images/screens/stagesamplekey.png)
 
@@ -193,6 +200,40 @@ Hold **SHIFT** on **TUNE**:
 
 A key or tempo you set wins over the file name, and the project keeps it.
 Each turn is one undo step.
+
+### Keys heard
+
+A sample with no key shows what Found OS hears in the part the pad plays,
+from **TRIM**'s start to its end:
+
+![The keys heard on TUNE](../images/screens/stagesampleheard.png)
+
+- **6/8 C#m**: Found OS found 8 chords, and 6 of them belong to C# Minor. A
+  key and its relative minor share their notes (C# Minor and E Major), so
+  they count as one; the line names whichever of the two more chords fit.
+- **5/8 B**: the next best key.
+- **~93 BPM**: the tempo it hears in the sample's beats. With **# BEATS**
+  set, the tempo comes from that and has no **~**. A tempo from the file
+  name or set by hand shows instead.
+
+The two keys are a short list to try. In tests on eight-bar sections of
+songs, one of the two matched the key another key finder named a little
+over half the time. Play chords over the sample to decide. A sample with
+fewer than two chords, such as a single stab or a drum break, shows
+**KEY not set · SHIFT + K1** as before.
+
+Hold **SHIFT** to take one:
+
+![SHIFT with the keys heard](../images/screens/stagesampleheardshift.png)
+
+- **SHIFT** + **B1** sets the sample's key to the first (**C# MINOR**), and
+  **SHIFT** + **B2** to the second. Each press is one undo step. The key
+  counts as set by hand, so a take's name fills in at the next save. Both
+  stay on **B1** and **B2** after you set one, so you can try one and then
+  the other. The tempo heard stays on the line (**~93 BPM**) until you set
+  **BPM**.
+- **SHIFT** + **K2** from **Not set**: the first turn lands on the tempo
+  heard. Turn on from there to change it.
 
 **SHIFT** + **B3** moves the sample into the key of the sequence in hand,
 and locks it to the tempo. Its label names that key (**TO C MINOR**). It
@@ -810,7 +851,8 @@ the MPC's clock and **Time zone** in Settings (see
 
 To name a take's tempo and key, either:
 
-- Set them on **TUNE** with **SHIFT** + **K1** and **SHIFT** + **K2**. When
+- Set them on **TUNE** with **SHIFT** + **K1** and **SHIFT** + **K2**, or
+  take a key heard with **SHIFT** + **B1** or **B2**. When
   the project is saved, Found OS renames the file to hold them:
   `261212-1-74bpm-Fm.wav`. Change them later and the name follows:
   `261212-1-74bpm-Fm` set to 75 BPM becomes `261212-1-75bpm-Fm`, and set

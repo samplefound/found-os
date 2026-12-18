@@ -41,10 +41,10 @@ void analyse_sample(const SampleData& data, LoadedSample& loaded, bool find_note
     const auto mono = model_mono(data);
     loaded.hit_count = find_hits_in(mono, loaded.hits, loaded.beats, &loaded.autos);
     if (find_note) loaded.root = found_root(mono);
-    if (find_tuning) {
-        const SampleTuning heard = melodee::find_tuning(mono);
-        loaded.tuning = heard.cents; loaded.tuning_clarity = heard.clarity; loaded.tuning_read = true;
-    }
+    // Found OS 0.10.39: its chords, at its tuning as heard (read again where the slot keeps one: the chords need it).
+    const SampleTuning heard = melodee::find_tuning(mono);
+    if (find_tuning) { loaded.tuning = heard.cents; loaded.tuning_clarity = heard.clarity; loaded.tuning_read = true; }
+    loaded.chords = find_chords(mono, heard.known ? heard.cents : 0.0f);
 }
 } // namespace
 
@@ -83,6 +83,17 @@ SampleLibrary::Shown& SampleLibrary::show(unsigned slot) {
     return *shown;
 }
 LoadedSample SampleLibrary::slot(unsigned n) const { std::lock_guard<std::mutex> guard(lock); return shown_at(n); }
+void SampleLibrary::heard_for_check(unsigned n, const std::vector<float>& mono) {
+    LoadedSample loaded;
+    loaded.frames = uint32_t(mono.size());
+    loaded.hit_count = find_hits_in(mono, loaded.hits, loaded.beats, &loaded.autos);
+    const SampleTuning heard = melodee::find_tuning(mono);
+    loaded.tuning = heard.cents; loaded.tuning_clarity = heard.clarity; loaded.tuning_read = true;
+    loaded.chords = find_chords(mono, heard.known ? heard.cents : 0.0f);
+    loaded.ready = true;
+    std::lock_guard<std::mutex> guard(lock);
+    show(n % sample_slots).sample = std::move(loaded);
+}
 SampleLibrary::Measure SampleLibrary::measure(unsigned n) const {
     std::lock_guard<std::mutex> guard(lock);
     const auto& s = shown_at(n);
@@ -1351,10 +1362,9 @@ void SampleLibrary::stream_shape(const std::string& path, ShapeRead& out, bool f
     if (!mono.empty()) {
         out.hit_count = find_hits_in(mono, out.hits, out.beats, &out.autos);
         if (find_note) out.root = found_root(mono);
-        if (find_tuning) { // Found OS 0.10.33
-            const SampleTuning heard = melodee::find_tuning(mono);
-            out.tuning = heard.cents; out.tuning_clarity = heard.clarity; out.tuning_read = true;
-        }
+        const SampleTuning heard = melodee::find_tuning(mono); // Found OS 0.10.33
+        if (find_tuning) { out.tuning = heard.cents; out.tuning_clarity = heard.clarity; out.tuning_read = true; }
+        out.chords = find_chords(mono, heard.known ? heard.cents : 0.0f); // Found OS 0.10.39
     }
 }
 
@@ -1434,6 +1444,7 @@ void SampleLibrary::take_loaded() {
         shown.overview = s.overview; shown.sides = s.sides; shown.stereo = s.stereo;
         shown.hits = s.hits; shown.hit_count = s.hit_count; shown.beats = s.beats; shown.autos = s.autos; shown.root = s.root;
         shown.tuning = s.tuning; shown.tuning_clarity = s.tuning_clarity; shown.tuning_read = s.tuning_read; // Found OS 0.10.33
+        shown.chords = std::move(s.chords); // Found OS 0.10.39
         shown.shaped = true;
         show(s.slot).peaks = std::move(s.peaks);
         changes.fetch_add(1, std::memory_order_release);

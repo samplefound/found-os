@@ -46,7 +46,7 @@ struct CardLink;
 struct LoadedSample;
 class RenderPads; // Found OS: the Render layout (shell/render_pads.h)
 class GenerateSource; // Found OS 0.9: the Generate layout (shell/generate_source.h)
-namespace render { struct Settings; struct Grid; }
+namespace render { struct Settings; struct Grid; struct PadChord; }
 
 class Context {
 public:
@@ -108,6 +108,7 @@ public:
     void stage_new();
     // Sound
     void play_pad(unsigned pad, uint8_t velocity, bool down); // the selected track, through its layout
+    void stop_trim_pad(); // Found OS 0.10.42: TRIM's point in focus moved; what the pad in hand plays stops
     void note(unsigned track, int key, int velocity);         // velocity 0: off
     void set_param(unsigned track, int id, int value);
     void load_sound(unsigned track, EngineKind kind, unsigned sound);
@@ -547,6 +548,9 @@ public:
     bool project_list_opened = false; // the list has been opened since start
     bool dirty = false;               // changed since it was saved or loaded
     uint32_t sent = 0;                // commands sent to the audio thread so far (the usage log: did a press do anything)
+    uint32_t pad_stops = 0;           // Found OS 0.10.42: PadStop commands sent (what the checks read)
+    uint32_t auditions = 0;           // Found OS 0.10.41: Audition commands sent, and the last (what the checks read)
+    Command last_audition {};
     // Moves whenever a kit (a track's pads, their chains, its zone trims) or a pattern may have changed: with every
     // control and MIDI message that reaches the shell (Shell::surface() and its like), and where a change is told to
     // the audio thread (send()'s edits, sync_pattern(), sync_motion(), a track sent whole, a project switched to),
@@ -865,6 +869,10 @@ public:
     // strum's later notes go out from render_pump(). The state is this thread's, made on first use.
     std::shared_ptr<RenderPads> render_state;
     uint16_t render_held = 0;   // pads whose press went to Render's player
+    // Found OS 0.10.38, chord tones (shell/chord_tones.h, chord_tones_follow() in shell/roll_fix.cpp): where each Render
+    // track was in its pattern at the last look, its tick + 1 (0: not playing then), and which pattern.
+    std::array<int32_t, track_count> tones_at {};
+    std::array<uint16_t, track_count> tones_pattern {};
     uint16_t render_writes = 0; // tracks whose last Render press could be recorded (a Record take's source track's cannot)
     RenderPads& render_pads_now(); // render_state, made now if it is not yet
     uint64_t render_pump(uint64_t now_ns); // MIDI out's pass: the notes due go out; when the next is due, UINT64_MAX none

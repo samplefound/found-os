@@ -82,6 +82,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
+#include "melodee/model/scene_links.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/render_pads.h"
@@ -155,6 +156,7 @@ public:
         rows_kit();
         take(); // Found OS 0.10.28
         redo();
+        chord_tones_play(); // Found OS 0.10.38
         std::printf("MELODEE_FIX_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);
@@ -840,6 +842,43 @@ private:
         }
         c().sync_pattern(chord_track, c().project.tracks[chord_track].pattern);
     }
+    // Found OS 0.10.38, chord tones (shell/chord_tones.h, chord_tones_follow()): a Render chord the sequence plays is the
+    // chord heard, named from its notes; track 5's chords (a MIDI track, not Render) are not; it stays when stopped; a
+    // track muted in the sequence plays none. Track 4 (Render) gets G7 at 1.1.1 + 18 and C at 2.1.1 + 2 for this.
+    void chord_tones_play() {
+        stop();
+        auto& p = pattern_of(render_track);
+        const auto kept = p.events;
+        p.events.clear();
+        struct N { uint32_t tick; uint8_t key; uint16_t chord; };
+        const N notes[] {{18, 67, 1}, {20, 71, 1}, {22, 74, 1}, {24, 77, 1}, {386, 60, 2}, {388, 64, 2}, {390, 67, 2}};
+        for (const auto& n : notes) {
+            Event e;
+            e.tick = n.tick; e.key = n.key; e.velocity = 100; e.length = 96; e.chord = n.chord;
+            p.add(e);
+        }
+        c().sync_pattern(render_track, c().project.tracks[render_track].pattern);
+        ui().chord_tones = {};
+        select(render_track);
+        const auto mask = [](std::initializer_list<int> keys) { uint16_t m = 0; for (int k : keys) m = uint16_t(m | 1u << (k % 12)); return m; };
+        const auto& tones = ui().chord_tones;
+        expect(play_to(60) && tones.track == int(render_track) && tones.mask == mask({67, 71, 74, 77}) && std::string(tones.name) == "G7",
+               std::string("chord tones: G7 at 1.1.1 heard from the sequence (") + tones.name + ")");
+        expect(play_to(420) && tones.track == int(render_track) && tones.mask == mask({60, 64, 67}) && std::string(tones.name) == "C",
+               std::string("chord tones: then C at 2.1.1, not track 5's C minor (") + tones.name + ")");
+        stop();
+        expect(tones.mask == mask({60, 64, 67}), "chord tones: stopped, C stays lit");
+        auto& track = c().project.tracks[render_track];
+        const unsigned seq = track.pattern % pattern_count;
+        set_scene_muted(track, seq, true);
+        ui().chord_tones = {};
+        expect(play_to(60) && tones.track < 0, "chord tones: track 4 muted in the sequence, no chord heard");
+        stop();
+        set_scene_muted(track, seq, false);
+        p.events = kept;
+        c().sync_pattern(render_track, c().project.tracks[render_track].pattern);
+    }
+
     // The stamp a hit heard at `tick` of track `t`'s pattern carries, by the engine's own clock (EngineHost::heard_place,
     // as Seq Record places a note): the earliest that reads there.
     uint64_t stamp_for(unsigned t, int tick) {

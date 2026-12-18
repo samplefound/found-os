@@ -667,7 +667,10 @@ void Shell::pot(unsigned n, int position, bool syncing) {
     if ((ui_.menu || ui_.history) && !syncing) return; // the MENU or the undo list is up: the cards under it wait
     auto bindings = page_bindings(*project_, ui_, context_.pattern());
     // A Trim or Chop handle's pot: that handle in focus, the view zoomed in round it (shell/zoom_view.h).
-    if (!syncing && focus_handle(ui_, bindings[n])) bindings = page_bindings(*project_, ui_, context_.pattern());
+    if (!syncing && focus_handle(ui_, bindings[n])) {
+        if (trim_handle_kind(bindings[n].kind)) context_.stop_trim_pad(); // Found OS 0.10.42: start to end, what plays stops
+        bindings = page_bindings(*project_, ui_, context_.pattern());
+    }
     if (!syncing && (bindings[n].kind == Binding::Kind::ChopStart || bindings[n].kind == Binding::Kind::ChopEnd) && ui_.chop_zoom_auto) {
         chop_unfollow(ui_); // K1 / K2 cover the whole region again; the wheel closes in once more
         bindings = page_bindings(*project_, ui_, context_.pattern());

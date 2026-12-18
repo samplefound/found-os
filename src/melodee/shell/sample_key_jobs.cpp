@@ -10,6 +10,8 @@
 #include "melodee/shell/history.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/undo_scope.h"
+#include <cctype>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -63,9 +65,54 @@ void follow_renamed(SampleRef& ref, const std::string& path) {
     ref.name_read = false;
 }
 
-std::vector<KeyLinePart> key_line(const SampleRef& ref, int pitch, unsigned to) {
+std::string key_short(int key) {
+    if (key < 0) return "";
+    return std::string(note_letter(key_pitch(key))) + (key_minor(key) ? "m" : "");
+}
+
+HeardTempo heard_tempo(const PadSound& pad, const BeatGrid& beats, uint32_t frames) {
+    HeardTempo out;
+    const uint32_t end = pad.end && pad.end <= frames ? pad.end : frames, start = std::min(pad.start, end), length = end - start;
+    if (pad.beats && length) { // # BEATS: exact over the region
+        out.tenths = uint16_t(std::clamp<long>(std::lround(pad.beats * 60.0 * 44100.0 * 10.0 / length), 1, 65535));
+        out.exact = true;
+        return out;
+    }
+    if (!beats.found()) return out;
+    std::vector<uint32_t> gaps;
+    for (size_t n = 1; n < beats.at.size(); ++n)
+        if (beats.at[n - 1] >= start && beats.at[n] < end && beats.at[n] > beats.at[n - 1]) gaps.push_back(beats.at[n] - beats.at[n - 1]);
+    // The whole pulse inside the region, or too few beats in it to say: the sample's own tempo.
+    const bool all = beats.pulse_from >= start && beats.pulse_to <= end;
+    if (all || gaps.size() < 3) { out.tenths = beats.tempo; return out; }
+    std::nth_element(gaps.begin(), gaps.begin() + std::ptrdiff_t(gaps.size() / 2), gaps.end());
+    out.tenths = uint16_t(std::clamp<long>(std::lround(60.0 * 44100.0 * 10.0 / gaps[gaps.size() / 2]), 1, 65535));
+    return out;
+}
+
+// The tempo heard on the line, "~134 BPM" (# BEATS's without the "~").
+static std::string heard_tempo_text(HeardTempo tempo) {
+    return dot + (tempo.exact ? "" : "~") + std::to_string(std::lround(tempo.tenths / 10.0)) + " BPM";
+}
+
+std::vector<KeyLinePart> key_line(const SampleRef& ref, int pitch, unsigned to, const HeardKeys* heard, HeardTempo tempo, bool compact) {
     using K = KeyLinePart::Kind;
     std::vector<KeyLinePart> parts {{K::Label, "KEY"}};
+    if (ref.key == key_none && heard && heard->found()) { // Found OS 0.10.39: the keys its chords fit, for his ear
+        const std::string of = std::to_string(heard->chords);
+        for (unsigned n = 0; n < 2; ++n) {
+            const auto& option = heard->option[n];
+            if (option.key < 0) break;
+            const std::string count = std::to_string(option.fit) + (compact ? "/" + of : " of " + of + " fit");
+            parts.push_back({K::Count, (n ? dot : std::string()) + count});
+            parts.push_back({K::Key, key_short(option.key)});
+        }
+        if (ref.tempo) parts.push_back({K::Tempo, dot + tempo_text(ref.tempo) + " BPM"}); // set, from its name or by hand
+        // Found OS 0.10.40 (Worn PK, 2026-12-15: "tempo doesn't need a tenth"): the tempo heard in whole BPM, where
+        // SHIFT + K2's first turn lands; a name's tenths still show (above).
+        else if (tempo.tenths) parts.push_back({K::Tempo, heard_tempo_text(tempo)});
+        return parts;
+    }
     if (ref.key == key_none) { // a take before its key is set: where to set it
         parts.push_back({K::Unset, "not set"});
         parts.push_back({K::Hint, dot + "SHIFT + K1"});
@@ -82,6 +129,9 @@ std::vector<KeyLinePart> key_line(const SampleRef& ref, int pitch, unsigned to) 
         parts.push_back({K::Arrow, ""});
         parts.push_back({K::TempoTo, tempo_text(to) + " BPM"});
     } else if (ref.tempo) parts.push_back({K::Tempo, dot + tempo_text(ref.tempo) + " BPM"});
+    // Found OS 0.10.41 (Worn PK, 2026-12-15: "once you set the key by hand, the assumed tempo disappears so you have to
+    // remember what it is"): with KEY set and BPM not, the tempo heard stays until BPM is set.
+    else if (tempo.tenths) parts.push_back({K::Tempo, heard_tempo_text(tempo)});
     parts.push_back({K::Source, ref.key_by_hand || ref.tempo_by_hand ? "BY HAND" : "NAME"});
     return parts;
 }
@@ -144,6 +194,38 @@ void move_sample_to_key(Context& c) {
     c.notice(moved == 1 ? where : std::to_string(moved) + " PADS " + where);
 }
 
+// TUNE's pad and what is heard of its sample (Found OS 0.10.39): the options and the tempo, none where nothing is.
+namespace {
+struct Heard { int slot = -1; HeardKeys keys; HeardTempo tempo; };
+Heard heard_now(Context& c) {
+    Heard out;
+    const PadSound* pad = key_press_pad(c.project, c.ui.track);
+    if (!pad || !c.library) return out;
+    out.slot = int(pad->sample % sample_slots);
+    const LoadedSample sample = c.library->slot(unsigned(out.slot));
+    if (!sample.frames || sample.instrument) return out;
+    out.keys = heard_keys_of(*pad, sample.chords, sample.frames);
+    out.tempo = heard_tempo(*pad, sample.beats, sample.frames);
+    return out;
+}
+} // namespace
+
+void take_heard_key(Context& c, unsigned n) {
+    const Heard heard = heard_now(c);
+    if (heard.slot < 0 || !heard.keys.found() || n > 1 || heard.keys.option[n].key < 0) return;
+    const unsigned slot = unsigned(heard.slot);
+    UndoScope scope;
+    scope.kind = UndoScope::Kind::Sample; scope.track = uint8_t(c.ui.track); scope.index = uint16_t(slot);
+    auto edit = c.scope_edit(scope, "KEY");
+    auto& ref = c.project.samples.edit(slot);
+    ref.key = heard.keys.option[n].key;
+    ref.key_by_hand = true;
+    if (edit && c.finish_scope(*edit)) { c.edits.push(std::move(*edit)); c.dirty = true; }
+    std::string name = key_name(ref.key);
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char ch) { return char(std::toupper(ch)); });
+    c.notice("KEY " + name);
+}
+
 void set_sample_key(Context& c, const Binding& b, int value) {
     const unsigned slot = unsigned(std::max(b.id, 0)) % sample_slots;
     if (!c.project.samples[slot].used()) return;
@@ -152,6 +234,10 @@ void set_sample_key(Context& c, const Binding& b, int value) {
         ref.key = int8_t(value <= 0 ? key_none : std::min(value, 24) - 1);
         ref.key_by_hand = true;
     } else { // Found OS 0.10.34: whole BPM, 55 to 182
+        if (!ref.tempo) { // Found OS 0.10.39: from Not set, the first turn lands on the tempo heard
+            const Heard heard = heard_now(c);
+            if (heard.slot == int(slot) && heard.tempo.tenths) value = int(std::lround(heard.tempo.tenths / 10.0));
+        }
         ref.tempo = uint16_t(std::clamp(value, int(key_bpm_low), int(key_bpm_high)) * 10);
         ref.tempo_by_hand = true;
         refollow_sample(c, slot);

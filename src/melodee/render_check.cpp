@@ -329,6 +329,13 @@ public:
             names &= want == snap->render_chords.name[p].data() && snap->render_chords.band[p] == made.pad[p].cls && snap->render_chords.numeral[p][0];
         }
         expect(names, "the screen: each pad's name, band and numeral");
+        { // Found OS 0.10.38, chord tones (shell/chord_tones.h): the chord a press plays is the chord heard, named as the page names it
+            const auto& tones = shell->ui().chord_tones;
+            uint16_t mask = 0;
+            for (unsigned k = 0; k < made.pad[6].n; ++k) mask = uint16_t(mask | 1u << (made.pad[6].notes[k] % 12));
+            expect(tones.track == 0 && tones.mask == mask && mask && render_shown_name(made.pad[6]) == tones.name,
+                   std::string("chord tones: pad 7's chord heard, ") + tones.name);
+        }
         pad(6, false, 0, 69 * second + 50 * ms);
 
         arp(out);

@@ -72,6 +72,9 @@ void step_bank(Context& c, int way) {
     auto& t = c.track();
     int banks = drum_pads(t) ? int(drum_banks) : int(sampler_banks); // Drums pads: A-D, MIDI's notes 36-99
     t.bank = uint8_t((int(t.bank % banks) + way % banks + banks) % banks);
+    // Found OS 0.10.42 (Worn PK, 2026-12-17: "Expectation is Bank C shows C01 by default"): the bank's first pad is
+    // the one in hand, so Stage shows it, empty or not, until another is hit (Stage's minus and plus too, sampler_bank()).
+    t.last_pad = uint8_t(t.bank * 16);
 }
 
 void pad_bank_button(Context& c, bool pressed) {

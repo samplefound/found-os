@@ -33,6 +33,7 @@ struct NameEntry {
     uint32_t last_at = 0;
     uint8_t suggestion = 0;  // K1's place in the ready names
     char first_suggestion[capacity] {}; // the ready name made for this target (a free project name, a sound's)
+    char date_suggestion[capacity] {};  // Found OS 0.10.40: a project's, today's date as "yy-mmdd" (Context::open_name)
 
     bool open() const { return target != NameTarget::None; }
 

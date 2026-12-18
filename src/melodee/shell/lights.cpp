@@ -309,6 +309,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.capture_tick();  // roadmap P5: the transport's runs, for what Capture keeps
     seq_follow(context_);     // Settings > SEQ > Follow: Step Edit and Roll with the playhead
     roll_follow_play(context_); // Found OS 0.10.27: Roll's rows onto a chord as it starts, when part of it is off them
+    chord_tones_follow(context_); // Found OS 0.10.38: a Render chord the sequence plays lights its notes on the melody pads
     roll_fix_tick(context_);    // Found OS 0.10.28: TAKE and REDO BAR end once left; a redo whose transport stopped is kept
     context_.note_preview_tick(); // Settings > SEQ > Note preview: a note written or moved heard, and ended on time
     // Sounds of one's own, when the card's list changes.

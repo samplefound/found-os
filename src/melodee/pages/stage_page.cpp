@@ -456,24 +456,37 @@ ui::SoftKeys layers_keys(const Snapshot& s) {
 // PITCH moves it an arrow and the key it sounds in, the tempo, then NAME or BY HAND; a sample with no key says "not
 // set" and SHIFT + K1, dim. Where the line runs out of room, where they came from goes first, then the tempo. Found OS
 // 0.10.34: a pad on Warp's Seq shows the tempo it is fitted to ("93 -> 120 BPM"); short of room, its source goes first, then the move.
+// Found OS 0.10.39 (Worn PK, 2026-12-13, picks 1 to 6): a sample with no key shows the keys its region's chords fit
+// and a tempo where "not set" was ("6 of 8 fit C#m  5 of 8 fit G#m  ~93 BPM"); short of room, the counts as "6/8",
+// then no tempo, then the second option alone goes.
+// Found OS 0.10.40 (Worn PK, 2026-12-15: "I don't need that info. estimated BPM is more important"): TUNE shows no
+// length, so the line runs to the right edge (`length_w` 0). On 0.10.39 his 19-chord take's "10/19" counts left 27 px
+// beside the length, and the tempo went. TRIM still shows the length.
 void key_row(Paint& p, const Snapshot& s, const PadSound& pad, float length_w) {
     const auto& ref = s.project.samples[pad.sample % sample_slots];
     if (!ref.used() || ref.instrument()) return;
-    auto parts = key_line(ref, pad.pitch, pad.warp == warp_seq ? unsigned(s.tempo) : 0u);
+    const HeardKeys heard = heard_keys_of(pad, s.sample.chords, s.sample.frames);
+    const HeardTempo tempo = heard_tempo(pad, s.sample.beats, s.sample.frames);
+    auto parts = key_line(ref, pad.pitch, pad.warp == warp_seq ? unsigned(s.tempo) : 0u, &heard, tempo);
     using K = KeyLinePart::Kind;
     const Paint::Text label = caps_text(colour::mid), key {type::small, Weight::Bold, colour::text, true},
                       unset {type::small, Weight::Bold, colour::dim, true}, dim = caps_text(colour::dim);
-    auto style_of = [&](K kind) { return kind == K::Key ? key : kind == K::Unset ? unset : kind == K::Source || kind == K::Hint ? dim : label; }; // TempoTo as Tempo
+    auto style_of = [&](K kind) { return kind == K::Key ? key : kind == K::Unset ? unset : kind == K::Source || kind == K::Hint ? dim : label; }; // TempoTo, Count as Tempo
     constexpr float gap = 6, arrow = 10;
-    const float x0 = px + 56, room = px + pw - length_w - 6 - x0; // the mockup's 6 px before the length
+    const float x0 = px + 56, room = px + pw - (length_w > 0 ? length_w + 6 : 0.0f) - x0; // the mockup's 6 px before a length
     auto width_of = [&](const KeyLinePart& part) { return part.kind == K::Arrow ? arrow : p.width(juce::String::fromUTF8(part.text.c_str()), style_of(part.kind)); };
     // The tempo move reads as one ("93 -> 120 BPM"): 3 px round its arrow, 6 between the other parts.
     auto gap_after = [&](size_t n) { return n + 1 < parts.size() && (parts[n + 1].kind == K::TempoTo || (parts[n].kind == K::Tempo && parts[n + 1].kind == K::Arrow)) ? 3.0f : gap; };
     auto total = [&] { float w = 0; for (size_t n = 0; n < parts.size(); ++n) w += width_of(parts[n]) + (n + 1 < parts.size() ? gap_after(n) : 0.0f); return w; };
     // A pad on Warp's Seq: where it came from goes before its tempo move, which says more once it is matched (Found
     // OS 0.10.34: beside NAME the move was 2 px short, so it never showed; Claude's call, 2026-12-12).
+    if (ref.key == key_none && heard.found()) { // the heard keys: shorter counts, then no tempo, then one option
+        if (total() > room) parts = key_line(ref, pad.pitch, 0, &heard, tempo, true);
+        if (total() > room) parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const KeyLinePart& part) { return part.kind == K::Tempo; }), parts.end());
+        if (total() > room && parts.size() > 3) parts.resize(3);
+    }
     if (total() > room) parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const KeyLinePart& part) { return part.kind == K::Source; }), parts.end());
-    if (total() > room) parts = key_line(ref, pad.pitch); // then the tempo move
+    if (total() > room) parts = key_line(ref, pad.pitch, 0, nullptr, tempo); // then the tempo move (a tempo heard stays, 0.10.41)
     for (K drop : {K::Source, K::Tempo})
         if (total() > room) parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const KeyLinePart& part) { return part.kind == drop; }), parts.end());
     float x = x0;
@@ -504,9 +517,17 @@ void key_on_b3(Paint& p, const Snapshot& s, SoftKeys& keys) {
     keys.tints[2] = key_press_state(s.project, s.ui.track) != KeyPress::Move ? colour::dim : juce::Colour {};
     if (keys.active == 2) keys.active = -1;
 }
+// Found OS 0.10.39 (pick 3): SHIFT + B1 and B2 on TUNE name the two keys heard ("C# MINOR", "E MAJOR"), each a press
+// that sets KEY to it; there while the sample's chords give options, KEY set or not, so he can try one and then the other.
 ui::SoftKeys tune_keys(Paint& p, const Snapshot& s) {
     SoftKeys keys {{"", "", ""}, -1, colour_of(s)};
     key_on_b3(p, s, keys);
+    if (const PadSound* pad = key_press_pad(s.project, s.ui.track); pad && s.sample.frames && !s.sample.instrument) {
+        const HeardKeys heard = heard_keys_of(*pad, s.sample.chords, s.sample.frames);
+        if (heard.found())
+            for (unsigned n = 0; n < 2; ++n)
+                if (heard.option[n].key >= 0) keys.labels[n] = juce::String(key_name(heard.option[n].key)).toUpperCase();
+    }
     return keys;
 }
 
@@ -760,14 +781,26 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         p.text(whole, px + pw - bw, bottom - 16, bw + 1, 14, b_style);
         return;
     }
-    if (page.kind == StageKind::Trim) { right_pair(seconds(end - start), seconds(frames)); return; }
+    if (page.kind == StageKind::Trim) {
+        if (s.ui.trim_focus % 3 == 1) { // Found OS 0.10.41: K2 last turned, a pad plays Play to End (the Live 3's name)
+            const juce::String what = "PLAY TO END";
+            const auto style = caps_text(colour::text);
+            p.text(what, px + 56, bottom - 16, p.width(what, style) + 1, 14, style);
+        }
+        right_pair(seconds(end - start), seconds(frames));
+        return;
+    }
     if (page.kind == StageKind::Play && heads.sounding) { // how many voices sound
         two_part(juce::String(heads.sounding), heads.sounding == 1 ? " VOICE" : " VOICES");
         return;
     }
+    if (page.kind == StageKind::Tune && t.engine == EngineKind::Sampler) { // Found OS 0.10.40: the KEY line, no length
+        axis(p, bottom - 16, "", middle, "");
+        key_row(p, s, pad, 0);
+        return;
+    }
     const juce::String kept = seconds(zoomed ? end - start : uint32_t((to - from) * frames));
     axis(p, bottom - 16, "", middle, kept);
-    if (page.kind == StageKind::Tune && t.engine == EngineKind::Sampler) key_row(p, s, pad, p.width(kept, caps_text(colour::mid)));
 }
 
 // DEVICE (MIDI; round 2, midi-track A): the route, alive (common.cpp's midi_route(), Edit's DEVICE alike).
@@ -1297,10 +1330,10 @@ void soft(Context& c, int key) {
         return;
     }
     // Found OS 0.10.35: SHIFT + B3 matches the key on every page of a kit pad's Stage (TUNE's since 0.10.33); SHIFT + B1
-    // and B2 do what they did there: TRIM's and LAYERS' jobs below, the page groups elsewhere, nothing on TUNE.
+    // and B2 do what they did there: TRIM's and LAYERS' jobs below, the page groups elsewhere; on TUNE (0.10.39) the keys heard.
     if (c.ui.shift && !c.frozen(c.ui.track) && c.track().engine == EngineKind::Sampler && c.track().used() && key_press_pad(c.project, c.ui.track)) {
         if (key == 2) { move_sample_to_key(c); return; }
-        if (page.kind == StageKind::Tune) return;
+        if (page.kind == StageKind::Tune) { take_heard_key(c, unsigned(key)); return; } // Found OS 0.10.39: B1, B2 the keys heard
     }
     if (c.ui.shift && page.kind == StageKind::Trim && c.track().engine == EngineKind::Sampler && !zones) {
         if (key == 0) c.toggle_loop_lock(); // Shift + B1, as on the MPC's Trim
@@ -1409,7 +1442,7 @@ void push(Context& c) {
         int n = (from + k) % 3;
         if (cards[size_t(n)].bound()) {
             c.ui.last_pot = int8_t(n); c.ui.last_pot_shift = false; c.ui.turning = int8_t(n); c.ui.turned_at = c.now;
-            focus_handle(c.ui, cards[size_t(n)]); // Trim: the view zoomed in goes to that handle
+            if (focus_handle(c.ui, cards[size_t(n)]) && trim_handle_kind(cards[size_t(n)].kind)) c.stop_trim_pad(); // Trim: the view zoomed in goes to that handle; 0.10.42: what plays stops
             return;
         }
     }

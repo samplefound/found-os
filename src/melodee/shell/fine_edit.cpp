@@ -26,7 +26,7 @@ void Context::fine_edit(const Binding& b, int delta) {
         return;
     }
     if (!handle_kind(b.kind)) { apply(b, b.value + delta); return; }
-    focus_handle(ui, b);
+    if (focus_handle(ui, b) && trim_handle_kind(b.kind)) stop_trim_pad(); // Found OS 0.10.42
     int64_t steps = int64_t(delta) * wheel_gain(pace, now, delta);
     Binding exact = b; // the handle's own limits, not the pot's stretch of them
     if (b.kind == K::PadStart || b.kind == K::PadEnd || b.kind == K::PadLoopPoint) {

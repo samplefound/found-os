@@ -32,6 +32,11 @@
 //   made      Found OS 0.10.35: the name of every file Found OS made follows a hand's key and tempo at save, rebuilt
 //             where a part is missing; his own files only have their placeholders filled
 //   file      SKEY through the project file, and an older build's file with nothing set
+//   heard     Found OS 0.10.39 (Worn PK, 2026-12-13, the REVERSAL of "never from its sound"): a take of C#m F#m A G#
+//             twice over a click at 120 BPM, read as a load reads it; TUNE's line shows "8 of 8 fit C#m", a second
+//             option and "~120 BPM"; drawn, saved and passes later nothing is set and its name is as it was; SHIFT
+//             shows the two keys on B1 and B2, each a press setting KEY by hand with one undo; K2's first turn from Not
+//             set lands on 120; # BEATS gives the tempo exactly (no "~"); a region counts only its own chords
 #include "melodee/tools.h"
 #include "drivers/platform.h"
 #include "melodee/engine/engine_host.h"
@@ -39,6 +44,7 @@
 #include "melodee/model/project_file.h"
 #include "melodee/model/sample_key.h"
 #include "melodee/model/take_files.h"
+#include "melodee/shell/name_suggest.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
 #include "melodee/shell/bindings.h"
@@ -154,6 +160,8 @@ public:
         made();
         found();
         file();
+        banks();
+        heard();
         std::printf("MELODEE_KEY_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);
@@ -165,6 +173,7 @@ private:
     std::unique_ptr<ProjectStore> store; // before the shell, which holds it, so the shell goes first
     std::unique_ptr<Platform> platform;
     std::unique_ptr<Shell> shell;
+    std::unique_ptr<SampleLibrary> library; // Found OS 0.10.39: heard() alone
     std::unique_ptr<SurfaceLights> lights = std::make_unique<SurfaceLights>();
     fs::path folder, projects, chop;
     unsigned checks = 0, failures = 0;
@@ -826,6 +835,26 @@ private:
                "a take's first part: 6 digits, a number");
     }
 
+    // ---- banks ------------------------------------------------------------------------------------------------------
+    // Found OS 0.10.42 (Worn PK, 2026-12-17: "when you press pad bank it still shows the previous sample pad selected
+    // ... Expectation is Bank C shows C01 by default"): every way a kit's bank changes puts its first pad in hand.
+    void banks() {
+        auto& t = c().project.tracks[0];
+        load_sound(t, EngineKind::Sampler, 0);
+        ui().track = 0;
+        c().open(PageId::Stage);
+        t.bank = 0; t.last_pad = 4; // A05 in hand
+        tap(B::PadBank);
+        expect(t.bank == 1 && t.last_pad == 16, "PAD BANK: bank B, B01 in hand (" + std::to_string(t.bank) + ", " + std::to_string(t.last_pad) + ")");
+        tap(B::PadBank);
+        expect(t.bank == 2 && t.last_pad == 32, "PAD BANK again: bank C, C01 (" + std::to_string(t.last_pad) + ")");
+        tap(B::Plus);
+        expect(t.bank == 3 && t.last_pad == 48, "Stage's +: bank D, D01 (" + std::to_string(t.last_pad) + ")");
+        button(B::PadBank, true); tap(B::Minus); button(B::PadBank, false);
+        expect(t.bank == 2 && t.last_pad == 32, "PAD BANK held + minus: bank C, C01 (" + std::to_string(t.last_pad) + ")");
+        t.bank = 0; t.last_pad = 0;
+    }
+
     // ---- zone -------------------------------------------------------------------------------------------------------
     void zone() {
         Settings s;
@@ -844,6 +873,17 @@ private:
         Settings old;
         old.read("palette=1\n");
         expect(old.time_zone == 0, "a settings file from before: UTC");
+        // Found OS 0.10.40 (Worn PK, 2026-12-15): SAVE AS's SUGGEST, the name in the box and then today's date as
+        // "yy-mmdd", by the clock and TIME ZONE a take's name uses; no word list.
+        c().ui.settings.time_zone = -7;
+        c().name_project(true);
+        const std::string day = take_day(std::time(nullptr), -7).prefix;
+        std::array<const char*, max_suggestions> names {};
+        const unsigned count = name_suggestions(c().ui.name, names);
+        expect(c().ui.name.target == NameTarget::ProjectSaveAs && count == 2 && std::string(names[1]) == day.substr(0, 2) + "-" + day.substr(2),
+               "SAVE AS suggests today, yy-mmdd: " + std::string(count > 1 ? names[1] : "none") + " (" + std::to_string(count) + " names)");
+        c().ui.name = NameEntry {};
+        c().ui.settings.time_zone = 0;
     }
 
     // ---- rename -----------------------------------------------------------------------------------------------------
@@ -1075,6 +1115,141 @@ private:
         const auto plain_bytes = save_project(*plain, *bank);
         const std::string tag = "SKEY";
         expect(std::search(plain_bytes.begin(), plain_bytes.end(), tag.begin(), tag.end()) == plain_bytes.end(), "no key read: no SKEY written");
+    }
+
+    // ---- heard ------------------------------------------------------------------------------------------------------
+    void heard() {
+        library = std::make_unique<SampleLibrary>(host);
+        shell->set_library(library.get());
+        // 16 s: C#m F#m A G# twice, two seconds each, over a click every half second (120 BPM).
+        auto progression = [] {
+            const std::initializer_list<std::initializer_list<double>> chords {{49, 56, 61, 64}, {54, 57, 61, 66}, {57, 61, 64, 69}, {56, 60, 63, 68}};
+            std::vector<float> x;
+            for (int round = 0; round < 2; ++round)
+                for (const auto& notes : chords) {
+                    std::vector<float> part(88200);
+                    for (double note : notes) {
+                        const double f = 440.0 * std::pow(2.0, (note - 69) / 12);
+                        for (size_t n = 0; n < part.size(); ++n) {
+                            double v = 0;
+                            for (int h = 1; h <= 6; ++h) v += std::sin(2 * M_PI * f * h * double(n) / 44100) / (h * h);
+                            part[n] += float(0.15 * v);
+                        }
+                    }
+                    x.insert(x.end(), part.begin(), part.end());
+                }
+            for (size_t n = 0; n < x.size(); ++n) if (n % 22050 < 300) x[n] += float(0.9 * (1.0 - double(n % 22050) / 300.0) * ((n / 7) % 2 ? 1 : -1));
+            return x;
+        }();
+        const uint32_t frames = uint32_t(progression.size());
+        library->heard_for_check(20, progression);
+        auto& p = c().project;
+        auto& t = p.tracks[0];
+        load_sound(t, EngineKind::Sampler, 0);
+        t.kit_kind = KitType::Sample;
+        for (auto& pad : t.pads) pad = PadSound {};
+        const fs::path take = chop / "261213-1-xxxbpm-yy.wav";
+        touch(take);
+        auto& ref = p.samples.edit(20);
+        ref = SampleRef {};
+        std::snprintf(ref.path, sizeof(ref.path), "%s", take.c_str());
+        std::snprintf(ref.name, sizeof(ref.name), "%s", take.stem().c_str());
+        ref.frames = frames;
+        read_sample_name(ref);
+        t.pads[0].sample = 20;
+        t.last_pad = 0;
+        p.tracks[0].params[sampler::Follow] = 0;
+        c().send_pad(0, 0);
+        c().select_track(0);
+        c().open(PageId::Stage);
+        stage_go(ui(), c().track(), StageKind::Tune);
+        const LoadedSample loaded = library->slot(20);
+        const HeardKeys keys = heard_keys_of(t.pads[0], loaded.chords, loaded.frames);
+        const HeardTempo tempo = heard_tempo(t.pads[0], loaded.beats, loaded.frames);
+        const int8_t csm = make_key(1, true);
+        expect(keys.found() && keys.chords == 8 && keys.option[0].key == csm && keys.option[0].fit == 8,
+               "heard: 8 of 8 fit C#m (" + std::to_string(keys.option[0].fit) + " of " + std::to_string(keys.chords) + " fit " + key_short(keys.option[0].key) + ")");
+        const int second = keys.option[1].key;
+        expect(second >= 0 && keys.option[1].fit < 8 && (second < 12 ? second : (second + 3) % 12) != 4, "a second option, not E major's notes again");
+        expect(!tempo.exact && std::abs(int(tempo.tenths) - 1200) <= 24, "heard: ~120 BPM from its beats (" + std::to_string(tempo.tenths) + " tenths)");
+        const auto parts = key_line(ref, 0, 0, &keys, tempo);
+        std::string line;
+        for (const auto& part : parts) line += part.text + "|";
+        expect(parts.size() == 6 && parts[1].kind == KeyLinePart::Kind::Count && parts[1].text == "8 of 8 fit" && parts[2].text == "C#m"
+                   && parts[5].text.find("~") != std::string::npos && parts[5].text.find("BPM") != std::string::npos,
+               "TUNE's line: " + line);
+        const auto compact = key_line(ref, 0, 0, &keys, tempo, true);
+        expect(compact.size() == 6 && compact[1].text == "8/8", "compact: 8/8 (" + compact[1].text + ")");
+        // Found OS 0.10.40 ("tempo doesn't need a tenth"): his take's 133.6 BPM heard reads ~134, as # BEATS's 92.4 reads 92.
+        const auto whole = key_line(ref, 0, 0, &keys, HeardTempo {1336, false}, true), beat = key_line(ref, 0, 0, &keys, HeardTempo {924, true}, true);
+        const std::string dot = "\xc2\xb7  ";
+        expect(whole.back().text == dot + "~134 BPM" && beat.back().text == dot + "92 BPM",
+               "heard tempo in whole BPM: " + whole.back().text + ", " + beat.back().text);
+        // Shown is all: drawn, passes later and saved, nothing is set and the take keeps its name.
+        drawn();
+        for (int n = 0; n < 20; ++n) { now += 50; shell->lights(*lights, now); }
+        c().save_project_to((projects / "Heard.mldp").string());
+        for (int n = 0; n < 40; ++n) { store->service(*platform); now += 1; shell->lights(*lights, now); }
+        expect(ref.key == key_none && !ref.key_by_hand && ref.tempo == 0 && !ref.tempo_by_hand, "shown only: KEY and BPM not set");
+        expect(std::string(ref.path) == take.string() && fs::exists(take), "shown only: the take's name as it was (" + std::string(ref.path) + ")");
+        // SHIFT: the two keys on B1 and B2; a press sets KEY by hand, one undo.
+        button(B::Shift, true);
+        const auto shown = drawn();
+        button(B::Shift, false);
+        expect(shown[0] == "C# MINOR" && !shown[1].empty(), "SHIFT held: " + shown[0] + " | " + shown[1] + " | " + shown[2]);
+        size_t edits = c().edits.size();
+        shift_tap(B::TopLeft);
+        expect(ref.key == csm && ref.key_by_hand && ref.tempo == 0, "SHIFT + B1: KEY C# Minor, by hand, no tempo set");
+        expect(notice() == "KEY C# MINOR" && c().edits.size() == edits + 1, "its notice (" + notice() + ") and one undo step");
+        // Found OS 0.10.41 (Worn PK, 2026-12-15: "once you set the key by hand, the assumed tempo disappears"): the tempo
+        // heard stays on the line, KEY set and BPM not.
+        const auto after = key_line(ref, 0, 0, &keys, tempo);
+        std::string after_line;
+        for (const auto& part : after) after_line += part.text + "|";
+        expect(after.size() == 4 && after[1].text == "C# Minor" && after[2].kind == KeyLinePart::Kind::Tempo
+                   && after[2].text.find("~") != std::string::npos && after[3].text == "BY HAND",
+               "KEY set by hand: the tempo heard stays (" + after_line + ")");
+        button(B::Shift, true);
+        expect(drawn()[0] == "C# MINOR", "KEY set: SHIFT still shows both keys");
+        button(B::Shift, false);
+        shift_tap(B::TopMiddle);
+        expect(ref.key == second && ref.key_by_hand, "SHIFT + B2: KEY the second option");
+        undo();
+        expect(ref.key == csm, "undo: back to C# Minor");
+        undo();
+        expect(ref.key == key_none && !ref.key_by_hand, "undo again: Not set");
+        // K2's first turn from Not set: the tempo heard, whatever the knob says.
+        button(B::Shift, true);
+        const Binding k2 = card(1);
+        expect(k2.kind == Binding::Kind::SampleTempo, "SHIFT + K2 BPM");
+        const int seat = int(k2.fraction() * 127 + 0.5f);
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(SurfaceControl::K2);
+        e.input.value = uint8_t(seat);
+        e.syncing = true;
+        shell->surface(e, now);
+        knob(1, seat + 1);
+        button(B::Shift, false);
+        now += 2500; shell->lights(*lights, now); c().close_gesture();
+        expect(ref.tempo == uint16_t(std::lround(tempo.tenths / 10.0) * 10) && ref.tempo_by_hand, "K2's first turn: the tempo heard (" + std::to_string(ref.tempo) + ")");
+        undo();
+        expect(ref.tempo == 0, "undo: Not set");
+        // # BEATS: exact over the region, no "~"; a region of the first four seconds counts two chords.
+        t.pads[0].beats = 32;
+        const HeardTempo beats = heard_tempo(t.pads[0], loaded.beats, loaded.frames);
+        const auto with_beats = key_line(ref, 0, 0, &keys, beats);
+        expect(beats.exact && beats.tenths == 1200 && with_beats.back().text.find("~") == std::string::npos, "# BEATS 32: exactly 120 (" + with_beats.back().text + ")");
+        t.pads[0].beats = 0;
+        t.pads[0].end = 4 * 44100;
+        const HeardKeys part = heard_keys_of(t.pads[0], loaded.chords, loaded.frames);
+        expect(part.chords == 2 && part.option[0].fit == 2, "the first four seconds: two chords (" + std::to_string(part.chords) + ")");
+        // One chord, or none read yet: the line as before.
+        HeardKeys none;
+        const auto plain = key_line(ref, 0, 0, &none, tempo);
+        expect(plain.size() == 3 && plain[1].text == "not set", "nothing heard: KEY not set as before");
+        t.pads[0].end = 0;
+        shell->set_library(nullptr);
     }
 };
 

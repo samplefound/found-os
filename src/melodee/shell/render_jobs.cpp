@@ -11,6 +11,7 @@
 // their offs go out; under the arp the press is not written, the arp's notes are, as they play (take_arp_notes()).
 #include "melodee/shell/context.h"
 #include "melodee/shell/bindings.h"
+#include "melodee/shell/chord_tones.h"
 #include "melodee/shell/render_pads.h"
 #include "melodee/shell/snapshot.h"
 #include "melodee/engine/engine_host.h"
@@ -42,6 +43,7 @@ void Context::render_press(unsigned pad, uint8_t velocity) {
     render_writes = uint16_t(ui.recording ? render_writes | bit : render_writes & ~bit);
     const auto& chord = r.grid(project, ui.track).pad[pad]; // built for this press already
     if (chord.n) t.last_note = chord.notes[0];               // its lowest note, as a chord pad's in the other layouts
+    chord_tones_heard(ui.chord_tones, ui.track, chord.notes, chord.n, render_shown_name(chord).c_str()); // Found OS 0.10.38: on the melody pads
     ui.chord_pad = int8_t(pad);
     render_out();
 }
@@ -189,13 +191,18 @@ void Context::render_wheel(int delta) {
 // The chords as the Keys page draws them (Snapshot::render_chords): Render's letter name without the voicing build()
 // adds (" +2": K1's card says it) and with "(add9)" as "add9", as the mockup has it; the numeral of the pad's place
 // in its row; its band.
+std::string render_shown_name(const render::PadChord& c) {
+    std::string name = c.name;
+    if (c.steps) if (auto cut = name.rfind(' '); cut != std::string::npos) name.resize(cut);
+    if (auto add = name.find("(add9)"); add != std::string::npos) name.replace(add, 6, "add9");
+    return name;
+}
+
 void render_chords_of(const render::Grid& grid, RenderChords& out) {
     out.shown = true;
     for (unsigned p = 0; p < 16; ++p) {
         const auto& c = grid.pad[p];
-        std::string name = c.name;
-        if (c.steps) if (auto cut = name.rfind(' '); cut != std::string::npos) name.resize(cut);
-        if (auto add = name.find("(add9)"); add != std::string::npos) name.replace(add, 6, "add9");
+        const std::string name = render_shown_name(c);
         std::snprintf(out.name[p].data(), out.name[p].size(), "%s", name.c_str());
         const char* numerals = grid.rownum[3 - p / 4]; // the row's four, top row first, a space between
         unsigned at = p % 4;

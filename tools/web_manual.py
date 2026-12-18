@@ -39,9 +39,11 @@ INPUTS = [ROOT / "docs/QUICKSTART.md", ROOT / "docs/GUIDE.md", ROOT / "docs/guid
 MPC = "http://foundos.local"
 MARK = "Made by tools/web_manual.py"
 
-# app.js's last lines: the device and files pages, and the MPC's status every 1.5 s. The copy keeps docs.start().
+# app.js's last lines: the device and files pages, the headphones loader (Found OS 0.10.14), and the MPC's status every
+# 1.5 s. The copy keeps docs.start().
 TAIL = """docs.start();
 install.start();
+hp.start();
 status().then(() => { files.start(); });
 setInterval(() => {
   if (sending || asking) return;

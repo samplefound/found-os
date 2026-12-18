@@ -33,6 +33,10 @@
 // with a dot for each version its family offers, the one playing lit; let go and the pad keeps it, and the keys are
 // INFO, PLUG-IN and ARP again. A pad playing a version has a folded corner, and names its notes out of the key on the
 // right of its second line in the track's opposite color (Claude's calls on the mockup, taste calls).
+//
+// Found OS 0.10.38, chord tones (shell/chord_tones.h; settled by Worn PK 2026-12-10 from mockups/borrowed/): on a keygroup
+// or plug-in track in Scale or Chromatic, the last Render chord heard is named in the header after the bank, in its
+// track's color, and each pad playing one of its notes has a stripe in that color on its left edge.
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
@@ -122,6 +126,16 @@ void draw(Paint& p, const Snapshot& s) {
             h.left.push_back(pill(octave));
         }
     }
+    // Found OS 0.10.38 (shell/chord_tones.h): the last Render chord heard, named in its track's color, and a stripe in
+    // that color on each of its notes' pads.
+    const auto& tones = s.ui.chord_tones;
+    const bool lit = !drums && chord_tones_shown(s.project, tones, s.ui.settings.chord_tones, track);
+    const juce::Colour tone = lit ? track_colour(unsigned(tones.track)) : c;
+    if (lit && tones.name[0]) { // the header's third: kept over the track tag's names, dropped only past them (ui/chrome.cpp)
+        auto named = pill(juce::String(tones.name), tone);
+        named.third = true;
+        h.left.push_back(named);
+    }
     h.right.push_back(tag_of(s, s.ui.track));
     frame(p, s, sound_keys(s), h);
 
@@ -150,6 +164,7 @@ void draw(Paint& p, const Snapshot& s) {
         }
         if (note.key < 0) { p.fill(x, y, w, ch, colour::quiet, 3); continue; } // Found OS: past MIDI 127, silent and dark
         p.fill(x, y, w, ch, held ? colour::text : note.root ? c : colour::surf, 3);
+        if (lit && chord_tone(tones, note.key)) p.fill(x, y, 3, ch, tone, 1.5f); // as Render's band stripe
         auto fg = held || note.root ? colour::bg : colour::text;
         p.text(note_name(note.key), x + 7, y, w - 30, ch, plain(fg, type::list, Weight::SemiBold));
         int degree = track.layout == PadLayout::Chromatic ? 0 : degree_of(note.key);

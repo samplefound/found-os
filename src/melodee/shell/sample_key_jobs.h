@@ -3,7 +3,10 @@
 #pragma once
 #include "melodee/engine/sampler.h"
 #include "melodee/model/project.h"
+#include "melodee/engine/chord_find.h"
+#include "melodee/engine/onsets.h"
 #include "melodee/model/sample_key.h"
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -46,12 +49,29 @@ bool found_os_made(const std::string& path, const std::string& samples = "");
 // key it sounds in when the pad's PITCH moves it, the tempo, where they came from; or "KEY", "not set" and the hint.
 // Found OS 0.10.34: `to`, the tempo a pad plays at on Warp's Seq (tenths), gives the tempo move "93 -> 120 BPM" (TempoTo
 // after an Arrow); 0, or the sample's own tempo, none. The page drops the move first where the line has no room.
+// Found OS 0.10.39 (Worn PK, 2026-12-13, picks 1 to 6): a sample with no key set shows the keys its chords fit instead
+// of "not set", "6 of 8 fit C#m  5 of 8 fit G#m", and a tempo, "~93 BPM" as heard, plain from # BEATS or where set;
+// `compact` says "6/8 C#m" where the line has no room for the words. Count is the dim "6 of 8 fit", Key the key
+// (short, "C#m", "E"). With no options heard (a sound with one chord or none, or not read yet) the line is as before.
 struct KeyLinePart {
-    enum class Kind : uint8_t { Label, Key, Unset, Arrow, Tempo, TempoTo, Source, Hint };
+    enum class Kind : uint8_t { Label, Key, Unset, Arrow, Tempo, TempoTo, Source, Hint, Count };
     Kind kind = Kind::Label;
     std::string text;
 };
-std::vector<KeyLinePart> key_line(const SampleRef& ref, int pitch, unsigned to = 0);
+// The tempo TUNE shows as heard (tenths of a BPM, 0 none): # BEATS's over the pad's region when set (`exact`), else the
+// sample's own beats (engine/onsets.cpp) over its region: the steady pulse's tempo, or where the region holds at least
+// four of its beats, their middle spacing. Pick 5, 2026-12-13.
+struct HeardTempo { uint16_t tenths = 0; bool exact = false; };
+HeardTempo heard_tempo(const PadSound& pad, const BeatGrid& beats, uint32_t frames);
+// The keys the pad's region's chords fit (engine/chord_find.h heard_keys()).
+inline HeardKeys heard_keys_of(const PadSound& pad, const ChordFrames& chords, uint32_t frames) {
+    const uint32_t end = pad.end && pad.end <= frames ? pad.end : frames;
+    return heard_keys(chords, std::min(pad.start, end), end);
+}
+// A key as the readout and SHIFT + B1 / B2 name it: "C#m", "E".
+std::string key_short(int key);
+std::vector<KeyLinePart> key_line(const SampleRef& ref, int pitch, unsigned to = 0, const HeardKeys* heard = nullptr, HeardTempo tempo = {},
+                                  bool compact = false);
 // SHIFT + B3's label on TUNE: where the press goes, "TO C MINOR" (the sequence in hand's key and scale); "TO KEY" where
 // the sequence's scale holds all 12 notes and has no key (scale_has_key()).
 std::string key_press_label(const Project& project);
@@ -88,7 +108,11 @@ constexpr const char* key_first_notice = "Set the key first: SHIFT + K1";
 constexpr const char* key_tempo_notice = "Set the tempo first: SHIFT + K2"; // Found OS 0.10.34: Seq needs it
 constexpr const char* key_scale_notice = "Pick a scale for the sequence"; // a Chromatic sequence: no key to move into
 constexpr const char* key_follow_notice = "Turn FOLLOW off first";            // Found OS 0.10.34: FOLLOW On, the press is off
-// SHIFT + K1 KEY and SHIFT + K2 BPM (Binding::Kind::SampleKey, SampleTempo; id the slot). K2 is whole BPM.
+// Found OS 0.10.39, SHIFT + B1 and B2 on TUNE (pick 3): the heard option `n` (0, 1) into the sample's KEY, as by hand
+// (so a take's "yy" fills at the save), one undo; the notice names it. Nothing where TUNE shows no options.
+void take_heard_key(Context& c, unsigned n);
+// SHIFT + K1 KEY and SHIFT + K2 BPM (Binding::Kind::SampleKey, SampleTempo; id the slot). K2 is whole BPM. Found OS
+// 0.10.39 (pick 3): K2's first turn from Not set lands on the tempo heard, where one is.
 constexpr unsigned key_bpm_low = 55, key_bpm_high = 182; // 128 knob steps, one BPM each
 void set_sample_key(Context& c, const Binding& b, int value);
 // ERASE + SHIFT + K2 on TUNE: the sample's tempo back to Not set, by hand (the app's set-it-back gesture).

@@ -5,6 +5,8 @@
 #include "melodee/shell/roll_fix.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/note_edits.h"
+#include "melodee/model/scene_links.h"
+#include "melodee/shell/chord_tones.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/roll_chord.h"
@@ -189,6 +191,45 @@ void roll_follow_undo(Context& c, const Pattern& left) {
 }
 
 // Found OS 0.10.27 (shell/roll_rows.h): while it plays, the rows onto a chord as it starts, when part of it is off them.
+void chord_tones_follow(Context& c) {
+    const bool playing = c.host.playing();
+    int best_track = -1;
+    size_t best_note = 0;
+    uint32_t newest = UINT32_MAX;
+    for (unsigned t = 0; t < track_count; ++t) {
+        const auto& track = c.project.tracks[t];
+        const int at = playing && render_pads(track) ? c.host.position_of(t) : -1;
+        const unsigned pattern = c.host.pattern_of(t) % pattern_count;
+        const int was = c.tones_at[t] && c.tones_pattern[t] == pattern ? c.tones_at[t] - 1 : -1;
+        c.tones_at[t] = at >= 0 ? at + 1 : 0;
+        c.tones_pattern[t] = uint16_t(pattern);
+        if (at < 0 || at == was || scene_muted(track, pattern)) continue;
+        const auto& p = c.patterns.at[t][pattern];
+        if (!p.length) continue;
+        // Since the last look, or (just started) only what starts where it starts.
+        const int from = was >= 0 ? was : at - 1;
+        auto started = [&](uint32_t tick) {
+            const int k = int(tick);
+            return from < at ? k > from && k <= at : k > from || k <= at; // past the end: the wrap
+        };
+        for (size_t n = 0; n < p.events.size(); ++n) {
+            const auto& e = p.events[n];
+            if (e.tick >= p.length) break;
+            if (!started(e.tick) || (e.flags & step_mute)) continue;
+            const auto chord = chord_notes(p, n);
+            if (chord.empty() || chord_first(p, chord) != n) continue;
+            const uint32_t ago = (uint32_t(at) + p.length - e.tick) % p.length;
+            if (ago < newest) { newest = ago; best_track = int(t); best_note = n; }
+        }
+    }
+    if (best_track < 0) return;
+    const auto& p = c.patterns.at[size_t(best_track)][c.host.pattern_of(unsigned(best_track)) % pattern_count];
+    uint8_t keys[32];
+    unsigned count = 0;
+    for (auto n : chord_notes(p, best_note)) if (count < 32 && !(p.events[n].flags & step_mute)) keys[count++] = uint8_t(p.events[n].key);
+    chord_tones_heard(c.ui.chord_tones, unsigned(best_track), keys, count, nullptr);
+}
+
 void roll_follow_play(Context& c) {
     auto& ui = c.ui;
     const auto& track = c.track();

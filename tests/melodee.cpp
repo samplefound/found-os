@@ -1150,6 +1150,19 @@ void names() {
     k.start(NameTarget::Marker, "VERSE", 11, true);
     unsigned count = name_suggestions(k, names);
     CHECK(count == 1 + Song::marker_name_count && std::string(names[0]) == "VERSE" && std::string(names[1]) == "INTRO");
+    // Found OS 0.10.40: a project's name, the one in the box and then today's date (Context::open_name fills it), no
+    // word list; a project already named for today lists it once; a mixdown keeps its words.
+    NameEntry pj;
+    pj.start(NameTarget::ProjectSaveAs, "Project 3", 31, false);
+    std::snprintf(pj.date_suggestion, sizeof(pj.date_suggestion), "%s", "26-1215");
+    count = name_suggestions(pj, names);
+    CHECK(count == 2 && std::string(names[0]) == "Project 3" && std::string(names[1]) == "26-1215");
+    pj.start(NameTarget::ProjectSaveAs, "26-1215", 31, false);
+    std::snprintf(pj.date_suggestion, sizeof(pj.date_suggestion), "%s", "26-1215");
+    CHECK(name_suggestions(pj, names) == 1);
+    NameEntry mix;
+    mix.start(NameTarget::Mixdown, "Song", 31, false);
+    CHECK(name_suggestions(mix, names) == 7 && std::string(names[1]) == "Sketch");
     // A sound of one's own: its file keeps the engine, the name, the values and the routes.
     auto track = std::make_unique<Track>();
     load_sound(*track, EngineKind::Midi, 0);
@@ -8061,6 +8074,96 @@ struct ClockPlugin final : PluginRunner {
 #include "melodee/shell/pad_lights.h"
 #include "melodee/shell/step_lane.h"
 
+// Found OS 0.10.38, chord tones on the melody pads (shell/chord_tones.h; Worn PK 2026-12-10, mockups/borrowed/ c1 to c3):
+// the last Render chord heard lights its notes on a keygroup or plug-in track's Scale or Chromatic pads in the Render
+// track's color at Mid, a root among them too, the rest as before; only while that track is on Render, the setting on.
+void chord_tones_lights() {
+    using namespace pad_light;
+    auto project = std::make_unique<Project>();
+    project->root = 2; project->scale = 0; // D major: G7's F is out of it
+    auto& melody = project->tracks[0];
+    load_sound(melody, EngineKind::Keygroup, 0);
+    melody.layout = PadLayout::Scale; melody.levels = false;
+    auto& chords = project->tracks[4]; // track 5: its color is not track 1's (tracks 1 and 2 share the template's red)
+    load_sound(chords, EngineKind::Keygroup, 0);
+    chords.layout = PadLayout::Render; chords.levels = false;
+    CHECK(render_pads(chords) && ui::track_shades[4][0] != ui::track_shades[0][0]);
+
+    ChordTones tones;
+    const uint8_t g7[] {67, 71, 74, 77};
+    chord_tones_heard(tones, 4, g7, 4, nullptr);
+    CHECK(tones.track == 4 && tones.mask == (1u << 7 | 1u << 11 | 1u << 2 | 1u << 5) && std::string(tones.name) == "G7");
+    ChordTones named;
+    chord_tones_heard(named, 4, g7, 4, "Gsus4"); // a press: Render's own name, as the Chords page shows it
+    CHECK(std::string(named.name) == "Gsus4" && named.mask == tones.mask);
+    const uint8_t one[] {60};
+    ChordTones lone;
+    chord_tones_heard(lone, 4, one, 1, nullptr); // a shape with no name: its lowest note's letter
+    CHECK(std::string(lone.name) == "C" && lone.mask == 1u);
+    ChordTones none;
+    chord_tones_heard(none, 4, one, 0, nullptr);
+    CHECK(none.track < 0 && !none.mask);
+    CHECK(chord_tone(tones, 43) && chord_tone(tones, 89) && !chord_tone(tones, 64) && !chord_tone(tones, -1)); // any octave
+
+    // Where it shows: a keygroup or plug-in track on Scale or Chromatic, the setting on, the chord's track on Render.
+    CHECK(chord_tones_shown(*project, tones, true, melody) && !chord_tones_shown(*project, tones, false, melody));
+    CHECK(!chord_tones_shown(*project, ChordTones {}, true, melody) && !chord_tones_shown(*project, tones, true, chords));
+    melody.layout = PadLayout::Chromatic; CHECK(chord_tones_shown(*project, tones, true, melody));
+    melody.engine = EngineKind::Plugin; CHECK(chord_tones_shown(*project, tones, true, melody));
+    melody.engine = EngineKind::Midi; CHECK(!chord_tones_shown(*project, tones, true, melody));
+    melody.engine = EngineKind::Sampler; CHECK(!chord_tones_shown(*project, tones, true, melody));
+    melody.engine = EngineKind::Keygroup; melody.levels = true; CHECK(!chord_tones_shown(*project, tones, true, melody));
+    melody.levels = false; melody.layout = PadLayout::Scale;
+    chords.layout = PadLayout::Scale; CHECK(!chord_tones_shown(*project, tones, true, melody)); // its track left Render: dark
+    chords.layout = PadLayout::Render;
+
+    // The pads: Keys on track 1.
+    auto bank = std::make_unique<PatternBank>();
+    auto host_held = std::make_unique<EngineHost>(); // on the heap: a test's frame stays under the 8 MB stack
+    auto& host = *host_held;
+    TrackTaps taps;
+    UiState ui;
+    ui.track = 0; ui.page = PageId::Keys;
+    ui.chord_tones = tones;
+    std::array<Look, 16> looks;
+    PadFacts keys; keys.key_pads = true;
+    auto light = [&] { PadScene scene {ui, *project, *bank, host, taps, keys, 1000, nullptr, 0}; pad_looks(scene, looks); };
+    const auto lit = track(4, mid), root = track(0, mid), white_in = white(dim);
+    auto check_pads = [&](bool on, bool chromatic) {
+        bool all = true, a_root_lit = false, a_tone = false, an_outside = false;
+        for (unsigned pad = 0; pad < 16; ++pad) {
+            const int key = pad_key(*project, melody, pad);
+            const unsigned pc = unsigned(key % 12), degree = (pc + 12 - 2) % 12;
+            const bool in = (scales()[0].mask >> degree) & 1;
+            Look want = !degree ? root : in ? white_in : white(faint);
+            if (on && chord_tone(tones, key)) {
+                want = lit;
+                a_root_lit |= !degree;
+                a_tone = true;
+                an_outside |= !in;
+            }
+            all &= looks[pad].hue == want.hue && looks[pad].colour == want.colour && rung(looks[pad].level) == rung(want.level);
+        }
+        return all && (!on || (a_root_lit && a_tone && (!chromatic || an_outside)));
+    };
+    light(); CHECK(check_pads(true, false));   // G, B, D in track 5's color at Mid, D's roots too; the rest as before
+    melody.layout = PadLayout::Chromatic;
+    light(); CHECK(check_pads(true, true));    // and F, out of D major, too
+    ui.settings.chord_tones = false;
+    light(); CHECK(check_pads(false, true));   // the setting off: as before
+    ui.settings.chord_tones = true;
+    melody.layout = PadLayout::Scale;
+
+    // The setting: PADS > Chord tones, On at first, kept in the settings file.
+    Settings set;
+    CHECK(set.chord_tones && set.value_text(Settings::ChordTonesRow) == "On" && std::string(Settings::row_name(Settings::ChordTonesRow)) == "Chord tones");
+    set.step(Settings::ChordTonesRow, 1);
+    CHECK(!set.chord_tones && set.text().find("chord_tones=0") != std::string::npos);
+    Settings back;
+    back.read(set.text());
+    CHECK(!back.chord_tones);
+}
+
 // The pads light as what a press does there (shell/pad_context.h, shell/pad_lights.cpp), on five rungs.
 void pad_lights() {
     using namespace pad_light;
@@ -13165,6 +13268,7 @@ int main() {
     parity_1c();
     shift_pads();
     pad_lights();
+    chord_tones_lights(); // Found OS 0.10.38
     track_move();
     erase_copy_everywhere();
     drum_layout();
