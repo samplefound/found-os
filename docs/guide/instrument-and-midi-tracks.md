@@ -397,7 +397,7 @@ the sequence plays it.
 
 Render is the only way to chords. On a keygroup or plug-in track, tap
 **SAMPLE** for **Keys** and turn **K3** to **Render**. Each pad then plays
-one of Render's chords in the project's key, and **Keys** becomes the Chords
+one of Render's chords in the sequence's key, and **Keys** becomes the Chords
 page. **PAD BANK** does not change Render's chords.
 
 ![The Chords page](../images/screens/keysrender.png)

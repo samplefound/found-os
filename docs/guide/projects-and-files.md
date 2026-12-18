@@ -159,15 +159,13 @@ not changed. **SAVE AS** on the Project page makes a Found OS project
   the same number, with its tempo. A sequence's name becomes its name on
   **Sequences** (a default name, such as *Sequence 01*, stays blank).
 - The song becomes **Song** (see [Song](song.md)):
-  - Each step becomes a clip on each track that has notes in its sequence.
-    A track with no notes in that sequence gets no clip there.
-  - A clip is as long as the sequence times its repeats. The steps follow
-    one another from bar 1.
-  - Each step has a marker with its sequence's name, or **SEQ** and its
+  - Each step becomes a block: its sequence, played its number of times.
+    The blocks follow one another from bar 1.
+  - Each block has a marker with its sequence's name, or **SEQ** and its
     number.
-  - When the sequences have their own tempos, the tempo lane changes the
-    tempo where a step's tempo differs from the step before. With one
-    global tempo, or **Ignore Tempo** on, the song has no tempo lane.
+  - Each block plays at its sequence's own tempo, so a song set to
+    **Ignore Tempo** on the MPC Sample plays each sequence at its own
+    tempo here.
   - Found OS has one song. When the project has more than one song with
     steps, the first opens. The message after loading says when something
     was left out.
@@ -208,7 +206,6 @@ again and Found OS asks whether to eject anyway.
 | `FoundOS/Projects/` | Projects (`.mldp`), and each project's `Loops`, `Prints` and `Audio` folders |
 | `FoundOS/Mixdowns/` | Song mixdowns |
 | `FoundOS/Stems/` | A song's stems |
-| `FoundOS/MIDI/` | Exported MIDI files |
 | `FoundOS/MPC 3/` | MPC 3 projects exported from Song |
 | `FoundOS/Progressions/` | Chord progressions you make |
 | `FoundOS/Sounds/` | Sounds you save |

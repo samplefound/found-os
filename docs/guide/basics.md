@@ -231,7 +231,7 @@ creating a project clears the undo history.
 | Layers | The selected layer |
 | Mod | The selected target |
 | Project | The selected project: press twice |
-| Song | The clip under the cursor |
+| Song | The picked block |
 | Sample browser, plug-in picker | The file or folder under the cursor, deleted from the card (asks first) |
 
 - **SHIFT** + **ERASE** copies. Where it picks, press the source, then the
@@ -245,7 +245,7 @@ creating a project clears the undo history.
 | Roll with marked notes | The marked notes: push the encoder to paste them at the cursor |
 | Roll, Step Edit in PLAY mode, the play pages of a keygroup, plug-in or MIDI track | A key's notes to another key |
 | A kit's play pages | Kit pads |
-| Song | The clip, placed after itself |
+| Song | The picked block's sequence, into the first empty sequence, with a block of the copy after it (as **B3** **COPY**) |
 | Project | The selected project |
 | Effect chains | The selected effect, placed after itself |
 | Chop | The selected slice, onto the next empty pad |
