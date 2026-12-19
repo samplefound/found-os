@@ -1417,8 +1417,6 @@ void stage_plugin(Snapshot& s, StageKind kind, bool presets) {
     s.ui.plugin_panel.programs = 13;
 }
 
-// PRESETS for Surge XT, a CLAP plug-in whose presets are files in folders (plugin/preset_rows.h): Factory Presets'
-// folders as Surge XT ships them, with their counts, the first Leads by name, and Third Party Presets beside it.
 // Found OS 0.10.43: PRESETS for a demo synth on track 7, the user's two first, U-Jura Brass loaded.
 void user_presets_scene(Snapshot& s) {
     auto& t = s.project.tracks[6];
@@ -1435,6 +1433,31 @@ void user_presets_scene(Snapshot& s) {
     v.current = user_preset_first; s.ui.presets_cursor = 0;
 }
 
+// Found OS 0.10.44: Stage's CARTS on a Dexed track (plugin/carts.h): Factory's eight, Dexed's one, SynprezFM's 32 and two
+// of the user's own in User (names made up here), ROM1A playing; `folder` in view, the cursor on `cursor`.
+void carts_stage(Snapshot& s, const char* folder, unsigned cursor) {
+    stage_plugin(s, StageKind::PluginSound, true);
+    plugin_panel(s, 0, "Dexed", "VST3", true, PluginStatus::Ready);
+    s.ui.plugin_panel.carts = true;
+    const auto at = stage_find(EngineKind::Plugin, StageKind::PluginCarts);
+    stage_go(s.ui, at.at.group, at.at.sub);
+    std::vector<PluginProgram> list;
+    const char* roms[] {"ROM1A", "ROM1B", "ROM2A", "ROM2B", "ROM3A", "ROM3B", "ROM4A", "ROM4B"};
+    int n = 0;
+    for (auto r : roms) list.push_back({n++, r, "Factory"});
+    list.push_back({n++, "Dexed_01", "Dexed"});
+    for (int i = 0; i < 32; ++i) { char c[24]; std::snprintf(c, sizeof c, "SynprezFM_%02d", i + 1); list.push_back({n++, c, "SynprezFM"}); }
+    list.push_back({n++, "My Bells", "User"});
+    list.push_back({n++, "My Brass", "User"});
+    s.carts.entry = 0;
+    s.carts.list = PluginProgramList(std::move(list));
+    s.carts.current = 0;
+    std::snprintf(s.ui.carts_folder.data(), s.ui.carts_folder.size(), "%s", folder);
+    s.ui.carts_cursor = uint16_t(cursor);
+}
+
+// PRESETS for Surge XT, a CLAP plug-in whose presets are files in folders (plugin/preset_rows.h): Factory Presets'
+// folders as Surge XT ships them, with their counts, the first Leads by name, and Third Party Presets beside it.
 void surge_presets(Snapshot& s) {
     s.ui.page = PageId::PluginPresets; s.ui.track = 0; s.ui.presets_back = PageId::Stage; s.ui.presets_entry = 0;
     auto& t = s.project.tracks[0];
@@ -1536,6 +1559,9 @@ const Preview previews[] {
     {"stagepluginpresets", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, true); }}, // B2: Melodee Poly's presets
     {"stagepluginface", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginSound, false); }}, // B2, a plug-in with none
     {"stagepluginedit", [](Shell&, Snapshot& s) { stage_plugin(s, StageKind::PluginEdit, true); }},   // B2 again: its parameters
+    // Found OS 0.10.44: CARTS on a Dexed track, ROM1A playing; inside User, two carts of the user's own (made-up names)
+    {"stagecarts", [](Shell&, Snapshot& s) { carts_stage(s, "", 0); }},
+    {"stagecartsuser", [](Shell&, Snapshot& s) { carts_stage(s, "User", 1); }},
     {"keylist", [](Shell&, Snapshot& s) { // B2 just pressed on a kit's Stage: its pages by name, FILTER open (B2's since 0.9.1)
          on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;

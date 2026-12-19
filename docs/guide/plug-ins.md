@@ -133,7 +133,7 @@ page before (see [A plug-in's own screen](#a-plug-ins-own-screen)).
 - **SHIFT** + encoder steps the parameter turned last by one of its own
   values.
 - **ERASE** + a pot sets its parameter back to the plug-in's default.
-- Hold **SHIFT** on **PRESETS**, **PANEL** or **EDIT** for the plug-in's
+- Hold **SHIFT** on **PRESETS**, **CARTS**, **PANEL** or **EDIT** for the plug-in's
   own keys. **SHIFT** + **B1** (**PLUG-INS**) opens the picker, as **SAMPLE
   SELECT** does. **SHIFT** + **B2** (**PRESETS**) opens the plug-in's
   presets, when it has some. Picking another plug-in in the picker asks
@@ -249,8 +249,8 @@ Some plug-ins draw their own page on the MPC Sample. Found OS keeps **B1**–**B
 and draws nothing over the plug-in's knobs: the plug-in shows where a pot sits
 until it reaches its value. **K1**–**K3** turn the three parameters it names.
 
-- **On a plug-in track**: on Stage, **B2** goes **PRESETS**, **PANEL** (its
-  page), **EDIT** (Found OS's pages of its parameters). On its page the
+- **On a plug-in track**: on Stage, **B2** goes **PRESETS**, **CARTS** (on
+  Dexed), **PANEL** (its page), **EDIT** (Found OS's pages of its parameters). On its page the
   encoder, its push and **−** / **+** are the plug-in's. A page with a list of
   its own (an effect chain inside the plug-in) can take **MUTE** and
   **ERASE** taps too: **MUTE** switches the lit item off or on, **ERASE**

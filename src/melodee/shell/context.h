@@ -163,6 +163,15 @@ public:
     void preset_ask_answered(bool replace);
     void presets_saved_tick();
     std::string preset_pending;                             // the name asked about (Ask::ReplacePreset)
+    // Found OS 0.10.44: CARTS on a plug-in track's Stage (plugin/carts.h, shell/plugin_jobs.cpp). carts_arrive() as
+    // the page opens: the cart loaded last's folder and row, the files read again; carts_seen() calls it once each time
+    // CARTS is come to, however (each tick, and before the keys below); cart_turn() the encoder; cart_push() opens a
+    // folder or loads a cart (a frozen track asks first); carts_up() SHIFT + push, up a folder (false at the top: Back).
+    void carts_arrive();
+    void carts_seen();
+    void cart_turn(int delta);
+    void cart_push();
+    bool carts_up();
     uint8_t preset_pending_entry = no_plugin;
     void save_sample();                                     // Shift + Sample Select on a kit: the Name sheet for Save Sample
     void save_bank();                                       // Shift + Sample Select on Samples: the Name sheet for Save Bank
@@ -395,6 +404,10 @@ public:
     bool plugin_screen_key(ScreenKey key); // MUTE or ERASE tapped: to the plug-in's own page when it takes the key; false: Melodee's job
     void split_shared_plugins(); // a copy's second user of an entry gets one of its own
     uint32_t plugin_panel_at = 0;
+    // Found OS 0.10.44: CARTS's reread asked as it was come to (the rack's carts_reads() then), and its cursor to be
+    // placed again once that lands, unless the wheel or a push has moved it first.
+    unsigned carts_read_asked = 0;
+    bool carts_place_due = false;
     unsigned plugin_view_seen = ~0u;
     unsigned plugin_card_seen = 0; // the web page's changes to the card the picker has listed again for
     bool plugin_came_back = true; // false after going up (or a web page change), until the cursor lands on the row asked for

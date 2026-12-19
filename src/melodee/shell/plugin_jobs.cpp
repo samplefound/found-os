@@ -26,6 +26,7 @@
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/screen_view.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/features.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/ui/tokens.h"
 #include <algorithm>
@@ -372,12 +373,115 @@ void Context::preset_ask_answered(bool replace) {
 void Context::presets_saved_tick() {
     PluginRack::PresetSaved saved;
     while (plugins->take_preset_saved(saved)) {
-        if (saved.ok && saved.entry < max_plugins && !saved.key.empty() && saved.generation == plugins->live_generation(saved.entry)) {
+        // A U- save names the preset playing; a cart load changes what plays, so the project is saved (Autosave) even when
+        // the cart's voice 1 has no name, and the name playing is that voice's (blank: none checked on PRESETS).
+        if (saved.ok && saved.entry < max_plugins && (saved.sound || !saved.key.empty()) && saved.generation == plugins->live_generation(saved.entry)) {
             std::snprintf(project.plugins[saved.entry].preset, sizeof(project.plugins[0].preset), "%s", saved.key.c_str());
             dirty = true;
         }
         if (!saved.message.empty()) notice(saved.message);
     }
+}
+
+// Found OS 0.10.44: CARTS on a plug-in track's Stage (plugin/carts.h), its rows as PRESETS' (plugin/preset_rows.h).
+namespace {
+std::string carts_folder(const UiState& ui) { return std::string(ui.carts_folder.data()); }
+void set_carts_folder(UiState& ui, const std::string& folder) {
+    ui.carts_folder.fill(0);
+    folder.copy(ui.carts_folder.data(), ui.carts_folder.size() - 1);
+}
+bool on_carts(const Context& c) {
+    const auto& t = c.project.tracks[c.ui.track % track_count];
+    return c.ui.page == PageId::Stage && t.engine == EngineKind::Plugin && t.plugin < max_plugins
+           && stage_page_now(c.ui, t, stage_skip(c.project, c.ui, t)).kind == StageKind::PluginCarts;
+}
+} // namespace
+
+uint16_t carts_place(const Context& c) {
+    return uint16_t(1 + c.ui.track % track_count + track_count * c.project.tracks[c.ui.track % track_count].plugin);
+}
+
+namespace {
+void place_carts(Context& c) { // on the cart loaded last, in its folder (the top: none)
+    const auto carts = c.plugins->carts(c.project.tracks[c.ui.track % track_count].plugin);
+    const auto place = preset_place(carts.list, carts.current);
+    set_carts_folder(c.ui, place.folder);
+    c.ui.carts_cursor = uint16_t(place.row);
+}
+} // namespace
+
+void Context::carts_arrive() {
+    const auto& t = track();
+    if (!plugins || t.engine != EngineKind::Plugin || t.plugin >= max_plugins) return;
+    ui.carts_at = carts_place(*this);
+    carts_read_asked = plugins->carts_reads();
+    carts_place_due = true;
+    plugins->refresh_carts(t.plugin); // the user's carts as the card has them now
+    place_carts(*this);               // by the list as it was; again once the reread lands (carts_seen())
+}
+
+// CARTS come to however it was reached (B2, SAMPLE held + B2, back to Stage, another track, another plug-in): once its
+// plug-in is open, it opens on the cart loaded last and the card is read again, once each time; when that reread
+// lands, the cursor is placed again (a cart added ahead of it moves its row). Each tick, and before the keys act.
+void Context::carts_seen() {
+    if (!plugins || !on_carts(*this)) { ui.carts_at = 0; carts_place_due = false; return; }
+    const auto& t = track();
+    if (ui.carts_at != carts_place(*this)) {
+        if (ui.plugin_panel.entry == t.plugin && ui.plugin_panel.status == PluginStatus::Ready) carts_arrive();
+        return;
+    }
+    if (carts_place_due && plugins->carts_reads() != carts_read_asked) {
+        carts_place_due = false;
+        place_carts(*this);
+    }
+}
+
+void Context::cart_turn(int delta) {
+    carts_seen();
+    carts_place_due = false; // moved by hand: left where it is
+    const auto& t = track();
+    if (!plugins || t.plugin >= max_plugins) return;
+    const auto carts = plugins->carts(t.plugin);
+    const size_t count = preset_rows(carts.list, carts_folder(ui), carts.current).size();
+    ui.carts_cursor = uint16_t(std::clamp<int>(ui.carts_cursor + delta, 0, std::max(int(count) - 1, 0)));
+}
+
+void Context::cart_push() {
+    carts_seen();
+    carts_place_due = false;
+    const auto& t = track();
+    if (!plugins || t.plugin >= max_plugins) return;
+    const auto carts = plugins->carts(t.plugin);
+    const auto inside = carts_folder(ui);
+    const auto rows = preset_rows(carts.list, inside, carts.current);
+    if (rows.empty()) { // nothing listed: a deep-frozen track (its plug-in let go) asks to unfreeze, as a cart would
+        frozen_edit(UndoScope {UndoScope::Kind::Sound, uint8_t(ui.track % track_count), 0});
+        return;
+    }
+    const auto& row = rows[std::min<size_t>(ui.carts_cursor, rows.size() - 1)];
+    if (!row.folder) { // what plays is cut, no undo; a frozen track asks first, as a PRESETS pick does (freeze plan F2c)
+        if (frozen_edit(UndoScope {UndoScope::Kind::Sound, uint8_t(ui.track % track_count), 0})) return;
+        plugins->load_cart(t.plugin, carts.list[row.at].index);
+        return;
+    }
+    const std::string into = inside.empty() ? row.name : inside + "/" + row.name;
+    if (into.size() >= ui.carts_folder.size()) { notice("Folder name too long"); return; }
+    set_carts_folder(ui, into);
+    ui.carts_cursor = 0;
+    const auto in = preset_rows(carts.list, into, carts.current); // the cart that plays is in here: open on it
+    for (size_t n = 0; n < in.size(); ++n) if (in[n].current) { ui.carts_cursor = uint16_t(n); break; }
+}
+
+bool Context::carts_up() {
+    if (!plugins || !on_carts(*this)) return false;
+    carts_seen();
+    carts_place_due = false;
+    const auto inside = carts_folder(ui);
+    if (inside.empty()) return false; // at the top: Back, as anywhere
+    const auto carts = plugins->carts(track().plugin);
+    ui.carts_cursor = uint16_t(preset_row_of_folder(carts.list, inside, carts.current));
+    set_carts_folder(ui, preset_folder_up(inside));
+    return true;
 }
 
 // Companion screens (plugin/companion_screen.h) ask; the shell makes the change as a pot turn on the plug-in's card
@@ -467,17 +571,23 @@ void Context::plugins_tick(uint32_t at) {
     }
     companion_requests();
     presets_saved_tick();
-    if (at - plugin_panel_at < 50) return; // the cards' texts twenty times a second
-    plugin_panel_at = at;
-    { // the selected track's drum voices, for Keys and the pad lights (loaded after the pick, so asked each time)
-        const auto& t = track();
-        if (t.engine == EngineKind::Plugin && drum_pads(t)) plugins->drum_voices(t.plugin, ui.drum_voices);
-        else if (ui.drum_voices.entry != no_plugin) ui.drum_voices = DrumVoices {};
+    // The cards' texts twenty times a second, and a plug-in just come into focus (Stage opened, another track) at once:
+    // until it is read, CARTS can't tell whether it is there (shell/features.h).
+    const int entry = plugin_in_focus();
+    if (at - plugin_panel_at >= 50 || (entry >= 0 && ui.plugin_panel.entry != uint8_t(entry))) {
+        plugin_panel_at = at;
+        { // the selected track's drum voices, for Keys and the pad lights (loaded after the pick, so asked each time)
+            const auto& t = track();
+            if (t.engine == EngineKind::Plugin && drum_pads(t)) plugins->drum_voices(t.plugin, ui.drum_voices);
+            else if (ui.drum_voices.entry != no_plugin) ui.drum_voices = DrumVoices {};
+        }
+        if (entry < 0) ui.plugin_panel = PluginPanel {};
+        else {
+            plugins->panel(unsigned(entry), ui.plugin_row[size_t(entry)], ui.plugin_panel);
+            ui.plugin_row[size_t(entry)] = ui.plugin_panel.row; // clamped to its rows
+        }
     }
-    int entry = plugin_in_focus();
-    if (entry < 0) { ui.plugin_panel = PluginPanel {}; return; }
-    plugins->panel(unsigned(entry), ui.plugin_row[size_t(entry)], ui.plugin_panel);
-    ui.plugin_row[size_t(entry)] = ui.plugin_panel.row; // clamped to its rows
+    carts_seen();
 }
 
 } // namespace melodee

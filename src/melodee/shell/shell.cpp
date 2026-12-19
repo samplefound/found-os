@@ -629,6 +629,9 @@ void Shell::press(Button b, bool pressed) {
         if (ui.shift && ui.page == PageId::Project && ui.project_list && !ui.sheet_open && !ui.move_open && project_folder_up(context_)) {
             // up a folder, done
         }
+        else if (ui.shift && ui.page == PageId::Stage && context_.carts_up()) {
+            // Found OS 0.10.44: CARTS, up a folder (as the project list); at the top, Back as anywhere
+        }
         else if (ui.shift && ((ui.page == PageId::Mixer && ui.mixer_bank == 0) || ui.page == PageId::Overview) && context_.track().used()) page.push(context_); // the Name sheet (pages/mixer_page.cpp, overview_page.cpp)
         else if (ui.shift) context_.back();
         else { // its job waits for the release: held, it opens the MENU (shell/menu.h)
@@ -1087,8 +1090,13 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
     out.plugin_picture = context_.plugins && ui_.plugin_panel.screen ? context_.plugins->screen_picture() : nullptr;
     if (context_.plugins && ui_.page == PageId::Stage) { // Stage PRESETS: the track's plug-in's
         const auto& t = project_->tracks[ui_.track % track_count];
-        if (t.engine == EngineKind::Plugin && t.plugin < max_plugins && stage_page_now(ui_, t, false).kind == StageKind::PluginSound)
+        // The page as Stage draws it (stage_skip(), as pages/stage_page.cpp's skip_of()): Found OS 0.10.44's CARTS is
+        // passed over on a plug-in that takes none, and its list or PRESETS' is the one asked for.
+        const auto kind = stage_page_now(ui_, t, stage_skip(*project_, ui_, t)).kind;
+        if (t.engine == EngineKind::Plugin && t.plugin < max_plugins && kind == StageKind::PluginSound)
             out.presets = context_.plugins->programs(t.plugin);
+        if (t.engine == EngineKind::Plugin && t.plugin < max_plugins && kind == StageKind::PluginCarts)
+            out.carts = context_.plugins->carts(t.plugin);
     }
     if (library_) {
         const auto& t = project_->tracks[ui_.track];

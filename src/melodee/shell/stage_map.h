@@ -126,7 +126,7 @@ inline bool stage_go(UiState& ui, const Track& t, StageKind kind) {
 
 // A PLUGIN track's B1 pages (PRESETS, PANEL, EDIT): Shift + B1-B3 there are PLUG-INS, PRESETS and TRANSPORT.
 constexpr bool stage_plugin_page(StageKind kind) {
-    return kind == StageKind::PluginSound || kind == StageKind::PluginScreen || kind == StageKind::PluginEdit;
+    return kind == StageKind::PluginSound || kind == StageKind::PluginScreen || kind == StageKind::PluginEdit || kind == StageKind::PluginCarts;
 }
 
 // The card the wheel fine-edits on Stage, and Push moves on (the MPC's encoder press): the pot touched last.

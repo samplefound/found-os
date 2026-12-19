@@ -372,6 +372,10 @@ struct UiState {
     uint16_t presets_cursor = 0;
     PageId presets_back = PageId::Stage;
     std::array<char, 192> presets_folder {}; // PRESETS: the folder in view, "" the top (plugin/preset_rows.h)
+    // Found OS 0.10.44: CARTS on a plug-in track's Stage (plugin/carts.h): the row under the cursor and the folder in view.
+    uint16_t carts_cursor = 0;
+    uint16_t carts_at = 0;         // where CARTS was last come to: 1 + track + 16 * plug-in entry (0: not on CARTS)
+    std::array<char, 96> carts_folder {};
     uint16_t files_cursor = 0;  // Samples, the browser: the row under the cursor
     uint16_t files_count = 0;   // rows in the folder listed, copied in by the shell
     uint8_t files_drive = 0;    // B2: 0 the card, 1 the internal drive (Drive in sample_library.h)

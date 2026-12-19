@@ -10,7 +10,7 @@ A plug-in track's Stage is laid out as a keygroup track's: **INFO** on
 | Key | Pages |
 | --- | --- |
 | **B1** | **INFO** |
-| **B2** | **PRESETS** (or **PLUG-IN**), **PANEL** (a plug-in that draws its own screen), **EDIT** |
+| **B2** | **PRESETS** (or **PLUG-IN**), **CARTS** (a plug-in that takes DX7 carts: Dexed), **PANEL** (a plug-in that draws its own screen), **EDIT** |
 | **B3** | **ARP**, **FX** |
 
 **INFO**: the plug-in's name, its format and its maker, when the plug-in
@@ -47,6 +47,40 @@ back. The knobs are saved with the track and record as Motion. **ERASE** +
 knob sets one back to off.
 
 ![PRESETS](../images/screens/stagepluginpresets.png)
+
+**CARTS**: on Dexed's VST3, its DX7 carts, each 32 voices (Dexed's CLAP
+has no **CARTS**). **Factory** holds the DX7's own (ROM1A loads when a Dexed
+opens), then **Dexed** and **SynprezFM**, then **User** for carts you add to
+the card in `FoundOS/Carts/Dexed/`. A folder you make there shows inside
+**User**.
+
+- Turn the encoder to a folder or a cart. Push opens a folder or loads the
+  cart. **SHIFT** + push goes back up a folder.
+- A check marks the cart that plays and the folder it is in, and **CARTS**
+  opens on it.
+- A cart's 32 voices then list on **PRESETS**, your **U-** presets still
+  first, and its voice 1 plays. Loading a cart cuts what plays and has no
+  undo: save a voice you've edited as a **U-** preset first (see
+  [Your own presets](plug-ins.md#your-own-presets)).
+- A project opened again lists the voices of the cart it was saved with,
+  even if that cart's file has moved or gone.
+- A file that isn't a whole 32-voice cart is left off the list.
+- On a frozen track, a cart asks to unfreeze first, as a preset pick does
+  (a deep-frozen one lists no carts until then).
+- **K1**–**K3** are **FILTER**, **ECHO** and **SPACE**, as on **PRESETS**.
+
+If a cart doesn't go in, the notice says why, and what played keeps playing
+unless it says otherwise:
+
+| Notice | What happened |
+|---|---|
+| **Cart can't be read** | The file changed or was damaged since **CARTS** listed it. Nothing loaded. |
+| **Cart not loaded** | Dexed didn't take the cart within 2 seconds. Nothing loaded: push again. |
+| **Cart not taken** | Dexed was sent the cart but doesn't hold it. Check **PRESETS** for what plays. |
+
+![CARTS](../images/screens/stagecarts.png)
+
+![Your own carts in User](../images/screens/stagecartsuser.png)
 
 **PANEL**: the plug-in's own page, when it draws one (see
 [A plug-in's own screen](plug-ins.md#a-plug-ins-own-screen)).

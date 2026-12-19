@@ -11,9 +11,13 @@
 //      saved (octave bands within 2 dB, beside the same state opened as a project);
 //   4. sample for sample where the plug-in's own preset pick repeats: factory program 2 against the same program saved
 //      as U-Check Y, loaded the same way;
-//   5. the hearing rule: under a held chord, factory program 2 loaded, then U-Check Y, five runs each: the U- load no
-//      louder than the factory one (peak, and the largest step, in the 0.6 s after); with no program of its own, no
-//      louder than the chord before.
+//   5. the hearing rule: under a held chord, factory program 2 picked and the state it left saved as U-Check Z, then on
+//      a new rig U-Check Z loaded under the same chord, five pairs: the U- load no louder than the factory one (peak in
+//      the 0.6 s after, and the largest step); with no program of its own, no louder than the chord before.
+// Found OS 0.10.44: then CARTS (plugin/carts.h) on each plug-in that takes carts, by the rack and through the shell,
+// with a made-up cart (never Yamaha's). MELODEE_CARTS_ONLY=1: CARTS's parts alone. Its order and counts are those of
+// Dexed's bundle as Found OS packages it (plugins/dexed/dist/dexed-1.1.1-2-foundos.zip: Factory 8 with ROM1A first,
+// Dexed 1, SynprezFM 32), so on another Dexed bundle the listing checks fail by design.
 // Then, on the last plug-in given, through the shell as a hand presses it: SHIFT + SAMPLE SELECT opens SAVE PRESET,
 // SAVE writes it, a name in use asks first (CANCEL, the wheel's push and the Name sheet's CANCEL leave the file as it
 // was; REPLACE writes over it), and the track keeps its name.
@@ -25,7 +29,10 @@
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/plugin/preset_rows.h"
 #include "melodee/plugin/user_presets.h"
+#include "melodee/plugin/carts.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/features.h"
+#include "melodee/shell/stage_map.h"
 #include "surface/controls.h"
 #include "surface/leds.h"
 #include <algorithm>
@@ -412,8 +419,9 @@ void one_plugin(const std::string& card, const std::string& plugin, unsigned n) 
     // program saved as U-Check Y and loaded the same way, after the same blocks. Only where the plug-in's own pick
     // leaves the same state each time (factory_pick_repeats()); KR-106's LV2 doesn't, which is its own.
     float like = -1, twice = -1;
+    bool repeats = false;
     if (factory.size() >= 2) {
-        const bool repeats = factory_pick_repeats(card, plugin, tag, factory[1]);
+        repeats = factory_pick_repeats(card, plugin, tag, factory[1]);
         std::vector<uint8_t> state_y;
         auto take = [&](const char* label, bool user) {
             Rig t(card, plugin, tag + label);
@@ -453,12 +461,19 @@ void one_plugin(const std::string& card, const std::string& plugin, unsigned n) 
     }
 
     // 5. The hearing rule: a held chord on a project's sound (state A, which opens the same every time), then factory
-    // program 2, against the same program as U-Check Y. Five runs each (where a load lands in the chord moves by a block
-    // or so); the loudest U- load against the loudest factory one, peak and largest step, within 0.5 dB.
+    // program 2 picked under it, and the state that pick left saved as U-Check Z; then the same chord on a new rig and
+    // U-Check Z loaded under it. So each pair is one sound loaded two ways, whichever variant the plug-in's own pick
+    // landed on (KR-106's LV2 picks don't repeat run to run, which is its own). Five pairs. In each, the U- load is no
+    // louder than the factory pick (peak within 0.5 dB, or both under -80 dBFS: Dexed cuts the chord on either load, and
+    // two silences of -99 and -116 dBFS once measured 17 dB apart; Claude's floor, open to review). And no sharper: the largest step of the five U- loads within
+    // 2 dB of the largest of the five factory loads' or the chord's own (Claude's line, open to review: Dexed cuts the
+    // chord on either load and the click's size moves with the cut's moment, a pair up to 4.5 dB apart; a U- load
+    // missing a fade its factory pick has would step 20 dB or more over).
     Level factory_after {}, user_after {}, held_before {};
-    auto under_chord = [&](const std::string& label, bool user, Level& after, Level& before) {
+    auto under_chord = [&](const std::string& label, const std::string& user_name, Level& after, Level& before, bool save_z) {
         // MELODEE_PRESET_BREAK=louder: the known-bad control, the U- side's track turned up as its load goes in (a U- load
         // that comes back louder), which the check must catch, against a factory load or against the chord before.
+        const bool user = !user_name.empty();
         const bool louder = user && std::getenv("MELODEE_PRESET_BREAK") && std::string(std::getenv("MELODEE_PRESET_BREAK")) == "louder";
         Rig h(card, plugin, tag + label, &state_a);
         if (!h.open()) { check(false, who + ": opens for the chord"); return; }
@@ -468,7 +483,9 @@ void one_plugin(const std::string& card, const std::string& plugin, unsigned n) 
         for (uint8_t k : {48, 60, 64, 67}) h.note(k, true);
         h.play(0.8);
         const size_t at = h.heard.size() / 2;
-        h.rack->select_program(0, user ? h.program_named(factory.size() >= 2 ? "U-Check Y" : "U-Check R") : factory[1]);
+        const int program = user ? h.program_named(user_name) : factory[1];
+        if (program < 0) { check(false, who + ": " + user_name + " listed on the new rig, to load under the chord"); return; }
+        h.rack->select_program(0, program);
         if (louder) { Command up {Command::Type::Level}; up.track = 0; up.value = 80; h.host->send(up); }
         // 0.6 s at real time, noting where the rack's thread finished the load: the level is measured from 50 ms after
         // it lands (until then the chord before still plays, as long as the rack's thread takes), the steps from the ask.
@@ -491,24 +508,40 @@ void one_plugin(const std::string& card, const std::string& plugin, unsigned n) 
         before = level(h.heard, at - rate / 5, rate / 5);
         after = level(h.heard, from, h.heard.size() / 2 - from);
         after.step = level(h.heard, at, h.heard.size() / 2 - at).step;
+        if (save_z) { // the sound this pick left, for the U- side of the pair
+            PluginRack::PresetSaved got;
+            check(h.saved("Check Z", true, got) && got.ok, who + ": the factory pick under the chord saved as U-Check Z");
+        }
     };
+    constexpr float half_db = 1.0593f, two_db = 1.2589f, quiet = 1e-4f; // quiet: -80 dBFS
+    bool pairs_hold = true;
+    float worst_peak = -200; // the U- side over the factory side, dB, the largest of the five pairs
     for (unsigned run = 0; run < 5; ++run) {
         Level f {}, u {}, b {}, b2 {};
-        if (factory.size() >= 2) under_chord("f" + std::to_string(run) + "-", false, f, b);
-        under_chord("g" + std::to_string(run) + "-", true, u, b2);
+        if (factory.size() >= 2) {
+            under_chord("f" + std::to_string(run) + "-", "", f, b, true);
+            under_chord("g" + std::to_string(run) + "-", "U-Check Z", u, b2, false);
+            pairs_hold = pairs_hold && u.peak <= std::max(f.peak * half_db, quiet) + 1e-7f;
+            if (u.peak > quiet || f.peak > quiet) worst_peak = std::max(worst_peak, db(u.peak) - db(f.peak));
+        } else {
+            under_chord("g" + std::to_string(run) + "-", "U-Check R", u, b2, false);
+        }
         factory_after.peak = std::max(factory_after.peak, f.peak); factory_after.step = std::max(factory_after.step, f.step);
         user_after.peak = std::max(user_after.peak, u.peak); user_after.step = std::max(user_after.step, u.step);
         held_before.peak = std::max({held_before.peak, b.peak, b2.peak}); held_before.step = std::max({held_before.step, b.step, b2.step});
-        std::printf("     run %u: the chord before %.2f / %.2f dBFS; factory load after %.2f (step %.2f), U- load after %.2f (step %.2f)\n", run + 1,
+        std::printf("     run %u: the chord before %.2f / %.2f dBFS; factory load after %.2f (step %.2f), U- load of the same sound after %.2f (step %.2f)\n", run + 1,
                     db(b.peak), db(b2.peak), db(f.peak), db(f.step), db(u.peak), db(u.step));
     }
-    constexpr float half_db = 1.0593f;
-    if (factory.size() >= 2)
-        check(user_after.peak <= factory_after.peak * half_db + 1e-6f && user_after.step <= factory_after.step * half_db + 1e-6f,
-              who + ": under a held chord the U- load is no louder than the factory one (peak " + std::to_string(db(user_after.peak)) + " vs "
-              + std::to_string(db(factory_after.peak)) + " dBFS, step " + std::to_string(db(user_after.step)) + " vs " + std::to_string(db(factory_after.step)) + ")");
+    if (factory.size() >= 2) {
+        const float step_line = std::max(factory_after.step, held_before.step);
+        check(pairs_hold && user_after.step <= step_line * two_db + 1e-6f,
+              who + ": under a held chord the U- load of the sound a factory pick left is no louder than that pick, in all five pairs (the U- side at most "
+              + std::to_string(worst_peak) + " dB over in peak, pairs both under -80 dBFS aside), and steps no higher (" + std::to_string(db(user_after.step)) + " dBFS, the factory loads' or the chord's "
+              + std::to_string(db(step_line)) + ")");
+    }
     else // no program of its own to load against (KR-106's CLAP): against what was playing
-        check(user_after.peak <= held_before.peak * half_db + 1e-6f, who + ": no factory preset to load against; under a held chord the U- load is no louder than the chord before (peak "
+        check(user_after.peak <= held_before.peak * half_db + 1e-6f && user_after.step <= held_before.step * two_db + 1e-6f,
+              who + ": no factory preset to load against; under a held chord the U- load is no louder than the chord before (peak "
               + std::to_string(db(user_after.peak)) + " vs " + std::to_string(db(held_before.peak)) + " dBFS; step " + std::to_string(db(user_after.step)) + " vs "
               + std::to_string(db(held_before.step)) + ")");
     std::printf("MELODEE_PRESET_CHECK plugin=%s state_bytes=%zu programs=%zu same_sound_db=%.2f twice_db=%.1f like_db=%.1f before_db=%.1f factory_after_db=%.1f user_after_db=%.1f factory_step_db=%.1f user_step_db=%.1f\n",
@@ -660,6 +693,327 @@ void shell_part(const std::string& card, const std::string& plugin) {
     shell.reset(); // before the rack it holds
 }
 
+// Found OS 0.10.44: CARTS (plugin/carts.h). A made-up cart, never Yamaha's (CLAUDE.md): 32 copies of one sine voice
+// (algorithm 1, OP1 alone at 99, a C3 transpose), named CHECK 01 to CHECK 32, with the checksum Dexed wants.
+std::vector<uint8_t> made_up_cart(const char* prefix = "CHECK") {
+    std::vector<uint8_t> d(cart_bytes, 0);
+    const uint8_t head[6] {0xF0, 0x43, 0x00, 0x09, 0x20, 0x00};
+    std::copy(head, head + 6, d.begin());
+    for (unsigned v = 0; v < cart_voices; ++v) {
+        uint8_t* voice = d.data() + 6 + v * 128;
+        for (int op = 0; op < 6; ++op) { // packed order: OP6 first, so op 5 is OP1
+            uint8_t* o = voice + op * 17;
+            o[0] = o[1] = o[2] = o[3] = 99; o[4] = o[5] = o[6] = 99; o[7] = 0; // EG rates, levels
+            o[8] = 39; o[12] = uint8_t(7 << 3);
+            o[14] = uint8_t(op == 5 ? 99 : 0); // output level: OP1 alone
+            o[15] = uint8_t(1 << 1);            // coarse 1, ratio mode
+        }
+        for (int i = 0; i < 4; ++i) { voice[102 + i] = 99; voice[106 + i] = 50; } // pitch EG flat
+        voice[110] = 0; voice[111] = uint8_t(1 << 3); voice[112] = 35; voice[116] = uint8_t((3 << 4) | 1); voice[117] = 24;
+        char name[16];
+        std::snprintf(name, sizeof name, "%.5s %02u  ", prefix, v + 1);
+        std::memcpy(voice + 118, name, 10);
+    }
+    unsigned sum = 0;
+    for (size_t i = 6; i < 6 + 4096; ++i) sum += d[i];
+    d[4102] = uint8_t((128 - (sum & 127)) & 127);
+    d[4103] = 0xF7;
+    return d;
+}
+void write_bytes(const fs::path& path, const std::vector<uint8_t>& bytes) {
+    std::error_code e;
+    fs::create_directories(path.parent_path(), e);
+    std::ofstream(path, std::ios::binary | std::ios::trunc).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+}
+// The plug-in's voices as PRESETS lists them now (its U- rows left out).
+std::vector<std::string> voices_listed(Rig& r) {
+    std::vector<std::string> out;
+    for (const auto& p : r.rack->programs(0).list) if (!p.user) out.push_back(p.name);
+    return out;
+}
+std::vector<std::string> names_of(const std::vector<uint8_t>& cart) {
+    const auto a = cart_names(cart.data());
+    return std::vector<std::string>(a.begin(), a.end());
+}
+int cart_row(Rig& r, const std::string& name, const std::string& folder) {
+    for (const auto& p : r.rack->carts(0).list) if (p.name == name && p.folder == folder) return p.index;
+    return -1;
+}
+std::string playing_cart(Rig& r) {
+    const auto c = r.rack->carts(0);
+    for (const auto& p : c.list) if (p.index == c.current) return p.folder + "/" + p.name;
+    return "(none)";
+}
+
+// CARTS through the rack and the engine host, on a plug-in that takes carts (Dexed 1.1.1-2's VST3).
+void carts_part(const std::string& card, const std::string& plugin) {
+    const std::string who = fs::path(plugin).filename().string();
+    {
+        Rig probe(card, plugin, "cp-");
+        if (!probe.open() || probe.rack->carts(0).list.empty()) { std::printf("== %s takes no carts\n", who.c_str()); return; }
+    }
+    std::printf("== CARTS, on %s\n", plugin.c_str());
+    const fs::path user = fs::path(card) / "FoundOS" / "Carts" / "Dexed";
+    std::error_code e;
+    fs::remove_all(user, e);
+    const auto cart = made_up_cart();
+    write_bytes(user / "Test" / "MADE UP.syx", cart);
+    write_bytes(user / "Test" / "._MADE UP.syx", cart);                         // the Mac's: left off
+    write_bytes(user / "Test" / "SHORT.syx", std::vector<uint8_t>(cart.begin(), cart.begin() + 100)); // a wrong size
+    auto bad = cart; bad[4102] ^= 1; write_bytes(user / "Test" / "BADSUM.syx", bad); // a wrong checksum
+    auto badhead = cart; badhead[3] = 0; write_bytes(user / "Test" / "BADHEAD.syx", badhead); // not a 32-voice dump
+
+    std::vector<uint8_t> state_made_up;
+    {
+        Rig a(card, plugin, "ca-");
+        check(a.open(), who + ": opens");
+        const auto c = a.rack->carts(0);
+        const auto top = preset_rows(c.list, "", c.current);
+        std::string order;
+        for (const auto& r : top) order += (r.folder ? r.name + "(" + std::to_string(r.count) + ") " : r.name + " ");
+        check(top.size() == 4 && top[0].name == "Factory" && top[0].count == 8 && top[1].name == "Dexed" && top[1].count == 1
+              && top[2].name == "SynprezFM" && top[2].count == 32 && top[3].name == "User" && top[3].count == 1,
+              who + ": CARTS lists Factory 8, Dexed 1, SynprezFM 32, then User 1 (" + order + ")");
+        const auto user_rows = preset_rows(c.list, "User/Test", c.current);
+        check(user_rows.size() == 1 && user_rows[0].name == "MADE UP", who + ": in User/Test only MADE UP: the dot file, the short one, the bad checksum and header left off");
+        check(playing_cart(a) == "Factory/ROM1A" && top[0].current, who + ": at opening, the cart its state holds is ROM1A, Factory's check (" + playing_cart(a) + ")");
+        const auto rom1a_text = file_text(fs::path(plugin) / "Contents/Resources/Carts/Factory/ROM1A.syx");
+        const std::vector<uint8_t> rom1a(rom1a_text.begin(), rom1a_text.end());
+        check(!rom1a.empty() && voices_listed(a) == names_of(rom1a), who + ": PRESETS lists ROM1A's 32 voices, read from the cart");
+
+        const int made = cart_row(a, "MADE UP", "User/Test");
+        a.play(1.0); // asleep by now (plugin/idle_gate.h: 0.5 s of quiet), so the cart waiting has to wake it
+        a.rack->load_cart(0, made);
+        PluginRack::PresetSaved got;
+        check(a.wait("cart", [&] { return a.rack->take_preset_saved(got); }) && got.ok && got.message == "Loaded MADE UP" && got.key == "CHECK 01",
+              who + ": the cart loads (" + got.message + ", key " + got.key + ")");
+        check(voices_listed(a) == names_of(cart) && a.rack->programs(0).current == 0, who + ": PRESETS then lists CHECK 01 to CHECK 32, voice 1 playing");
+        check(playing_cart(a) == "User/Test/MADE UP" && !a.rack->carts(0).loading, who + ": CARTS checks MADE UP (" + playing_cart(a) + ")");
+        settle(a);
+        const auto heard = phrase(a);
+        check(level(heard, 0, heard.size() / 2).peak > 0.001f, who + ": the made-up cart sounds (" + std::to_string(db(level(heard, 0, heard.size() / 2).peak)) + " dBFS)");
+        state_made_up = a.rack->state(0);
+        check(a.saved("Cart U", false, got) && got.ok, who + ": the sound saved as U-Cart U, its cart in it");
+        // A load cut short: a file damaged after it was listed is refused, the cart playing stays.
+        auto broken = cart; broken[4102] ^= 1;
+        write_bytes(user / "Test" / "MADE UP.syx", broken);
+        a.rack->load_cart(0, made);
+        check(a.wait("cart", [&] { return a.rack->take_preset_saved(got); }) && !got.ok && got.message == "Cart can't be read" && voices_listed(a) == names_of(cart),
+              who + ": a cart damaged since it was listed is refused, the voices playing kept (" + got.message + ")");
+        write_bytes(user / "Test" / "MADE UP.syx", cart);
+        // Not taken in 2 s (no block run meanwhile, as when the audio has stopped): taken back and said so, and nothing
+        // goes in once blocks run again (the plug-in's own state, read again, still holds MADE UP).
+        a.rack->load_cart(0, cart_row(a, "ROM1A", "Factory"));
+        bool said = false; // waited for with no block run, however long the rack's thread takes on a busy system
+        for (int n = 0; n < 1000 && !said; ++n) { std::this_thread::sleep_for(std::chrono::milliseconds(10)); said = a.rack->take_preset_saved(got); }
+        said = said && !got.ok && got.message == "Cart not loaded";
+        a.play(0.5);
+        a.rack->refresh_carts(0);
+        a.play(0.5); // the reread done meanwhile on the rack's thread
+        check(said && playing_cart(a) == "User/Test/MADE UP" && voices_listed(a) == names_of(cart),
+              who + ": a cart not taken in 2 s is taken back (" + got.message + "), and none goes in after (" + playing_cart(a) + ")");
+    }
+    {   // A project opened again: the cart its state holds, read from the state (Dexed never says), its names and its row.
+        Rig b(card, plugin, "cb-", &state_made_up);
+        b.open();
+        check(voices_listed(b) == names_of(cart) && playing_cart(b) == "User/Test/MADE UP", who + ": a project reopened lists its cart's voices and checks its row (" + playing_cart(b) + ")");
+    }
+    {   // A U- preset brings its cart.
+        Rig c(card, plugin, "cc-");
+        c.open();
+        check(c.pick(c.program_named("U-Cart U")) && voices_listed(c) == names_of(cart) && playing_cart(c) == "User/Test/MADE UP",
+              who + ": U-Cart U loaded on ROM1A brings its cart: PRESETS lists CHECK 01 on, CARTS checks MADE UP");
+    }
+    {   // Moved, then gone: found by its voices, then the saved names shown anyway (Worn PK's answer 3).
+        fs::rename(user / "Test" / "MADE UP.syx", user / "MOVED.syx", e);
+        Rig d(card, plugin, "cd-", &state_made_up);
+        d.open();
+        check(playing_cart(d) == "User/MOVED", who + ": moved and renamed on a computer, its row is found by its voices (" + playing_cart(d) + ")");
+        fs::remove(user / "MOVED.syx", e);
+        Rig f(card, plugin, "cf-", &state_made_up);
+        f.open();
+        check(playing_cart(f) == "(none)" && voices_listed(f) == names_of(cart), who + ": deleted, no row is checked and PRESETS still lists its voices from the state");
+        write_bytes(user / "Test" / "MADE UP.syx", cart);
+    }
+    {   // The hearing rule: a cart loaded under a held chord comes back no louder than the chord (Dexed cuts it), and
+        // the cut doesn't click: Found OS fades the plug-in out over the block before the dump and in over the block it
+        // goes in (plugin_rack.cpp, run()). The level is measured from 50 ms after the load is reported (the dump is in
+        // by then), the steps from the ask; the load must be reported within 300 ms.
+        Rig h(card, plugin, "ch-");
+        h.open(); h.pick(0); settle(h);
+        h.heard.clear(); h.listening = true;
+        for (uint8_t k : {48, 60, 64, 67}) h.note(k, true);
+        h.play(0.8);
+        const size_t at = h.heard.size() / 2;
+        h.rack->load_cart(0, cart_row(h, "MADE UP", "User/Test"));
+        PluginRack::PresetSaved got;
+        size_t landed = 0;
+        const auto each = std::chrono::microseconds(EngineHost::block * 1000000 / rate);
+        auto next = Clock::now();
+        for (unsigned n = 0; n < unsigned(0.6 * rate / EngineHost::block); ++n) {
+            h.block();
+            if (!landed && h.rack->take_preset_saved(got)) landed = h.heard.size() / 2;
+            next += each; std::this_thread::sleep_until(next);
+        }
+        h.listening = false;
+        for (uint8_t k : {48, 60, 64, 67}) h.note(k, false);
+        const bool in_time = landed && got.ok && landed - at < size_t(0.3 * rate);
+        const size_t from = std::min((landed ? landed : at) + rate / 20, h.heard.size() / 2);
+        const Level before = level(h.heard, at - rate / 5, rate / 5), after = level(h.heard, from, h.heard.size() / 2 - from),
+                    cut = level(h.heard, at, h.heard.size() / 2 - at);
+        // The peak from the ask on (a burst as the dump goes in included), and the largest step within 2 dB of the
+        // chord's own (Claude's line, open to review, as for a U- load's step).
+        check(in_time && cut.peak <= before.peak * 1.0593f + 1e-6f && cut.step <= before.step * 1.2589f + 1e-6f,
+              who + ": a cart loaded under a held chord lands within 300 ms (" + std::to_string(landed ? double(landed - at) / rate * 1000 : -1)
+              + " ms) and is no louder from the ask on (" + std::to_string(db(before.peak)) + " dBFS before, " + std::to_string(db(cut.peak))
+              + " from the ask, " + std::to_string(db(after.peak)) + " once in), its cut no sharper than the chord (largest step "
+              + std::to_string(db(cut.step)) + ", the chord's own " + std::to_string(db(before.step)) + ")");
+    }
+    fs::remove_all(user, e);
+}
+
+// CARTS through the shell, by its keys: Dexed on track 1 and Felucca on track 2. B2 steps PRESETS, CARTS on Dexed and
+// passes CARTS over on Felucca; CARTS opens on the cart loaded last; push opens, SHIFT + push goes up, push loads.
+void carts_shell(const std::string& card, const std::string& dexed, const std::string& other) {
+    std::printf("== CARTS through the shell, %s and %s\n", dexed.c_str(), other.c_str());
+    const fs::path user = fs::path(card) / "FoundOS" / "Carts" / "Dexed";
+    std::error_code e;
+    fs::remove_all(user, e);
+    write_bytes(user / "Test" / "MADE UP.syx", made_up_cart());
+    EngineHost host;
+    auto shell = std::make_unique<Shell>(host);
+    PluginRack rack(host, "pcc-");
+    rack.set_card(card);
+    shell->set_plugins(&rack);
+    auto& ui = shell->ui();
+    auto& c = shell->context();
+    for (unsigned n = 0; n < 2; ++n) {
+        auto& t = shell->project().tracks[n];
+        std::snprintf(shell->project().plugins[n].path, plugin_path_length, "%s", (n == 0 ? dexed : other).c_str());
+        load_sound(t, EngineKind::Plugin, 0);
+        t.plugin = uint8_t(n);
+    }
+    shell->load_engine();
+    SurfaceLights lights;
+    uint32_t now = 1000;
+    std::vector<int32_t> out(EngineHost::block * 2);
+    auto pump = [&](unsigned ticks = 20) {
+        for (unsigned n = 0; n < ticks; ++n) {
+            host.render(out.data(), EngineHost::block, 0.7f);
+            const ProjectPack* pack = nullptr;
+            while (host.take_done_pack(pack)) delete pack;
+            now += 3;
+            shell->lights(lights, now);
+            std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        }
+    };
+    auto button = [&](SurfaceButton b, bool down) {
+        SurfaceEvent ev; ev.input.kind = SurfaceInput::Kind::Button; ev.input.index = uint8_t(b); ev.input.pressed = down;
+        now += 50; shell->surface(ev, now);
+    };
+    auto press = [&](SurfaceButton b) { button(b, true); button(b, false); };
+    auto wheel = [&](int delta) {
+        SurfaceEvent ev; ev.input.kind = SurfaceInput::Kind::Control; ev.input.index = uint8_t(SurfaceControl::Wheel); ev.input.delta = delta;
+        now += 50; shell->surface(ev, now);
+    };
+    auto kind = [&] { const auto& t = shell->project().tracks[ui.track % track_count]; return stage_page_now(ui, t, stage_skip(shell->project(), ui, t)).kind; };
+    for (unsigned n = 0; n < 3000 && (rack.status(0) != PluginStatus::Ready || rack.status(1) != PluginStatus::Ready); ++n) pump(1);
+    check(rack.status(0) == PluginStatus::Ready && rack.status(1) == PluginStatus::Ready, "carts shell: Dexed and the other open on tracks 1 and 2");
+    c.open(PageId::Stage);
+    for (unsigned track : {1u, 0u}) {
+        ui.track = uint8_t(track);
+        stage_go(ui, 1, 0); // B2's first page, PRESETS
+        pump();
+        std::string stops;
+        for (int n = 0; n < 4; ++n) {
+            const auto k = kind();
+            stops += k == StageKind::PluginSound ? "PRESETS " : k == StageKind::PluginCarts ? "CARTS " : k == StageKind::PluginEdit ? "EDIT " : k == StageKind::PluginScreen ? "PANEL " : "? ";
+            if (n < 3) { press(SurfaceButton::TopMiddle); pump(); }
+        }
+        if (track == 1) check(stops == "PRESETS EDIT PRESETS EDIT ", "carts shell: on a plug-in that takes no carts, B2 steps PRESETS, EDIT (" + stops + ")");
+        else check(stops == "PRESETS CARTS EDIT PRESETS ", "carts shell: on Dexed, B2 steps PRESETS, CARTS, EDIT (" + stops + ")");
+    }
+    ui.track = 0;
+    stage_go(ui, 1, 0); pump();
+    press(SurfaceButton::TopMiddle); pump(40);
+    check(kind() == StageKind::PluginCarts && std::string(ui.carts_folder.data()) == "Factory" && ui.carts_cursor == 0,
+          "carts shell: CARTS opens on the cart loaded last, ROM1A in Factory (" + std::string(ui.carts_folder.data()) + ", row " + std::to_string(ui.carts_cursor) + ")");
+    button(SurfaceButton::Shift, true); press(SurfaceButton::WheelPush); button(SurfaceButton::Shift, false);
+    pump();
+    check(kind() == StageKind::PluginCarts && std::string(ui.carts_folder.data()).empty() && ui.carts_cursor == 0, "carts shell: SHIFT + push goes up, to Factory's row at the top");
+    wheel(3); press(SurfaceButton::WheelPush); pump();
+    check(std::string(ui.carts_folder.data()) == "User", "carts shell: the wheel to User and push opens it (" + std::string(ui.carts_folder.data()) + ")");
+    press(SurfaceButton::WheelPush); pump();
+    ui.notice[0] = 0;
+    press(SurfaceButton::WheelPush); // MADE UP
+    for (unsigned n = 0; n < 600 && std::string(ui.notice) != "Loaded MADE UP"; ++n) pump(1);
+    check(std::string(ui.notice) == "Loaded MADE UP" && std::string(shell->project().plugins[0].preset) == "CHECK 01",
+          "carts shell: push on MADE UP loads it, the project keeps CHECK 01 as the preset playing (" + std::string(ui.notice) + ")");
+    pump();
+    const auto carts = rack.carts(0);
+    bool checked = false;
+    for (const auto& p : carts.list) if (p.index == carts.current) checked = p.name == "MADE UP";
+    check(checked, "carts shell: CARTS checks MADE UP");
+    { // Come to without B2 (back to Stage): it opens on the cart loaded last, and a cart put on the card meanwhile is listed.
+        button(SurfaceButton::Shift, true); press(SurfaceButton::WheelPush); press(SurfaceButton::WheelPush); button(SurfaceButton::Shift, false);
+        pump();
+        const bool at_top = std::string(ui.carts_folder.data()).empty();
+        c.open(PageId::Keys); pump();
+        write_bytes(user / "LATER.syx", made_up_cart("LATER"));
+        write_bytes(user / "Test" / "AARDVARK.syx", made_up_cart("AARDV")); // ahead of MADE UP in its folder
+        c.open(PageId::Stage); pump(40);
+        check(at_top && kind() == StageKind::PluginCarts && std::string(ui.carts_folder.data()) == "User/Test" && ui.carts_cursor == 1,
+              "carts shell: back to Stage on CARTS, it opens on the cart loaded last, MADE UP in User/Test, row 2 behind a cart added ahead of it ("
+              + std::string(ui.carts_folder.data()) + ", row " + std::to_string(ui.carts_cursor + 1) + ")");
+        const auto again = rack.carts(0);
+        bool later = false;
+        for (const auto& p : again.list) later = later || (p.name == "LATER" && p.folder == "User");
+        check(later, "carts shell: a cart put on the card while CARTS was away is listed on coming back");
+    }
+    { // A frozen track asks first, as a PRESETS pick does, and loads nothing.
+        c.prints.freeze[0].state = FreezeState::Frozen;
+        ui.notice[0] = 0;
+        press(SurfaceButton::WheelPush); // MADE UP again
+        pump(60);
+        check(ui.ask == UiState::Ask::Unfreeze && std::string(ui.notice).rfind("Loaded", 0) != 0,
+              "carts shell: on a frozen track, push on a cart asks to unfreeze first and loads nothing (" + std::string(ui.notice) + ")");
+        ui.ask = UiState::Ask::None;
+        c.prints.freeze[0].state = FreezeState::None;
+    }
+    { // A cart whose voice 1 has no name still changes what plays: the project is marked for Autosave.
+        auto blank = made_up_cart("BLANK");
+        std::fill(blank.begin() + 6 + 118, blank.begin() + 6 + 128, uint8_t(' '));
+        unsigned sum = 0;
+        for (size_t i = 6; i < 6 + 4096; ++i) sum += blank[i];
+        blank[4102] = uint8_t((128 - (sum & 127)) & 127);
+        write_bytes(user / "BLANK.syx", blank);
+        rack.refresh_carts(0);
+        pump(40);
+        int at = -1;
+        for (const auto& p : rack.carts(0).list) if (p.name == "BLANK") at = p.index;
+        c.dirty = false;
+        ui.notice[0] = 0;
+        rack.load_cart(0, at);
+        for (unsigned n = 0; n < 600 && std::string(ui.notice) != "Loaded BLANK"; ++n) pump(1);
+        check(at >= 0 && std::string(ui.notice) == "Loaded BLANK" && c.dirty && std::string(shell->project().plugins[0].preset).empty(),
+              "carts shell: a cart whose voice 1 has no name marks the project for Autosave, no name playing (" + std::string(ui.notice) + ")");
+    }
+    { // Left on CARTS's place on a plug-in that takes none: Stage shows PRESETS, and the list sent with it is PRESETS'.
+        ui.track = 1;
+        ui.stage_group[1] = 1; ui.stage_sub[1] = 1; // B2's second page, CARTS on Dexed
+        pump(40);
+        auto snap = std::make_unique<Snapshot>();
+        shell->snapshot(*snap, now);
+        const auto& t = snap->project.tracks[1];
+        const auto shown = stage_page_now(snap->ui, t, stage_skip(snap->project, snap->ui, t)).kind;
+        check(shown == StageKind::PluginSound && !snap->presets.list.empty() && snap->carts.list.empty(),
+              "carts shell: CARTS's place on a plug-in that takes none shows PRESETS, with PRESETS' list (" + std::to_string(snap->presets.list.size()) + " rows)");
+        ui.track = 0;
+    }
+    shell.reset();
+    fs::remove_all(user, e);
+}
+
 } // namespace
 
 int preset_check(int argc, char** argv) {
@@ -670,8 +1024,17 @@ int preset_check(int argc, char** argv) {
     const std::string stage = card + "/.stage";
     setenv("MELODEE_PLUGIN_STAGE", stage.c_str(), 1);
     start_plugin_messages();
-    for (int n = 3; n < argc; ++n) one_plugin(card, argv[n], unsigned(n));
-    shell_part(card, argv[argc - 1]);
+    const bool carts_only = std::getenv("MELODEE_CARTS_ONLY") != nullptr; // CARTS's parts alone, for its breaks
+    if (!carts_only) {
+        for (int n = 3; n < argc; ++n) one_plugin(card, argv[n], unsigned(n));
+        shell_part(card, argv[argc - 1]);
+    }
+    // Found OS 0.10.44: CARTS on each plug-in that takes carts, and through the shell beside the last plug-in given.
+    for (int n = 3; n < argc; ++n) {
+        carts_part(card, argv[n]);
+        Rig probe(card, argv[n], "cq-");
+        if (probe.open() && !probe.rack->carts(0).list.empty() && n != argc - 1) carts_shell(card, argv[n], argv[argc - 1]);
+    }
     std::printf("preset check: %d failed\n", failures);
     return failures ? 1 : 0;
 }

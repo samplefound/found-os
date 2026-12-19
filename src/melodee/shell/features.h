@@ -60,6 +60,18 @@ inline StageSkip stage_skip(const Project& project, const UiState& ui, const Tra
     kinds |= stage_bit(StageKind::Mix);
     if (track.engine != EngineKind::Sampler) kinds |= stage_bit(StageKind::Sends);
     if (!plugin_screen_staged(ui, track)) kinds |= stage_bit(StageKind::PluginScreen);
+    // Found OS 0.10.44: CARTS only on a plug-in that takes DX7 carts (Dexed's VST3). While the track's plug-in isn't known
+    // yet (the panel is read when Stage opens and 20 times a second, and is cleared off Stage and while a plug-in
+    // opens), a track already on CARTS stays there rather than handing its place to PRESETS for that moment, where a
+    // wheel turn would change the sound unseen (a CARTS with nothing listed does nothing); B2 offers it only once the
+    // plug-in is known to take carts.
+    const auto& panel = ui.plugin_panel;
+    const bool known = panel.entry == track.plugin && panel.status != PluginStatus::None && panel.status != PluginStatus::Loading;
+    const unsigned here = ui.track % track_count, group = ui.stage_group[here] % 3;
+    const auto& on = stage_groups(track).groups[group];
+    const bool on_carts = &track == &project.tracks[here] && on.count && on.pages[ui.stage_sub[here] % on.count].kind == StageKind::PluginCarts;
+    if (track.engine != EngineKind::Plugin || track.plugin >= max_plugins || (known ? !(panel.status == PluginStatus::Ready && panel.carts) : !on_carts))
+        kinds |= stage_bit(StageKind::PluginCarts);
     return StageSkip {stage_instrument(project, track), kinds};
 }
 

@@ -38,6 +38,7 @@
 #include "melodee/shell/print_engine.h"
 #include "melodee/shell/sample_key_jobs.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/plugin/preset_rows.h"
 #include "melodee/shell/zoom_view.h"
 #include "melodee/ui/waveform.h"
 #include "melodee/ui/widgets.h"
@@ -1108,6 +1109,45 @@ int plugin_preset_at(const Snapshot& s) {
 // PRESETS (hubs plan, PL-a): the preset's name at poster size, the plug-in under it, the presets before and after
 // it small in the corners, as PRESET's sound poster. Without presets the plug-in's face: its name, its format and the
 // share of each block it takes. While it opens, or when it failed, the plug-in view says so (pages/plugin_view.cpp).
+// Found OS 0.10.44: CARTS (plugin/carts.h), the track's plug-in's carts as PRESETS lists presets: the folder in view's
+// folders first (each with how many carts it holds, a check on the one holding the cart that plays), then its carts
+// by number, a check on the one that plays and a clock on one going in. Push opens or loads; SHIFT + push goes up.
+void carts_picture(Paint& p, const Snapshot& s) {
+    const auto& v = s.carts;
+    const std::string inside(s.ui.carts_folder.data());
+    const auto rows = preset_rows(v.list, inside, v.current);
+    const auto c = colour_of(s);
+    if (rows.empty()) {
+        icon(p, Icon::Layers, zone::width / 2.0f - 14, zone::picture_y + 40, 28, colour::dim, 1.4f);
+        p.text("NONE", 0, zone::picture_y + 76, zone::width, 14, caps_text(colour::dim), juce::Justification::centred);
+        return;
+    }
+    unsigned folder_rows = 0;
+    for (const auto& r : rows) folder_rows += r.folder ? 1 : 0;
+    const unsigned visible = list_rows, count = unsigned(rows.size()), cursor = std::min<unsigned>(s.ui.carts_cursor, count - 1);
+    const unsigned first = cursor < 2 ? 0 : std::min(cursor - 2, count > visible ? count - visible : 0);
+    for (unsigned row = 0; row < visible && first + row < count; ++row) {
+        const auto& x = rows[first + row];
+        ListRow r;
+        r.name = juce::String::fromUTF8(x.name.c_str());
+        r.accent = c;
+        r.current = first + row == cursor;
+        if (x.folder) {
+            r.icon = Icon::Folder;
+            r.fact = juce::String(x.count);
+            r.chevron = true;
+            if (x.current) r.fact_icon = Icon::Check;
+        } else {
+            r.number = juce::String(int(first + row - folder_rows) + 1);
+            if (v.loading && int(x.at) == v.pending) r.fact_icon = Icon::Clock;
+            else if (x.current) r.fact_icon = Icon::Check;
+        }
+        p.g.saveState();
+        list_row(p, zone::pad, zone::picture_y + 0.5f + row * (list_row_h + list_row_gap), zone::width - 2 * zone::pad, r);
+        p.g.restoreState();
+    }
+}
+
 void plugin_sound_picture(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     const auto& panel = s.ui.plugin_panel;
@@ -1216,6 +1256,15 @@ void draw(Paint& p, const Snapshot& s) {
     } else if (page.kind == StageKind::PluginSound && plugin_presets(s)) { // which preset of how many
         int at = plugin_preset_at(s);
         h.left.push_back(pill((at >= 0 ? juce::String(at + 1) : juce::String::fromUTF8("\xe2\x80\x93")) + " / " + juce::String(int(s.presets.list.size()))));
+    } else if (page.kind == StageKind::PluginCarts && plugin_ready(s)) { // Found OS 0.10.44: CARTS, the plug-in or the folder in view
+        const std::string inside(s.ui.carts_folder.data());
+        const auto dot = juce::String::fromUTF8(" \xc2\xb7 ");
+        if (inside.empty()) h.left.push_back(pill(plugin_name(s, t.plugin) + dot + juce::String(int(s.carts.list.size()))));
+        else {
+            unsigned held = 0;
+            for (const auto& r : preset_rows(s.carts.list, inside, s.carts.current)) held += r.folder ? r.count : 1;
+            h.left.push_back(pill(Icon::Folder, juce::String::fromUTF8(preset_folder_name(inside).c_str()) + dot + juce::String(held)));
+        }
     } else if ((page.kind == StageKind::PluginEdit || page.kind == StageKind::PluginScreen) && plugin_ready(s)) { // the share of each audio block it takes
         const auto& panel = s.ui.plugin_panel;
         h.left.push_back(pill(Icon::Chip, juce::String(panel.load / 10) + " %", panel.load > 700 ? colour::amber : colour::mid));
@@ -1292,7 +1341,7 @@ void draw(Paint& p, const Snapshot& s) {
     case StagePicture::Route: route_picture(p, s); break;
     case StagePicture::Program: program_picture(p, s); break;
     case StagePicture::Cc: cc_picture(p, s); break;
-    case StagePicture::PluginSound: plugin_sound_picture(p, s); break;
+    case StagePicture::PluginSound: if (page.kind == StageKind::PluginCarts) carts_picture(p, s); else plugin_sound_picture(p, s); break;
     case StagePicture::PluginEdit: draw_plugin_view(p, s, t.plugin, top); break;
     case StagePicture::Engines: case StagePicture::Sources: case StagePicture::Ports: break; // new_track_picture
     case StagePicture::Colours: colours_picture(p, s); break;
@@ -1360,6 +1409,8 @@ void soft(Context& c, int key) {
     }
     if (stage_opens_edit(c.track(), unsigned(key))) { c.open(PageId::Edit); return; } // a MIDI track's B3 EDIT
     stage_press(c.ui, c.track(), unsigned(key), stage_skip(c.project, c.ui, c.track()));
+    // Found OS 0.10.44: CARTS opens on the cart loaded last, in its folder (Worn PK's answer 4).
+    if (stage_page_now(c.ui, c.track(), stage_skip(c.project, c.ui, c.track())).kind == StageKind::PluginCarts) c.carts_arrive();
 }
 
 // FX (Found OS 0.8.6, Worn PK, 2026-11-27: "I reach for the big wheel to jog back and forth"; asked how, "Wheel only,
@@ -1382,6 +1433,7 @@ void wheel(Context& c, int delta) {
         return;
     }
     if (page.kind == StageKind::PluginSound) { c.plugin_preset_turn(delta); return; } // its presets (none: nothing)
+    if (page.kind == StageKind::PluginCarts) { c.cart_turn(delta); return; } // Found OS 0.10.44: CARTS
     if (page.kind == StageKind::PluginEdit || page.kind == StageKind::PluginScreen) { // its own screen's wheel, else its rows
         if (!c.plugin_screen_input(ScreenKey::Wheel, delta)) plugin_rows(c, delta);
         return;
@@ -1431,6 +1483,7 @@ void push(Context& c) {
         c.layer_load();
         return;
     }
+    if (page.kind == StageKind::PluginCarts) { c.stage_tick(UINT32_MAX); c.cart_push(); return; } // Found OS 0.10.44: open or load
     if (page.kind == StageKind::PluginSound) { // the whole list (PRESETS; B1 there comes back)
         c.stage_tick(UINT32_MAX);
         if (t.plugin < max_plugins && c.ui.plugin_panel.entry == t.plugin && c.ui.plugin_panel.programs) c.open_plugin_presets(t.plugin);

@@ -155,6 +155,7 @@
 #include "melodee/plugin/nam.h"
 #include "melodee/plugin/preset_rows.h"
 #include "melodee/plugin/user_presets.h"
+#include "melodee/plugin/carts.h"
 #include <algorithm>
 #include <tuple>
 #include <array>
@@ -5505,7 +5506,8 @@ void stage() {
               && names(EngineKind::Keygroup, 2) == "ARP / FX");
         CHECK(stage_groups(EngineKind::Keygroup).groups[0].pages[0].kind == StageKind::Info);
         CHECK(!stage_find(EngineKind::Keygroup, StageKind::Trim).found && !stage_find(EngineKind::Keygroup, StageKind::Play).found);
-        CHECK(names(EngineKind::Plugin, 0) == "INFO" && names(EngineKind::Plugin, 1) == "PRESETS / PANEL / EDIT" && names(EngineKind::Plugin, 2) == "ARP / FX");
+        // Found OS 0.10.44: CARTS after PRESETS (Stage passes it over on a plug-in that takes no carts, shell/features.h).
+        CHECK(names(EngineKind::Plugin, 0) == "INFO" && names(EngineKind::Plugin, 1) == "PRESETS / CARTS / PANEL / EDIT" && names(EngineKind::Plugin, 2) == "ARP / FX");
         CHECK(stage_find(EngineKind::Plugin, StageKind::Arp).at.group == 2 && stage_find(EngineKind::Keygroup, StageKind::Arp).at.group == 2);
         CHECK(names(EngineKind::Sampler, 0) == "TRIM / LAYERS" && names(EngineKind::Sampler, 1) == "TUNE / AMP ENV / FILTER / FILT ENV"
               && names(EngineKind::Sampler, 2) == "PLAYBACK / MIX / SENDS / FX");
@@ -7545,6 +7547,80 @@ void user_presets() {
     CHECK(program_keyed(list, "U-Pad") == u + 1 && program_key(list[1]) == "U-Pad");
     PluginProgramList only({{u, "U-Mine", "", true}}); // a plug-in with no presets of its own
     CHECK(preset_rows(only, "", -1).size() == 1 && preset_rows(only, "", -1)[0].user);
+}
+
+// Found OS 0.10.44: CARTS (plugin/carts.h). A whole 32-voice dump is a cart and nothing else is; a voice's name reads
+// as Dexed shows it; a cart is known by its voices, not its header's channel; Factory lists first and User last. The
+// cart is made up here (never Yamaha's).
+void dx7_carts() {
+    std::vector<uint8_t> cart(cart_bytes, 0);
+    const uint8_t head[6] {0xF0, 0x43, 0x00, 0x09, 0x20, 0x00};
+    std::copy(head, head + 6, cart.begin());
+    for (unsigned v = 0; v < cart_voices; ++v) {
+        uint8_t* voice = cart.data() + 6 + v * 128;
+        for (unsigned i = 0; i < 118; ++i) voice[i] = uint8_t((v * 7 + i) % 100);
+        char name[16];
+        std::snprintf(name, sizeof name, "VOICE %02u  ", v + 1);
+        std::memcpy(voice + 118, name, 10);
+    }
+    auto seal = [](std::vector<uint8_t>& c) {
+        unsigned sum = 0;
+        for (size_t i = 6; i < 6 + 4096; ++i) sum += c[i];
+        c[4102] = uint8_t((128 - (sum & 127)) & 127);
+        c[4103] = 0xF7;
+    };
+    seal(cart);
+    CHECK(valid_cart(cart));
+    auto broken = cart; broken[4102] ^= 1;
+    CHECK(!valid_cart(broken));                                          // the checksum
+    broken = cart; broken[4103] = 0;
+    CHECK(!valid_cart(broken));                                          // the end byte
+    broken = cart; broken[3] = 0x00;
+    CHECK(!valid_cart(broken));                                          // a one-voice dump's header, not a cart's
+    broken = cart; broken[200] |= 0x80; seal(broken);
+    CHECK(!valid_cart(broken));                                          // a data byte with its top bit set
+    CHECK(!valid_cart(std::vector<uint8_t>(cart.begin(), cart.end() - 1))); // one byte short
+    auto other_channel = cart; other_channel[2] = 0x05;
+    CHECK(valid_cart(other_channel) && cart_sum(other_channel.data()) == cart_sum(cart.data())); // known by its voices
+    auto other_voice = cart; other_voice[6 + 5] = uint8_t(other_voice[6 + 5] ^ 1); seal(other_voice);
+    CHECK(cart_sum(other_voice.data()) != cart_sum(cart.data()));
+
+    const auto names = cart_names(cart.data());
+    CHECK(names[0] == "VOICE 01" && names[31] == "VOICE 32");
+    auto odd = cart;
+    const uint8_t raw[10] {'A', 92, 126, 127, 5, 'B' | 0x80, ' ', ' ', ' ', ' '};
+    std::memcpy(odd.data() + 6 + 118, raw, 10);
+    CHECK(cart_voice_name(odd.data(), 0) == "AY>< B"); // yen as Y, >>, <<, a control byte a space, the top bit dropped, trimmed
+    std::memset(odd.data() + 6 + 118, ' ', 10);
+    CHECK(cart_voice_name(odd.data(), 0).empty());
+
+    CHECK(cart_folder_rank("Factory") < cart_folder_rank("Dexed") && cart_folder_rank("SynprezFM") < cart_folder_rank("User"));
+    CHECK(cart_folder_rank("Dexed") == cart_folder_rank("SynprezFM"));
+
+    // The fade around a dump (CartFade) counts its frames across calls: a call split by a note a frame or two in fades
+    // exactly as one whole call does, the dump is due only after all of the fade out, and the fade in ends at full.
+    auto run_fade = [](const std::vector<unsigned>& calls, std::vector<float>& gains, std::vector<bool>& due_after) {
+        CartFade fade;
+        fade.start();
+        for (unsigned n : calls) {
+            if (fade.due()) fade.dumped();
+            for (unsigned f = 0; f < n; ++f) gains.push_back(fade.gain(f));
+            fade.advance(n);
+            due_after.push_back(fade.due());
+        }
+        return fade.active();
+    };
+    std::vector<float> whole, split;
+    std::vector<bool> whole_due, split_due;
+    const bool whole_on = run_fade({128, 128}, whole, whole_due);
+    const bool split_on = run_fade({1, 2, 125, 2, 126}, split, split_due);
+    CHECK(whole.size() == 256 && split.size() == 256 && whole == split);           // the same gain on every frame
+    CHECK(whole[0] < 1.0f && whole[127] == 0.0f && whole[128] > 0.0f && whole[255] == 1.0f); // out to silence, then in
+    CHECK(!split_due[0] && !split_due[1] && split_due[2]);                         // due once the fade out is all done
+    CHECK(!whole_on && !split_on);                                                 // and over once the fade in is
+    float steepest = 0;
+    for (size_t f = 1; f < whole.size(); ++f) steepest = std::max(steepest, std::fabs(whole[f] - whole[f - 1]));
+    CHECK(steepest <= 1.0f / float(CartFade::frames) + 1e-6f);                    // no frame jumps more than 1/128
 }
 
 // Neural Amp Modeler (plugin/nam.h): its pages from Melodee's library, Model, Cab and Output first, the tone stack
@@ -13299,6 +13375,7 @@ int main() {
     kit_lanes();
     preset_folders();
     user_presets();
+    dx7_carts();
     nam_page();
     card_plugin_paths();
     qlink_pages();

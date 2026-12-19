@@ -68,6 +68,7 @@ struct PluginPanel {
     uint16_t level_in = 0, level_out = 0;
     uint16_t load = 0;             // the share of a block it takes, in tenths of a percent
     uint16_t programs = 0;         // its named programs (presets), for PRESETS
+    bool carts = false;            // Found OS 0.10.44: it takes DX7 carts (plugin/carts.h): Stage's B2 has CARTS
     std::array<PluginPanelParam, 3> params {};
     // Two rows of the row in hand's page, its own among them (the row after, or on the page's last row the one
     // before; one row alone on a page of one), for the page's arcs and list; `window_first` the first one's slot
@@ -121,6 +122,7 @@ struct PluginPrograms {
     int current = -1;
     bool loading = false;          // a pick still on its way to the plug-in
     bool finding = false;          // its presets still being looked for (a CLAP plug-in's, on the card)
+    int pending = -1;              // Found OS 0.10.44: CARTS, the row of the cart on its way in (-1 none)
 };
 
 // A drum plug-in's voices as the selected track's Drums pads reach them (plugin/drum_map.h): the name on each of

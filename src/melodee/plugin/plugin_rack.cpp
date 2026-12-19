@@ -16,6 +16,7 @@
 #include "melodee/plugin/plugin_support.h"
 #include "melodee/plugin/rate_bridge.h"
 #include "melodee/plugin/user_presets.h"
+#include "melodee/plugin/carts.h"
 #include "melodee/plugin/nam.h"
 #include "melodee/plugin/vst2_bridge_instance.h"
 #include "melodee/plugin/vst2_instance.h"
@@ -33,7 +34,9 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <mutex>
 #include <system_error>
+#include <unordered_map>
 #include <fcntl.h>
 #include <unistd.h>
 #if defined(__GLIBC__)
@@ -451,6 +454,116 @@ UserPresetList scan_user_presets(const std::string& folder, const std::string& f
     return out;
 }
 
+// Found OS 0.10.44: CARTS (plugin/carts.h). A plug-in takes carts when its VST3 bundle on the card holds
+// Contents/Resources/Carts/ (CARTS on the VST3 only, Worn PK's answer 8). Its carts: each folder there (Factory first,
+// the rest by name), then the user's own in FoundOS/Carts/<plug-in>/ as User, a folder made inside it a folder inside
+// User. A file is listed only if it is a whole 32-voice dump (a wrong size, header or checksum, or a dot file, left
+// off); its row is its file's name without .syx.
+fs::path carts_of_bundle(const PluginFile& file) {
+    if (file.format != PluginFormat::Vst3) return {};
+    std::error_code e;
+    const fs::path dir = fs::path(file.path) / "Contents" / "Resources" / "Carts";
+    return fs::is_directory(dir, e) ? dir : fs::path();
+}
+fs::path user_carts(const std::string& card_top, const std::string& plugin) {
+    if (card_top.empty()) return {};
+    std::string name = user_preset_folder(plugin, ""); // the plug-in's own name, made safe for the card ("Dexed ")
+    while (!name.empty() && name.back() == ' ') name.pop_back();
+    return fs::path(card_top) / "FoundOS" / "Carts" / name;
+}
+std::vector<uint8_t> file_bytes(const fs::path& path, size_t most) {
+    std::error_code e;
+    if (!fs::is_regular_file(path, e) || fs::file_size(path, e) > most) return {};
+    std::ifstream in(path, std::ios::binary);
+    return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {});
+}
+struct CartList {
+    std::vector<PluginProgram> rows;
+    std::vector<std::string> files;
+    std::vector<uint32_t> sums;
+};
+// A cart file checked and summed, read again only once its size or time has changed, so a User folder of thousands is
+// read in full once, not on every visit to CARTS (a load reads its file afresh either way, in send_cart()). Any rack's
+// thread, under the cache's own lock.
+bool cart_file_sum(const fs::path& path, uint32_t& sum) {
+    struct Seen { uintmax_t size; fs::file_time_type time; bool valid; uint32_t sum; };
+    static std::mutex seen_lock;
+    static std::unordered_map<std::string, Seen> seen;
+    std::error_code e;
+    const auto size = fs::file_size(path, e);
+    if (e) return false;
+    const auto time = fs::last_write_time(path, e);
+    if (e) return false;
+    const auto key = path.string();
+    {
+        std::lock_guard<std::mutex> held(seen_lock);
+        if (auto it = seen.find(key); it != seen.end() && it->second.size == size && it->second.time == time) {
+            sum = it->second.sum;
+            return it->second.valid;
+        }
+    }
+    const auto bytes = file_bytes(path, cart_bytes);
+    const bool valid = valid_cart(bytes);
+    sum = valid ? cart_sum(bytes.data()) : 0;
+    std::lock_guard<std::mutex> held(seen_lock);
+    if (seen.size() >= 16384) seen.clear();
+    seen[key] = {size, time, valid, sum};
+    return valid;
+}
+void list_carts(const fs::path& dir, const std::string& folder, CartList& out, unsigned depth) {
+    std::vector<fs::path> files, dirs;
+    std::error_code e;
+    for (auto it = fs::directory_iterator(dir, e); !e && it != fs::directory_iterator(); it.increment(e)) {
+        const auto name = it->path().filename().string();
+        if (name.empty() || name[0] == '.') continue; // ._ files, hidden folders
+        std::error_code f;
+        if (it->is_directory(f)) { if (depth < 2) dirs.push_back(it->path()); continue; }
+        auto ext = it->path().extension().string();
+        for (auto& c : ext) c = char(std::tolower(static_cast<unsigned char>(c)));
+        if (ext == ".syx") files.push_back(it->path());
+    }
+    auto natural = [](const fs::path& a, const fs::path& b) {
+        return juce::String(a.filename().string()).compareNatural(juce::String(b.filename().string())) < 0;
+    };
+    std::sort(files.begin(), files.end(), natural);
+    std::sort(dirs.begin(), dirs.end(), [&](const fs::path& a, const fs::path& b) {
+        const int ra = depth ? 1 : cart_folder_rank(a.filename().string()), rb = depth ? 1 : cart_folder_rank(b.filename().string());
+        return ra != rb ? ra < rb : natural(a, b);
+    });
+    for (const auto& f : files) {
+        if (out.rows.size() >= 4096) return;
+        uint32_t sum = 0;
+        if (!cart_file_sum(f, sum)) continue;
+        out.rows.push_back({int(out.rows.size()), f.stem().string(), folder});
+        out.files.push_back(f.string());
+        out.sums.push_back(sum);
+    }
+    for (const auto& d : dirs) list_carts(d, folder.empty() ? d.filename().string() : folder + "/" + d.filename().string(), out, depth + 1);
+}
+CartList scan_carts(const fs::path& bundle, const fs::path& user) {
+    CartList out;
+    if (!bundle.empty()) list_carts(bundle, "", out, 0);
+    std::error_code e;
+    if (!user.empty() && fs::is_directory(user, e)) list_carts(user, cart_user_folder, out, 1);
+    return out;
+}
+// The cart a Dexed state holds (its own XML's <cartridge sysex="...">, read in Dexed's State.cpp), inside the state the
+// VST3 host saves (<VST3PluginState>'s IComponent, base64, the plug-in's own binary XML first). Empty: none, or not a
+// whole cart.
+std::vector<uint8_t> cart_in_state(const juce::MemoryBlock& state) {
+    auto host = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
+    if (!host || !host->hasTagName("VST3PluginState")) return {};
+    auto* component = host->getChildByName("IComponent");
+    if (!component) return {};
+    juce::MemoryBlock bytes;
+    if (!bytes.fromBase64Encoding(component->getAllSubText().trim()) || bytes.getSize() < 9) return {};
+    auto own = juce::AudioProcessor::getXmlFromBinary(bytes.getData(), int(bytes.getSize()));
+    auto* cart = own ? own->getChildByName("cartridge") : nullptr;
+    std::vector<uint8_t> out;
+    if (!cart || !base64_decode(cart->getStringAttribute("sysex").toStdString(), out) || !valid_cart(out)) return {};
+    return out;
+}
+
 // Where plug-ins keep presets and settings: Melodee/Plugin Data on the card,
 // as their home folder. They lay it out as on a Linux computer: most under
 // .config (TONE3000: .config/TONE3000/Presets), which a Mac's Finder hides.
@@ -547,7 +660,8 @@ public:
         // its audio side takes) or a value waiting for it (a pot turned): else neither reaches it until a note does.
         double tail_seconds;
         if (!instrument && clap && clap->takeTailChange(tail_seconds)) idle.set_tail(plugin_rate, tail_seconds);
-        const bool waiting = pending_count > 0 || (waker && waker->wantsProcess()) || poked.exchange(false, std::memory_order_acq_rel);
+        const bool waiting = pending_count > 0 || (waker && waker->wantsProcess()) || poked.exchange(false, std::memory_order_acq_rel)
+                             || sysex_in.load(std::memory_order_acquire) != nullptr || fade.active(); // Found OS 0.10.44: a cart waiting or fading
         bool sleeping = !warming && idle.asleep(waiting, now.playing, instrument ? nullptr : left, instrument ? nullptr : right, frames);
         asleep.store(sleeping, std::memory_order_relaxed);
         if (sleeping) {
@@ -586,6 +700,19 @@ public:
         const bool watching = watched.load(std::memory_order_relaxed) && !warming;
         if (watching && !instrument) measure(left, right, frames, true);
         midi_in.clear();
+        // Found OS 0.10.44: a cart's dump, once, faded around (Dexed cuts what plays as it takes one, which clicked;
+        // plugin/carts.h's CartFade): an instrument fades out over 128 frames counted across calls, the dump goes in at
+        // the start of the next call, first in its MIDI so a note struck in that call plays the new voice, and it fades
+        // back in. One taken back meanwhile (send_cart()'s 2 s) only fades back in; an effect takes it at once, unfaded.
+        // Taken is said once the plug-in has run that call, so the rack's thread reads its state after the dump is in,
+        // never while the plug-in is taking it.
+        bool dumped = false;
+        if (!instrument || fade.due()) {
+            if (auto* cart = sysex_in.exchange(nullptr, std::memory_order_acq_rel)) { midi_in.addEvent(cart->data(), int(cart->size()), 0); dumped = true; }
+            if (fade.due()) fade.dumped();
+        } else if (sysex_in.load(std::memory_order_acquire)) {
+            fade.start();
+        }
         for (unsigned n = 0; n < pending_count; ++n) {
             const auto& m = pending[n];
             uint8_t bytes[3] {m.status, m.data1, m.data2};
@@ -595,6 +722,17 @@ public:
         pending_count = 0;
         stamp_clock(frames);
         instance->processBlock(buffer, midi_in);
+        if (dumped) sysex_taken.store(true, std::memory_order_release);
+        if (fade.active() && outs > 0) { // the fade on its output, before it is passed on
+            float* lw = pointers[0];
+            float* rw = outs >= 2 ? pointers[1] : nullptr;
+            for (unsigned f = 0; f < frames; ++f) {
+                const float g = fade.gain(f);
+                lw[f] *= g;
+                if (rw) rw[f] *= g;
+            }
+        }
+        fade.advance(frames);
         if (outs <= 0) {
             if (!add) { std::fill(left, left + frames, 0.0f); std::fill(right, right + frames, 0.0f); }
             return;
@@ -683,6 +821,37 @@ public:
     // own presets for it (rows, files, every file name in its folder), who it is as a preset file names it, and the
     // folder. `programs` is the user's rows, then the rest.
     PluginProgramList base;
+    // Found OS 0.10.44: CARTS (plugin/carts.h), under the rack's lock: whether it takes carts, its bundle's Carts folder,
+    // its carts (rows, files, the sum of each one's voices) and the one its state holds (-1 none listed).
+    bool takes_carts = false;
+    std::string carts_bundle;
+    CartList cart_list;
+    PluginProgramList cart_view; // cart_list's rows, shared with the pages as PRESETS' list is (set with use_carts())
+    void use_carts(CartList list) { cart_list = std::move(list); cart_view = PluginProgramList(cart_list.rows); }
+    int cart_current = -1;
+    std::string cart_loading; // the file of a cart on its way in (empty: none)
+    // A cart on its way to the plug-in: the rack's thread fills `sysex_bytes`, then offers it through `sysex_in`; the
+    // audio thread fades the plug-in out, takes it into the next call's MIDI, once, and says so through `sysex_taken`
+    // after that call (`fade`, the audio thread's own, plugin/carts.h's CartFade). No lock and
+    // no allocation on Found OS's side (`midi_in` holds 8,192 bytes); Dexed itself allocates and writes a log line on
+    // the audio thread as it takes a dump (its "SUCCESS" line in --melodee-preset-check's output), once a load.
+    std::vector<uint8_t> sysex_bytes;
+    std::atomic<const std::vector<uint8_t>*> sysex_in {nullptr};
+    std::atomic<bool> sysex_taken {false};
+    CartFade fade;
+    // Its cart's 32 voices as its programs (the VST3 host keeps listing the startup cart's names, read in the Dexed
+    // session's check), from the cart its state holds; `current` is that cart's row. Rack's thread, under the lock.
+    void use_cart(const std::vector<uint8_t>& cart) {
+        if (cart.empty()) return;
+        const auto names = cart_names(cart.data());
+        std::vector<PluginProgram> voices;
+        for (unsigned v = 0; v < cart_voices; ++v) voices.push_back({int(v), names[v], {}});
+        base = PluginProgramList(std::move(voices));
+        use_user_presets({user_rows, user_files, user_stems});
+        const uint32_t sum = cart_sum(cart.data());
+        cart_current = -1;
+        for (size_t n = 0; n < cart_list.sums.size(); ++n) if (cart_list.sums[n] == sum) { cart_current = int(n); break; }
+    }
     std::vector<PluginProgram> user_rows;
     std::vector<std::string> user_files, user_stems;
     std::string preset_folder, preset_plugin, preset_format; // preset_folder: its name under FoundOS/Presets
@@ -987,6 +1156,7 @@ void PluginRack::panel(unsigned entry, unsigned row, PluginPanel& out) const {
     }
     out.instrument = h->instrument;
     out.qlinks = h->qlinks;
+    out.carts = h->takes_carts;
     put(out.maker, sizeof(out.maker), h->maker);
     const auto& layout = h->layout;
     out.rows = uint16_t(layout.rows());
@@ -1230,6 +1400,14 @@ void PluginRack::switch_program(unsigned entry, uint32_t generation, int program
             reread_user_presets({}, int(entry)); // its row goes, and with it the check
         } else {
             instance->setStateInformation(preset.state.data(), int(preset.state.size()));
+            // Found OS 0.10.44: a U- preset of a plug-in that takes carts brings its cart: PRESETS lists that one's voices.
+            std::lock_guard<std::mutex> held(lock);
+            auto& e = entries[entry];
+            if (e.generation == generation && e.live && e.live->takes_carts) {
+                juce::MemoryBlock block;
+                instance->getStateInformation(block);
+                e.live->use_cart(cart_in_state(block));
+            }
         }
     } else if (!preset_file.empty()) { // its state, as the plug-in's VST2 host saves one (picked again: loaded again)
         auto preset = xpl_preset_in(text_of(preset_file, xpl_most));
@@ -1285,6 +1463,145 @@ void PluginRack::reread_user_presets(const std::string& folder, int only) {
 void PluginRack::refresh_presets(unsigned entry) {
     if (entry >= max_plugins) return;
     push({Job::Kind::UserPresets, entry, 0, {}, 0, 0});
+}
+
+// Found OS 0.10.44: CARTS (plugin/carts.h).
+PluginPrograms PluginRack::carts(unsigned entry) const {
+    PluginPrograms out;
+    out.entry = uint8_t(entry);
+    if (entry >= max_plugins) return out;
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live || e.status != PluginStatus::Ready || !e.live->takes_carts) return out;
+    out.list = e.live->cart_view;
+    out.current = e.live->cart_current;
+    out.loading = !e.live->cart_loading.empty();
+    const auto& files = e.live->cart_list.files; // the row it is on, for the clock (none if the list has lost it)
+    for (size_t n = 0; out.loading && n < files.size(); ++n) if (files[n] == e.live->cart_loading) { out.pending = int(n); break; }
+    return out;
+}
+
+void PluginRack::load_cart(unsigned entry, int cart) {
+    if (entry >= max_plugins) return;
+    Job job {Job::Kind::LoadCart, entry, 0, {}, 0, cart};
+    {
+        std::lock_guard<std::mutex> held(lock);
+        auto& e = entries[entry];
+        if (!e.live || e.status != PluginStatus::Ready || !e.live->takes_carts || cart < 0 || size_t(cart) >= e.live->cart_list.files.size()) return;
+        job.path = e.live->cart_list.files[size_t(cart)]; // named now: a list read again meanwhile can't move it
+        job.generation = e.generation;
+        e.live->cart_loading = job.path;
+    }
+    push(std::move(job));
+    changed();
+}
+
+void PluginRack::refresh_carts(unsigned entry) {
+    if (entry >= max_plugins) return;
+    push({Job::Kind::Carts, entry, 0, {}, 0, 0});
+}
+
+// Rack thread: the cart files listed again (the user's may have changed on a computer), the one playing found again.
+void PluginRack::reread_carts(unsigned entry) {
+    fs::path bundle, user;
+    PluginHandle* live = nullptr;
+    {
+        std::lock_guard<std::mutex> held(lock);
+        auto& e = entries[entry];
+        if (!e.live || !e.live->takes_carts) return;
+        live = e.live;
+        bundle = e.live->carts_bundle;
+        user = user_carts(card_top, e.live->preset_plugin);
+    }
+    auto list = scan_carts(bundle, user);
+    std::lock_guard<std::mutex> held(lock);
+    if (entries[entry].live != live) return;
+    juce::MemoryBlock block; // under the lock, as every state read (states() for Autosave among them)
+    live->instance->getStateInformation(block);
+    const auto cart = cart_in_state(block);
+    live->use_carts(std::move(list));
+    live->cart_current = -1;
+    if (!cart.empty())
+        for (size_t n = 0; n < live->cart_list.sums.size(); ++n)
+            if (live->cart_list.sums[n] == cart_sum(cart.data())) { live->cart_current = int(n); break; }
+    carts_read.fetch_add(1, std::memory_order_acq_rel);
+    changed();
+}
+
+// Rack thread: the cart's file read and checked again, sent to the plug-in as its dump in the audio thread's next block,
+// then its state read until it holds that cart (Dexed takes a dump in its block and plays the cart's voice 1); PRESETS
+// then lists its voices. A cart load cuts what plays, as Dexed does, and has no undo (Worn PK's answer 5).
+void PluginRack::send_cart(const Job& job) {
+    PresetSaved out;
+    out.entry = uint8_t(job.entry);
+    out.generation = job.generation;
+    const std::string name = fs::path(job.path).stem().string();
+    PluginHandle* live = nullptr;
+    auto done = [&](const std::string& message) {
+        out.message = message;
+        {
+            std::lock_guard<std::mutex> held(lock);
+            auto& e = entries[job.entry];
+            if (e.live == live && live) live->cart_loading.clear();
+            presets_saved.push_back(out);
+        }
+        changed();
+    };
+    const auto bytes = file_bytes(job.path, cart_bytes);
+    {
+        std::lock_guard<std::mutex> held(lock);
+        auto& e = entries[job.entry];
+        if (e.generation != job.generation || !e.live || !e.live->takes_carts) return;
+        live = e.live;
+        if (!valid_cart(bytes)) { live->cart_loading.clear(); }
+        else {
+            live->sysex_bytes = bytes;
+            live->sysex_taken.store(false, std::memory_order_relaxed);
+            live->sysex_in.store(&live->sysex_bytes, std::memory_order_release);
+        }
+    }
+    if (!valid_cart(bytes)) { done("Cart can't be read"); return; }
+    // The audio thread takes it in within a few blocks; a plug-in that hasn't in 2 s (by the clock, not a count of
+    // sleeps, which run long on a busy system) isn't being played: taken back.
+    const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!live->sysex_taken.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < give_up)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    if (!live->sysex_taken.load(std::memory_order_acquire)) {
+        const std::vector<uint8_t>* mine = &live->sysex_bytes;
+        if (live->sysex_in.compare_exchange_strong(mine, nullptr, std::memory_order_acq_rel)) { done("Cart not loaded"); return; }
+    }
+    // Its state then holds the cart (read a few times: the plug-in takes it in that block, the state follows).
+    std::vector<uint8_t> held_cart;
+    for (int n = 0; n < 50; ++n) {
+        {
+            std::lock_guard<std::mutex> held(lock); // as every state read
+            if (entries[job.entry].live != live) return; // replaced meanwhile: nothing to say about this one
+            juce::MemoryBlock block;
+            live->instance->getStateInformation(block);
+            held_cart = cart_in_state(block);
+        }
+        if (!held_cart.empty() && cart_sum(held_cart.data()) == cart_sum(bytes.data())) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    if (held_cart.empty() || cart_sum(held_cart.data()) != cart_sum(bytes.data())) {
+        { // PRESETS and CARTS then show what its state does hold
+            std::lock_guard<std::mutex> held(lock);
+            if (entries[job.entry].live == live && !held_cart.empty()) live->use_cart(held_cart);
+        }
+        done("Cart not taken");
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> held(lock);
+        auto& e = entries[job.entry];
+        if (e.live != live) return;
+        live->use_cart(held_cart);
+        live->program = 0; // its voice 1 plays
+        for (const auto& p : live->programs) if (p.index == 0) { e.preset = out.key = program_key(p); break; }
+    }
+    out.ok = true;
+    out.sound = true;
+    done("Loaded " + name);
 }
 
 bool PluginRack::has_card() const {
@@ -1536,6 +1853,8 @@ void PluginRack::run() {
         case Job::Kind::Presets: find_presets(job.entry, job.generation); break;
         case Job::Kind::SavePreset: save_user_preset(job); break;
         case Job::Kind::UserPresets: reread_user_presets({}, int(job.entry)); break;
+        case Job::Kind::LoadCart: send_cart(job); break;
+        case Job::Kind::Carts: reread_carts(job.entry); break;
         }
         free_retired();
     }
@@ -1773,6 +2092,15 @@ void PluginRack::load(const Job& job) {
     if (handle->preset_plugin.empty()) handle->preset_plugin = file.name.empty() ? fs::path(file.path).stem().string() : file.name;
     handle->preset_format = format_tag(file.format);
     handle->preset_id = description.uniqueId;
+    // Found OS 0.10.44: a plug-in that takes carts lists them, and PRESETS lists the cart its state holds.
+    if (auto bundle = carts_of_bundle(file); !bundle.empty()) {
+        handle->takes_carts = true;
+        handle->carts_bundle = bundle.string();
+        handle->use_carts(scan_carts(bundle, user_carts(top, handle->preset_plugin)));
+        juce::MemoryBlock block;
+        handle->instance->getStateInformation(block);
+        handle->use_cart(cart_in_state(block));
+    }
     handle->preset_folder = user_preset_folder(handle->preset_plugin, handle->preset_format);
     if (auto root = user_preset_root(top); !root.empty())
         handle->use_user_presets(scan_user_presets((root / handle->preset_folder).string(), handle->preset_format, handle->preset_id));

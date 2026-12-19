@@ -135,6 +135,7 @@ public:
         uint8_t entry = no_plugin;
         uint32_t generation = 0;
         bool ok = false;
+        bool sound = false; // Found OS 0.10.44: a cart went in, so what plays changed (its voice 1 may have no name)
         std::string key, message;
     };
     void save_preset(unsigned entry, const std::string& name, bool replace);
@@ -144,6 +145,17 @@ public:
     // on the rack's thread; has_card(): a card to save onto. Any thread.
     void refresh_presets(unsigned entry);
     bool has_card() const;
+    // Found OS 0.10.44: CARTS (plugin/carts.h), on a plug-in that takes DX7 carts (Dexed). carts(): its carts as
+    // PRESETS lists presets, in folders (Factory, its others, then User: FoundOS/Carts/<plug-in>), `current` the one
+    // its state holds (found by its voices, whatever the file is named), `loading` while one goes in; empty on a
+    // plug-in that takes none. load_cart(): the cart in that row sent to it as its 32-voice dump, on the rack's thread;
+    // its outcome comes back by take_preset_saved() (key: its first voice, which then plays). refresh_carts(): the
+    // lists read again from the card; carts_reads() counts the rereads done, so the shell knows when one has landed.
+    // Any thread.
+    PluginPrograms carts(unsigned entry) const;
+    void load_cart(unsigned entry, int cart);
+    void refresh_carts(unsigned entry);
+    unsigned carts_reads() const { return carts_read.load(std::memory_order_acquire); }
     PluginStatus status(unsigned entry) const;
     int instrument(unsigned entry) const; // 1, 0, or -1 while not known
     // A drum plug-in's voices (plugin/drum_map.h) on `entry`; none for any other.
@@ -186,7 +198,7 @@ private:
         PluginFile file;
     };
     struct Job {
-        enum class Kind : uint8_t { Load, Unload, Browse, Probe, Program, Sleep, Presets, SavePreset, UserPresets } kind = Kind::Browse;
+        enum class Kind : uint8_t { Load, Unload, Browse, Probe, Program, Sleep, Presets, SavePreset, UserPresets, LoadCart, Carts } kind = Kind::Browse;
         unsigned entry = 0;
         uint32_t generation = 0;
         std::string path;
@@ -204,6 +216,8 @@ private:
     void find_presets(unsigned entry, uint32_t generation); // a CLAP plug-in's, once it plays
     void save_user_preset(const Job& job);          // Found OS 0.10.43: save_preset()'s file, then the lists again
     void reread_user_presets(const std::string& folder, int only); // the U- lists read again (plugin_rack.cpp)
+    void send_cart(const Job& job);                 // Found OS 0.10.44: load_cart()'s dump, then the names from its state
+    void reread_carts(unsigned entry);              // the cart files listed again
     std::string use_plugin_home();                  // before a plug-in opens: $HOME on the card; it ("" no card)
     void list(const std::string& folder, const std::string& row, int32_t row_id); // `row` as in browse()
     void probe_listed();                            // instrument or effect, for listed plug-ins not known yet
@@ -242,6 +256,7 @@ private:
     std::string stage_tag;
     uint32_t stage_count = 0;
     std::atomic<unsigned> change_count {0}, card_count {0};
+    std::atomic<unsigned> carts_read {0};           // Found OS 0.10.44: carts_reads()
     std::thread thread;
     // The screen thread's: what the MIDI thread told it and the newest picture (under `screen_lock`, never held while
     // `lock` is taken); `screen_calls` held while it calls into a plug-in, so destroy() frees none meanwhile.

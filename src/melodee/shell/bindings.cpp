@@ -675,6 +675,7 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
         return effect_row(t * 64 + slot * 8, track.fx.slots[slot], shift_row ? 1 : 0);
     }
     case SK::PluginSound: // the three performance knobs, the same on every plug-in (engine/macros.h)
+    case SK::PluginCarts: // Found OS 0.10.44: CARTS has them too (Worn PK's answer 2: FILTER, ECHO and SPACE)
         if (shift_row) return {};
         return {param(track, plugin_track::Macro1), param(track, plugin_track::Macro2), param(track, plugin_track::Macro3)};
     case SK::PluginEdit:   // the plug-in's own row of three
