@@ -212,6 +212,8 @@ again and Found OS asks whether to eject anyway.
 | `FoundOS/Cache/` | Decoded instrument samples, and long MP3, FLAC, Ogg and AIFF samples as WAV. Safe to delete: Found OS makes them again. |
 | `FoundOS/Plugins/` | VST3, LV2, CLAP and VST2 plug-ins |
 | `FoundOS/Plugin Data/` | Plug-in settings and presets |
+| `FoundOS/Presets/` | Your own plug-in presets, the **U-** rows on **PRESETS**, in a folder for each plug-in (see [Your own presets](plug-ins.md#your-own-presets)) |
+| `FoundOS/Carts/` | DX7 carts you add, in `FoundOS/Carts/Dexed/` (see **CARTS** in [Stage on a plug-in track](instrument-and-midi-tracks.md#stage-on-a-plug-in-track)) |
 | `FoundOS/Crashes/` | Crash reports, one file a crash (see [Troubleshooting](exit-and-troubleshooting.md#troubleshooting)) |
 | `FoundOS/SysEx/` | `.syx` files for MIDI tracks |
 | `FoundOS/settings` | Found OS's settings |

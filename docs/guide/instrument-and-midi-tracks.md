@@ -52,7 +52,15 @@ knob sets one back to off.
 has no **CARTS**). **Factory** holds the DX7's own (ROM1A loads when a Dexed
 opens), then **Dexed** and **SynprezFM**, then **User** for carts you add to
 the card in `FoundOS/Carts/Dexed/`. A folder you make there shows inside
-**User**.
+**User**; a folder inside that one doesn't.
+
+To add carts, use the web page's **Files** tab (see
+[The web page](projects-and-files.md#the-web-page)). In `FoundOS`, press
+**Folder** and make `Carts`, then `Dexed` inside it, spelled just so. Open
+`Dexed` and drop the `.syx` files on the list. **CARTS** reads the card each
+time you come to it, so there's nothing to restart. A cart is one `.syx`
+file of 32 voices, 4,104 bytes; a file of one voice, or one with a wrong
+checksum, isn't listed.
 
 - Turn the encoder to a folder or a cart. Push opens a folder or loads the
   cart. **SHIFT** + push goes back up a folder.
