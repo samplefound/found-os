@@ -26,3 +26,17 @@ Each of these was put into the code, and the check it names failed, then it was 
 ## What can't be checked here
 
 The zip has not been tried on a real MPC Sample: that is the last test before it is published.
+
+## Results, 2027-01-01
+
+- The full test run: 100 tests, none failed, 8 skipped (they need the unit, the Mac or the build image). `--melodee-generate-check` 79 checks, 0 failed. `--melodee-monkey` 12 runs of 3,000 presses, 0 failed.
+- The zip, built from `f79c72e` for the Sample's processor: 57 files, all in SHA256SUMS or RELEASE.sha256. The program in it passes its own start test under an emulator.
+- The zip unzipped onto a pretend card with no `FoundOS` folder, its real start scripts run with the unit's `systemctl` and firmware file stood in for:
+
+| The card | Expected | Result |
+| --- | --- | --- |
+| As unzipped | Starts | Started, with the hand-back to Akai's app in place |
+| Copied with a Mac, which adds `._` files and `.DS_Store` | Starts | Started |
+| One file inside changed | Akai's app stays | "Card files changed; stock left running" |
+| The program cut short by a bad copy | Akai's app stays | the same |
+| A firmware it doesn't know | Akai's app stays | "Unknown stock firmware; stock left running" |
