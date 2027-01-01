@@ -51,7 +51,9 @@ Install
    "FoundOS" folder on the card ("FoundOS/Plugins") and copy your plug-ins
    into it. A plug-in's release zip can go in as it is: Found OS unzips it
    the next time the plug-in picker opens.
-4. Put the card in the MPC and switch it on. The stock app starts first.
+4. On firmware 1.4, turn on Developer Mode in the stock app: Settings,
+   on the DEV ENHANCEMENTS (BETA) page. Then switch the MPC off.
+5. Put the card in the MPC and switch it on. The stock app starts first.
    On firmware 1.4 it asks whether to run the card's autorun script: press
    Yes. A few seconds later Found OS starts, with a new project open on
    the mixer's OVERVIEW.
@@ -62,8 +64,8 @@ While Found OS runs, connect the MPC to a computer with USB-C and open
 http://foundos.local in a browser. The page installs plug-ins, moves files
 to and from the card, and holds the quickstart and the user guide. Both
 are also in the source:
-https://github.com/samplefound/found-os/blob/main/docs/QUICKSTART.md
-https://github.com/samplefound/found-os/blob/main/docs/GUIDE.md
+https://github.com/samplefound/found-os/blob/{version}/docs/QUICKSTART.md
+https://github.com/samplefound/found-os/blob/{version}/docs/GUIDE.md
 
 
 Update
@@ -143,6 +145,7 @@ Each file of the source keeps the license and copyright its header names:
   Wren-LICENSE.md).
 
 The licenses folder also holds the licenses of what the program carries:
-JUCE, the VST3 SDK, the CLAP headers, the LV2 libraries, the runtime for
-32-bit plug-ins (armhf-runtime/), the kernel modules (GPL-2.0) and the fonts (SIL Open Font
-License 1.1). THIRD_PARTY.md, beside them, says where each comes from.
+JUCE and the libraries inside it (juce/, with JUCE.spdx.json), the VST3
+SDK, the CLAP headers, the LV2 libraries, the plug-ins' runtime
+(armhf-runtime/), the kernel modules (GPL-2.0) and the fonts (SIL Open
+Font License 1.1). THIRD_PARTY.md, beside them, says where each comes from.

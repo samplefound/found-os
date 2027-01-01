@@ -351,15 +351,15 @@ inline int is_hat(int pad) {
 inline double wrap(double x, double m) { double r = std::fmod(x, m); return r < 0 ? r + m : r; }
 } // namespace detail
 
-// Timing: how far the hit at `t` (quarter notes) moves at this tempo. The kick stays. A hit never leaves the two bars it
-// belongs to, as on the FM-1: an early one on the first beat stays on the beat, and a late one at the end stays inside
-// by a tick of the sequencer's (96 to the quarter), so a groove that is printed or recorded holds every hit it plays.
-inline constexpr double LAST_PPQ = LOOP_PPQ - 1.0 / 96.0;
+// Timing: how far the hit at `t` (quarter notes) moves at this tempo. The kick stays. A hit never leaves the bar its 16th
+// is in (the FM-1 holds it to the two bars; a sequence here can be one bar, or three): an early one on the first beat
+// stays where it is, and a late one at the end stays inside by a tick of the sequencer's (96 to the quarter). So a
+// groove printed, recorded or left after any bar holds each hit once.
 inline double timing_shift(double t, int pad, int timing, double tempo) {
     if (!timing || pad == KICK_PAD) return 0;
-    double at = detail::wrap(t, LOOP_PPQ), to = at + timing * tempo / 60000.0;
-    to = to < 0 ? 0 : to > LAST_PPQ ? (at > LAST_PPQ ? at : LAST_PPQ) : to;
-    return to - at;
+    const double bar = LOOP_PPQ / 2, at = detail::wrap(t, LOOP_PPQ), to = at + timing * tempo / 60000.0;
+    const double first = at < bar - GRID_PPQ / 2 ? 0 : bar, last = first + bar - 1.0 / 96.0;
+    return (timing < 0 ? std::fmin(at, std::fmax(to, first)) : std::fmax(at, std::fmin(to, last))) - at;
 }
 
 // Generate's genNoise: a fixed per-hit jitter, so the same groove keeps the same feel.
@@ -565,6 +565,8 @@ public:
                 pressed[pad] = false;
                 if (was) fx_up(PAD_FX[pad], in[k].t);
             }
+            // An early Timing: what the press brings in on the next 16th may be due already. It plays now, as on a turn.
+            if (live->timing < 0) { once = true; turned = std::fmax(turned, in[k].t); }
         }
         // An early Timing needs its 32nds worked out that much sooner.
         const double lead = LEAD_PPQ + (live->timing < 0 ? -live->timing * tempo / 60000.0 : 0);
@@ -740,7 +742,7 @@ private:
     uint32_t seq = 0;
     double clk_off = 0, next_slot = 0, next_ppq = 0;
     int playing = 0, npend = 0;
-    double started = 0, turned = -INFINITY, heard[16] {};   // where it began, where Timing was last turned, and the last
+    double started = 0, turned = -INFINITY, heard[16] {};   // where it began, the last turn of Timing or press, the last
                                                             // 32nd each pad was heard for (Timing)
     bool once = false;                  // Timing was on: a 32nd heard isn't played again
     bool pressed[16] {};       // the plugin's pressed[], by pad: a release counts only after a press while playing

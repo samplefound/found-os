@@ -361,6 +361,10 @@ While **+** is held, the cards are **FEEL** and **TIMING**, and **B3** is
 
 ![FEEL and TIMING, with + held](../images/screens/generateplus.png)
 
+**Timing** keeps each hit inside its own bar, so a hit on a bar's first beat
+is never early. With the sequence's swing up, swing moves Frank's hits again
+after **Timing** has, so they land a little off the milliseconds shown.
+
 ### Punch-ins
 
 Hold **PAD FX** on a Frank kit and, while you hold it, the pads are

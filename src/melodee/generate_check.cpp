@@ -249,6 +249,23 @@ public:
                 if (slower[n].note != 40) most = std::max(most, std::fabs((slower[n].at - straight[n].at) * 60000 / 90 - 30));
             expect(slower.size() == late.size() && most < 1e-6 && c.generate_state->builds(0) == built, "at 90 BPM still 30 ms, nothing built again");
             project.tempo = 1200;
+            // A one-bar sequence: PRINT holds the same hits whatever TIMING says, none of them the next bar's come early.
+            auto& g1 = project.tracks[0].generate;
+            const auto was = g1;
+            unsigned differ = 0;
+            for (int groove = 0; groove < GenerateSettings::grooves; ++groove) {
+                size_t count[2] {};
+                for (const int ms : {0, -40}) {
+                    g1.groove = uint8_t(groove);
+                    g1.timing = int8_t(ms);
+                    c.generate_tick();
+                    count[ms != 0] = print_notes(project.tracks[0], 4 * ticks_per_quarter).size();
+                }
+                differ += count[0] != count[1];
+            }
+            g1 = was;
+            c.generate_tick();
+            expect(!differ, "one bar printed at TIMING -40: every groove's own hits, once (" + std::to_string(differ) + " grooves differ)");
         }
 
         // PAD FX held: the pads are Generate's punch-ins, nothing opens. Cut silences, Roll snare plays the snare on 16ths.

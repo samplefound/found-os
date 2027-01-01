@@ -85,13 +85,28 @@ def readme(version, commit):
     return text.replace("{version}", version).replace("{commit}", commit).replace("{source}", SOURCE_URL).encode()
 
 
+JUCE_LIBRARIES = {
+    "zlib": "juce_core/zip/zlib/LICENSE",
+    "libpng": "juce_graphics/image_formats/pnglib/LICENSE",
+    "jpeglib": "juce_graphics/image_formats/jpglib/README",
+    "libwebp": "juce_graphics/image_formats/libwebp/COPYING",
+    "HarfBuzz": "juce_graphics/fonts/harfbuzz/COPYING",
+    "SheenBidi": "juce_graphics/unicode/sheenbidi/LICENSE",
+    "LunaSVG": "juce_graphics/drawables/lunasvg/LICENSE",
+    "PlutoVG": "juce_graphics/drawables/lunasvg/plutovg/LICENSE",
+    "FLAC": "juce_audio_formats/codecs/flac/Flac Licence.txt",
+    "libogg": "juce_audio_formats/codecs/ogg/COPYING",
+    "libvorbis": "juce_audio_formats/codecs/vorbis/COPYING",
+}
+
+
 def collect(binary, version, commit):
     """Every file of the zip, as {path in zip: bytes}. Found OS: no stem separator (stem separation is gone)."""
     device = base_device()
     if not binary.is_file():
         raise RuntimeError(f"Missing {binary}; run ./release.sh")
     files = {f"{PACKAGE}/sample-base": binary.read_bytes()}
-    for name in ("restore-stock.sh", "sd-boot.sh", "sd-worker.sh", "sd-update.sh"):
+    for name in ("restore-stock.sh", "sd-boot.sh", "sd-worker.sh"): # no sd-update.sh: Found OS has no updater
         files[f"{PACKAGE}/{name}"] = (BASE / "install" / name).read_bytes()
     files[f"{PACKAGE}/SHA256SUMS"] = sums(files, PACKAGE + "/").encode()
     files[f"{PACKAGE}/app"] = b"melodee\n"
@@ -118,6 +133,10 @@ def collect(binary, version, commit):
     for face in ("oswald", "ibm-plex-mono", "bricolage-grotesque"): # THIRD_PARTY.md, Web page fonts
         files[f"{licenses}/fonts/{face}-OFL.txt"] = (ROOT / "assets/fonts" / face / "OFL.txt").read_bytes()
     files[f"{licenses}/JUCE-LICENSE.md"] = (ROOT / "build/deps/JUCE/LICENSE.md").read_bytes()
+    # The libraries inside JUCE that the program is built with, and JUCE's own list of every one's copyright and license.
+    files[f"{licenses}/JUCE.spdx.json"] = (ROOT / "build/deps/JUCE/JUCE.spdx.json").read_bytes()
+    for name, path in JUCE_LIBRARIES.items():
+        files[f"{licenses}/juce/{name}-LICENSE.txt"] = (ROOT / "build/deps/JUCE/modules" / path).read_bytes()
     # Plug-ins (docs/MELODEE.md): the VST3 SDK and LV2 libraries inside JUCE, the CLAP headers, and the armhf runtime inside the binary's support pack.
     files[f"{licenses}/VST3-SDK-LICENSE.txt"] = (ROOT / "build/deps/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt").read_bytes()
     files[f"{licenses}/CLAP-LICENSE.txt"] = (ROOT / "build/deps/clap/LICENSE").read_bytes()

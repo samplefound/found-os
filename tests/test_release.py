@@ -38,10 +38,29 @@ class ReleaseTests(unittest.TestCase):
         for line in files["autorun/melodee/SHA256SUMS"].decode().splitlines():
             digest, name = line.split("  ")
             listed[name] = digest
-        self.assertEqual(set(listed), {"sample-base", "restore-stock.sh", "sd-boot.sh", "sd-worker.sh", "sd-update.sh"})
+        self.assertEqual(set(listed), {"sample-base", "restore-stock.sh", "sd-boot.sh", "sd-worker.sh"})
         for name, digest in listed.items():
             self.assertEqual(hashlib.sha256(files["autorun/melodee/" + name]).hexdigest(), digest)
         self.assertEqual(files["autorun/melodee/app"], b"melodee\n")
+
+    def test_every_library_carries_its_license(self):
+        files = self.collect()
+        base = "autorun/melodee/licenses/"
+        for name in ("zlib", "libpng", "jpeglib", "libwebp", "HarfBuzz", "SheenBidi", "LunaSVG", "PlutoVG", "FLAC", "libogg", "libvorbis"):
+            text = files[f"{base}juce/{name}-LICENSE.txt"].decode("utf-8", "replace").lower()
+            self.assertIn("copyright", text, name)
+        self.assertIn(b"zlib", files[base + "JUCE.spdx.json"])
+        runtime = files.get(base + "armhf-runtime/README.txt")
+        if runtime is not None: # built with the plug-in support pack
+            self.assertNotIn(b"Melodee", runtime)
+            listed = [line.split()[0] for line in runtime.decode().splitlines() if line.startswith("  ")]
+            self.assertEqual(len(listed), len(set(listed)), "each package once, with one version")
+
+    def test_the_readme_s_links_are_the_release_s_own(self):
+        text = self.collect()["autorun/melodee/README.txt"].decode()
+        self.assertNotIn("/blob/main/", text)
+        self.assertIn("/found-os/blob/v0.1.0-alpha.1/docs/GUIDE.md", text)
+        self.assertIn("turn on Developer Mode", text[text.index("Install\n----"):text.index("Update\n---")])
 
     def test_nothing_private_ships(self):
         for name, data in self.collect().items():

@@ -43,7 +43,9 @@ To install Found OS:
    into it. A plug-in's release zip can go in as it is: Found OS unzips it
    the next time the plug-in picker opens. See
    [Plug-ins](guide/plug-ins.md) for what runs.
-4. Put the card in the MPC and switch it on. The stock app starts first.
+4. On firmware 1.4, turn on **Developer Mode** in the stock app: Settings,
+   on the **DEV ENHANCEMENTS (BETA)** page. Then switch the MPC off.
+5. Put the card in the MPC and switch it on. The stock app starts first.
    On firmware 1.4 it asks whether to run the card's autorun script: press
    Yes. A few seconds later Found OS starts, with a new project open on the
    mixer's **OVERVIEW**.

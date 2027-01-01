@@ -25,7 +25,7 @@ cases, all 100 grooves).
 Found OS's own, not in the plugin it was copied from (Found OS 1.0, 2027-01-01): Timing, every drum but the kick up to
 40 ms early or late, as on Frank x FM-1. The Player moves a hit as it plays it, by milliseconds at the tempo then, so
 the kick, the punch-ins' choices and a groove's number never change and at 0 every case above still matches the plugin.
-A hit stays inside the two bars. tests/found_generate.cpp's timing_cases() holds it.
+A hit stays inside its own bar (the FM-1: inside the two bars), since a sequence here can be one bar or three. tests/found_generate.cpp's timing_cases() holds it.
 
 Left out, as the plugin's answers to MPC's host that Found OS does not have: the VST2 interface, the ALSA port and its
 MIDI out (Found OS plays the pads itself, so a hit's length and ending what sounds on a stop or a jump are the
