@@ -5,15 +5,15 @@
 // Pad Bank is held (its pads pick a track) or a track copy picks its tracks.
 #include "melodee/pages/common.h"
 #include "melodee/shell/pad_bank.h"
+#include "melodee/ui/widgets.h"
 #include <cmath>
 
 namespace melodee {
 using namespace ui;
 
 namespace {
-constexpr float gap = 4, top = zone::picture_y + 2, cell_h = (zone::picture_h - 4 - 3 * gap) / 4;
-constexpr float strip_w = 66, strip_x = zone::width - zone::pad - strip_w;
-constexpr float cell_w = (strip_x - 6 - zone::pad - 3 * gap) / 4;
+constexpr float pitch_w = 62, pitch_h = zone::picture_h / 4, top = zone::picture_y, cell_w = pitch_w - 1, cell_h = pitch_h - 1;
+constexpr float strip_x = 4 * pitch_w, strip_w = zone::width - strip_x;
 
 // A level bar, bottom up, on its groove.
 void column(Paint& p, float x, float y, float w, float h, float fill, juce::Colour c) {
@@ -40,16 +40,16 @@ void cell(Paint& p, const Snapshot& s, unsigned t, float x, float y, int copying
     bool selected = t == s.ui.track, muted = track.mix.mute;
     auto c = track_colour(t);
     p.fill(x, y, cell_w, cell_h, selected ? colour::raised : colour::surf, 3);
-    if (selected) p.fill(x, y, 2.5f, cell_h, c, 1);
+    if (selected) p.fill(x, y + cell_h - 3, cell_w, 3, c);
     p.text(number, x + 6, y + 2, 20, 16, plain(muted ? colour::dim : c, type::body, Weight::Bold));
     bool frozen = s.freeze[t].frozen(); // freeze plan F2c: a snowflake in place of the engine (F2d: on a tile, deep)
     Icon snow = s.freeze[t].state == FreezeState::Deep ? Icon::DeepSnow : Icon::Snow;
     icon(p, muted ? Icon::SpeakerOff : frozen ? snow : engine_icon(track.engine), x + 26, y + 5, 12,
          muted ? colour::rec : frozen ? colour::ice : c, 1.4f);
-    if (!muted) column(p, x + cell_w - 6, y + 4, 3, cell_h - 8, track.mix.level / 127.0f, c);
+    if (!muted) column(p, x + cell_w - 6, y + 4, 3, cell_h - 10, track.mix.level / 127.0f, c);
     // What it takes of a block (roadmap P2), along the bottom: the whole width a core's whole block, in the load's colour.
     float load = std::clamp(s.machine.track_load[t], 0.0f, 1.0f);
-    if (load >= 0.005f) p.fill(x + 6, y + cell_h - 4, std::max(2.0f, (cell_w - 16) * load), 2, load_colour(load), 1);
+    if (load >= 0.005f) p.fill(x + 6, y + cell_h - 6, std::max(2.0f, (cell_w - 16) * load), 2, load_colour(load), 1);
     if (copying == int(t)) p.ring(x + 0.5f, y + 0.5f, cell_w - 1, cell_h - 1, colour::text, 3, 1.5f); // the track being moved or copied
 }
 
@@ -57,8 +57,7 @@ void cell(Paint& p, const Snapshot& s, unsigned t, float x, float y, int copying
 void strip(Paint& p, const Snapshot& s) {
     unsigned t = s.ui.track % track_count;
     const auto& track = s.project.tracks[t];
-    float x = strip_x, y = top, h = zone::picture_h - 4;
-    p.fill(x, y, strip_w, h, colour::panel, 4);
+    float x = strip_x, y = top, h = zone::picture_h;
     auto c = track_colour(t);
     p.text(juce::String(t + 1), x + 6, y + 3, 20, 16, plain(c, type::body, Weight::Bold));
     if (!track.used()) return;
@@ -68,7 +67,7 @@ void strip(Paint& p, const Snapshot& s) {
     float iw = strip_w - 12;
     auto lines = p.wrap(shown_name(track.name), name, iw, 2);
     for (int l = 0; l < lines.size(); ++l) p.text(lines[l], x + 6, y + 19 + l * 12, iw, 14, p.fit(lines[l], name, iw, type::floor));
-    float fy = y + 48, fh = h - 56;
+    float fy = y + 50, fh = h - 60;
     column(p, x + 8, fy, 7, fh, track.mix.level / 127.0f, c);
     column(p, x + 18, fy, 3, fh, track.mix.mute ? 0 : meter_of(s, t), c.withAlpha(0.6f));
     if (track.mix.mute) icon(p, Icon::SpeakerOff, x + 40, fy + fh - 14, 12, colour::rec, 1.4f);
@@ -97,9 +96,10 @@ void strip(Paint& p, const Snapshot& s) {
 
 void track_grid(Paint& p, const Snapshot& s) {
     int copying = s.ui.copying == UiState::Copying::Tracks ? s.ui.copy_from : -1;
+    grid_lines(p, 0, top, pitch_w, pitch_h, 4, 4, true);
     for (unsigned t = 0; t < track_count; ++t) {
         unsigned row = 3 - t / 4, col = t % 4; // pad 1 bottom left
-        cell(p, s, t, zone::pad + col * (cell_w + gap), top + row * (cell_h + gap), copying);
+        cell(p, s, t, col * pitch_w, top + row * pitch_h, copying);
     }
     strip(p, s);
 }

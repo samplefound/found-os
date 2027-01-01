@@ -64,11 +64,12 @@ void draw_lesson(Paint& p, const Snapshot& s) {
     const auto ring = colour::text.withAlpha((s.now / 250) % 2 ? 1.0f : 0.3f);
     if (int key = lesson_soft_key(s.ui); key >= 0) {
         const float w = zone::width / 3.0f;
-        p.ring(key * w + 1.5f, zone::soft_y + 1.5f, w - 3, zone::soft_h - 3, ring, 4, 2);
+        p.ring(key * w + 1.5f, zone::soft_y + 1.5f, w - 3, zone::soft_h - 3, ring, 0, 2);
     }
     if (int card = lesson_knob_card(s.ui); card >= 0) {
-        const float gap = 4, w = (zone::width - 2 * zone::pad - 2 * gap) / 3.0f;
-        p.ring(zone::pad + card * (w + gap) - 1, zone::knobs_y + 1, w + 2, zone::knobs_h - 4, ring, 5, 2);
+        constexpr std::array<float, 4> edges {0, 107, 213, 320}; // the strip's columns (ui/knobs.cpp)
+        const float x = edges[size_t(card)];
+        p.ring(x + 1.5f, zone::knobs_y + 2, edges[size_t(card) + 1] - x - 2, zone::knobs_h - 7, ring, 0, 2);
     }
 }
 
@@ -101,8 +102,8 @@ void draw_shift_layer(Paint& p, const Snapshot& s) {
     auto cards = cards_of(s);
     bool any = false;
     for (auto& card : cards) { if (card.shift == 2) any = true; else card.state = KnobCard::State::Idle; }
-    if (any) knob_strip(p, cards);
-    else p.dim_zone(zone::knobs_y, zone::knobs_h);
+    if (any) knob_strip(p, cards, true);
+    else if (s.ui.page != PageId::Project) p.dim_zone(zone::knobs_y, zone::knobs_h); // Project's is hatched already
 }
 
 // The fader moved (parity phase 8) and drives a value none of K1-K3 shows
@@ -209,7 +210,7 @@ void draw_loading_sheet(Paint& p, const Snapshot& s) {
     const float x = 24, w = zone::width - 2 * x;
     juce::String name = juce::String::fromUTF8(s.project.name, int(strnlen(s.project.name, sizeof s.project.name)));
     if (name.isEmpty()) name = "NEW PROJECT";
-    auto title = p.fit(name, plain(colour::text, type::title, Weight::SemiBold), w, type::body);
+    auto title = p.fit(name, named(colour::text, 24), w, type::body);
     p.text(name, x, zone::picture_y + 8, w, 28, title, juce::Justification::centred);
     const unsigned total = s.ui.loading_total;
     gauge(p, x, zone::picture_y + 46, w, total ? float(s.ui.loading_bar) / 1000.0f : 0.0f, colour::amber, 6);
@@ -254,6 +255,7 @@ void draw_exit_sheet(Paint& p, const Snapshot& s) {
     else h.left.push_back(pill(Icon::Check, s.project_path.empty() ? "SAVED AS NEW" : "SAVED", colour::play));
     h.right.push_back(label(s.project.name));
     header(p, h);
+    p.nothing(0, zone::picture_y + 129, zone::width, zone::height - zone::picture_y - 129); // no pots here
     if (s.ui.exit_off) { // POWER OFF chosen: the save on its way, then the MPC goes dark
         key_tiles(p, {KeyTile {}, word_tile(Icon::Power, s.ui.exit_saved || !card || !s.ui.settings.autosave ? "TURNING OFF" : "SAVING", true), KeyTile {}});
         return;

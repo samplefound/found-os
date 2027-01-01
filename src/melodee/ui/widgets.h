@@ -91,10 +91,8 @@ struct CardSheet {
 };
 void card_sheet(Paint& p, const CardSheet& sheet);
 
-// Choices as tiles straight under the soft keys that pick them, each with a
-// caret up to its key: a glyph, then a word (or a big value with a small word
-// under it). Plain panels without outlines: the likely one a shade lighter
-// with white type, the others grey. An empty tile (no glyph) is skipped.
+// Choices as columns straight under the soft keys that pick them: a glyph, then a word in the titles' face (or a big
+// value) with a small line under it. The likely one is filled with a line under it. An empty tile (no glyph) is hatched.
 struct KeyTile {
     Icon icon = Icon::None;
     juce::String word, big, sub;
@@ -103,16 +101,21 @@ struct KeyTile {
     bool off = false;    // it would do nothing here: dim
     bool danger = false; // a loss (it asks first): its glyph and word in REC
 };
-void key_tiles(Paint& p, const std::array<KeyTile, 3>& tiles, float y = zone::picture_y + 12, float h = 116);
+void key_tiles(Paint& p, const std::array<KeyTile, 3>& tiles, float y = zone::picture_y, float h = 128);
+// Found OS 0.10.45: the lines between the cells of a grid, drawn in the 1 px the cells leave at their right and foot
+// (`w` and `h` are from one cell to the next), and a line along its right edge where `closed`.
+void grid_lines(Paint& p, float x, float y, float w, float h, unsigned columns = 4, unsigned rows = 4, bool closed = false);
+void no_pots(Paint& p); // the knob strip's place hatched, under a picture that ends above it with no pot in use
+juce::String titled(const juce::String& word); // capitals as a title says them: "SAVE AS" is "Save As"
 
-// A carousel: choices as cards in one row, the one lit big in the middle, its neighbours a size smaller at the
-// edges, a dot each under them. The wheel moves along the row, Push takes the card in the middle. `position` is
-// the card in the middle, between two while a move eases in (cards slide, grow and brighten as they near it).
+// A carousel: choices as cards in one row, the one lit filled in the middle, its neighbors running off the edges, a
+// square each under them. The wheel moves along the row, Push takes the card in the middle. `position` is the card in
+// the middle, between two while a move eases in (cards slide and brighten as they near it).
 struct CarouselCard {
     Icon icon = Icon::None;
     juce::String kind, word, sub; // what it is (small, over the glyph), its name, and a line under it
 };
-void carousel(Paint& p, const std::vector<CarouselCard>& cards, float position, juce::Colour accent, float y, float h);
+void carousel(Paint& p, const std::vector<CarouselCard>& cards, float position, juce::Colour accent, float y, float h, const juce::String& number = {}); // `number`: in outline before the first card
 inline KeyTile word_tile(Icon i, juce::String word, bool primary = false, juce::Colour c = colour::text) {
     KeyTile t; t.icon = i; t.word = std::move(word); t.primary = primary; t.colour = c; return t;
 }

@@ -61,9 +61,9 @@ view (**TRACKS 1-8** or **TRACKS 9-16**) and the project's name.
 Each column is a sequence. Its number is dim until the sequence is made.
 A filled square in the track's color: the track has something in that
 sequence (notes, an audio take, Motion or kept punches). A ring: it has
-nothing there. A ring in the track's color with a dot in it: a Generate kit
+nothing there. A ring in the track's color with a dot in it: a Frank kit
 plays live in that sequence (see
-[Generate](kits-and-sampling.md#turn-it-on)). A ring in the track's color
+[Frank](kits-and-sampling.md#turn-it-on)). A ring in the track's color
 with a red slash: the track is muted in that sequence (see
 [Mute in the song](song.md#mute-in-the-song)). A sequence never made has no squares. The sequence in hand
 is on a band, its number bold. The selected track's row is outlined.
@@ -81,7 +81,7 @@ is on a band, its number bold. The selected track's row is outlined.
 | **SHIFT** + **K1** (**KEY**), **K2** (**SCALE**), **K3** (**TEMPO**) | The key, scale and tempo of the sequence in hand, as on **Sequences** and with **SAMPLE** held on a keygroup track. Set a key or scale back to the project's and the sequence follows the project's again. The cards show while you hold **SHIFT**. Each turn is one undo step. |
 | Fader | The level of the selected track. |
 | **SEQ** held + pad | Pick a sequence, as on any page. |
-| **SHIFT** + **ERASE** (**COPY**) | Copy the selected track's part of the sequence in hand. The pads are then the sequences (1 to 16, as with **SEQ** held). Press a pad to copy the track into that sequence: its notes there are replaced, repeated or cut to that sequence's length, with its Motion, kept punches and Generate. Each copy is one undo step; the notice names the track and both sequences (**TRACK 1: SEQ 2 TO SEQ 3**). It stays ready for another. **COPY** again, **ERASE** or another page ends it. |
+| **SHIFT** + **ERASE** (**COPY**) | Copy the selected track's part of the sequence in hand. The pads are then the sequences (1 to 16, as with **SEQ** held). Press a pad to copy the track into that sequence: its notes there are replaced, repeated or cut to that sequence's length, with its Motion, kept punches and Frank. Each copy is one undo step; the notice names the track and both sequences (**TRACK 1: SEQ 2 TO SEQ 3**). It stays ready for another. **COPY** again, **ERASE** or another page ends it. |
 | **ERASE** held + pad | The pads are the sequences. A pad erases the selected track's notes, Motion, kept punches and take in that sequence (**TRACK 1 ERASED IN SEQ 3**). Its sound stays. No question; one undo step. |
 | **PAD BANK** held + **ERASE** + pad | Clear that track: its sound and notes everywhere (asks first). |
 
@@ -418,8 +418,8 @@ where it sounds.
 - Two banks of 12 punch-ins, **TIME** and **TONE**, on pads 1 to 12, a row
   of pads for each kind of job. Pads 13 to 16 stay dark. Press **PAD BANK**
   or **−** / **+** to change the bank; the header names it. A new project
-  opens on **TIME**. On a Generate kit, the **GENERATE** bank comes first
-  (see [Generate](kits-and-sampling.md#punch-ins)).
+  opens on **TIME**. On a Frank kit, the **Frank** bank comes first
+  (see [Frank](kits-and-sampling.md#punch-ins)).
 - Each punch-in has its own **K1**–**K3**, shown in the tables below. The
   cards are the punch-in you pressed last: turn them while you hold it to
   hear the change, or after you let go to set up its next press. Turn the

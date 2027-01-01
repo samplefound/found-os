@@ -20,6 +20,7 @@
 #include "melodee/shell/generate_source.h"
 #include "melodee/model/scales.h"
 #include "melodee/ui/waveform.h"
+#include "melodee/ui/widgets.h"
 #include <cstdio>
 
 namespace melodee {
@@ -39,8 +40,8 @@ void draw(Paint& p, const Snapshot& s) {
     h.right.push_back(tag_of(s, s.ui.track));
     frame(p, s, sound_keys(s), h);
 
-    constexpr float gap = 4, top = zone::picture_y + 4, grid_w = zone::width - 2 * zone::pad;
-    constexpr float w = (grid_w - 3 * gap) / 4, ch = (zone::picture_h - 8 - 3 * gap) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = zone::picture_h / 4, top = zone::picture_y, ch = pitch_h - 1;
+    grid_lines(p, 0, top, pitch_w, pitch_h);
     auto lines = bank_lines(s.heads, bank); // what sounds: how far through, how strong
     std::array<int8_t, sampler_pads> role_of; // Found OS 0.9: each kit pad's role on Generate, -1 none
     role_of.fill(-1);
@@ -50,7 +51,7 @@ void draw(Paint& p, const Snapshot& s) {
                 role_of[size_t(pad)] = int8_t(r);
     for (unsigned n = 0; n < 16; ++n) {
         unsigned kit = bank * 16 + n, row = 3 - n / 4, column = n % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const float x = column * pitch_w, y = top + row * pitch_h, w = column < 3 ? pitch_w - 1 : pitch_w;
         bool last = kit == track.last_pad, held = s.ui.held_pads & (1u << n);
         bool sounding = lines[n].strength > 0 && lines[n].through > 0;
         const auto pc = pad_colour(s, kit); // its own colour (Stage's COLOUR, an MPC kit's), else the track's
@@ -62,7 +63,7 @@ void draw(Paint& p, const Snapshot& s) {
             const auto& role = generate_roles[size_t(role_of[kit])];
             const auto style = caps_text(last ? pc : colour::bg);
             const float tw = p.width(role.chip, style);
-            p.fill(x + 4, y + 3, tw + 8, 14, last ? colour::bg : role.drum < 3 ? knob_shade(s.ui.track, role.drum) : colour::mid, 3);
+            p.fill(x + 4, y + 3, tw + 8, 14, last ? colour::bg : drum_ink(role.drum), 3);
             p.text(role.chip, x + 8, y + 3, tw + 1, 14, style);
         } else if (s.pad_waves_shown & (1u << n)) {
             const auto& wave = s.pad_waves[n];

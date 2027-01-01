@@ -128,7 +128,7 @@ void copy_press(Context& c, bool kit_pads, bool key_pads) {
 
 bool render_no_key(Context& c) {
     if (!render_pads(c.track())) return false;
-    c.notice("Not on Render pads");
+    c.notice("Not on Wren's pads");
     return true;
 }
 

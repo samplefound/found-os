@@ -141,7 +141,7 @@ struct Binding {
         // (Track::generate): the wheel's Groove (0..99, shown + 1), held Plus Feel's stop (0..4), K1-K3 and held Minus a
         // drum's take (id the drum, 0 kick .. 3 ghosts; 0 Original .. 20), Shift + K1-K3 a drum's density (id the drum,
         // 0..6, 3 as played).
-        GenerateGroove, GenerateFeel, GenerateTake, GenerateDensity,
+        GenerateGroove, GenerateFeel, GenerateTake, GenerateDensity, GenerateTiming,
         // Found OS 0.10, the Tempo page's Shift row: the project's home key (0..11), scale (an index into scales()) and
         // tempo (whole BPM), where every sequence made from then on starts (Project::home_*).
         HomeRoot, HomeScale, HomeTempo,

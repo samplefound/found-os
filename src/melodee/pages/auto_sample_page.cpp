@@ -27,10 +27,13 @@ namespace {
 const char* const rows[] {"KEYS", "NOTE", "SOUND"};
 
 void block(Paint& p, float x, float y, float w, const juce::String& caps, const juce::String& value, const juce::String& unit,
-           juce::Colour value_colour) {
+           juce::Colour value_colour, float clear = 0) {
     p.text(caps, x, y, w, 12, caps_text(colour::mid));
     float vw = p.text(value, x, y + 13, w, 24, p.fit(value, plain(value_colour, type::value, Weight::SemiBold), w, type::list));
-    if (unit.isNotEmpty()) p.text(unit, x + vw + 5, y + 21, w - vw - 5, 14, p.fit(unit, plain(colour::sec, type::body), w - vw - 5, type::floor));
+    if (unit.isEmpty()) return;
+    const float room = w - vw - 5 - clear; // `clear`: that far from the next block, or left out
+    const auto style = p.fit(unit, plain(colour::sec, type::body), room, type::floor);
+    if (clear <= 0 || p.width(unit, style) <= room) p.text(unit, x + vw + 5, y + 21, room + 1, 14, style);
 }
 
 juce::String clock(float seconds) {
@@ -213,7 +216,7 @@ void draw(Paint& p, const Snapshot& s) {
         const float sw = 81, kw4 = 78, tw = 62, cw = zone::width - 2.0f * zone::pad - sw - kw4 - tw;
         const unsigned per = layers * takes;
         block(p, x0, y, sw, drums ? "SOUNDS" : "SAMPLES", juce::String(drums ? unsigned(roots.size()) : samples),
-              drums || per < 2 ? juce::String() : juce::String(roots.size()) + juce::String::fromUTF8(" \xc3\x97 ") + juce::String(per), colour::text);
+              drums || per < 2 ? juce::String() : juce::String(roots.size()) + juce::String::fromUTF8(" \xc3\x97 ") + juce::String(per), colour::text, 4);
         block(p, x0 + sw, y, kw4, "KEYS", juce::String(note_name(a.low)) + juce::String::fromUTF8("\xe2\x80\x93") + juce::String(note_name(a.high)), "", colour::text);
         // About how long it takes, at the speed the check played it; a dash until the check has heard it.
         const float expected = a.seconds_expected();

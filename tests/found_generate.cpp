@@ -7,8 +7,11 @@
 // bit; see the fixture). Build it with -ffp-contract=off, as the fixture is built.
 #include "melodee/generate/generate_groove.h"
 #include "generate_fixture.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
+#include <vector>
 
 using namespace melodee::generate;
 using u64 = unsigned long long;
@@ -127,6 +130,181 @@ void hash_lists(u64& h, const lists_t& l) {
 void hash_hits(u64& h, const hit_t* out, int n) {
     fnv(h, &n, sizeof n);
     for (int i = 0; i < n; i++) { fnvt(h, out[i].t); fnv1(h, out[i].pad); fnv1(h, out[i].note); fnv1(h, out[i].vel); }
+}
+
+// Timing (Found OS 1.0), which the plugin doesn't have: what a whole groove plays at it, worked out here from the plain
+// events. Every drum but the kick moves by the same milliseconds at any tempo, held inside its two bars; none is lost
+// or doubled, not with the knob turning while it plays, nor at a tempo that moves; and no punch-in changes its 32nds.
+struct heard_t { double t; int pad, vel; };
+std::vector<heard_t> play_timing(Player& p, lists_t lists[2], double tempo, double loops, int turn) {
+    std::vector<heard_t> got;
+    p.use(&lists[0]);
+    const double step = 128 / 44100.0 * tempo / 60.0;
+    int alt = 0, wait = 0;
+    for (double at = 0; at < loops * LOOP_PPQ; at += step) {
+        if (turn && ++wait % turn == 0) {   // the knob: a new list, its Timing another step on, back and forth
+            lists[alt ^ 1] = lists[alt];
+            const int k = wait / turn % 160;
+            lists[alt ^= 1].timing = k < 80 ? k - 40 : 120 - k;
+            p.use(&lists[alt]);
+        }
+        p.run(true, at, at + step, tempo, nullptr, 0, [&](double t, int pad, int, int vel) { got.push_back({t, pad, vel}); });
+    }
+    return got;
+}
+int timing_cases() {
+    int bad = 0, kicks = 0, moved = 0;
+    auto g = std::make_unique<Groove>();
+    auto lists = std::make_unique<lists_t[]>(2);
+    auto say = [&](const char* what, int groove, int ms, double tempo) { if (bad++ < 8) std::printf("Timing %d ms, groove %d at %.0f BPM: %s\n", ms, groove + 1, tempo, what); };
+    for (int groove = 0; groove < GROOVES; groove += 3)
+        for (int ms : {-40, -17, -1, 0, 1, 23, 40})
+            for (double tempo : {60.0, 93.0, 174.0, 300.0}) {
+                Settings s; s.groove = groove; s.stop = groove % NFEEL; s.timing = ms;
+                rebuild(*g, s, lists[0]);
+                events_t e;
+                build_events(g->play, &GEN_SETS[g->set], g->feel, g->mute, e);
+                std::vector<heard_t> want;
+                for (int loop = 0; loop < 2; loop++)
+                    for (int k = 0; k < e.n; k++) {
+                        double at = e.ev[k].ppq;
+                        if (e.ev[k].pad != KICK_PAD) {
+                            const double was = at, bar = std::floor(std::floor(was * 4 + 0.5) / 16) * 4; // its 16th's bar
+                            at += ms / 1000.0 * (tempo / 60.0);
+                            if (ms < 0 && at < bar) at = std::min(bar, was);
+                            if (ms > 0 && at > bar + 4 - 1.0 / 96) at = std::max(bar + 4 - 1.0 / 96, was);
+                            moved += std::fabs(at - e.ev[k].ppq) > 1e-9;
+                        } else kicks++;
+                        want.push_back({loop * 8.0 + at, e.ev[k].pad, e.ev[k].vel});
+                    }
+                auto order = [](const heard_t& a, const heard_t& b) { return a.pad != b.pad ? a.pad < b.pad : a.t < b.t; };
+                auto p = std::make_unique<Player>();
+                auto got = play_timing(*p, lists.get(), tempo, 2, 0);
+                // The last block can run a hair past the end, into the third pass.
+                got.erase(std::remove_if(got.begin(), got.end(), [](const heard_t& h) { return h.t >= 16; }), got.end());
+                std::sort(got.begin(), got.end(), order); std::sort(want.begin(), want.end(), order);
+                bool same = got.size() == want.size();
+                for (size_t k = 0; same && k < got.size(); k++) same = got[k].pad == want[k].pad && got[k].vel == want[k].vel && std::fabs(got[k].t - want[k].t) < 1e-6;
+                if (!same) say("not its groove moved", groove, ms, tempo);
+                if (!ms) continue;
+                // The knob turned all the way through, over and over, a list every few blocks: each 32nd once a pass.
+                auto q = std::make_unique<Player>();
+                got = play_timing(*q, lists.get(), tempo, 2, 3 + groove % 5);
+                int count[16] = {0}, due[16] = {0};
+                for (const auto& h : got) if (h.t < 16) count[h.pad]++;
+                for (const auto& h : want) due[h.pad]++;
+                if (std::memcmp(count, due, sizeof count)) say("turning the knob lost or doubled a hit", groove, ms, tempo);
+            }
+    // Play pressed part way through: a hit on that very 32nd sounds, however early Timing puts it.
+    for (int groove = 0; groove < GROOVES; groove += 7) {
+        Settings s; s.groove = groove; s.timing = -40;
+        rebuild(*g, s, lists[0]);
+        events_t e;
+        build_events(g->play, &GEN_SETS[g->set], g->feel, g->mute, e);
+        for (int from = 1; from < 16; from++) {
+            const double start = from / 2.0, step = 128 / 44100.0 * 2;
+            auto p = std::make_unique<Player>();
+            p->use(&lists[0]);
+            int got = 0, due = 0;
+            for (double at = start; at < 8; at += step)
+                p->run(true, at, at + step, 120, nullptr, 0, [&](double t, int, int, int) { got += t < 8; });
+            for (int k = 0; k < e.n; k++) due += e.ev[k].ppq >= start - 1e-9;
+            if (got != due) say("started part way, a hit was lost", groove, -40, 120);
+        }
+    }
+    // A sequence of one bar or three, looping or left for another: each hit of its bars once, never the next bar's early.
+    for (int groove = 0; groove < GROOVES; groove++)
+        for (int ms : {-40, 40})
+            for (int bars : {1, 3, 5}) {
+                Settings s; s.groove = groove; s.stop = 0; s.timing = ms;
+                rebuild(*g, s, lists[0]);
+                events_t e;
+                build_events(g->play, &GEN_SETS[g->set], g->feel, g->mute, e);
+                auto p = std::make_unique<Player>();
+                p->use(&lists[0]);
+                int got[16] = {0}, due[16] = {0};
+                const int blocks = bars * 4 * 200; // whole blocks to the bar line, then back to the top, twice
+                for (int pass = 0; pass < 2; pass++)
+                    for (int b = 0; b < blocks; b++)
+                        p->run(true, b / 200.0, (b + 1) / 200.0, 120, nullptr, 0, [&](double, int pad, int, int) { got[pad]++; });
+                for (int k = 0; k < e.n; k++)
+                    for (int loop = 0; loop < 3; loop++) due[e.ev[k].pad] += 2 * (e.ev[k].ppq + loop * 8 < bars * 4 - 1e-9);
+                if (std::memcmp(got, due, sizeof got)) say(bars == 1 ? "one bar lost or doubled a hit" : "three or five bars lost or doubled a hit", groove, ms, 120);
+            }
+    // Roll speeding up, whose last hit sits on the bar's last 32nd: every hit moves with the rest, and stays in the bar.
+    for (int ms : {-40, 40})
+        for (double tempo : {120.0, 240.0}) {
+            std::vector<double> at[2];
+            for (int timed = 0; timed < 2; timed++) {
+                Settings s; s.stop = 0; s.timing = timed ? ms : 0;
+                rebuild(*g, s, lists[0]);
+                auto p = std::make_unique<Player>();
+                p->use(&lists[0]);
+                const PadEvent press {0, 13, true};
+                for (int b = 0; b < 800; b++)
+                    p->run(true, b / 200.0, (b + 1) / 200.0, tempo, &press, b == 0, [&](double t, int pad, int, int) { if (pad == SNARE_PAD) at[timed].push_back(t); });
+            }
+            bool right = at[0].size() == at[1].size() && at[0].size() > 8 && std::fabs(at[0].back() - 3.875) < 1e-9;
+            for (size_t k = 0; right && k < at[0].size(); k++) {
+                const double to = at[0][k] + ms * tempo / 60000;
+                right = std::fabs(at[1][k] - std::min(std::max(to, 0.0), 4 - 1.0 / 96)) < 1e-9;
+            }
+            if (!right) say("Roll speeding up isn't moved whole", 0, ms, tempo);
+        }
+    // A punch-in pressed just ahead of its 16th: with Timing early it plays all it plays with none, and no drum twice.
+    for (int groove = 0; groove < GROOVES; groove++)
+        for (int k = 0; k < 2; k++)
+            for (int early : {5, 15, 25, 35, 60}) {
+                int count[2][16] = {{0}};
+                bool twice = false;
+                for (int timed = 0; timed < 2; timed++) {
+                    Settings s; s.groove = groove; s.stop = 0; s.timing = timed ? -40 : 0;
+                    rebuild(*g, s, lists[0]);
+                    auto p = std::make_unique<Player>();
+                    p->use(&lists[0]);
+                    const PadEvent press {2.25 + groove % 4 * 0.25 - early * 0.002, k ? 8 : 12, true};
+                    double last[16];
+                    for (double& l : last) l = -1;
+                    for (int b = 0; b < 800; b++) {
+                        const double at = b / 200.0;
+                        const bool now = press.t >= at && press.t < at + 0.005;
+                        p->run(true, at, at + 0.005, 120, &press, now, [&](double t, int pad, int, int) {
+                            count[timed][pad]++;
+                            twice |= timed && t - last[pad] < 0.07;
+                            last[pad] = t;
+                        });
+                    }
+                }
+                for (int pad = 0; pad < 16; pad++) if (count[1][pad] < count[0][pad]) { say("a punch-in pressed just ahead lost a hit", groove, -40, 120); break; }
+                if (twice) say("a punch-in pressed just ahead doubled a hit", groove, -40, 120);
+            }
+    // Flam's grace keeps its 25 ms ahead of a moved snare, and a Roll's snare moves as the snare does; Cut stays silent.
+    for (int ms : {-40, 40}) {
+        Settings s; s.timing = ms;
+        rebuild(*g, s, lists[0]);
+        const double tempo = 120, lean = ms / 1000.0 * 2;
+        for (int k : {FX_FLAM, FX_ROLL_SNARE, FX_ROLL_KICK, FX_CUT}) {
+            auto p = std::make_unique<Player>();
+            p->use(&lists[0]);
+            p->start_at(0);
+            p->fx_down(k, 0);
+            int snares = 0;
+            for (int j = 1; j < 60; j++) {
+                hit_t h[MAX_SLOT_HITS];
+                const int n = p->slot_hits(j * SLOT, tempo, h);
+                if (k == FX_CUT && n) say("Cut plays", 0, ms, tempo);
+                for (int i = 0; i < n; i++) {
+                    const double off = h[i].t - j * SLOT;
+                    if (k == FX_ROLL_KICK && h[i].pad == KICK_PAD && std::fabs(off) > 1e-9) say("a Roll's kick moved", 0, ms, tempo);
+                    if (k == FX_ROLL_SNARE && h[i].pad == SNARE_PAD && ++snares && std::fabs(off - (ms < 0 && j % 32 == 0 ? 0 : lean)) > 1e-9) say("a Roll's snare stayed", 0, ms, tempo);
+                    if (k == FX_FLAM && h[i].grace && ++snares && std::fabs(off - lean + 0.05) > 1e-9) say("Flam's grace isn't 25 ms ahead", 0, ms, tempo);
+                }
+            }
+            if ((k == FX_FLAM || k == FX_ROLL_SNARE) && !snares) say("no snare to check", 0, ms, tempo);
+        }
+    }
+    if (!kicks || !moved) { std::printf("Timing: nothing was checked\n"); bad++; }
+    return bad;
 }
 
 // The 32nd by 32nd cases: fx_down, fx_up and slot_hits, every 32nd of two loops. An action lands before the first 32nd
@@ -256,6 +434,7 @@ int main() {
         }
         if (h != gen_run_digest[sc]) { std::snprintf(what, sizeof what, "punch-in \"%s\", played through run(),", SCRIPTS[sc].name); differs(what); }
     }
+    failed += timing_cases();
     u64 hs = basis;
     for (const auto& sc : SCRIPTS) {
         fnv(hs, sc.name, std::strlen(sc.name) + 1);

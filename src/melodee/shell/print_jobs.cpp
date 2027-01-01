@@ -49,7 +49,7 @@ void Context::freeze(const PrintAsk& ask) {
     const unsigned t = ask.track % track_count;
     const auto& tr = project.tracks[t];
     // Found OS 0.9: a frozen track plays no Generate, so a kit whose pattern Generate plays live is not frozen (PRINT it first).
-    if (generate_pads(tr) && !tr.generate.printed.test(tr.pattern % pattern_count)) { notice("Freeze: Generate plays live"); return; }
+    if (generate_pads(tr) && !tr.generate.printed.test(tr.pattern % pattern_count)) { notice("Freeze: Frank plays live"); return; }
     if (!printer) return;
     if (project_path.empty()) { printer->note("save the project first: its prints go beside its file"); return; }
     if (!tr.used() || tr.engine == EngineKind::Midi) { printer->note("track " + std::to_string(t + 1) + " has no sound to freeze"); return; }

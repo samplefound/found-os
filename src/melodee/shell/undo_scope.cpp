@@ -117,7 +117,7 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
         return of(S::Render, ui);
     // Found OS 0.9: the Generate layout's settings, the track's (Track::generate). No freeze holds them: a frozen track
     // never plays Generate (Freeze is refused while a pattern of it is live).
-    case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity:
+    case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity: case Kind::GenerateTiming:
         return of(S::Generate, ui);
     // Found OS 0.10.33: TUNE's SHIFT + K1 KEY and SHIFT + K2 BPM, the sample's own key and tempo (its slot)
     case Kind::SampleKey: case Kind::SampleTempo: return of(S::Sample, ui, unsigned(std::max(b.id, 0)) % sample_slots);
@@ -212,8 +212,8 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Song: return "Song";
     case S::Chop: return "Chop";
     case S::Tempo: return "Tempo";
-    case S::Render: return "T" + std::to_string(s.track + 1) + " Render";
-    case S::Generate: return "T" + std::to_string(s.track + 1) + " Generate";
+    case S::Render: return "T" + std::to_string(s.track + 1) + " Wren";
+    case S::Generate: return "T" + std::to_string(s.track + 1) + " Frank";
     case S::Pattern: return "T" + std::to_string(s.track + 1) + " SEQ " + std::to_string(s.index + 1);
     case S::Sample: return "Sample key"; // Found OS 0.10.33
     case S::Key: return "Key"; // Found OS 0.10.35

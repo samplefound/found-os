@@ -61,7 +61,7 @@ void step_octave_bank(Context& c, int way) {
     constexpr int banks = 8;
     t.octave = int8_t((int(octave_bank(t)) + way % banks + banks) % banks);
     const std::string bank = std::string("Bank ") + char('A' + octave_bank(t));
-    if (render_pads(t)) { c.notice(bank + ": Render chords stay"); return; }
+    if (render_pads(t)) { c.notice(bank + ": Wren's chords stay"); return; }
     int last = -1;
     for (unsigned n = 0; n < 16; ++n) if (pad_note(c.project, t, n).key >= 0) last = pad_note(c.project, t, n).key;
     c.notice(bank + ": " + note_name(pad_note(c.project, t, 0).key) + "\xe2\x80\x93" + note_name(last));

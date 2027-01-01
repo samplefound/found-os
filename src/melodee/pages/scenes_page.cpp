@@ -31,7 +31,7 @@ using namespace ui;
 namespace {
 // The cells: 48 px, where Melodee's were 41 (measured in the mockup: 41 cuts "Verse 2" to "Verse" and "Chorus" to
 // "Choru"), so a name reads at the text floor.
-constexpr float cell_w = 48, cell_h = 32, cell_gap = 3, grid_w = 4 * cell_w + 3 * cell_gap, grid_h = 4 * cell_h + 3 * cell_gap;
+constexpr float pitch_w = 51, pitch_h = zone::picture_h / 4, cell_w = pitch_w - 1, cell_h = pitch_h - 1, grid_w = 4 * pitch_w, grid_h = 4 * pitch_h;
 
 // How many tracks have notes in sequence n.
 unsigned tracks_with_notes(const Snapshot& s, unsigned n) {
@@ -70,11 +70,12 @@ void draw_sequences(Paint& p, const Snapshot& s, const SoftKeys& keys) {
     frame(p, s, keys, h); // B1-B3, the header, K1 BARS and K2 TEMPO (none while a copy waits for its pad)
 
     // The sequences as the pads sit: pads 13-16 along the top, 1-4 along the bottom.
-    const float gx = zone::pad, gy = zone::picture_y + (zone::picture_h - grid_h) / 2;
+    const float gx = 0, gy = zone::picture_y;
+    grid_lines(p, gx, gy, pitch_w, pitch_h, 4, 4, true);
     const bool blink = (s.now / 150) % 2;
     for (unsigned k = 0; k < pattern_pads; ++k) {
         const unsigned n = s.ui.pad_pattern(k), row = 3 - k / 4, column = k % 4;
-        const float x = gx + column * (cell_w + cell_gap), y = gy + row * (cell_h + cell_gap);
+        const float x = gx + column * pitch_w, y = gy + row * pitch_h;
         const auto& sc = s.project.scenes[n];
         const unsigned with = tracks_with_notes(s, n);
         const bool kept = with || sc.name[0];                                         // notes, or a name of its own
@@ -84,7 +85,7 @@ void draw_sequences(Paint& p, const Snapshot& s, const SoftKeys& keys) {
         else if (int(n) == next) { p.fill(x, y, cell_w, cell_h, ink.withAlpha(blink ? 0.4f : 0.12f), 5); p.ring(x, y, cell_w, cell_h, ink, 5, 1.5f); text = colour::text; }
         else if (kept) p.fill(x, y, cell_w, cell_h, ink.withAlpha((sc.colour ? 0.18f : 0.10f) + 0.02f * float(std::min(with, 8u))), 5);
         else p.fill(x, y, cell_w, cell_h, sc.colour ? ink.withAlpha(0.14f) : colour::quiet, 5); // a colored new sequence says so too
-        if (n == now) p.ring(x - 1, y - 1, cell_w + 2, cell_h + 2, copying ? colour::text : c, 6, 1.5f);
+        if (n == now) p.ring(x, y, cell_w, cell_h, copying ? colour::text : c, 0, 2);
         p.text(juce::String(n + 1), x + 4, y + 2, cell_w - 8, 13, plain(text, type::small, Weight::Bold));
         if (sc.name[0]) {
             const auto style = plain(text, type::small, Weight::Medium);
@@ -93,7 +94,7 @@ void draw_sequences(Paint& p, const Snapshot& s, const SoftKeys& keys) {
     }
 
     // Beside them: NOW (or COPY) and the sequence, its name, its bars and key; then NEXT, or where a copy goes.
-    const float x = gx + grid_w + 10, w = zone::width - zone::pad - x, y = gy;
+    const float x = gx + grid_w + 8, w = zone::width - zone::pad - x, y = gy + 4;
     const auto& scene = s.project.scenes[now];
     p.text(copying ? "COPY" : "NOW", x, y, w, 12, caps_text(colour::mid));
     p.text("SEQ " + juce::String(now + 1), x, y + 13, w, 24, plain(colour::text, type::value, Weight::SemiBold));
@@ -125,6 +126,7 @@ void draw_sequences(Paint& p, const Snapshot& s, const SoftKeys& keys) {
         p.text("A pad", x, y + 81, w, 18, plain(colour::text, type::list, Weight::SemiBold));
         p.text("Empty: at once", x, y + 99, w, 14, plain(colour::sec, type::small));
         p.text("In use: asks first", x, y + 112, w, 14, plain(colour::sec, type::small));
+        no_pots(p);
         p.text("ERASE stops", x, y + 125, w, 14, plain(colour::sec, type::small));
         return;
     }
@@ -191,13 +193,14 @@ void draw_track_copy(Paint& p, const Snapshot& s) {
     }
     const float top = zone::picture_y, w = zone::width - 2 * zone::pad;
     const auto line_style = plain(colour::sec, type::small, Weight::Medium);
-    p.text(shortened(p, line, line_style, w), zone::pad, top + 1, w, 14, line_style);
+    p.text(shortened(p, line, line_style, w), zone::pad, top, w, 14, line_style);
 
-    constexpr float gap = 3;
-    const float gy = top + 18, gh = zone::knobs_y - 2 - gy, cw = (w - 3 * gap) / 4, ch = (gh - 3 * gap) / 4;
+    constexpr float pitch_x = zone::width / 4, pitch_y = 32, gy = zone::knobs_y - 4 * pitch_y, ch = pitch_y - 1;
+    p.across(0, gy - 1, zone::width);
+    grid_lines(p, 0, gy, pitch_x, pitch_y);
     for (unsigned t = 0; t < track_count; ++t) {
         const unsigned row = 3 - t / 4, column = t % 4;
-        const float x = zone::pad + column * (cw + gap), y = gy + row * (ch + gap);
+        const float x = column * pitch_x, y = gy + row * pitch_y, cw = column < 3 ? pitch_x - 1 : pitch_x;
         const auto& track = s.project.tracks[t];
         if (!track.used()) {
             p.fill(x, y, cw, ch, colour::quiet, 3);

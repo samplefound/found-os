@@ -45,11 +45,13 @@ using namespace ui;
 // The mockup's geometry (overviewB): the sequences' columns from x 186, 16 px apart; the rows from y 60, 22 px apart
 // and 20 tall; the name at x 43, 138 px wide; the band of the sequence in hand from under the header to the foot.
 constexpr unsigned shown_sequences = 8, shown_tracks = 8;
-constexpr float grid_x = 186, column_w = 16, grid_top = 60, row_pitch = 22, row_h = row_pitch - 2;
-constexpr float numbers_y = 46, band_bottom = 238;
-constexpr float number_x = zone::pad + 4, icon_x = zone::pad + 20, name_x = zone::pad + 37;
-constexpr float row_w = grid_x - zone::pad - 2, name_w = grid_x - 3 - name_x - 2;
-constexpr float cell = 10;
+// Found OS 0.10.45 (the restyle's mockup, mpc-dev mockups/found-os-restyle): hairlines between the rows from edge to
+// edge, the cells 11 px and square, the columns of blank sequences past the last used one hatched.
+constexpr float grid_x = 185, column_w = 16, grid_top = 61, row_pitch = 22, row_h = row_pitch - 1;
+constexpr float numbers_y = 45;
+constexpr float number_x = 9, icon_x = 25, name_x = 43;
+constexpr float row_w = grid_x - 1, name_w = grid_x - 3 - name_x - 2;
+constexpr float cell = 11;
 
 // A track's type as the new-track chooser draws it (pages/stage_page.cpp): Drum the pads, Sample the scissors, Keygroup
 // the keyboard, Plugin the plug, Audio the wave; a MIDI track (an older project's) the DIN socket.
@@ -80,9 +82,12 @@ void draw(Paint& p, const Snapshot& s) {
     for (unsigned n = 0; n < shown_sequences; ++n) used[n] = sequence_shown(s, n);
 
     // The sequence in hand's column, behind the rest; then the columns' numbers.
-    if (hand < shown_sequences) p.fill(grid_x + float(hand) * column_w, numbers_y, column_w, band_bottom - numbers_y, colour::surf, 3);
+    unsigned last = hand < shown_sequences ? hand + 1 : 0; // the columns in use, the one in hand among them; the rest have nothing
+    for (unsigned n = 0; n < shown_sequences; ++n) if (used[n]) last = std::max(last, n + 1);
+    const float blank_x = grid_x + float(last) * column_w + (last < shown_sequences ? 2 : 0);
+    if (hand < shown_sequences) p.fill(grid_x + float(hand) * column_w, zone::picture_y, column_w, zone::height - zone::picture_y, colour::surf);
     for (unsigned n = 0; n < shown_sequences; ++n) {
-        const auto ink = n == hand ? colour::text : used[n] ? colour::mid : colour::dim;
+        const auto ink = n == hand ? colour::text : used[n] ? colour::sec : colour::dim;
         p.text(juce::String(n + 1), grid_x + float(n) * column_w, numbers_y, column_w, 13, plain(ink, type::small, Weight::Bold), juce::Justification::centred);
     }
 
@@ -91,10 +96,11 @@ void draw(Paint& p, const Snapshot& s) {
         const unsigned t = half * shown_tracks + r;
         const auto& tr = s.project.tracks[t];
         const auto c = track_colour(t);
-        const float y = grid_top + float(r) * row_pitch, mid = y + row_h / 2;
+        const float y = grid_top + float(r) * row_pitch + 1, mid = y + (row_h - 1) / 2; // the row under its hairline
+        p.across(0, y - 1, r ? blank_x : float(zone::width), r > 0);
         if (t == selected) {
-            p.fill(zone::pad, y, row_w, row_h, colour::raised, 4);
-            p.ring(zone::pad, y, row_w, row_h, colour::text, 4, 1.5f);
+            p.fill(0, y, row_w, row_h, colour::raised, 4);
+            p.ring(0, y, row_w, row_h, colour::text, 4);
         }
         p.text(juce::String(t + 1), number_x, mid - 7, 16, 14, plain(tr.used() ? c : colour::dim, type::small, Weight::Bold));
         if (!tr.used()) { // Found OS 0.10.32: a template track keeps its name, dim, until its type is picked
@@ -105,7 +111,7 @@ void draw(Paint& p, const Snapshot& s) {
             } else p.text("Empty", name_x, mid - 7, 100, 14, plain(colour::dim, type::small, Weight::Medium));
             continue;
         }
-        icon(p, type_icon(tr), icon_x, mid - 6, 12, colour::mid, 1.4f);
+        icon(p, type_icon(tr), icon_x, mid - 6, 13, colour::sec, 1.4f);
         const juce::String title = track_title(tr);
         const auto style = p.fit(title, plain(colour::text, type::body, Weight::Medium), name_w, 12);
         p.text(shortened(p, title, style, name_w), name_x, mid - 8, name_w, 16, style);
@@ -122,10 +128,15 @@ void draw(Paint& p, const Snapshot& s) {
                 p.g.strokePath(slash, juce::PathStrokeType(1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             } else if (generate_pads(tr) && !tr.generate.printed.test(n)) { // Found OS 0.10.3: Generate plays live here
                 p.ring(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f, 1.5f);
-                p.fill(cx - 2, mid - 2, 4, 4, c, 1);
+                p.fill(cx - 2.5f, mid - 2.5f, 5, 5, c, 1);
             } else if (s.sketches[t][n].holds) p.fill(cx - cell / 2, mid - cell / 2, cell, cell, c, 2.5f);
             else p.ring(cx - cell / 2, mid - cell / 2, cell, cell, colour::line, 2.5f, 1);
         }
+    }
+
+    if (last < shown_sequences) { // sequences 1 to 8 with nothing in them yet, past the last one used
+        p.nothing(blank_x, grid_top + 1, zone::width - blank_x, zone::height - grid_top - 1);
+        p.down(blank_x - 1, zone::picture_y, zone::height - zone::picture_y);
     }
 
     // The header (OVERVIEW, the tracks in view, the project's name) and the mixer's keys, none lit; after the grid, so

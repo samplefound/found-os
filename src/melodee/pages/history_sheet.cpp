@@ -44,7 +44,8 @@ void draw_history(Paint& p, const Snapshot& s) {
     juce::String go = step < 0 ? "UNDO " + juce::String(-step) : step > 0 ? "REDO " + juce::String(step) : juce::String();
     SoftKeys keys {{"BACK", "", go}, -1, colour_of(s), {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
     if (step < 0) keys.glyphs[2] = Icon::Undo;
-    frame(p, s, keys, h);
+    frame_keys(p, s, keys); // no knob strip: the list takes its room
+    header(p, h);
     // Eight rows: the picture and the knob strip's room (K1-K3 wait while the list is open).
     constexpr unsigned visible = 8;
     unsigned first = cursor < 3 ? 0 : std::min(cursor - 3, rows > visible ? rows - visible : 0);

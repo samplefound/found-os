@@ -2,18 +2,17 @@
 
 ## Project licence
 
-Melodee: Copyright (C) 2026 Kerem Kilic (Ellic Studio), AGPL-3.0-only. The
-full text is in `LICENSE`.
+Found OS: AGPL-3.0-only. The full text is in `LICENSE`. Files Sample Found
+wrote for it: Copyright (C) 2026 Sample Found. Melodee's files: Copyright (C)
+2026 Kerem Kilic (Ellic Studio). Each file's header says which.
 
 ## Boot art
 
-Found OS's boot intro is its own (`src/melodee/ui/boot.cpp`, `boot_art.cpp`,
-written by `tools/boot_art.swift`): FOUND OS in Bricolage Grotesque, Sample
-Found's mark, and a credit screen set in IBM Plex Sans. Copyright (C) 2026
-Sample Found. The letters are pictures of the two fonts, each under the SIL
-Open Font License 1.1: Bricolage Grotesque, Copyright 2022 The Bricolage
-Grotesque Project Authors (`assets/fonts/bricolage-grotesque/OFL.txt`; the
-font file is not included), and IBM Plex Sans (below, Screen fonts).
+Found OS's boot intro is its own (`src/melodee/ui/boot.cpp`): Found OS in
+outline letters, Sample Found's mark, a line naming Melodee and Kerem Kiliç,
+and a credit screen, drawn as it plays, with no picture. Copyright (C) 2026
+Sample Found. The letters are Oswald and the face picked in Settings, IBM Plex
+Sans at first (both below, Screen fonts).
 
 Melodee's own boot art, the Melodee logo (Copyright (C) 2026 Kerem Kilic
 (Ellic Studio), all rights reserved) and the night city backdrop (Copyright
@@ -25,7 +24,9 @@ never be added to it.
 
 The runtime, drivers, build and install scripts come from sample-base
 (https://github.com/keremimo/sample-base), the `base/` submodule, under
-AGPL-3.0-only. Its own `THIRD_PARTY.md` lists its sources.
+AGPL-3.0-only. Its own `THIRD_PARTY.md` lists its sources, the GPL-2.0 kernel
+modules among them, and is in release zips as
+`licenses/found-os-base-THIRD_PARTY.md`, beside the GPL-2.0 text.
 
 ## ellic-core
 
@@ -33,7 +34,7 @@ Melodee's engine, model and shared files come from ellic-core
 (https://github.com/keremimo/ellic-core), the `core/` submodule: Copyright
 (c) 2026 Kerem Kilic (Ellic Studio), MIT. Its licence is in release zips as
 `licenses/ellic-core-LICENSE.txt`; its own `THIRD_PARTY.md` lists its
-sources.
+sources, and is there too as `licenses/found-os-core-THIRD_PARTY.md`.
 
 ## JUCE
 
@@ -75,40 +76,8 @@ own code, under the same licence; the MP3 patents ran out in 2017.
   `tools/plugin_support/build.py`. Release zips carry their copyright
   files, the licence texts and the package versions in
   `licenses/armhf-runtime/`; the source is those Debian packages' source.
-- Plug-ins themselves are not part of Melodee and none ship with it: each
+- Plug-ins themselves are not part of Found OS and none ship with it: each
   is the user's own, under its own licence.
-
-## Stem separator
-
-Stems (`src/melodee/shell/stems.h`) runs a program of its own,
-`melodee-stems`, with a model file beside it. Release zips carry both as
-files beside Melodee (`autorun/melodee/stems/`); neither is linked into
-Melodee's binary. `tools/stems/build.py` builds them from sources
-`src/melodee/dependencies.py` fetches into ignored `build/deps/` at pinned
-commits and checksums:
-
-- The program's driver, `tools/stems/stems_engine.c`, is Melodee's own
-  (AGPL-3.0-only). It is linked with the network and STFT code of
-  SpleeterRT, James Fung, GPL-3.0, commit
-  `d818fb9ca826d31cb7dda60409f3f14e6e789597` of
-  https://github.com/james34602/SpleeterRT, unchanged (`spleeter.c`,
-  `gemm.c`, `im2col_dilated.c`, `codelet.c`, `stftFix.c`, `cpthread.c`), and
-  with dr_wav (David Reid, public domain or MIT No Attribution), which
-  SpleeterRT carries.
-- OpenBLAS 0.3.28, the OpenBLAS project, BSD-3-Clause, commit
-  `5ef8b1964658f9cb6a6324a06f6a1a022609b0c5`, linked in statically.
-- The model, `spleeter-4stems.f16`: the 4-stem model of Spleeter, trained by
-  Deezer, MIT licence, from
-  https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz
-  (checked against a pinned SHA-256). `tools/stems/convert_model.py` lays
-  its weights out as SpleeterRT's network code reads them, as 16-bit
-  floats; the weights themselves are Deezer's.
-
-Release zips carry the GPL, MIT and BSD texts and these addresses in
-`licenses/stems/`. The idea of running Spleeter on a sampler this way
-comes from Charles Vestal's Stems module for Schwung
-(https://github.com/charlesvestal/schwung-stems, MIT); none of its code or
-binaries is used.
 
 ## Rubik
 
@@ -129,7 +98,10 @@ Authors), Space Grotesk (The Space Grotesk Project Authors), IBM Plex Sans
 Manrope Project Authors), VT323 (The VT323 Project Authors).
 `src/melodee/dependencies.py` fetches each with its `OFL.txt` into ignored
 `build/deps/fonts/` against pinned SHA-256 digests. Release zips include
-each `OFL.txt`. Melodee Pixel is Melodee's own (`src/melodee/ui/fonts/`,
+each `OFL.txt`. Names, titles and the boot intro are in Oswald at its Medium
+weight on every one of them (Copyright 2016 The Oswald Project Authors, SIL
+Open Font License 1.1, no Reserved Font Name): one weight of the web page's
+file, `assets/fonts/oswald/README.txt` says how it is cut. Melodee Pixel is Melodee's own (`src/melodee/ui/fonts/`,
 `tools/gen_pixel_font.py`).
 
 ## Web page fonts
@@ -140,24 +112,25 @@ Project Authors) and its labels in IBM Plex Mono (Copyright 2017 IBM Corp.,
 Reserved Font Name "Plex"), each under the SIL Open Font License 1.1: the
 Latin subsets Google Fonts serves, unchanged, kept with their `OFL.txt` in
 `assets/fonts/oswald` and `assets/fonts/ibm-plex-mono` and carried in the
-program. Its FOUND OS is an outline of Bricolage Grotesque (see Boot art),
-written by `tools/web_wordmark.swift` into
+program. Its FOUND OS is an outline of Bricolage Grotesque (Copyright 2022 The
+Bricolage Grotesque Project Authors, the same license, its `OFL.txt` in
+`assets/fonts/bricolage-grotesque`), written by `tools/web_wordmark.swift` into
 `src/melodee/web/static/wordmark.svg`; the font file is not included.
 Release zips include each `OFL.txt`.
 
-## Generate and Render
+## Frank and Wren
 
-Found OS's Generate layout (0.9) plays drum grooves from Generate for MPC's own
+Found OS's Frank layout (Generate until 0.10.45) plays drum grooves from Frank × MPC's own
 engine, in `src/melodee/generate/`: `gen_stats.h`, copied unchanged, and
-`generate_groove.h`, the plugin's engine ported. Generate's statistics were
+`generate_groove.h`, the plugin's engine ported. Frank's statistics were
 measured from the Groove MIDI Dataset, Copyright Google LLC, under the Creative
 Commons Attribution 4.0 International License, and from a notebook of written
-drum patterns. The Render layout's chords come in the same way from Render for
+drum patterns. The Wren layout's chords come in the same way from Wren ×
 MPC's engine, in `src/melodee/render/`. Both folders are Copyright (C) 2026
 Sample Found, under the AGPL-3.0-only like the rest of Found OS (each folder's
 `LICENSE.md`), relicensed from the PolyForm Shield License 1.0.0 on 2026-12-14,
 earlier commits in this repository included. Sample Found's other copies of
-Generate and Render keep their own licenses. The glue around both
+Frank and Wren keep their own licenses. The glue around both
 (`src/melodee/shell/generate_*`, `render_*`) is Found OS's, under the AGPL. The
 dataset's credit goes with `gen_stats.h`.
 

@@ -117,12 +117,16 @@ void draw_tiles(Paint& p, const Snapshot& s, const ProjectStore::View& v) {
                           : word_sub_tile(Icon::Save, "SAVE AS", "NEW NAME", pick == 0),
                   word_sub_tile(Icon::Folder, "OPEN", v.root.empty() ? juce::String("NO CARD") : count_text(projects, "PROJECT", "PROJECTS"), pick == 1),
                   word_sub_tile(Icon::Plus, "NEW", fresh, pick == 2)});
+    const auto cards = cards_of(s); // none but the name sheet's, and K1 to K3 in the Advanced list
+    if (std::all_of(cards.begin(), cards.end(), [](const KnobCard& c) { return c.state == KnobCard::State::Idle; }))
+        p.nothing(0, zone::picture_y + 129, zone::width, zone::height - zone::picture_y - 129);
 }
 
 // One row of the list: a glyph, the name, its facts at the right edge.
 void draw_row(Paint& p, const Snapshot& s, const ProjectStore::View& v, unsigned n, float y, bool current) {
     float x = zone::pad, w = zone::width - 2 * zone::pad, cy = y + list_row_h / 2, right = x + w - 8;
-    if (current) { p.fill(x, y, w, list_row_h, colour::raised, 3); p.fill(x, y, 2.5f, list_row_h, colour::text, 1); }
+    if (current) { p.fill(x, y, w, list_row_h, colour::raised, 3); p.fill(x, y, 3, list_row_h, colour::text, 1); }
+    p.across(x, y + list_row_h, w, true);
     auto glyph_c = current ? colour::text : colour::mid;
     auto facts = plain(colour::mid, type::small, Weight::SemiBold);
     float tx = x + 28;
@@ -202,6 +206,7 @@ void draw(Paint& p, const Snapshot& s) {
         p.dim_zone(zone::knobs_y, zone::knobs_h);
         float px = zone::pad + 6, pw = zone::width - 2 * zone::pad - 12, py = zone::picture_y + 3, ph = zone::picture_h - 6;
         p.fill(px, py, pw, ph, colour::surf, 6);
+        p.ring(px, py, pw, ph, colour::text, 6);
         juce::String move = "MOVE " + juce::String(e->name) + " TO";
         p.text(move, px + 9, py + 5, pw - 18, 12, p.fit(move, caps_text(colour::mid), pw - 18, type::floor));
         if (list.empty()) {

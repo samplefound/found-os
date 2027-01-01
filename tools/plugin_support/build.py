@@ -75,19 +75,22 @@ def licenses(out):
     versions = []
     for package in PACKAGES + REAL_PACKAGES:
         shutil.copyfile(Path("/usr/share/doc") / package / "copyright", out / f"{package}.copyright")
-        version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", package], capture_output=True, text=True, check=True).stdout
-        versions.append(f"{package} {version}")
+        # One line for each architecture installed, all the same release.
+        found = subprocess.run(["dpkg-query", "-W", "-f=${Version} (source package ${source:Package} ${source:Version})|${Built-Using}\\n", package],
+                               capture_output=True, text=True, check=True).stdout.split("\n")
+        for line in sorted(set(filter(None, found))):
+            version, _, built_using = line.partition("|") # a -cross package's own source holds no library code: what it was built from does
+            versions.append(f"{package} {version}" + (f", built from {built_using}" if built_using else ""))
     for text in ["LGPL-2.1", "GPL-2", "GPL-3"]:
         shutil.copyfile(Path("/usr/share/common-licenses") / text, out / f"{text}.txt")
     (out / "README.txt").write_text(
-        "Melodee carries Debian bookworm's armhf runtime for 32-bit plug-ins (the loader, glibc,\n"
+        "Found OS carries Debian bookworm's armhf runtime for 32-bit plug-ins (the loader, glibc,\n"
         "libstdc++ and libgcc_s), unchanged. glibc is under the LGPL 2.1 or later; libstdc++ and\n"
         "libgcc_s under the GPL 3 with the GCC Runtime Library Exception (see the copyright files).\n"
         "It also carries Debian bookworm's aarch64 libsndfile (LGPL 2.1 or later) with libFLAC, libogg,\n"
         "libvorbis, libvorbisenc, libopus (BSD-style) and libmp3lame (LGPL 2 or later), libsamplerate\n"
         "(BSD 2-clause) and FFTW 3 (GPL 2 or later), unchanged.\n"
-        "Their source is these Debian packages' source, on snapshot.debian.org:\n" + "".join(f"  {v}\n" for v in versions) +
-        "It is also available on request from the Melodee project for three years from each release.\n")
+        "Their source is these Debian packages' source, on snapshot.debian.org:\n" + "".join(f"  {v}\n" for v in versions))
 
 
 def pack(folder, target):

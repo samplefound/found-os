@@ -2854,6 +2854,9 @@ the card at every boot; leaving it returns to stock until the next boot.
 
 ### Updates from the card
 
+Found OS has none of this: its updater is gone, and its release zips carry no
+signature (`tools/make_release.py`). Kept as the record of Melodee's.
+
 Melodee installs a newer release zip from the top folder of the card
 (`shell/update.*`). The base's `install/sd-update.sh` and
 `drivers/sd_update.*` do the install (base docs/APPS.md, "Updates from the

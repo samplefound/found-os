@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/widgets.h"
+#include "melodee/ui/mixed_case.h"
 #include <algorithm>
 #include <cmath>
 
@@ -18,10 +19,25 @@ float page_dots(Paint& p, float x, float cy, int count, int at, juce::Colour c, 
     return total;
 }
 
+void grid_lines(Paint& p, float x, float y, float w, float h, unsigned columns, unsigned rows, bool closed) {
+    for (unsigned n = 1; n < columns + (closed ? 1u : 0u); ++n) p.down(x + n * w - 1, y, rows * h);
+    for (unsigned n = 1; n < rows; ++n) p.across(x, y + n * h - 1, columns * w);
+    p.across(x, y + rows * h, columns * w); // where the knob strip's own line runs, when there is one
+}
+
+void no_pots(Paint& p) {
+    p.across(0, zone::knobs_y, zone::width);
+    p.nothing(0, zone::knobs_y + 1, zone::width, zone::knobs_h - 1);
+}
+
+// A word written in capitals as a title says it: "SAVE AS" is "Save As".
+juce::String titled(const juce::String& word) { return juce::String::fromUTF8(mixed_case(word.toStdString()).c_str()); }
+
 void list_row(Paint& p, float x, float y, float w, const ListRow& row) {
+    p.across(x, y + list_row_h, w, true); // Found OS 0.10.45: a hairline under each row, in the pixel between two
     if (row.current) {
         p.fill(x, y, w, list_row_h, colour::raised, 4);
-        if (row.played >= 0) { // inside the row's rounded fill: the part heard, then its head
+        if (row.played >= 0) { // inside the row: the part heard, then its head
             float to = w * std::clamp(row.played, 0.0f, 1.0f);
             p.g.saveState();
             p.g.reduceClipRegion(juce::Rectangle<int>(int(x), int(y), int(std::lround(to)), int(list_row_h)));
@@ -30,10 +46,7 @@ void list_row(Paint& p, float x, float y, float w, const ListRow& row) {
             if (row.played_head > 0)
                 p.fill(std::clamp(x + to - 1, x, x + w - 1.5f), y, 1.5f, list_row_h, colour::text.withAlpha(0.8f * std::min(1.0f, row.played_head)));
         }
-        p.g.saveState();
-        p.g.reduceClipRegion(juce::Rectangle<int>(int(x), int(y), 3, int(list_row_h)));
-        p.fill(x, y, 8, list_row_h, row.accent, 4);
-        p.g.restoreState();
+        p.fill(x, y, 3, list_row_h, row.accent, 1);
     }
     auto number = plain(colour::dim, type::small, Weight::Medium);
     float nx = x + 9, nw = row.number.isEmpty() ? 0 : std::max(16.0f, p.width(row.number, number));
@@ -101,7 +114,7 @@ void sheet(Paint& p, const Sheet& s) {
     // A card 260 wide, centred over the picture, the body wrapping to three lines.
     constexpr float w = 260, x = (zone::width - w) / 2, pad = 12;
     auto body = plain(colour::sec, type::body);
-    auto title = plain(colour::text, type::title, Weight::SemiBold);
+    auto title = named(colour::text, type::title + 4);
     float line = body.size * 1.25f, text_w = w - 2 * pad;
     // The body wraps at the card's width, never cut: past three lines the
     // audit hears of it.
@@ -114,9 +127,9 @@ void sheet(Paint& p, const Sheet& s) {
     if (lines > 3) report_text_issue({s.body, body.size, body_h, 3 * line});
     float h = pad + (s.power_icon ? 22 : 0) + 24 + lines * line + pad;
     float y = std::max(float(zone::header_y), zone::picture_y + (zone::picture_h - h) / 2);
-    for (int n = 1; n <= 4; ++n) p.fill(x - n, y + n * 2, w + 2 * n, h, juce::Colours::black.withAlpha(0.06f), 6 + n); // a soft shadow
+    p.fill(x - 3, y - 3, w + 6, h + 6, colour::bg, 1); // the ground round it, then its outline (Found OS 0.10.45: no shadow)
     p.fill(x, y, w, h, colour::surf, 6);
-    p.ring(x, y, w, h, colour::line, 6);
+    p.ring(x, y, w, h, colour::text, 6);
     float at = y + pad;
     if (s.power_icon) {
         juce::Path icon;
@@ -136,9 +149,9 @@ void sheet(Paint& p, const Sheet& s) {
 
 void wide_sheet(Paint& p, const MenuSheet& m, const juce::String& chip_text, juce::Colour chip_colour) {
     constexpr float x = zone::pad, y = zone::header_y + 2, w = zone::width - 2 * zone::pad, h = zone::knobs_y - 2 - y;
-    for (int n = 1; n <= 4; ++n) p.fill(x - n, y + n * 2, w + 2 * n, h, juce::Colours::black.withAlpha(0.06f), 6 + n);
+    p.fill(x - 3, y - 2, w + 6, h + 4, colour::bg, 1);
     p.fill(x, y, w, h, colour::surf, 6);
-    p.ring(x, y, w, h, colour::line, 6);
+    p.ring(x, y, w, h, colour::text, 6);
     auto chip = caps_text(colour::bg);
     float cw = p.width(chip_text, chip) + 10;
     p.fill(x + 10, y + 8, cw, 15, chip_colour, 3);
@@ -172,72 +185,88 @@ void star(Paint& p, float cx, float cy, float r, juce::Colour c) {
 }
 
 void key_tiles(Paint& p, const std::array<KeyTile, 3>& tiles, float y, float h) {
-    float column = zone::width / 3.0f;
+    // Found OS 0.10.45 (mpc-dev mockups/found-os-restyle, Project): a column under each key, a hairline between them,
+    // the likely one filled with a 3 px line under it; a key with no tile is hatched.
+    constexpr std::array<float, 4> edges {0, 107, 213, 320};
+    constexpr float inset = 11;
+    p.fill(0, y, zone::width, h + 1, colour::bg);
+    float size = 30; // one size for the words that take a single line, the longest's
     for (size_t n = 0; n < tiles.size(); ++n) {
         const auto& t = tiles[n];
         if (t.icon == Icon::None) continue;
-        float x = n * column + 6, w = column - 12, cx = x + w / 2;
-        auto ground = t.primary && !t.off ? colour::raised : colour::panel;
-        auto ink = t.off ? colour::dim : t.danger ? colour::rec : t.primary ? t.colour : colour::mid;
-        auto sub_ink = t.off ? colour::dim : colour::mid;
-        p.fill(x, y, w, h, ground, 6);
-        juce::Path caret; // up to its key, in the tile's own ground
-        caret.addTriangle(cx - 5, y + 0.5f, cx, y - 5, cx + 5, y + 0.5f);
-        p.g.setColour(ground); p.g.fillPath(caret);
-        icon(p, t.icon, cx - 13, y + 26, 26, ink, 1.4f);
-        if (t.big.isNotEmpty()) {
-            auto big = plain(ink, type::value, Weight::SemiBold);
-            p.text(t.big, x + 4, y + 62, w - 8, 26, p.fit(t.big, big, w - 8, type::list), juce::Justification::centred);
-            if (t.sub.isNotEmpty()) p.text(t.sub, x + 4, y + 90, w - 8, 14, p.fit(t.sub, caps_text(sub_ink), w - 8, type::floor), juce::Justification::centred);
-        } else {
-            auto word = caps_text(ink, type::body);
-            float wy = t.sub.isNotEmpty() ? y + 68 : y + 74;
-            p.text(t.word, x + 4, wy, w - 8, 18, p.fit(t.word, word, w - 8, type::floor), juce::Justification::centred);
-            if (t.sub.isNotEmpty()) p.text(t.sub, x + 4, wy + 20, w - 8, 14, p.fit(t.sub, caps_text(sub_ink), w - 8, type::floor), juce::Justification::centred);
-        }
+        const float tw = edges[n + 1] - edges[n] - inset - 5;
+        const auto& word = t.big.isNotEmpty() ? t.big : titled(t.word);
+        const auto one = p.fit(word, named(colour::text, 30), tw, 24);
+        if (p.width(word, one) <= tw) size = std::min(size, one.size);
     }
+    for (size_t n = 0; n < tiles.size(); ++n) {
+        const auto& t = tiles[n];
+        const float x = edges[n], left = n ? x + 1 : x, w = edges[n + 1] - left, tw = edges[n + 1] - x - inset - 5;
+        if (t.icon == Icon::None) p.nothing(left, y, w, h);
+        else {
+            const bool lit = t.primary && !t.off;
+            auto ink = t.off ? colour::dim : t.danger ? colour::rec : t.primary ? t.colour : colour::sec;
+            if (lit) { p.fill(left, y, w, h, colour::raised); p.fill(left, y + h - 3, w, 3, ink); }
+            icon(p, t.icon, x + inset, y + 12, 26, ink, 1.4f);
+            const auto& word = t.big.isNotEmpty() ? t.big : titled(t.word);
+            auto name = named(t.off || t.danger || !t.primary ? ink : colour::text, size);
+            auto one = p.fit(word, name, tw, std::min(size, 24.0f));
+            if (p.width(word, one) <= tw) p.text(word, x + inset, y + 60, tw, 38, one);
+            else { // two words, one over the other
+                auto two = named(name.colour, 26);
+                auto lines = p.wrap(word, two, tw, 2);
+                for (int k = 0; k < lines.size(); ++k) p.text(lines[k], x + inset, y + 46 + k * 26.0f, tw, 26, two);
+            }
+            if (t.sub.isNotEmpty()) p.text(t.sub, x + inset, y + h - 27, tw, 14, p.fit(t.sub, caps_text(t.off ? colour::dim : lit ? colour::sec : colour::mid), tw, type::floor));
+        }
+        if (n) p.down(x, y, h);
+    }
+    p.across(0, y + h, zone::width);
 }
 
-void carousel(Paint& p, const std::vector<CarouselCard>& cards, float position, juce::Colour accent, float y, float h) {
+void carousel(Paint& p, const std::vector<CarouselCard>& cards, float position, juce::Colour accent, float y, float h, const juce::String& number) {
     if (cards.empty()) return;
-    const float last = float(cards.size() - 1);
-    constexpr float dots_h = 14, gap = 8, mid_w = 148, side_w = 116;
-    const float card_h = h - dots_h, side_h = card_h * 0.84f, step = mid_w / 2 + gap + side_w / 2, centre = zone::width / 2.0f;
-    // Each card by how far it sits from the middle (`position` runs between cards while the wheel's move eases in):
-    // the nearer, the bigger and brighter; two away and more, gone.
-    auto draw = [&](unsigned n) {
-        float off = float(n) - position, d = std::abs(off);
-        if (d >= 2.6f) return;
-        float lit = std::clamp(1 - d, 0.0f, 1.0f), fade = std::clamp((2.6f - d) / 0.8f, 0.0f, 1.0f);
-        auto mix = [&](juce::Colour side, juce::Colour mid) { return side.interpolatedWith(mid, lit).withMultipliedAlpha(fade); };
-        float sign = off < 0 ? -1.0f : 1.0f, cx = centre + sign * (d <= 1 ? d * step : step + (d - 1) * (side_w + gap));
-        float w = side_w + (mid_w - side_w) * lit, ch = side_h + (card_h - side_h) * lit, x = cx - w / 2, cy = y + (card_h - ch) / 2;
-        const auto& it = cards[n];
-        p.fill(x, cy, w, ch, mix(colour::panel, colour::raised), 8);
-        if (lit > 0.01f) p.ring(x, cy, w, ch, accent.withAlpha(lit * fade), 8, 1.4f);
-        float s = 24 + 6 * lit, top = cy + 12 + 2 * lit;
-        if (it.kind.isNotEmpty()) p.text(it.kind, x + 4, top, w - 8, 13, caps_text(mix(colour::dim, colour::sec)), juce::Justification::centred);
-        icon(p, it.icon, cx - s / 2, top + 22, s, mix(colour::mid, accent), 1.5f);
-        auto word = plain(mix(colour::mid, colour::text), type::list + (type::title - type::list) * lit, Weight::SemiBold);
-        float wy = top + 22 + s + 10;
-        p.text(it.word, x + 6, wy, w - 12, 24, p.fit(it.word, word, w - 12, type::body), juce::Justification::centred);
-        if (it.sub.isNotEmpty()) {
-            auto sub = caps_text(mix(colour::dim, colour::sec));
-            p.text(it.sub, x + 6, wy + 26, w - 12, 14, p.fit(it.sub, sub, w - 12, type::floor), juce::Justification::centred);
-        }
-    };
-    std::vector<unsigned> order(cards.size()); // the far ones first, under the near ones
-    for (unsigned n = 0; n < order.size(); ++n) order[n] = n;
-    std::sort(order.begin(), order.end(), [&](unsigned a, unsigned b) { return std::abs(float(a) - position) > std::abs(float(b) - position); });
-    for (unsigned n : order) draw(n);
-    // A dot a card, the one in the middle drawn out into a bar.
-    constexpr float dot = 5, room = 4, stretch = 8;
-    float total = float(cards.size()) * (dot + room) - room + stretch, dx = centre - total / 2, dy = y + h - dots_h / 2 - dot / 2 + 2;
-    float at = std::clamp(position, 0.0f, last);
+    // Found OS 0.10.45 (the same mockups, a new track): the cards side by side with hairlines between them, 142 px
+    // each, the one in hand in the middle, filled, a 3 px line under it; before the first, the track's number in
+    // outline over hatching.
+    constexpr float dots_h = 20, card_w = 142, step = card_w + 1, middle = 101;
+    const float card_h = h - dots_h, last = float(cards.size() - 1);
+    p.fill(0, y, zone::width, h, colour::bg);
+    const float first_x = middle - std::clamp(position, -1.0f, last + 1) * step;
+    if (first_x > 1) { // what is left of the first card
+        juce::Graphics::ScopedSaveState keep(p.g);
+        p.g.reduceClipRegion(juce::Rectangle<int>(0, int(y), int(std::round(first_x)) - 1, int(card_h)));
+        p.nothing(0, y + 128, zone::width, card_h - 128);
+        p.across(0, y + 128, zone::width);
+        if (number.isNotEmpty()) p.outline(number, 7, y + 88, 82, accent, 1.5f);
+    }
     for (unsigned n = 0; n < cards.size(); ++n) {
-        float lit = std::clamp(1 - std::abs(float(n) - at), 0.0f, 1.0f), w = dot + stretch * lit;
-        p.fill(dx, dy, w, dot, colour::line.interpolatedWith(accent, lit), dot / 2);
-        dx += w + room;
+        const float x = std::round(first_x + float(n) * step), lit = std::clamp(1 - std::abs(float(n) - position), 0.0f, 1.0f);
+        if (x >= zone::width || x + card_w < 0) continue;
+        const auto& it = cards[n];
+        juce::Graphics::ScopedSaveState keep(p.g);
+        p.g.reduceClipRegion(juce::Rectangle<int>(int(x) - 1, int(y), int(card_w) + 2, int(card_h)));
+        p.fill(x, y, card_w, card_h, colour::raised.withAlpha(lit));
+        p.fill(x, y + card_h - 3, card_w, 3, accent.withAlpha(lit));
+        p.down(x - 1, y, card_h);
+        p.down(x + card_w, y, card_h);
+        auto mix = [&](juce::Colour side, juce::Colour mid) { return side.interpolatedWith(mid, lit); };
+        icon(p, it.icon, x + 12, y + 14, 30, mix(colour::sec, accent), 1.5f);
+        if (it.kind.isNotEmpty()) p.text(it.kind, x + 50, y + 22, card_w - 56, 14, caps_text(mix(colour::mid, colour::sec)));
+        auto word = named(mix(colour::mid, colour::text), 44);
+        p.text(it.word, x + 12, y + 84, card_w - 18, 52, p.fit(it.word, word, card_w - 18, 20));
+        if (it.sub.isNotEmpty()) p.text(it.sub, x + 13, y + 140, card_w - 18, 14, p.fit(it.sub, caps_text(mix(colour::dim, colour::sec)), card_w - 18, type::floor));
+    }
+    const float end = std::round(first_x + float(cards.size()) * step); // past the last card, nothing
+    if (end < zone::width) p.nothing(end, y, zone::width - end, card_h);
+    p.across(0, y + card_h, zone::width);
+    // A square a card, the one in hand filled.
+    constexpr float dot = 7, pitch = 13;
+    const float dx = zone::width / 2.0f - (float(cards.size()) * pitch - (pitch - dot)) / 2;
+    const int at = int(std::lround(std::clamp(position, 0.0f, last)));
+    for (unsigned n = 0; n < cards.size(); ++n) {
+        if (int(n) == at) p.fill(dx + n * pitch, y + card_h + 7, dot, dot, accent, 1);
+        else p.ring(dx + n * pitch, y + card_h + 7, dot, dot, colour::line, 1);
     }
 }
 
@@ -258,20 +287,26 @@ void card_sheet(Paint& p, const CardSheet& m) {
     float tw = p.text(m.title, x, zone::header_y, room, zone::header_h, p.fit(m.title, plain(colour::text, type::body, Weight::SemiBold), room, type::floor));
     if (dw > 0) p.text(m.detail, x + tw + 6, zone::header_y, dw + 1, zone::header_h, detail);
 
-    constexpr float gap = 6, top_y = zone::picture_y + 4, card_h = 58, card_w = (zone::width - 2 * zone::pad - gap) / 2;
+    // Found OS 0.10.45: two columns of cells with hairlines between them, the one lit filled with a 3 px line under it.
+    p.across(0, zone::picture_y - 1, zone::width);
+    constexpr float top_y = zone::picture_y, cell_h = 65, half = zone::width / 2.0f;
     unsigned rows = (m.count + 1) / 2, first = card_sheet_top(m.current, m.count);
-    for (unsigned r = 0; r < card_sheet_rows && first + r < rows; ++r)
+    for (unsigned r = 0; r < card_sheet_rows; ++r) {
+        float cy = top_y + r * (cell_h + 1);
         for (unsigned c = 0; c < 2; ++c) {
             unsigned n = (first + r) * 2 + c;
-            if (n >= m.count) break;
+            float cx = c * half, cw = half - (c ? 0 : 1);
+            const float ch = r + 1 == card_sheet_rows ? zone::height - cy : cell_h;
+            if (n >= m.count) { p.nothing(cx, cy, cw, ch); continue; }
             const auto& it = m.items[n];
             bool lit = n == m.current;
-            float cx = zone::pad + c * (card_w + gap), cy = top_y + r * (card_h + gap);
-            p.fill(cx, cy, card_w, card_h, lit ? colour::raised : colour::panel, 6);
-            if (lit) p.ring(cx, cy, card_w, card_h, it.danger ? colour::rec : m.accent, 6, 1.2f);
-            auto ink = it.off ? colour::dim : it.danger ? colour::rec : lit ? colour::text : colour::mid;
-            icon(p, it.icon, cx + 10, cy + card_h / 2 - 10, 20, ink, 1.4f);
-            float tx = cx + 38, tw2 = card_w - 38 - 8;
+            if (lit) {
+                p.fill(cx, cy, cw, ch, colour::raised);
+                p.fill(cx, cy + ch - 3, cw, 3, it.danger ? colour::rec : m.accent);
+            }
+            auto ink = it.off ? colour::dim : it.danger ? colour::rec : lit ? colour::text : colour::sec;
+            icon(p, it.icon, cx + 11, cy + cell_h / 2 - 10, 20, ink, 1.4f);
+            float tx = cx + 40, tw2 = cw - 40 - 8;
             auto word = caps_text(ink, type::body);
             auto lines = p.wrap(it.word, word, tw2, 2);
             auto sub = caps_text(it.off ? colour::dim : it.danger && lit ? colour::rec : it.on ? m.accent : lit ? colour::sec : colour::mid);
@@ -280,15 +315,18 @@ void card_sheet(Paint& p, const CardSheet& m) {
             juce::StringArray subs;
             if (it.sub.isNotEmpty()) subs = lines.size() == 1 && p.width(it.sub, sub) > tw2 ? p.wrap(it.sub, sub, tw2, 2) : juce::StringArray {it.sub};
             float line_h = word.size + 3, block = lines.size() * line_h + (subs.isEmpty() ? 0 : 2 + 13 * subs.size());
-            float ty = cy + (card_h - block) / 2;
+            float ty = cy + (cell_h - block) / 2;
             for (const auto& line : lines) { p.text(line, tx, ty, tw2, line_h, word); ty += line_h; }
             ty += 2;
             for (const auto& line : subs) { p.text(line, tx, ty, tw2, 13, p.fit(line, sub, tw2, type::floor)); ty += 13; }
         }
+        if (r) p.across(0, cy - 1, zone::width);
+    }
+    p.down(half - 1, top_y, zone::height - top_y);
     if (rows > card_sheet_rows) { // where the rows in view sit among all of them
-        float bar_y = top_y, bar_h = card_sheet_rows * (card_h + gap) - gap;
-        p.fill(zone::width - 3, bar_y, 2, bar_h, colour::line, 1);
-        p.fill(zone::width - 3, bar_y + bar_h * first / rows, 2, bar_h * card_sheet_rows / rows, colour::mid, 1);
+        float bar_h = zone::height - top_y;
+        p.fill(zone::width - 2, top_y, 2, bar_h, colour::line, 1);
+        p.fill(zone::width - 2, top_y + bar_h * first / rows, 2, bar_h * card_sheet_rows / rows, colour::sec, 1);
     }
 }
 
@@ -296,17 +334,18 @@ void confirm_sheet(Paint& p, const ConfirmSheet& s) {
     bool foot = s.chip.isNotEmpty() || s.name.isNotEmpty() || s.undo;
     constexpr float w = 272, x = (zone::width - w) / 2, y = zone::picture_y + (zone::picture_h - 116) / 2; // the top stays put
     float h = foot ? 116 : s.lines[1].isEmpty() ? 70 : 86;
-    for (int k = 1; k <= 3; ++k) p.fill(x - k, y + k * 2, w + 2 * k, h, juce::Colours::black.withAlpha(0.06f), 7 + k);
+    p.fill(x - 3, y - 3, w + 6, h + 6, colour::bg, 1); // the ground round it, then its outline (Found OS 0.10.45: no shadow)
     p.fill(x, y, w, h, colour::panel, 6);
     p.ring(x, y, w, h, s.accent, 6, 1.2f);
+    p.fill(x, y + h - 3, w, 3, s.accent, 1);
     icon(p, s.icon, x + 14, y + 12, 20, s.accent, 1.6f);
-    auto title = plain(colour::text, type::list, Weight::SemiBold);
-    p.text(s.title, x + 44, y + 12, w - 58, 20, p.fit(s.title, title, w - 58, type::floor));
+    auto title = named(colour::text, 24);
+    p.text(s.title, x + 44, y + 9, w - 58, 27, p.fit(s.title, title, w - 58, type::floor));
     auto line = plain(colour::sec, type::small, Weight::Regular);
     for (size_t n = 0; n < s.lines.size(); ++n)
         if (s.lines[n].isNotEmpty()) p.text(s.lines[n], x + 16, y + 44 + n * 16, w - 32, 14, p.fit(s.lines[n], line, w - 32, type::floor));
     // The foot: what it is about, and the keys that bring it back.
-    float by = y + h - 26, at = x + 16;
+    float by = y + h - 27, at = x + 16;
     if (s.chip.isNotEmpty()) {
         auto style = caps_text(colour::bg);
         float cw = p.width(s.chip, style) + 10;

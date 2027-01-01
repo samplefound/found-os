@@ -221,10 +221,10 @@ void draw_sheet(Paint& p, const Snapshot& s, const std::array<SheetKey, 3>& keys
     }
     key_tiles(p, tiles);
     if (s.ui.shift) return;
-    constexpr float x = 6, y = zone::picture_y + 12, w = zone::width / 3.0f - 12, h = 116; // as key_tiles lays its panels
+    constexpr float x = 0, y = zone::picture_y, w = 107, h = 128; // as key_tiles lays its panels
     float cx = x + w / 2;
-    p.fill(x, y, w, h, colour::panel, 6);
-    draw_ring(p, s, loop, cx, y + 46, colour::panel, true);
+    p.fill(x, y, w, h, colour::bg);
+    draw_ring(p, s, loop, cx, y + 46, colour::bg, true);
     draw_ring_words(p, s, loop, cx, y + 86, true);
     if (s.project.loop_mix[loop].mute) p.fill(x, y, w, h, colour::bg.withAlpha(0.5f), 6);
 }

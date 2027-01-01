@@ -22,11 +22,12 @@ generate::Settings settings_of(const GenerateSettings& s) {
         g.dens[d] = s.dens[d];
         g.mute[d] = s.mute[d] ? 1 : 0;
     }
+    g.timing = s.timing;
     return g;
 }
 // The same sound: everything but the printed bits, which only say where the source is quiet.
 bool same_sound(const GenerateSettings& a, const GenerateSettings& b) {
-    return a.groove == b.groove && a.stop == b.stop && a.take == b.take && a.dens == b.dens && a.mute == b.mute;
+    return a.groove == b.groove && a.stop == b.stop && a.take == b.take && a.dens == b.dens && a.mute == b.mute && a.timing == b.timing;
 }
 // Which of Generate's four drums a pad of its layout belongs to (generate::DRUM_PADS), -1 none.
 int drum_of(int pad) {
@@ -74,7 +75,7 @@ bool GenerateSource::update(unsigned t, const GenerateSettings& s) {
 bool GenerateSource::made(unsigned t) const { return owned[t % track_count] && owned[t % track_count]->has; }
 unsigned GenerateSource::builds(unsigned t) const { return owned[t % track_count] ? owned[t % track_count]->builds : 0; }
 
-void GenerateSource::view(unsigned t, GenerateView& out) const {
+void GenerateSource::view(unsigned t, GenerateView& out, double tempo) const {
     out.shown = false;
     out.count = 0;
     const auto& st = owned[t % track_count];
@@ -89,17 +90,19 @@ void GenerateSource::view(unsigned t, GenerateView& out) const {
         if (drum < 0) continue;
         // How loud, as Generate's lanes draw it (lane_level's 40 and 75 of 100, in MIDI velocity).
         const uint8_t level = e.vel <= 51 ? 1 : e.vel <= 95 ? 2 : 3;
-        out.hits[out.count++] = {float(generate::detail::wrap(e.ppq, generate::LOOP_PPQ)), uint8_t(drum), level};
+        const double at = e.ppq + generate::timing_shift(e.ppq, e.pad, st->built.timing, tempo);
+        out.hits[out.count++] = {float(generate::detail::wrap(at, generate::LOOP_PPQ)), uint8_t(drum), level};
     }
 }
 
-int GenerateSource::hits(unsigned t, Hit* out, unsigned most) const {
+int GenerateSource::hits(unsigned t, Hit* out, unsigned most, double tempo) const {
     const auto& st = owned[t % track_count];
     if (!st || !st->has) return -1;
     unsigned n = 0;
     for (int k = 0; k < st->plain.n && n < most; ++k) {
         const auto& e = st->plain.ev[k];
-        out[n++] = {generate::detail::wrap(e.ppq, generate::LOOP_PPQ), e.note, e.vel};
+        const double at = e.ppq + generate::timing_shift(e.ppq, e.pad, st->built.timing, tempo);
+        out[n++] = {generate::detail::wrap(at, generate::LOOP_PPQ), e.note, e.vel};
     }
     return int(n);
 }

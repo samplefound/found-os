@@ -3,12 +3,43 @@
 import os
 from pathlib import Path
 import platform
+import re
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def rgba(png):
+    """A PNG's width, height and rows of (r, g, b, a), with nothing but the standard library."""
+    at, idat, w, h, color = 8, b"", 0, 0, 6
+    while at < len(png):
+        n, kind = struct.unpack(">I4s", png[at:at + 8])
+        body = png[at + 8:at + 8 + n]
+        if kind == b"IHDR":
+            w, h, depth, color = struct.unpack(">IIBB", body[:10])
+            assert depth == 8
+        elif kind == b"IDAT":
+            idat += body
+        at += 12 + n
+    bpp = 4 if color == 6 else 3
+    raw, rows, prev, k = zlib.decompress(idat), [], bytearray(w * bpp), 0
+    for _ in range(h):
+        f, line = raw[k], bytearray(raw[k + 1:k + 1 + w * bpp]); k += 1 + w * bpp
+        for i in range(len(line)):
+            a = line[i - bpp] if i >= bpp else 0; b = prev[i]; c = prev[i - bpp] if i >= bpp else 0
+            if f == 1: line[i] = (line[i] + a) & 255
+            elif f == 2: line[i] = (line[i] + b) & 255
+            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c; pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(bytes(line)); prev = line
+    return w, h, [[tuple(r[x * bpp:x * bpp + 3]) + ((r[x * bpp + 3],) if bpp == 4 else (255,)) for x in range(w)] for r in rows]
 
 
 class FoundTests(unittest.TestCase):
@@ -32,7 +63,7 @@ class FoundTests(unittest.TestCase):
                  "633FDE", "64CC00", "C9C900", "9D23D9"]
         self.assertEqual(pads[:14], logic)
         spec = (ROOT / "src/melodee/ui/palettes.h").read_text()
-        for name in ("NEON", "PHOS HI", "CANDY"):
+        for name in ("NEON", "PHOS HI", "CANDY", "PAPER"):
             line = spec[spec.index('{"%s"' % name):].split("\n")[1]
             screen = re.findall(r"\{0x([0-9A-F]{6}),", line)
             self.assertEqual(screen[0], screen[1], name)
@@ -261,7 +292,7 @@ class FoundTests(unittest.TestCase):
             self.assertGreaterEqual(ratio(fx, bg), 3.0, m.group(1) + " FX on BG")
             self.assertGreaterEqual(max(ratio(fx, bg), ratio(fx, text)), 4.5, m.group(1) + " FX's label")
             self.assertGreaterEqual(ratio(looping, bg), 4.5, m.group(1) + " LOOP's chip label (BG) on the blue")
-        self.assertEqual(seen, 3)
+        self.assertEqual(seen, 4)
         tokens = (ROOT / "src/melodee/ui/tokens.h").read_text()
         self.assertIn("colour::on_fx = ratio(p.fx, p.bg) >= ratio(p.fx, p.text) ? colour::bg : colour::text;", tokens)
         with tempfile.TemporaryDirectory() as temp:
@@ -313,7 +344,7 @@ class FoundTests(unittest.TestCase):
                 self.assertTrue(fits(o, t, (panel, raised)), "%s track %d: opposite #%06X (%.2f, %.2f) against its track #%06X (%.2f, %.2f)" % (
                     m.group(1), n + 1, o, ratio(o, panel), ratio(o, raised), t, ratio(t, panel), ratio(t, raised)))
             seen[m.group(1)] = (panel, raised, tracks)
-        self.assertEqual(sorted(seen), ["CANDY", "NEON", "PHOS HI"])
+        self.assertEqual(sorted(seen), ["CANDY", "NEON", "PAPER", "PHOS HI"])
         # The plain flip, the hue turned with its HLS lightness kept, fails the same bounds: CANDY track 11 at 1.02:1
         # (Found OS 0.10.32, the Logic template's colors: Synth Bass's indigo flips to a pale lime; with the 11-25 colors
         # it was track 13 at 1.44:1).
@@ -588,13 +619,13 @@ class FoundTests(unittest.TestCase):
 
     def test_boot_intro_types_pops_and_credits(self):
         """Found OS's boot intro (Worn PK, 2026-11-27: FOUND OS, "the sample FOUND logo pop", the FM-1's intro, the
-        palette's colors): on the ground the cursor blinks, FOUND OS types a letter every 110 ms, the cursor returns
-        and pops into Sample Found's mark, then the credit screen, then the app; and none of Melodee's boot art is in
+        palette's colors; 2027-01-01: outline letters on two lines and a gray line to Melodee): on the ground the cursor
+        blinks, Found OS types a letter every 110 ms, the cursor returns and pops into Sample Found's mark, then the
+        credit screen, then the app; and none of Melodee's boot art is in
         the source (THIRD_PARTY.md, Boot art)."""
-        import base64, re, struct, zlib
         ui = ROOT / "src/melodee/ui"
-        # No Melodee art: its files are gone, nothing names its license or its maker, and the pictures that are there
-        # are the intro's (a full-screen picture, as the night city was, fails the boxes below).
+        # No Melodee art: its files are gone, nothing names its license or its maker, and the
+        # intro is drawn, with no picture (a full-screen one, as the night city was, fails the boxes below).
         self.assertFalse((ui / "boot_logo.cpp").exists() or (ui / "boot_backdrop.cpp").exists(), "Melodee's boot art files")
         for path in sorted((ROOT / "src").rglob("*")):
             if path.is_file() and path.suffix in (".cpp", ".h"):
@@ -602,54 +633,21 @@ class FoundTests(unittest.TestCase):
                 for word in ("LicenseRef-Melodee-Logo", "LicenseRef-Melodee-Backdrop", "smallcutekitty", "boot_logo_png", "boot_backdrop_png"):
                     self.assertNotIn(word, text, f"{path.relative_to(ROOT)} names {word}")
 
-        def rgba(png):
-            at, idat, w, h, color = 8, b"", 0, 0, 6
-            while at < len(png):
-                n, kind = struct.unpack(">I4s", png[at:at + 8])
-                body = png[at + 8:at + 8 + n]
-                if kind == b"IHDR":
-                    w, h, depth, color = struct.unpack(">IIBB", body[:10])
-                    self.assertEqual(depth, 8)
-                elif kind == b"IDAT":
-                    idat += body
-                at += 12 + n
-            bpp = 4 if color == 6 else 3
-            raw, rows, prev, k = zlib.decompress(idat), [], bytearray(w * bpp), 0
-            for _ in range(h):
-                f, line = raw[k], bytearray(raw[k + 1:k + 1 + w * bpp]); k += 1 + w * bpp
-                for i in range(len(line)):
-                    a = line[i - bpp] if i >= bpp else 0; b = prev[i]; c = prev[i - bpp] if i >= bpp else 0
-                    if f == 1: line[i] = (line[i] + a) & 255
-                    elif f == 2: line[i] = (line[i] + b) & 255
-                    elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-                    elif f == 4:
-                        p = a + b - c; pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                        line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-                rows.append(bytes(line)); prev = line
-            return w, h, [[tuple(r[x * bpp:x * bpp + 3]) + ((r[x * bpp + 3],) if bpp == 4 else (255,)) for x in range(w)] for r in rows]
+        # The layout Worn PK approved (2027-01-01): two lines of outline letters, the mark in the corner the second
+        # leaves, the gray line to Melodee under both. Each box is left, right, top, bottom.
+        first, second, gray = (16, 289, 7, 109), (14, 138, 114, 218), (12, 222, 225, 235)
+        letter, start, returned = (16, 76, 7, 107), (14, 27, 8, 106), (221, 234, 117, 215)
+        marked = (181, 274, 120, 212)
+        split, foot = 112, 220 # the rows between the lines, and above the gray one
 
-        art = (ui / "boot_art.cpp").read_text()
-        n = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", art[art.index("boot_layout {"):art.index("};", art.index("boot_layout {"))])]
-        size, cap, k, mark_x, mark_y, x0, base, mark_w = n[:8]
-        reveal, cursor = [int(v) for v in n[8:17]], [int(v) for v in n[17:26]]
-        return_x, credit_top, credit_mark_y = (int(v) for v in n[26:29])
-        x0, base, cap = int(x0), int(base), int(cap)
-        self.assertEqual((int(size), cap, int(mark_x), int(mark_y), x0, base), (65, 43, 30, 100, 85, 142), "the mockup's layout")
-
-        def picture(name):
-            data = base64.b64decode("".join(re.findall(r'"([A-Za-z0-9+/=]+)"', art[art.index(name + "[]"):art.index(";", art.index(name + "[]"))])))
-            return rgba(data)
-        def box(rows, test):
-            pts = [(x, y) for y, row in enumerate(rows) for x, p in enumerate(row) if test(p)]
+        def box(rows, test, top=0, bottom=240, left=0):
+            pts = [(x, y) for y in range(top, bottom) for x in range(left, len(rows[y])) if test(rows[y][x])]
             return (min(x for x, _ in pts), max(x for x, _ in pts), min(y for _, y in pts), max(y for _, y in pts)) if pts else None
-        _, _, word = picture("boot_word_png")
-        wl, wr, wt, wb = box(word, lambda p: p[3] > 0)
-        self.assertTrue(x0 <= wl and wr < 300 and base - cap - 2 <= wt and wb <= base + 1, f"the word's picture: {wl}-{wr}, {wt}-{wb}")
-        _, _, mark = picture("boot_cursor_png")
-        self.assertTrue(box(mark, lambda p: p[3] > 0)[2] >= base, "the cursor's picture sits on the baseline")
-        _, _, credit = picture("boot_credit_png")
-        cl, cr, ct, cb = box(credit, lambda p: p[3] > 0)
-        self.assertTrue(ct >= credit_top + 74 + 20 and cb < 240 and 40 < cl and cr < 280, f"the credit's picture: {cl}-{cr}, {ct}-{cb}")
+        near = lambda a, b: a is not None and all(abs(m - n) <= 1 for m, n in zip(a, b)) # an edge pixel's faintest coverage can round to the ground
+
+        source = (ui / "boot.cpp").read_text()
+        self.assertNotRegex(source, r"[A-Za-z0-9+/]{400}", "no picture is packed into the intro: it is drawn")
+        self.assertIn('"BUILT ON MELODEE BY KEREM KILI\\xc3\\x87"', source, "the line to Melodee and its author")
 
         binary = ROOT / "build/foundos"
         if not binary.exists():
@@ -658,9 +656,9 @@ class FoundTests(unittest.TestCase):
         palettes = {m.group(1): m for m in re.finditer(r'\{"([A-Z ]+)", 0x([0-9A-F]{6}), (?:0x[0-9A-F]{6}, ){5}0x([0-9A-F]{6})', spec)}
         order = re.findall(r'\{"([A-Z ]+)", 0x', spec)
         hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-        pink = (0xEC, 0x5C, 0x80)
+        pink = (0xFF, 0x87, 0xB9)
         times = [200, 600, 900, 1350, 2100, 2300, 2700, 2740, 3000, 4500, 6300]
-        for name in ("CANDY", "NEON"):
+        for name in ("CANDY", "NEON", "PAPER"):
             bg, ink = hexrgb(palettes[name].group(2)), hexrgb(palettes[name].group(3))
             with tempfile.TemporaryDirectory() as temp:
                 env = dict(os.environ, MELODEE_PALETTE=str(order.index(name)))
@@ -669,30 +667,75 @@ class FoundTests(unittest.TestCase):
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertIn("intro_ms=5900", done.stdout)
                 f = {t: rgba((Path(temp) / f"boot-at-{t}.png").read_bytes())[2] for t in times}
-            drawn = lambda t: box(f[t], lambda p: p[:3] != bg)
+            drawn = lambda t, *rows: box(f[t], lambda p: p[:3] != bg, *rows)
             sun = lambda t: sum(1 for row in f[t] for p in row if p[:3] == pink)
-            full = lambda t: sum(1 for row in f[t] for p in row if p[:3] == ink)
+            full = lambda t, top=0, bottom=240: sum(1 for row in f[t][top:bottom] for p in row if p[:3] == ink)
             self.assertIsNone(drawn(200), f"{name} 0.2 s: the ground alone")
             self.assertTrue(all(p[:3] == bg for p in f[200][0]), f"{name}: the ground is the palette's")
-            c = drawn(600)
-            self.assertTrue(c and x0 - 1 <= c[0] and c[1] <= x0 + 26 and c[2] >= base, f"{name} 0.6 s: the cursor at the start {c}")
+            self.assertTrue(near(drawn(600), start), f"{name} 0.6 s: the cursor alone, at the start {drawn(600)}")
             self.assertIsNone(drawn(900), f"{name} 0.9 s: the cursor blinked off")
-            c = drawn(1350)
-            self.assertTrue(c and c[0] >= x0 and c[1] <= cursor[1] + 26 and c[2] < base, f"{name} 1.35 s: F and the cursor after it {c}")
-            c = drawn(2100)
-            near = lambda a, b: abs(a - b) <= 1 # an edge pixel's faintest coverage can round to the ground
-            self.assertTrue(c and all(near(a, b) for a, b in zip(c, (wl, wr, wt, wb))), f"{name} 2.1 s: FOUND OS whole, no cursor, no mark {c}")
+            self.assertTrue(near(drawn(1350, 0, foot), letter), f"{name} 1.35 s: F and the cursor after it {drawn(1350, 0, foot)}")
+            for t in (1350, 2100, 3000): # the gray line from the first letter on, quieter than the word
+                self.assertTrue(near(drawn(t, foot), gray), f"{name} {t} ms: BUILT ON MELODEE under the word {drawn(t, foot)}")
+                self.assertEqual(full(t, foot), 0, f"{name} {t} ms: the line to Melodee is gray")
+            self.assertTrue(near(drawn(2100, 0, split), first) and near(drawn(2100, split, foot), second),
+                            f"{name} 2.1 s: Found over OS, no cursor, no mark {drawn(2100, 0, split)} {drawn(2100, split, foot)}")
             self.assertGreater(full(2100), 1000, f"{name}: the word in the palette's text color")
-            c = drawn(2300)
-            self.assertTrue(c and c[0] >= return_x and c[0] < x0 and sun(2300) == 0, f"{name} 2.3 s: the cursor where the mark goes {c}")
+            stem = [f[2100][90][x][:3] for x in range(17, 37)] # across F's stem: an edge, the ground inside it, an edge
+            self.assertTrue(stem.count(bg) >= 12 and stem.count(ink) >= 2, f"{name} 2.1 s: outline letters, the ground inside them")
+            self.assertTrue(near(drawn(2300, split, foot, 150), returned) and sun(2300) == 0, f"{name} 2.3 s: the cursor where the mark goes {drawn(2300, split, foot, 150)}")
             whole = sun(3000)
             self.assertTrue(0 < sun(2700) < whole < sun(2740), f"{name} the pop: 55 % {sun(2700)}, 112 % {sun(2740)}, whole {whole}")
-            c = drawn(3000)
-            self.assertTrue(c[0] >= mark_x and near(c[1], wr), f"{name} 3 s: the mark beside the word {c}")
-            c = drawn(4500)
-            self.assertTrue(c[2] == credit_mark_y and c[3] <= cb and near(c[0], cl) and sun(4500) > whole, f"{name} 4.5 s: the credit screen {c}")
+            self.assertTrue(near(drawn(3000, 0, split), first) and near(drawn(3000, split, foot, 150), marked),
+                            f"{name} 3 s: the mark beside OS {drawn(3000, split, foot, 150)}")
+            self.assertTrue(near(box(f[4500], lambda p: p[:3] == ink, 0, 99), (18, 279, 31, 79)) and 0 < sun(4500) < whole,
+                            f"{name} 4.5 s: the credit screen, the mark and Sample Found {box(f[4500], lambda p: p[:3] == ink, 0, 99)}")
+            words = box(f[4500], lambda p: p[:3] == ink, 145, 207)
+            self.assertTrue(words and words[0] >= 12 and words[1] < 308, f"{name} 4.5 s: WORN PK's two handles {words}")
             self.assertEqual(sun(6300), 0, f"{name} 6.3 s: the intro has faded out over the app")
 
+
+    def test_franks_drums(self):
+        """Found OS 0.10.45 (Worn PK, 2027-01-01: "I want all kits to look the same across all devices. Let's follow what was
+        used for the FM-1"): Frank's page draws Kick, Snare, Hats and Ghosts in Frank x FM-1's own colors for that
+        ground, exactly. Each bar reads on the page's ground."""
+        spec = (ROOT / "src/melodee/ui/palettes.h").read_text()
+        rows = [(name, [int(v, 16) for v in re.findall(r"0x([0-9A-F]{6})", row)])
+                for row, name in re.findall(r"\{\{((?:0x[0-9A-F]{6}, ){3}0x[0-9A-F]{6})\}\}, // ([A-Z ]+)", spec)]
+        bright, dark = [0xFF7F6F, 0x92ADFF, 0xA6E36B, 0x52DDF0], [0xBD2200, 0x245EB9, 0x336D03, 0x066888]
+        printed = [0xB23A2F, 0x31469C, 0x4F7D14, 0x1F7A86]
+        self.assertEqual(rows, [("NEON", bright), ("PHOS HI", bright), ("CANDY", dark), ("PAPER", printed)])
+        def light(c):
+            lin = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in ((c >> s & 255) / 255 for s in (16, 8, 0))]
+            return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+        binary = ROOT / "build/foundos"
+        for palette, (name, drums) in enumerate(rows):
+            ground = int(re.search(r'"%s", 0x([0-9A-F]{6})' % name, spec).group(1), 16)
+            for c in drums:
+                a, b = sorted((light(ground) + 0.05, light(c) + 0.05))
+                self.assertGreaterEqual(b / a, 4.0, "#%06X on %s's ground" % (c, name))
+            if not binary.exists():
+                continue
+            with tempfile.TemporaryDirectory() as temp:
+                done = subprocess.run([str(binary), "--melodee-preview", temp, "generate"], capture_output=True, text=True, timeout=60,
+                                      env=dict(os.environ, MELODEE_PALETTE=str(palette)))
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                pixels = rgba((Path(temp) / "generate.png").read_bytes())[2]
+            for n, c in enumerate(drums): # its own lane, 26 px each from y 82, past the labels
+                count = sum(1 for y in range(83 + 26 * n, 107 + 26 * n) for x in range(62, 320) if pixels[y][x][:3] == (c >> 16, c >> 8 & 255, c & 255))
+                self.assertGreater(count, 20, "%s, drum %d: %d pixels in its color" % (name, n, count))
+            # The same four on the kit's own page, where each pad's role is a chip: Hats' three pads, Ghosts' two.
+            with tempfile.TemporaryDirectory() as temp:
+                done = subprocess.run([str(binary), "--melodee-preview", temp, "generatesample"], capture_output=True, text=True, timeout=60,
+                                      env=dict(os.environ, MELODEE_PALETTE=str(palette)))
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                pixels = rgba((Path(temp) / "generatesample.png").read_bytes())[2]
+            ink = int(re.search(r'"%s", (?:0x[0-9A-F]{6}, ){6}0x([0-9A-F]{6})' % name, spec).group(1), 16)
+            tint = 0.35 if name in ("CANDY", "PAPER") else 0
+            for n, c in enumerate(drums[1:], 1): # Kick's is the pad in hand, its chip the ground's
+                want = [(c >> s & 255) + tint * ((ink >> s & 255) - (c >> s & 255)) for s in (16, 8, 0)]
+                count = sum(1 for row in pixels[44:188] for px in row if all(abs(px[k] - want[k]) <= 1.01 for k in range(3)))
+                self.assertGreater(count, 150, "%s, drum %d: %d pixels of its chip" % (name, n, count))
 
     def test_headphone_correction(self):
         """Found OS 0.10.14, the headphone correction (Worn PK, 2026-12-01 and 2026-12-05; src/melodee/shell/headphone_eq.h):

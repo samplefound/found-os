@@ -73,10 +73,11 @@ void bars_picture(Paint& p, const Snapshot& s, const EditPage& page) {
 void drum_map_picture(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     auto c = colour_of(s);
-    float cw = (pw - 3 * 4) / 4, ch = (ph - 3 * 4) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = zone::picture_h / 4, ch = pitch_h - 1;
+    grid_lines(p, 0, zone::picture_y, pitch_w, pitch_h);
     for (unsigned pad = 0; pad < 16; ++pad) {
         unsigned col = pad % 4, row = 3 - pad / 4; // pad 1 bottom left
-        float x = px + col * (cw + 4), y = py + row * (ch + 4);
+        const float x = col * pitch_w, y = zone::picture_y + row * pitch_h, cw = col < 3 ? pitch_w - 1 : pitch_w;
         int key = pad_note(s.project, t, pad).key;
         bool last = drum_pads(t) && t.last_pad % sampler_pads == 16 * drum_bank(t) + pad;
         p.fill(x, y, cw, ch, last ? c.withAlpha(0.25f) : colour::surf, 3);

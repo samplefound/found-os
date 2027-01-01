@@ -71,11 +71,11 @@ void draw_render(Paint& p, const Snapshot& s) {
     const juce::Colour opposite = colour::opposite(s.ui.track);
     // Render's bands (major, minor, dominant, sus, aug) in tracks 1, 2, 4, 3 and 5's colors: Render x FM-1's order.
     static constexpr unsigned band_track[5] {0, 1, 3, 2, 4};
-    constexpr float gap = 4, top = zone::picture_y + 2, stripe = 3;
-    constexpr float w = (zone::width - 2 * zone::pad - 3 * gap) / 4, ch = (zone::picture_h - 4 - 3 * gap) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = zone::picture_h / 4, top = zone::picture_y, stripe = 3, ch = pitch_h - 1;
+    grid_lines(p, 0, top, pitch_w, pitch_h);
     for (unsigned pad = 0; pad < 16; ++pad) {
         unsigned row = 3 - pad / 4, column = pad % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const float x = column * pitch_w, y = top + row * pitch_h, w = column < 3 ? pitch_w - 1 : pitch_w;
         if (!r.shown) { p.fill(x, y, w, ch, colour::quiet, 3); continue; } // a moment before the chords are made
         const bool held = r.held >> pad & 1, last = pad == r.last;
         const juce::Colour band = track_colour(band_track[r.band[pad] % 5]);
@@ -146,11 +146,11 @@ void draw(Paint& p, const Snapshot& s) {
         for (unsigned d = 0; d < in_scale; ++d) if (degrees[d] == offset) return int(d) + 1;
         return 0;
     };
-    constexpr float gap = 4, top = zone::picture_y + 2;
-    constexpr float w = (zone::width - 2 * zone::pad - 3 * gap) / 4, ch = (zone::picture_h - 4 - 3 * gap) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = zone::picture_h / 4, top = zone::picture_y, ch = pitch_h - 1;
+    grid_lines(p, 0, top, pitch_w, pitch_h);
     for (unsigned pad = 0; pad < 16; ++pad) {
         unsigned row = 3 - pad / 4, column = pad % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const float x = column * pitch_w, y = top + row * pitch_h, w = column < 3 ? pitch_w - 1 : pitch_w;
         bool held = s.ui.held_pads & (1u << pad);
         auto note = pad_note(s.project, track, pad);
         if (drums) { // the voice there by name, else its note; no voice at all: dark

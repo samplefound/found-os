@@ -132,16 +132,55 @@ public:
         expect(plain() != before, "SHIFT + K3, the Hats density, changes what plays");
         c.apply(shift[2], 3); c.apply(cards[0], 0);
         c.close_gesture();
-        expect(c.edits.last() && c.edits.last()->what == "T1 Generate" && c.edits.last()->generate_before, "its turns are undone as T1 Generate");
+        expect(c.edits.last() && c.edits.last()->what == "T1 Frank" && c.edits.last()->generate_before, "its turns are undone as T1 Frank");
 
-        // + held: Feel on the big knob, its card alone; - held: the Ghosts take. Their taps step the kit's bank.
+        // + held: Feel on the big knob and K1, TIMING on K2, B3 JOLT (Found OS 1.0); - held: the Ghosts take. Their taps step the kit's bank.
         button(SurfaceButton::Plus, true, 4000);
         cards = page_bindings(project, ui, c.pattern(), false);
-        expect(cards[0].kind == Binding::Kind::GenerateFeel && !cards[1].bound() && !cards[2].bound(), "+ held: FEEL alone");
+        expect(cards[0].kind == Binding::Kind::GenerateFeel && cards[1].kind == Binding::Kind::GenerateTiming && !cards[2].bound(), "+ held: FEEL and TIMING");
         turn(1, 4100);
         expect(g.stop == 1, "+ held, the wheel turns Feel");
         button(SurfaceButton::Plus, false, 4200);
         expect(ui.render_nudge == 0 && project.tracks[0].bank == 0, "+ let go after turning: no tap job");
+        // Found OS 1.0: + and K2 is TIMING; its release steps no bank; a new groove keeps it; one undo step.
+        c.close_gesture();
+        button(SurfaceButton::Plus, true, 4210);
+        c.apply(page_bindings(project, ui, c.pattern(), false)[1], -20);
+        snap = {};
+        shell->snapshot(snap, 4215);
+        describe_card(snap, page_bindings(project, ui, c.pattern(), false)[1], shown);
+        expect(g.timing == -20 && shown.label == "TIMING" && shown.value == juce::String::fromUTF8("\xe2\x88\x92" "20 ms"), "+ held, K2: TIMING -20 ms (" + shown.value.toStdString() + ")");
+        button(SurfaceButton::Plus, false, 4220);
+        expect(project.tracks[0].bank == 0, "+ let go after K2: no tap job");
+        c.close_gesture();
+        c.undo();
+        expect(g.timing == 0, "undo puts TIMING back");
+        c.redo();
+        expect(g.timing == -20, "redo");
+        // + and B3: JOLT, another groove every time, its drums clean, Feel and Timing kept, nothing printed, one undo each.
+        {
+            c.apply(Binding {Binding::Kind::GenerateTake, 1, 0, 20, g.take[1]}, 5);
+            c.close_gesture();
+            const auto was = g;
+            const size_t steps = c.edits.size();
+            button(SurfaceButton::Plus, true, 4230);
+            tap(SurfaceButton::TopRight, 4240);
+            button(SurfaceButton::Plus, false, 4290);
+            expect(g.groove != was.groove && g.take[1] == 0 && g.stop == was.stop && g.timing == was.timing && g.printed == was.printed
+                       && project.tracks[0].bank == 0 && c.edits.size() == steps + 1, "+ and B3: JOLT, another groove, one undo step");
+            c.undo();
+            expect(g == was, "undo brings the groove back whole, its takes too");
+            unsigned stayed = 0;
+            std::vector<bool> seen(100);
+            for (unsigned n = 0; n < 12; ++n) { const unsigned from = g.groove; c.generate_jolt(); stayed += g.groove == from; seen[g.groove] = true; }
+            expect(!stayed && std::count(seen.begin(), seen.end(), true) > 8, "12 jolts: never the groove playing, and all over the hundred");
+            set_groove(was.groove);
+        }
+        c.apply(Binding {Binding::Kind::GenerateTiming, 0, -40, 40, g.timing}, 0);
+        c.close_gesture();
+        if (!plays_note(44)) for (unsigned n = 0; n < 100 && !plays_note(44); ++n) set_groove(n);
+        c.close_gesture();
+        c.edits.clear(); // the history holds 32: the steps counted below start from none
         button(SurfaceButton::Minus, true, 4300);
         cards = page_bindings(project, ui, c.pattern(), false);
         expect(cards[0].kind == Binding::Kind::GenerateTake && cards[0].id == 3 && !cards[1].bound(), "- held: the GHOSTS take alone");
@@ -175,6 +214,59 @@ public:
                "a fitted map moves the kick onto A11");
         project.tracks[0].pad_notes = chromatic_pad_notes();
         c.generate_tick();
+
+        // TIMING in the engine (Found OS 1.0): every hit but the kick's 30 ms late, heard so, and by the same 30 ms after
+        // the tempo changes with nothing built again.
+        {
+            const auto straight = plain();
+            c.apply(Binding {Binding::Kind::GenerateTiming, 0, -40, 40, g.timing}, 30);
+            c.close_gesture();
+            const auto late = plain();
+            bool right = late.size() == straight.size();
+            unsigned moved = 0, kicks = 0;
+            for (size_t n = 0; right && n < late.size(); ++n) {
+                const double by = (late[n].at - straight[n].at) * 500; // ms, at 120 BPM
+                if (late[n].note == 40) { ++kicks; right &= by == 0; }
+                else { ++moved; right &= std::fabs(by - 30) < 1e-6; }
+            }
+            expect(right && moved && kicks, "TIMING +30: every hit but the kick's 30 ms late on the page");
+            until(next_pass(play_at));
+            const uint64_t from = next_pass(play_at);
+            until(from + 8 * quarter + 4 * 128);
+            unsigned missed = 0;
+            for (const auto& h : late) {
+                const int on = pad_of_note(project.tracks[0].pad_notes, h.note);
+                if (on < 0 || !project.tracks[0].pads[size_t(on)].used()) continue;
+                const double due = double(from) + h.at * quarter;
+                missed += std::none_of(ons.begin(), ons.end(), [&](const On& o) { return o.key == int(sampler_first_note) + on && std::fabs(double(o.frame) - due) <= 130; });
+            }
+            expect(missed == 0, "and heard there (" + std::to_string(missed) + " not within a block)");
+            const unsigned built = c.generate_state->builds(0);
+            project.tempo = 900;
+            double most = 0;
+            const auto slower = plain();
+            for (size_t n = 0; n < slower.size(); ++n)
+                if (slower[n].note != 40) most = std::max(most, std::fabs((slower[n].at - straight[n].at) * 60000 / 90 - 30));
+            expect(slower.size() == late.size() && most < 1e-6 && c.generate_state->builds(0) == built, "at 90 BPM still 30 ms, nothing built again");
+            project.tempo = 1200;
+            // A one-bar sequence: PRINT holds the same hits whatever TIMING says, none of them the next bar's come early.
+            auto& g1 = project.tracks[0].generate;
+            const auto was = g1;
+            unsigned differ = 0;
+            for (int groove = 0; groove < GenerateSettings::grooves; ++groove) {
+                size_t count[2] {};
+                for (const int ms : {0, -40}) {
+                    g1.groove = uint8_t(groove);
+                    g1.timing = int8_t(ms);
+                    c.generate_tick();
+                    count[ms != 0] = print_notes(project.tracks[0], 4 * ticks_per_quarter).size();
+                }
+                differ += count[0] != count[1];
+            }
+            g1 = was;
+            c.generate_tick();
+            expect(!differ, "one bar printed at TIMING -40: every groove's own hits, once (" + std::to_string(differ) + " grooves differ)");
+        }
 
         // PAD FX held: the pads are Generate's punch-ins, nothing opens. Cut silences, Roll snare plays the snare on 16ths.
         const PageId page = ui.page;
@@ -268,7 +360,7 @@ public:
         const size_t b1_depth = c.edits.size();
         tap(SurfaceButton::TopLeft, 11050);
         expect(g.printed.test(0) && patterns.at[0][0].events.size() == wanted.size() && c.edits.size() == b1_depth + 1 &&
-                   std::string(ui.notice) == "SEQ 1: Generate off", "B1 GROOVE on a live sequence: off, its notes stay, one undo step (" + std::string(ui.notice) + ")");
+                   std::string(ui.notice) == "SEQ 1: Frank off", "B1 GROOVE on a live sequence: off, its notes stay, one undo step (" + std::string(ui.notice) + ")");
         c.undo();
         expect(!g.printed.test(0) && patterns.at[0][0].events.size() == wanted.size(), "undo: live again");
         snap = {};
@@ -279,7 +371,7 @@ public:
         Context::PrintAsk ask;
         ask.track = 0; ask.mode = Context::PrintAsk::Freeze;
         c.freeze(ask);
-        expect(std::string(ui.notice) == "Freeze: Generate plays live" && !c.frozen(0), "Freeze refused while live");
+        expect(std::string(ui.notice) == "Freeze: Frank plays live" && !c.frozen(0), "Freeze refused while live");
 
         // SEQ RECORD on a live pattern (four bars): armed first, REC 1-4; Play counts in; one pass written, printed.
         // Found OS 0.10.3: Generate is off in the second sequence until B1 GROOVE turns it on there.
@@ -308,6 +400,13 @@ public:
         bool both = take.size() == 2 * expected.size();
         for (const auto& e : take) both &= e.tick < 16 * ticks_per_quarter;
         expect(both, "a whole take writes exactly one pass (" + std::to_string(take.size()) + " notes, a pass of 4 bars holds " + std::to_string(2 * expected.size()) + ")");
+        { // Timing is +30 ms here: the take writes what PRINT would, each note where it was heard
+            const auto as_printed = print_notes(project.tracks[0], patterns.at[0][1].length);
+            unsigned off = 0;
+            for (const auto& e : take)
+                off += std::none_of(as_printed.begin(), as_printed.end(), [&](const auto& w) { return w.key == e.key && std::abs(int(w.tick) - int(e.tick)) <= 1; });
+            expect(g.timing == 30 && as_printed.size() == take.size() && off == 0, "the take keeps Timing (" + std::to_string(off) + " notes off PRINT's ticks)");
+        }
         expect(g.printed.test(1) && c.generate_take.track < 0 && c.edits.size() == takes_before + 1, "the take printed its pattern, one undo step, the take over");
         c.stop();
         ui.settings.count_in = false;
@@ -333,7 +432,7 @@ public:
         blocks(4);
         expect(c.project.scene == 9 && g.printed.test(9) && !c.generate_live_here(), "a new sequence: Generate off on the Generate kit");
         c.generate_print();
-        expect(std::string(ui.notice) == "Generate off: B1 turns it on" && patterns.at[0][9].events.empty(),
+        expect(std::string(ui.notice) == "Frank off: B1 turns it on" && patterns.at[0][9].events.empty(),
                "PRINT where Generate is off: nothing written, B1 named (" + std::string(ui.notice) + ")");
 
         // The project's file keeps it all: the layout, the settings and printed bits, the map, the kept punch-in.
@@ -389,7 +488,7 @@ private:
     }
     std::vector<GenerateSource::Hit> plain() const {
         std::vector<GenerateSource::Hit> out(512);
-        const int n = shell->context().generate_state->hits(0, out.data(), unsigned(out.size()));
+        const int n = shell->context().generate_state->hits(0, out.data(), unsigned(out.size()), shell->context().generate_tempo());
         out.resize(size_t(std::max(n, 0)));
         return out;
     }

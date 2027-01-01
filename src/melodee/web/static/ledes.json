@@ -10,7 +10,7 @@
   "tracks": ["16 tracks, one for each pad", "Hold PAD BANK and press a pad to select one"],
   "kits-and-sampling": ["128 pads in 8 banks, each playing a sample", "Load kits, chop, record and resample"],
   "plug-ins": ["VST3, LV2, CLAP and VST2, instruments and effects", "Built for the MPC's ARM, kept in FoundOS/Plugins"],
-  "instrument-and-midi-tracks": ["Plug-in, keygroup and MIDI tracks", "The pads play notes, or Render's chords"],
+  "instrument-and-midi-tracks": ["Plug-in, keygroup and MIDI tracks", "The pads play notes, or Wren's chords"],
   "audio-tracks": ["Record what comes into the MPC Sample", "Each take plays in its sequence and in the Song"],
   "sequencing": ["A sequence owns its notes, as on the old MPCs", "One length and one tempo for all 16 tracks"],
   "song": ["SHIFT + Pad 12 opens Song", "Record into it, then export a mixdown or stems"],

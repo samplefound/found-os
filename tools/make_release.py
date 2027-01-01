@@ -14,13 +14,10 @@ scripts (base/install/sd-boot.sh, sd-worker.sh): they check the stock
 firmware and the files, copy Found OS into RAM, run its self-test and start
 it in place of the stock app, which comes back on exit or any failure.
 
-The zip's file list is signed, as Melodee's update files were
-(base/docs/APPS.md, "Updates from the card"): autorun/melodee/RELEASE.sha256
-lists the SHA-256 of every other file, and RELEASE.sha256.sig is its Ed25519
-signature, made with the key at $MELODEE_SIGNING_KEY (default
-~/.config/melodee/release-signing.pem). The signature is checked against
-the public key in src/melodee/shell/update.h. Found OS has no updater, so
-nothing on the MPC reads the signature.
+autorun/melodee/RELEASE.sha256 lists the SHA-256 of every other file, so a
+copy can be checked with sha256sum. It isn't signed: Melodee's signature was
+for its updater, which Found OS doesn't have (src/melodee/shell/update.h), and
+made with a key that is not Sample Found's.
 
 Run ./release.sh VERSION, which builds, strips and then calls this.
 """
@@ -28,12 +25,10 @@ import argparse
 import hashlib
 import importlib.util
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
 from time import gmtime
 import zipfile
 
@@ -42,10 +37,8 @@ BASE = ROOT / "base"
 PACKAGE = "autorun/melodee"
 SETUP_LOG = "/run/melodee-sd.log"
 SOURCE_URL = "https://github.com/samplefound/found-os"
-SIGNING_KEY = Path(os.environ.get("MELODEE_SIGNING_KEY", Path.home() / ".config/melodee/release-signing.pem"))
 LIST = f"{PACKAGE}/RELEASE.sha256"
-# Firmware 1.4's autorun, at the card's top. Out of the signed list: the update installer of releases before it
-# (base/install/sd-update.sh) refuses a listed path outside autorun/, and an update never needs it.
+# Firmware 1.4's autorun, at the card's top.
 TOP = "autorun.sh"
 VERSION = re.compile(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?")
 # Nothing personal or private may ship: home or temp paths, keys, tokens.
@@ -92,13 +85,28 @@ def readme(version, commit):
     return text.replace("{version}", version).replace("{commit}", commit).replace("{source}", SOURCE_URL).encode()
 
 
+JUCE_LIBRARIES = {
+    "zlib": "juce_core/zip/zlib/LICENSE",
+    "libpng": "juce_graphics/image_formats/pnglib/LICENSE",
+    "jpeglib": "juce_graphics/image_formats/jpglib/README",
+    "libwebp": "juce_graphics/image_formats/libwebp/COPYING",
+    "HarfBuzz": "juce_graphics/fonts/harfbuzz/COPYING",
+    "SheenBidi": "juce_graphics/unicode/sheenbidi/LICENSE",
+    "LunaSVG": "juce_graphics/drawables/lunasvg/LICENSE",
+    "PlutoVG": "juce_graphics/drawables/lunasvg/plutovg/LICENSE",
+    "FLAC": "juce_audio_formats/codecs/flac/Flac Licence.txt",
+    "libogg": "juce_audio_formats/codecs/ogg/COPYING",
+    "libvorbis": "juce_audio_formats/codecs/vorbis/COPYING",
+}
+
+
 def collect(binary, version, commit):
     """Every file of the zip, as {path in zip: bytes}. Found OS: no stem separator (stem separation is gone)."""
     device = base_device()
     if not binary.is_file():
         raise RuntimeError(f"Missing {binary}; run ./release.sh")
     files = {f"{PACKAGE}/sample-base": binary.read_bytes()}
-    for name in ("restore-stock.sh", "sd-boot.sh", "sd-worker.sh", "sd-update.sh"):
+    for name in ("restore-stock.sh", "sd-boot.sh", "sd-worker.sh"): # no sd-update.sh: Found OS has no updater
         files[f"{PACKAGE}/{name}"] = (BASE / "install" / name).read_bytes()
     files[f"{PACKAGE}/SHA256SUMS"] = sums(files, PACKAGE + "/").encode()
     files[f"{PACKAGE}/app"] = b"melodee\n"
@@ -112,13 +120,23 @@ def collect(binary, version, commit):
     licenses = f"{PACKAGE}/licenses"
     files[f"{licenses}/LICENSE-AGPL-3.0.txt"] = (ROOT / "LICENSE").read_bytes()
     files[f"{licenses}/THIRD_PARTY.md"] = (ROOT / "THIRD_PARTY.md").read_bytes()
+    for engine, name in (("generate", "Frank"), ("render", "Wren")):
+        files[f"{licenses}/{name}-LICENSE.md"] = (ROOT / "src/melodee" / engine / "LICENSE.md").read_bytes()
+    # What the base and the core carry, the GPL-2.0 kernel modules in the program among them.
+    files[f"{licenses}/found-os-base-THIRD_PARTY.md"] = (BASE / "THIRD_PARTY.md").read_bytes()
+    files[f"{licenses}/found-os-core-THIRD_PARTY.md"] = (ROOT / "core/THIRD_PARTY.md").read_bytes()
+    files[f"{licenses}/GPL-2.0.txt"] = (BASE / "LICENSES/GPL-2.0.txt").read_bytes()
     files[f"{licenses}/ellic-core-LICENSE.txt"] = (ROOT / "core/LICENSE").read_bytes() # the core/ submodule, MIT
     files[f"{licenses}/Rubik-OFL.txt"] = (ROOT / "build/deps/rubik/OFL.txt").read_bytes()
     for face in sorted((ROOT / "build/deps/fonts").glob("*/OFL.txt")): # Settings > SCREEN > Font (src/melodee/dependencies.py FACES)
         files[f"{licenses}/fonts/{face.parent.name}-OFL.txt"] = face.read_bytes()
-    for face in ("oswald", "ibm-plex-mono"): # the web page's faces (THIRD_PARTY.md, Web page fonts)
+    for face in ("oswald", "ibm-plex-mono", "bricolage-grotesque"): # THIRD_PARTY.md, Web page fonts
         files[f"{licenses}/fonts/{face}-OFL.txt"] = (ROOT / "assets/fonts" / face / "OFL.txt").read_bytes()
     files[f"{licenses}/JUCE-LICENSE.md"] = (ROOT / "build/deps/JUCE/LICENSE.md").read_bytes()
+    # The libraries inside JUCE that the program is built with, and JUCE's own list of every one's copyright and license.
+    files[f"{licenses}/JUCE.spdx.json"] = (ROOT / "build/deps/JUCE/JUCE.spdx.json").read_bytes()
+    for name, path in JUCE_LIBRARIES.items():
+        files[f"{licenses}/juce/{name}-LICENSE.txt"] = (ROOT / "build/deps/JUCE/modules" / path).read_bytes()
     # Plug-ins (docs/MELODEE.md): the VST3 SDK and LV2 libraries inside JUCE, the CLAP headers, and the armhf runtime inside the binary's support pack.
     files[f"{licenses}/VST3-SDK-LICENSE.txt"] = (ROOT / "build/deps/JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK/LICENSE.txt").read_bytes()
     files[f"{licenses}/CLAP-LICENSE.txt"] = (ROOT / "build/deps/clap/LICENSE").read_bytes()
@@ -133,57 +151,9 @@ def collect(binary, version, commit):
 
 
 def release_list(files):
-    """RELEASE.sha256: the SHA-256 of every file in the zip except the list,
-    its signature and the top autorun.sh, sorted by path."""
+    """RELEASE.sha256: the SHA-256 of every other file in the zip, sorted by path."""
     return "".join(hashlib.sha256(files[name]).hexdigest() + "  " + name + "\n"
-                   for name in sorted(files) if name not in (LIST, LIST + ".sig", TOP)).encode()
-
-
-def public_key():
-    """The public key from src/melodee/shell/update.h, as PEM text."""
-    text = (ROOT / "src/melodee/shell/update.h").read_text()
-    lines = re.findall(r'^\s*"([^"\n]*)\\n"', text, re.MULTILINE)
-    begin, end = lines.index("-----BEGIN PUBLIC KEY-----"), lines.index("-----END PUBLIC KEY-----")
-    return "\n".join(lines[begin:end + 1]) + "\n"
-
-
-def openssl():
-    """Path of an OpenSSL 3 binary (needed for Ed25519 with -rawin; macOS LibreSSL lacks it)."""
-    for tool in (os.environ.get("OPENSSL"), "/opt/homebrew/opt/openssl@3/bin/openssl", "/usr/local/opt/openssl@3/bin/openssl", "openssl"):
-        if not tool:
-            continue
-        try:
-            version = subprocess.run([tool, "version"], capture_output=True, text=True).stdout
-        except OSError:
-            continue
-        if version.startswith("OpenSSL 3"):
-            return tool
-    raise RuntimeError("Signing needs OpenSSL 3 (brew install openssl@3, or set OPENSSL)")
-
-
-def sign(files, key=SIGNING_KEY):
-    """Adds RELEASE.sha256 and its signature to `files`. Fails if the
-    signature does not verify with the public key in update.h."""
-    if not Path(key).is_file():
-        raise RuntimeError(f"No signing key at {key}. Create one with\n"
-                           f"  openssl genpkey -algorithm ed25519 -out {key}\n"
-                           "and put its public key (openssl pkey -in KEY -pubout) in src/melodee/shell/update.h.\n"
-                           "Back up the key: every release's file list is signed with it.")
-    tool = openssl()
-    listing = release_list(files)
-    with tempfile.TemporaryDirectory() as temp:
-        temp = Path(temp)
-        (temp / "list").write_bytes(listing)
-        (temp / "public.pem").write_text(public_key())
-        subprocess.run([tool, "pkeyutl", "-sign", "-inkey", str(key), "-rawin",
-                        "-in", str(temp / "list"), "-out", str(temp / "list.sig")], check=True)
-        checked = subprocess.run([tool, "pkeyutl", "-verify", "-pubin", "-inkey", str(temp / "public.pem"), "-rawin",
-                                  "-in", str(temp / "list"), "-sigfile", str(temp / "list.sig")], capture_output=True)
-        if checked.returncode:
-            raise RuntimeError(f"{key} does not match the public key in src/melodee/shell/update.h")
-        files[LIST] = listing
-        files[LIST + ".sig"] = (temp / "list.sig").read_bytes()
-    return files
+                   for name in sorted(files) if name != LIST).encode()
 
 
 def scan(name, data):
@@ -224,7 +194,7 @@ def main():
     files = collect(Path(arguments.binary), arguments.version, commit)
     for name, data in files.items():
         scan(name, data)
-    sign(files)
+    files[LIST] = release_list(files)
     output = ROOT / "dist" / zip_name(arguments.version)
     write_zip(files, output, int(git("log", "-1", "--format=%ct")))
     digest = hashlib.sha256(output.read_bytes()).hexdigest()

@@ -569,8 +569,8 @@ private:
     }
     // A cell of track t (0-15, tracks 1-8 in view) in sequence n (0-7), as overview_page.cpp places it: its middle, and
     // its left edge (a ring's 1 px line).
-    static int cell_x(unsigned n) { return 186 + int(n) * 16 + 8; }
-    static int cell_y(unsigned t) { return 60 + int(t % 8) * 22 + 10; }
+    static int cell_x(unsigned n) { return 185 + int(n) * 16 + 8; }
+    static int cell_y(unsigned t) { return 62 + int(t % 8) * 22 + 10; }
     static juce::Colour middle(const juce::Image& image, unsigned t, unsigned n) { return image.getPixelAt(cell_x(n), cell_y(t)); }
     static juce::Colour edge(const juce::Image& image, unsigned t, unsigned n) { return image.getPixelAt(cell_x(n) - 5, cell_y(t)); }
     // Found OS 0.10.21: a pixel on a muted cell's slash (bottom left to top right through its middle).

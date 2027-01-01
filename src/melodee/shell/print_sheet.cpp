@@ -133,7 +133,7 @@ void Context::print_sheet_go(bool deep_freeze) {
     if (sheet.printing) return;
     if (project.tracks[t].engine == EngineKind::Midi) { notice("MIDI tracks: later"); return; }
     // Found OS 0.9: a frozen track plays no Generate (freeze() says so too): PRINT the live pattern first.
-    if (generate_pads(project.tracks[t]) && !project.tracks[t].generate.printed.test(project.tracks[t].pattern % pattern_count)) { notice("Freeze: Generate plays live"); return; }
+    if (generate_pads(project.tracks[t]) && !project.tracks[t].generate.printed.test(project.tracks[t].pattern % pattern_count)) { notice("Freeze: Frank plays live"); return; }
     if (project_path.empty()) { notice("Save the project first"); return; }
     if (!printer) return;
     if (deep_freeze && deep(t)) { notice(track_word(t) + " is deep frozen"); return; }

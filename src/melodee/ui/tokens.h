@@ -55,6 +55,12 @@ inline const PaletteSpec& palette() { return palettes[palette_in_use % palettes.
 // keep ui/shades.h's own).
 inline juce::Colour track_colour(unsigned track) { return hex(palette().tracks[track % 16][0]); }
 inline juce::Colour knob_shade(unsigned track, unsigned knob) { return hex(palette().tracks[track % 16][knob % 3]); }
+// Found OS 0.10.45: Frank's Kick, Snare, Hats and Ghosts, the same on every Sample Found device whatever track he is on.
+// drum_ink(): the same for small letters, on a light palette taken toward the ink so they read on the filled card too.
+inline juce::Colour drum_shade(unsigned drum) { return hex(palette_drums[palette_in_use % palettes.size()][drum % 4]); }
+inline juce::Colour drum_ink(unsigned drum) {
+    return palette().light ? drum_shade(drum).interpolatedWith(colour::text, 0.35f) : drum_shade(drum);
+}
 inline juce::Colour loop_colour(unsigned loop) { return hex(palette().loops[loop % 4][0]); }
 inline juce::Colour loop_shade(unsigned loop, unsigned knob) { return hex(palette().loops[loop % 4][knob % 3]); }
 inline juce::Colour sub_colour(unsigned sub) { return hex(palette().subs[sub % 8][0]); } // the mixer's submixes S1-S8

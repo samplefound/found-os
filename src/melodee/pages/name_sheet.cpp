@@ -13,6 +13,7 @@
 #include "melodee/engine/engine_info.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
+#include "melodee/ui/widgets.h"
 #include <iterator>
 
 namespace melodee {
@@ -69,12 +70,13 @@ void draw_name_sheet(Paint& p, const Snapshot& s) {
     p.fill(fx, fy + fh + 3, fw * e.length / std::max<float>(1, e.limit), 2, colour::sec, 1);
 
     // The pads as they sit: both letters, the one a tap gives now bright; the pad just hit lit.
-    constexpr float gx = 4, gy = 3, top = zone::picture_y + 42;
-    float cw = (zone::width - 2 * zone::pad - 3 * gx) / 4, ch = (zone::knobs_y - 1 - top - 3 * gy) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = 26, top = zone::knobs_y - 4 * pitch_h, ch = pitch_h - 1;
+    p.across(0, top - 1, zone::width);
+    grid_lines(p, 0, top, pitch_w, pitch_h);
     bool fresh = e.last_pad >= 0 && s.now - e.last_at < NameEntry::retap_ms;
     for (unsigned n = 0; n < 16; ++n) {
         unsigned row = 3 - n / 4, column = n % 4;
-        float x = zone::pad + column * (cw + gx), y = top + row * (ch + gy), mid = y + ch / 2;
+        const float x = column * pitch_w, y = top + row * pitch_h, mid = y + ch / 2, cw = column < 3 ? pitch_w - 1 : pitch_w;
         bool lit = fresh && e.last_pad == int(n);
         p.fill(x, y, cw, ch, lit ? accent : colour::surf, 3);
         auto ink = lit ? colour::bg : colour::text, faint = lit ? colour::bg.withAlpha(0.5f) : colour::mid;

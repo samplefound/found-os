@@ -120,16 +120,18 @@ Header settings_header(const Snapshot& s) {
 
 void doors_draw(Paint& p, const Snapshot& s) {
     frame(p, s, {{"BACK", "", "OPEN"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}}, settings_header(s));
-    constexpr float gap = 4, w = (zone::width - 2 * zone::pad - 3 * gap) / 4, h = 66, top = zone::picture_y + 4;
-    for (unsigned n = 0; n < doors.size(); ++n) {
-        float x = zone::pad + (n % 4) * (w + gap), y = top + (n / 4) * (h + gap);
+    // Found OS 0.10.45: eight cells with hairlines between them, the one in hand filled with a 3 px line under it.
+    constexpr float w = zone::width / 4.0f, h = zone::picture_h / 2.0f, top = zone::picture_y; // K1 and K3 keep their strip
+    for (unsigned n = 0; n < 8; ++n) {
+        float x = (n % 4) * w, y = top + (n / 4) * h;
+        if (n >= doors.size()) { p.nothing(x, y, w, h); continue; }
         bool on = n == s.ui.settings_door % doors.size();
-        p.fill(x, y, w, h, on ? colour::raised : colour::surf, 5);
-        if (on) p.fill(x, y, w, 2.5f, colour::text, 1);
-        auto c = on ? colour::text : colour::mid;
-        icon(p, doors[n].icon, x + w / 2 - 11, y + 12, 22, c, 1.5f);
-        p.text(doors[n].name, x, y + 42, w, 14, caps_text(c), juce::Justification::centred);
+        if (on) { p.fill(x, y, w, h, colour::raised); p.fill(x, y + h - 4, w - 1, 3, colour::text); }
+        icon(p, doors[n].icon, x + 9, y + 10, 24, on ? colour::text : colour::sec, 1.5f);
+        p.text(doors[n].name, x + 9, y + 46, w - 11, 14, p.fit(doors[n].name, caps_text(on ? colour::text : colour::sec), w - 11, type::floor));
     }
+    for (int n = 1; n < 4; ++n) p.down(n * w - 1, top, 2 * h);
+    p.across(0, top + h - 1, zone::width);
 }
 
 void rows_draw(Paint& p, const Snapshot& s) {
@@ -150,7 +152,8 @@ void rows_draw(Paint& p, const Snapshot& s) {
         unsigned row = unsigned(d.rows[first + k]);
         float y = zone::picture_y + 1 + k * (list_row_h + list_row_gap);
         bool cursor = row == s.ui.settings_cursor;
-        if (cursor) { p.fill(x, y, w, list_row_h, colour::raised, 3); p.fill(x, y, 2.5f, list_row_h, colour::text, 1); }
+        if (cursor) { p.fill(x, y, w, list_row_h, colour::raised, 3); p.fill(x, y, 3, list_row_h, colour::text, 1); }
+        p.across(x, y + list_row_h, w, true);
         p.text(Settings::row_name(row), x + 10, y, w / 2, list_row_h, plain(cursor ? colour::text : colour::sec, type::list, cursor ? Weight::Medium : Weight::Regular));
         bool waits = s.ui.settings_wait_row == int(row); // K1 turned a row that waits for it to rest: that value, amber
         Settings shown = set;
@@ -210,24 +213,50 @@ void rows_draw(Paint& p, const Snapshot& s) {
 // SCREEN's Palette and Font as cards over the rows: the screen is drawn in the one lit while the wheel turns, so
 // each is seen on the real page; Push keeps it, BACK goes back to the one there was.
 bool look_row(unsigned row) { return row == Settings::Palette || row == Settings::Font; }
+// Found OS 0.10.45: the palettes two by two, each with a small screen in its own colors.
+void palettes_draw(Paint& p, unsigned current) {
+    p.fill(0, zone::header_y, zone::width, zone::height - zone::header_y, colour::bg);
+    auto chip_style = caps_text(colour::bg);
+    const float mid = zone::header_y + zone::header_h / 2.0f, cw = p.width("SCREEN", chip_style) + 10;
+    p.fill(zone::pad, mid - 7.5f, cw, 15, colour::text, 3);
+    p.text("SCREEN", zone::pad, mid - 7.5f, cw, 15, chip_style, juce::Justification::centred);
+    const float tx = zone::pad + cw + 7, nw = p.text("Palette", tx, zone::header_y, 120, zone::header_h, plain(colour::text, type::body, Weight::SemiBold));
+    p.text(juce::String(current + 1) + " / " + juce::String(int(palettes.size())), tx + nw + 7, zone::header_y, 60, zone::header_h, caps_text(colour::sec));
+    p.across(0, zone::picture_y - 1, zone::width);
+    constexpr float w = zone::width / 2.0f, h = 82, top = zone::picture_y;
+    static_assert(palettes.size() <= 4, "four cells");
+    for (unsigned n = 0; n < 4; ++n) {
+        const float x = (n % 2) * w, y = top + (n / 2) * h;
+        if (n >= palettes.size()) { p.nothing(x, y, w, h); continue; }
+        const auto& its = palettes[n];
+        const bool on = n == current;
+        if (on) { p.fill(x, y, w, h, colour::raised); p.fill(x, y + h - 4, w, 3, colour::text); }
+        p.fill(x + 9, y + 11, 46, 35, colour::mid);
+        p.fill(x + 10, y + 12, 44, 33, hex(its.bg));
+        p.fill(x + 14, y + 17, 24, 3, hex(its.text));
+        p.fill(x + 14, y + 23, 16, 3, hex(its.sec));
+        p.fill(x + 33, y + 34, 7, 7, hex(its.tracks[5][0]));
+        p.fill(x + 43, y + 34, 7, 7, hex(its.tracks[0][0]));
+        p.text(titled(its.name), x + 64, y + 10, w - 68, 36, named(on ? colour::text : colour::sec, 30));
+        p.text(its.light ? "LIGHT" : "DARK", x + 65, y + 50, w - 70, 14, caps_text(on ? colour::sec : colour::mid));
+    }
+    p.down(w - 1, top, 2 * h);
+    p.across(0, top + h - 1, zone::width);
+    p.across(0, top + 2 * h, zone::width);
+    p.nothing(0, top + 2 * h + 1, zone::width, zone::height - top - 2 * h - 1);
+}
+
 void look_draw(Paint& p, const Snapshot& s) {
     bool palette = s.ui.settings_cursor == Settings::Palette;
     frame(p, s, {{"BACK", "", "KEEP"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}}, header_of(s));
+    if (palette) { palettes_draw(p, s.ui.settings.palette % unsigned(palettes.size())); return; }
     CardSheet m;
     m.chip = "SCREEN";
-    m.title = palette ? "Palette" : "Font";
-    const auto& set = s.ui.settings;
-    if (palette) {
-        m.count = unsigned(palettes.size());
-        m.current = set.palette % m.count;
-        for (unsigned n = 0; n < m.count; ++n)
-            m.items[n] = card_item(Icon::Screen, palettes[n].name, palettes[n].light ? "LIGHT" : "DARK", n == m.current);
-    } else {
-        m.count = face_choices;
-        m.current = set.font % m.count;
-        for (unsigned n = 0; n < m.count; ++n)
-            m.items[n] = card_item(Icon::None, faces[n].name, faces[n].em > 0 ? "PIXEL" : "", n == m.current);
-    }
+    m.title = "Font";
+    m.count = face_choices;
+    m.current = s.ui.settings.font % m.count;
+    for (unsigned n = 0; n < m.count; ++n)
+        m.items[n] = card_item(Icon::None, faces[n].name, faces[n].em > 0 ? "PIXEL" : "", n == m.current);
     m.detail = juce::String(m.current + 1) + " / " + juce::String(m.count);
     m.accent = track_colour(0);
     card_sheet(p, m);
@@ -356,10 +385,12 @@ void machine_draw(Paint& p, const Snapshot& s) {
 }
 
 void credits_draw(Paint& p) {
-    float x = zone::pad + 6, w = zone::width - 2 * zone::pad - 12, y = zone::picture_y + 4;
-    p.text("Found OS", x, y, w, 30, plain(colour::text, 26, Weight::SemiBold));
-    juce::String version = juce::String("Version ") + melodee_version();
-    p.text(version, x, y + 30, w, 14, p.fit(version, plain(colour::sec, type::small), w, type::floor));
+    // Found OS 0.10.45: the name in outline, as the boot draws it, then a row a fact with hairlines between them.
+    constexpr float x = 12, vx = 107, row_h = 19, top = 108;
+    const float named_w = p.outline("Found OS", 10, 97, 62, colour::text, 1.2f);
+    const juce::String version(melodee_version());
+    const float room = zone::width - 12 - (10 + named_w + 8);
+    p.text(version, zone::width - 12 - room, 84, room, 14, p.fit(version, caps_text(colour::sec), room, type::floor), juce::Justification::centredRight);
     unsigned effects = effect_count(); // as the effect picker counts them: not None, not the plug-in slot
     juce::String juce_version = juce::String(JUCE_MAJOR_VERSION) + "." + juce::String(JUCE_MINOR_VERSION) + "." + juce::String(JUCE_BUILDNUMBER);
     const std::pair<const char*, juce::String> rows[] {
@@ -367,15 +398,18 @@ void credits_draw(Paint& p) {
         {"EFFECTS", juce::String(effects) + " effects, " + juce::String(punch_count) + " punches"},
         {"TRACKS", juce::String(track_count) + " tracks, " + juce::String(pattern_count) + " sequences"},
         {"BUILT ON", "Melodee, sample-base, JUCE " + juce_version},
-        {"TYPE", "IBM Plex Sans, SIL OFL"},
+        {"TYPE", "Oswald, IBM Plex Sans, SIL OFL"},
         {"LICENSE", "AGPL-3.0"},
     };
-    float ry = y + 54;
+    float y = top;
     for (const auto& row : rows) {
-        p.text(row.first, x, ry, 64, 13, caps_text(colour::mid));
-        p.text(row.second, x + 66, ry, w - 66, 13, p.fit(row.second, plain(colour::text, type::small, Weight::Medium), w - 66, type::floor));
-        ry += 14.5f;
+        p.across(0, y, zone::width);
+        p.text(row.first, x, y + 1, vx - x - 4, row_h - 1, caps_text(colour::mid));
+        p.text(row.second, vx, y + 1, zone::width - vx - 6, row_h - 1, p.fit(row.second, plain(colour::text, 12, Weight::Medium), zone::width - vx - 6, type::floor));
+        y += row_h;
     }
+    p.across(0, y, zone::width);
+    p.nothing(0, y + 1, zone::width, zone::height - y - 1);
 }
 
 void about_draw(Paint& p, const Snapshot& s) {

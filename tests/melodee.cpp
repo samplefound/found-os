@@ -1068,7 +1068,7 @@ void settings() {
     for (int n = 0; n < 20; ++n) c.step(Settings::Font, 1);
     CHECK(c.font + 1u == ui::face_choices && c.value_text(Settings::Font) == "M Plus Rounded");
     { Settings back; back.read(c.text()); CHECK(back.palette == 1 && back.font + 1u == ui::face_choices); }
-    { Settings candy; candy.palette = uint8_t(ui::palettes.size() - 1); CHECK(ui::palettes.size() == 3 && candy.value_text(Settings::Palette) == "CANDY" && candy.value_text(Settings::Font) == "IBM Plex"); }
+    { Settings candy; candy.palette = uint8_t(ui::palettes.size() - 1); CHECK(ui::palettes.size() == 4 && candy.value_text(Settings::Palette) == "PAPER" && candy.value_text(Settings::Font) == "IBM Plex"); }
     { Settings odd; odd.read("palette=99\nfont=99\n"); CHECK(odd.palette + 1u == ui::palettes.size() && odd.font + 1u == ui::face_choices); }
     // Double Seq: Copy notes (the MPC's) or Empty, kept in the text.
     CHECK(c.double_copies && c.value_text(Settings::DoubleSeq) == "Copy notes");
@@ -9223,7 +9223,7 @@ void render_layout() {
     // Listed after Prog, named, and offered on LAYOUT (Keys K3) on a keygroup or synth track alone. Found OS 0.9: Generate
     // after it, a kit's (core/tests/core_tests.cpp generate_layout_model()).
     CHECK(unsigned(PadLayout::Render) == 6 && unsigned(PadLayout::Generate) == 7 && unsigned(PadLayout::Count) == 8
-          && std::string(layout_name(PadLayout::Render)) == "Render");
+          && std::string(layout_name(PadLayout::Render)) == "Wren");
     auto project = std::make_unique<Project>();
     project->root = 9; project->scale = 1; // A natural minor: Render's own start
     load_sound(project->tracks[0], EngineKind::Keygroup, 0);
@@ -9311,7 +9311,7 @@ void render_layout() {
                        K::RenderHumanize, K::RenderDeal, K::RenderVersion}) {
             Binding b; b.kind = kind; b.max = 4;
             auto scope = binding_scope(*project, on, b);
-            CHECK(scope.kind == UndoScope::Kind::Render && scope.track == 0 && scope_name(*project, on, scope) == "T1 Render");
+            CHECK(scope.kind == UndoScope::Kind::Render && scope.track == 0 && scope_name(*project, on, scope) == "T1 Wren");
             std::array<TrackFreeze, track_count> frozen {};
             frozen[0].state = FreezeState::Frozen;
             CHECK(!print_covers(frozen, freeze_scope(*project, on, b)));

@@ -25,6 +25,9 @@
 // gives the same bits as the plugin's own Live III build (README.txt beside this has the measurements). So keep each
 // expression's shape: a double sum split across two statements, or reordered, can move a time's last bit.
 //
+// Added after the plugin's 1.3 (Found OS 1.0): Timing, as Frank for the FM-1 and on the web have it (Patrick's rule that
+// every version has the same features). It acts only where it isn't 0, so the plugin's fixture still holds every case.
+//
 // Copyright (C) 2026 Sample Found, AGPL-3.0-only like gen_stats.h beside it and the rest of Found OS (LICENSE.md).
 #pragma once
 #include <cmath>
@@ -60,6 +63,8 @@ inline constexpr int GROOVES = 100;
 inline constexpr const char* FEEL_WORD[] = {"Mechanical", "Rigid", "Loose", "Sloppy", "Drunk"};
 inline constexpr int FEEL_AMT[] = {0, 22, 50, 80, 125};
 inline constexpr int NFEEL = 5;
+// Timing: every drum but the kick (the ghost kick too), this many milliseconds early or late at any tempo.
+inline constexpr int TIMING_MS = 40;
 
 // ---- Generate's pad layout ----
 // A set writes the pads in its order: kick, snare, closed hat, open hat, ghost kick, ghost snare, then the ride and the
@@ -115,11 +120,11 @@ struct event_t { double ppq; uint8_t pad, note, vel; };
 struct events_t { int n; event_t ev[MAX_EVENTS]; };
 struct sev_t { double d; uint8_t pad, note, vel; };               // a hit by its 32nd, d off it
 struct slotted_t { int first[SLOTS + 1]; sev_t ev[MAX_EVENTS]; };
-struct lists_t { slotted_t v[NVAR]; uint8_t silent[16]; };        // silent: a muted drum's pads
-struct hit_t { double t; uint8_t pad, note, vel; };
+struct lists_t { slotted_t v[NVAR]; uint8_t silent[16]; int timing = 0; };   // silent: a muted drum's pads; timing: ms
+struct hit_t { double t; uint8_t pad, note, vel; bool grace = false; };
 // The plugin's pend_t carries no pad, since it sends the note; Found OS plays the pad, so it is kept here. Nothing
 // reads it but emit.
-struct pend_t { double t, slot; uint8_t pad, note, vel; };
+struct pend_t { double t, slot; uint8_t pad, note, vel; bool grace = false; };   // grace: Flam's, ahead of its snare
 // An effect's times are on the clock (song position plus clk_off), which keeps running across a sequence's loop, so a
 // pad held through the loop point keeps playing. src is where it started in the groove's loop, for the Repeats.
 struct fx_t { double start, end, src; uint32_t seq; char on, latched, consumed; };
@@ -131,6 +136,7 @@ struct Settings {
     int take[NDRUM] {};        // 0 Original, 1 .. TAKES - 1
     int dens[NDRUM] = {DENS_PLAYED, DENS_PLAYED, DENS_PLAYED, DENS_PLAYED};
     int mute[NDRUM] {};
+    int timing = 0;            // -TIMING_MS .. TIMING_MS
 };
 
 // The plugin's rule for a new groove (Worn PK's call, 2026-09-27): it starts clean, takes to Original, densities to As
@@ -345,6 +351,18 @@ inline int is_hat(int pad) {
 inline double wrap(double x, double m) { double r = std::fmod(x, m); return r < 0 ? r + m : r; }
 } // namespace detail
 
+// Timing: how far the hit at `t` (quarter notes) moves at this tempo. The kick stays. A hit never leaves its bar, and one
+// past a bar's last 32nd is the next bar's first, played early by Feel. So an early Timing leaves the first beat where
+// it is, and a late one stops a tick of the sequencer's (96 to the quarter) short of the bar line: a groove printed,
+// recorded or left after any bar holds each hit as often as with no Timing. The FM-1 holds hits to the two bars, which
+// its grooves always play; a sequence here can be one bar, or three.
+inline double timing_shift(double t, int pad, int timing, double tempo) {
+    if (!timing || pad == KICK_PAD) return 0;
+    const double bar = LOOP_PPQ / 2, at = detail::wrap(t, LOOP_PPQ), to = at + timing * tempo / 60000.0;
+    const double first = at < bar - SLOT + 1e-9 ? 0 : bar, last = first + bar - 1.0 / 96.0;
+    return (timing < 0 ? std::fmin(at, std::fmax(to, first)) : std::fmax(at, std::fmin(to, last))) - at;
+}
+
 // Generate's genNoise: a fixed per-hit jitter, so the same groove keeps the same feel.
 inline double gen_noise(int i, int s) {
     double x = std::sin(i * 374761.0 + s * 668265.0 + 9.13) * 43758.5453;
@@ -476,6 +494,7 @@ inline void rebuild(Groove& g, const Settings& s, lists_t& out) {
     }
     build_play(g);
     publish(g, out);
+    out.timing = clamp(s.timing, -TIMING_MS, TIMING_MS);
 }
 
 // ---- punch-ins: what a 32nd plays ----
@@ -504,9 +523,19 @@ public:
     // The lists to play from, taken at the top of a block as the plugin takes a publish: a 32nd worked out from the old
     // lists plays from the new ones, and one already heard stays heard. `l` must stay valid until the next use().
     void use(const lists_t* l) {
+        const int was = live->timing;
         live = l ? l : &no_lists();
-        npend = 0;
-        if (playing) next_slot = (std::floor((next_ppq - HALF_SLOT) / SLOT) + 1) * SLOT;
+        double from = playing ? (std::floor((next_ppq - HALF_SLOT) / SLOT) + 1) * SLOT : next_slot;
+        if (!was && !live->timing) {
+            npend = 0;
+        } else {   // Timing: a late hit of a 32nd already behind still plays, and one played early isn't played again
+            for (int k = 0; k < npend;)
+                if (playing && pend[k].slot < from - 1e-9) k++;
+                else pend[k] = pend[--npend];
+            once = true;
+            if (playing && was != live->timing) turned = next_ppq;
+        }
+        next_slot = from;
     }
 
     // One block, as the plugin's run(): the transport, then the pads at their own moments in it, then every hit due in
@@ -537,8 +566,12 @@ public:
                 pressed[pad] = false;
                 if (was) fx_up(PAD_FX[pad], in[k].t);
             }
+            // An early Timing: what the press brings in on the next 16th may be due already. It plays now, as on a turn.
+            if (live->timing < 0) { once = true; turned = std::fmax(turned, in[k].t); }
         }
-        while (next_slot - LEAD_PPQ < end) {
+        // An early Timing needs its 32nds worked out that much sooner.
+        const double lead = LEAD_PPQ + (live->timing < 0 ? -live->timing * tempo / 60000.0 : 0);
+        while (next_slot - lead < end) {
             open_slot(next_slot, tempo);
             next_slot += SLOT;
         }
@@ -552,7 +585,10 @@ public:
             }
         for (int a = 1; a < nd; a++)   // in time order, so a flam's grace hit never cuts off its snare
             for (int b = a; b > 0 && due[b].t < due[b - 1].t; b--) { pend_t x = due[b]; due[b] = due[b - 1]; due[b - 1] = x; }
-        for (int k = 0; k < nd; k++) emit(due[k].t, due[k].pad, due[k].note, due[k].vel);
+        for (int k = 0; k < nd; k++) {
+            if (!due[k].grace && due[k].slot > heard[due[k].pad]) heard[due[k].pad] = due[k].slot;
+            emit(due[k].t, due[k].pad, due[k].note, due[k].vel);
+        }
         double c = start + clk_off;   // the plugin's fx_show: an effect past its end is over
         for (auto& f : pfx)
             if (f.on && c >= f.end - 1e-9) f.on = 0;
@@ -600,12 +636,14 @@ public:
                 else has |= out[i++].pad == pad;
             if (!has && n < MAX_SLOT_HITS) out[n++] = hit_t{T, uint8_t(pad), PAD_NOTE[pad], uint8_t(v)};
         }
+        if (live->timing)   // after each hit has its 32nd, so Timing never changes what a punch-in does
+            for (int i = 0; i < n; i++) out[i].t += timing_shift(out[i].t, out[i].pad, live->timing, tempo);
         if (act[FX_FLAM]) {
             double lead = FLAM_S * tempo / 60.0;
             for (int i = 0, m = n; i < m && n < MAX_SLOT_HITS; i++)
                 if (out[i].pad == SNARE_PAD) {
                     long v = std::lround(out[i].vel * FLAM_VEL);
-                    out[n++] = hit_t{out[i].t - lead, SNARE_PAD, out[i].note, uint8_t(v < 1 ? 1 : v)};
+                    out[n++] = hit_t{out[i].t - lead, SNARE_PAD, out[i].note, uint8_t(v < 1 ? 1 : v), true};
                 }
         }
         if (act[FX_DROP]) {
@@ -667,8 +705,14 @@ private:
     void open_slot(double T, double tempo) {
         hit_t h[MAX_SLOT_HITS];
         int n = slot_hits(T, tempo, h);
-        for (int i = 0; i < n && npend < MAX_PEND; i++)
-            pend[npend++] = pend_t{h[i].t, T, h[i].pad, h[i].note, h[i].vel};
+        for (int i = 0; i < n && npend < MAX_PEND; i++) {
+            if ((once || live->timing) && T <= heard[h[i].pad] + 1e-9) continue;
+            // Play pressed part way through the groove: the first 32nd is never lost to an early Timing.
+            if (live->timing && !h[i].grace && T <= started + 1e-9 && h[i].t < started) h[i].t = started;
+            // Turned earlier just as this one was due: it plays now, or it would be skipped.
+            if (!h[i].grace && h[i].t < turned) h[i].t = turned;
+            pend[npend++] = pend_t{h[i].t, T, h[i].pad, h[i].note, h[i].vel, h[i].grace};
+        }
     }
     // A press or release changes what the 32nds from b on play: forget what was worked out for them.
     void reopen(double b) {
@@ -680,6 +724,10 @@ private:
     // After a start or a jump: the first 32nd whose hits can fall at or after `start`.
     void restart_slots(double start) {
         npend = 0;
+        started = start;
+        once = false;
+        turned = -INFINITY;
+        for (double& h : heard) h = -INFINITY;
         next_slot = (std::floor((start - HALF_SLOT) / SLOT) + 1) * SLOT;
     }
     void fx_end(fx_t& f, double t) {
@@ -695,6 +743,9 @@ private:
     uint32_t seq = 0;
     double clk_off = 0, next_slot = 0, next_ppq = 0;
     int playing = 0, npend = 0;
+    double started = 0, turned = -INFINITY, heard[16] {};   // where it began, the last turn of Timing or press, the last
+                                                            // 32nd each pad was heard for (Timing)
+    bool once = false;                  // Timing was on: a 32nd heard isn't played again
     bool pressed[16] {};       // the plugin's pressed[], by pad: a release counts only after a press while playing
     pend_t pend[MAX_PEND] {};
     pend_t due[MAX_PEND] {};

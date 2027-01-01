@@ -19,7 +19,7 @@ and in amber the audio dropouts since Found OS started.
 
 | Page | Settings |
 | --- | --- |
-| **PADS** | Pad response (soft, medium, hard, full level), pad pressure (for the synths; it never changes a Pad FX punch-in), Repeat velocity (Strike: every repeat as hard as the pad was struck; Pressure: as hard as the pad is held), pad lights (track colors, white, off), **Pad fade** (how fast a pad's light fades after its sound stops: 60, 100, 150 or 250 ms), **Tap Tempo light** (flashes on the beat while playing, on or off), **Chord tones** (the last Render chord lights its notes on a keygroup or plug-in track's pads, on or off; see [Chord tones](instrument-and-midi-tracks.md#chord-tones)) |
+| **PADS** | Pad response (soft, medium, hard, full level), pad pressure (for the synths; it never changes a Pad FX punch-in), Repeat velocity (Strike: every repeat as hard as the pad was struck; Pressure: as hard as the pad is held), pad lights (track colors, white, off), **Pad fade** (how fast a pad's light fades after its sound stops: 60, 100, 150 or 250 ms), **Tap Tempo light** (flashes on the beat while playing, on or off), **Chord tones** (the last Wren chord lights its notes on a keygroup or plug-in track's pads, on or off; see [Chord tones](instrument-and-midi-tracks.md#chord-tones)) |
 | **SEQ** | **Rec quantize** (on or off, as **SHIFT** + **Pad 10**: recorded notes land on the track's **Q**), **Follow** (Step Edit and Roll while the sequence plays: Off, Page (at first) or Step; see [Sequencing](sequencing.md)), **Note preview** (on or off: a note you write or move on Step Edit or Roll without playing it is heard once; see [Sequencing](sequencing.md)), **Mute** (**Audio**: a muted track or pad is silent at once; **Notes**: it plays no new notes and what it plays rings out; see [Basics](basics.md)), what Double Seq copies, Capture length and grid, **Autosave** (On, or Off: the project is saved only when you save it; see [Projects and files](projects-and-files.md)) |
 | **KNOBS** | Knob, Knob FX and fader takeover: Pickup, Scaled or Instant |
 | **SCREEN** | **Palette** and **Font** (see below), **Brightness** (20 to 100 %), place bar at the top or bottom, **Plug-in screens** (a plug-in's own screen and page files' art, on or off), Screen mirror (on or off), its resolution and frame rate: the screen as a USB camera for a computer |
@@ -123,15 +123,17 @@ them. The whole screen changes as you go, so you see each one on the page.
 Press **Push** or **B3 KEEP** to keep it, or **B1 BACK** to go back to the
 one you had.
 
-Palettes: NEON, PHOS HI and CANDY (the default). NEON and PHOS HI are dark;
-CANDY is light, on cream. Each track keeps its color family in every palette,
-so track 1 is always coral; on CANDY the colors are darker so they read on the
-light screen. The pads keep their own colors.
+Palettes: NEON, PHOS HI, CANDY (the default) and PAPER. NEON and PHOS HI are
+dark. CANDY is light, on cream, and PAPER is light, in samplefound.com's gray
+and ink. Each track keeps its color family in every palette, so track 1 is
+always coral; on CANDY and PAPER the colors are darker so they read on the
+light screen. Frank's four drums are red, blue, green and teal in every palette,
+on any track. The pads keep their own colors.
 
 Fonts: Rubik, Inter Tight, Atkinson, Space Grotesk, IBM Plex (the default),
 Manrope and M Plus Rounded, and two pixel fonts: Melodee Pixel and VT323.
 Melodee Pixel is drawn only at whole sizes of its grid, so its edges stay
-sharp.
+sharp. Names and titles are in Oswald with every font.
 
 ![Palette cards](../images/screens/settingspalette.png)
 

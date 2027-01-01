@@ -11,7 +11,9 @@
 // the host preview tool) only.
 namespace melodee::ui {
 
-enum class Weight { Regular, Medium, SemiBold, Bold };
+// Title (Found OS 0.10.45): names and titles, in Oswald at DIN Condensed's width as Sample Found's site sets them,
+// whatever face Settings > SCREEN > Font picks for the labels and the values.
+enum class Weight { Regular, Medium, SemiBold, Bold, Title };
 
 // The face in use (Rubik unless Settings > SCREEN > Font picks another), embedded
 // in the binary, at its four weights (one variable font). Loaded on first use;
@@ -47,12 +49,24 @@ public:
     // still does not fit is left for the audit to report when drawn.
     juce::StringArray wrap(const juce::String& value, Text& style, float w, int most) const;
 
+    // Found OS 0.10.45 (Worn PK, 2027-01-01: the screens in the look of Sample Found's site): every corner is square.
+    // A `radius` still says "a box of its own" (a pill, a card, a cell), and such a box sits on whole pixels, so its
+    // edges are crisp; 0 is drawn exactly where it is asked for (a playhead, a curve's column).
     void fill(float x, float y, float w, float h, juce::Colour c, float radius = 0);
     void ring(float x, float y, float w, float h, juce::Colour c, float radius, float thickness = 1);
     void circle(float cx, float cy, float r, juce::Colour c);
     // Found OS 0.10.24 (Fix, mockups/fix-roll): diagonal lines rising to the right, `gap` apart and `thickness` wide,
     // clipped to the rounded box (a note out of the key on Roll).
     void hatch(float x, float y, float w, float h, juce::Colour c, float radius = 0, float gap = 3, float thickness = 1);
+    // The 1-pixel lines between things: LINE, or `faint` inside a group (a list's rows, a grid's cells).
+    void across(float x, float y, float w, bool faint = false);
+    void down(float x, float y, float h, bool faint = false);
+    // Where there is nothing: the site's diagonal hatching, in LINE, 6 pixels apart.
+    void nothing(float x, float y, float w, float h);
+    // Outline letters in the titles' face, for Found OS's own name, an empty track's number and the Welcome guide's
+    // step number only: `size` as Weight::Title's, the baseline at `base`, the first letter's box from `x`. Returns
+    // the width. `letters` draws that many from the first (the boot), all of them by default.
+    float outline(const juce::String& value, float x, float base, float size, juce::Colour c, float thickness, float tracking = 0, int letters = 1 << 20);
     // Lays BG over a zone, as if what is there had CSS opacity 1 - amount.
     void dim_zone(int y, int h, float amount = behind_overlay);
 };
@@ -79,6 +93,7 @@ ControlsSeen* controls_sink();
 
 // Style shorthands that match the boards.
 inline Paint::Text caps_text(juce::Colour c, float size = type::caps) { return {size, Weight::SemiBold, c, true}; }
+inline Paint::Text named(juce::Colour c, float size) { return {size, Weight::Title, c, false}; } // a name or a title
 inline Paint::Text plain(juce::Colour c, float size = type::body, Weight weight = Weight::Regular) { return {size, weight, c, false}; }
 
 } // namespace melodee::ui

@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The release zip's autorun is signed, its files are checked and its boot
-hands the melodee folder to the base's SD boot scripts. Its file list is
-signed with the key in src/melodee/shell/update.h. It is Found OS's: its
+hands the melodee folder to the base's SD boot scripts. It is Found OS's: its
 name, its start question, its README and its source address, with Melodee
 by Kerem Kilic (Ellic Studio) credited as the origin (AGENTS.md, Credit)."""
 import hashlib
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -41,10 +38,29 @@ class ReleaseTests(unittest.TestCase):
         for line in files["autorun/melodee/SHA256SUMS"].decode().splitlines():
             digest, name = line.split("  ")
             listed[name] = digest
-        self.assertEqual(set(listed), {"sample-base", "restore-stock.sh", "sd-boot.sh", "sd-worker.sh", "sd-update.sh"})
+        self.assertEqual(set(listed), {"sample-base", "restore-stock.sh", "sd-boot.sh", "sd-worker.sh"})
         for name, digest in listed.items():
             self.assertEqual(hashlib.sha256(files["autorun/melodee/" + name]).hexdigest(), digest)
         self.assertEqual(files["autorun/melodee/app"], b"melodee\n")
+
+    def test_every_library_carries_its_license(self):
+        files = self.collect()
+        base = "autorun/melodee/licenses/"
+        for name in ("zlib", "libpng", "jpeglib", "libwebp", "HarfBuzz", "SheenBidi", "LunaSVG", "PlutoVG", "FLAC", "libogg", "libvorbis"):
+            text = files[f"{base}juce/{name}-LICENSE.txt"].decode("utf-8", "replace").lower()
+            self.assertIn("copyright", text, name)
+        self.assertIn(b"zlib", files[base + "JUCE.spdx.json"])
+        runtime = files.get(base + "armhf-runtime/README.txt")
+        if runtime is not None: # built with the plug-in support pack
+            self.assertNotIn(b"Melodee", runtime)
+            listed = [line.split()[0] for line in runtime.decode().splitlines() if line.startswith("  ")]
+            self.assertEqual(len(listed), len(set(listed)), "each package once, with one version")
+
+    def test_the_readme_s_links_are_the_release_s_own(self):
+        text = self.collect()["autorun/melodee/README.txt"].decode()
+        self.assertNotIn("/blob/main/", text)
+        self.assertIn("/found-os/blob/v0.1.0-alpha.1/docs/GUIDE.md", text)
+        self.assertIn("turn on Developer Mode", text[text.index("Install\n----"):text.index("Update\n---")])
 
     def test_nothing_private_ships(self):
         for name, data in self.collect().items():
@@ -63,7 +79,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("Found OS started from Melodee (https://github.com/keremimo/melodee-sample)\nby Kerem Kili", text)
         self.assertIn("(Ellic Studio)", text)
         named = [line for line in text.splitlines() if "Melodee" in line]
-        self.assertEqual(named, ["Melodee release zip on the card, or sent from the web page, is never",
+        self.assertEqual(named, ["A Melodee release zip on the card, or sent from the web page, is never",
                                  "Found OS started from Melodee (https://github.com/keremimo/melodee-sample)",
                                  "and has been changed by Sample Found from there. It is not Melodee, and is",
                                  "- Melodee's files: Kerem Kili\u00e7's copyright, AGPL-3.0-only in src/ and"])
@@ -81,42 +97,29 @@ class ReleaseTests(unittest.TestCase):
         files = self.collect()
         self.assertFalse([name for name in files if "/stems/" in name or "spleeter" in name or name.endswith("melodee-stems")])
 
-    def test_release_list_covers_every_file_and_is_signed(self):
-        try:
-            tool = make_release.openssl()
-        except RuntimeError:
-            self.skipTest("no OpenSSL 3")
+    def test_release_list_covers_every_file(self):
+        """No signature: Found OS has no updater to read one, and the key was Melodee's."""
         files = self.collect()
-        with tempfile.TemporaryDirectory() as temp:
-            key, public = Path(temp) / "key.pem", Path(temp) / "public.pem"
-            subprocess.run([tool, "genpkey", "-algorithm", "ed25519", "-out", str(key)], check=True, capture_output=True)
-            subprocess.run([tool, "pkey", "-in", str(key), "-pubout", "-out", str(public)], check=True)
-            # A key that does not match update.h is rejected.
-            with self.assertRaises(RuntimeError) as raised:
-                make_release.sign(dict(files), key)
-            self.assertIn("update.h", str(raised.exception))
-            with mock.patch.object(make_release, "public_key", return_value=public.read_text()):
-                signed = make_release.sign(dict(files), key)
-            listing = signed["autorun/melodee/RELEASE.sha256"].decode().splitlines()
-            # Every file but the top autorun.sh, which the update installer of earlier releases would refuse.
-            self.assertEqual([line.split("  ")[1] for line in listing], sorted(set(files) - {"autorun.sh"}))
-            self.assertTrue(all(line.split("  ")[1].startswith("autorun/") for line in listing))
-            for line in listing:
-                digest, name = line.split("  ")
-                self.assertEqual(hashlib.sha256(files[name]).hexdigest(), digest)
-            (Path(temp) / "list").write_bytes(signed["autorun/melodee/RELEASE.sha256"])
-            (Path(temp) / "list.sig").write_bytes(signed["autorun/melodee/RELEASE.sha256.sig"])
-            subprocess.run([tool, "pkeyutl", "-verify", "-pubin", "-inkey", str(public), "-rawin",
-                            "-in", str(Path(temp) / "list"), "-sigfile", str(Path(temp) / "list.sig")],
-                           check=True, capture_output=True)
-        with self.assertRaises(RuntimeError) as raised:
-            make_release.sign(dict(files), Path("/nonexistent/key.pem"))
-        self.assertIn("openssl genpkey", str(raised.exception))
+        listing = make_release.release_list(files).decode().splitlines()
+        self.assertEqual([line.split("  ")[1] for line in listing], sorted(files))
+        for line in listing:
+            digest, name = line.split("  ")
+            self.assertEqual(hashlib.sha256(files[name]).hexdigest(), digest)
+        self.assertFalse([name for name in files if name.endswith(".sig")])
 
-    def test_public_key_matches_update_h(self):
-        key = make_release.public_key()
-        self.assertTrue(key.startswith("-----BEGIN PUBLIC KEY-----\n") and key.endswith("-----END PUBLIC KEY-----\n"))
-        self.assertEqual(len(key.splitlines()), 3)
+    def test_licenses_cover_what_the_program_carries(self):
+        files, folder = self.collect(), "autorun/melodee/licenses/"
+        for name in ("Frank-LICENSE.md", "Wren-LICENSE.md"):
+            self.assertIn(b"AGPL-3.0-only", files[folder + name])
+        self.assertIn(b"Groove MIDI Dataset", files[folder + "Frank-LICENSE.md"])
+        self.assertIn(b"kernel", files[folder + "found-os-base-THIRD_PARTY.md"])
+        self.assertIn(b"Version 2, June 1991", files[folder + "GPL-2.0.txt"])
+        notes = files[folder + "THIRD_PARTY.md"].decode()
+        for gone in ("SpleeterRT", "OpenBLAS", "melodee-stems"):
+            self.assertNotIn(gone, notes) # no stem separator ships
+        # Every OFL text the notes promise travels with them.
+        for face in ("oswald", "ibm-plex-mono", "bricolage-grotesque"):
+            self.assertIn(f"{folder}fonts/{face}-OFL.txt", files)
 
 
 if __name__ == "__main__":

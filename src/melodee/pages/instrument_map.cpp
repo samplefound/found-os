@@ -362,7 +362,7 @@ float info_stat(Paint& p, float x, float y, const juce::String& number, const ju
 
 // The name at poster size (PRESET's sound poster: 30 px SemiBold, shrunk to fit, never under the title size).
 void info_poster(Paint& p, const juce::String& name, juce::Colour c) {
-    p.text(name, px + 4, top + 8, pw - 12, 36, p.fit(name, plain(c, 30, Weight::SemiBold), pw - 12, type::title));
+    p.text(name, px + 4, top + 8, pw - 12, 36, p.fit(name, named(c, 36), pw - 12, type::title));
 }
 // A row of INFO: its label in capitals, its value after it.
 void info_row(Paint& p, float y, const juce::String& label, const juce::String& value) {
@@ -379,7 +379,7 @@ void instrument_info(Paint& p, const Snapshot& s) {
     const auto& pad = t.pads[t.last_pad % sampler_pads];
     const auto& m = s.sample;
     if (!pad.used()) { // nothing loaded yet: where a sound comes from (Push here, or SAMPLE SELECT)
-        p.text("EMPTY", px, top + 34, pw, 26, plain(colour::text, type::title, Weight::SemiBold), juce::Justification::centred);
+        p.text("EMPTY", px, top + 34, pw, 26, named(colour::text, 24), juce::Justification::centred);
         icon(p, Icon::Folder, px + pw / 2 - 8, top + 74, 16, colour_of(s), 1.4f);
         p.text("SAMPLE SELECT", px, top + 94, pw, 14, caps_text(colour::sec), juce::Justification::centred);
         return;

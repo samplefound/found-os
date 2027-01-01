@@ -37,14 +37,14 @@ void draw_plugin_view(Paint& p, const Snapshot& s, unsigned entry, float top) {
     const float x = zone::pad, w = zone::width - 2 * zone::pad;
     bool ours = panel.entry == entry;
     if (!ours || panel.status == PluginStatus::None || panel.status == PluginStatus::Loading) { // the plug, waiting
-        p.text(plugin_name(s, entry), x, top + 4, w, 22, p.fit(plugin_name(s, entry), plain(colour::text, type::title, Weight::SemiBold), w, type::floor));
+        p.text(plugin_name(s, entry), x, top + 4, w, 22, p.fit(plugin_name(s, entry), named(colour::text, 24), w, type::floor));
         icon(p, Icon::Plug, x + w / 2 - 14, top + 40, 28, colour::dim, 1.4f);
         p.text("OPENING", x, top + 74, w, 14, caps_text(colour::dim), juce::Justification::centred);
         return;
     }
     if (panel.status == PluginStatus::Failed || panel.status == PluginStatus::Crashed) {
         // The broken plug, the cause in two words, and (dim, for whoever fixes it) what the loader named.
-        p.text(plugin_name(s, entry), x, top + 4, w, 22, p.fit(plugin_name(s, entry), plain(colour::text, type::title, Weight::SemiBold), w, type::floor));
+        p.text(plugin_name(s, entry), x, top + 4, w, 22, p.fit(plugin_name(s, entry), named(colour::text, 24), w, type::floor));
         bool crashed = panel.status == PluginStatus::Crashed;
         auto error = juce::String::fromUTF8(panel.error);
         bool library = error.contains("shared object") || error.contains(".so");

@@ -40,6 +40,15 @@ const std::array<juce::Typeface::Ptr, 4>& typefaces() {
     return out;
 }
 
+// The titles' face, never freed (as above). Its size: `size` is DIN Condensed's, which Oswald matches at 87.9 %, as the
+// site sets it.
+constexpr float title_scale = 0.879f;
+const juce::Typeface::Ptr& title_face() {
+    static auto& face = *new juce::Typeface::Ptr(juce::Typeface::createSystemTypefaceFor(found_oswald_start, size_t(found_oswald_end - found_oswald_start)));
+    if (!face) throw std::runtime_error("Cannot load the embedded font Oswald");
+    return face;
+}
+
 bool pixel_face() { return faces[face_in_use].em > 0; }
 
 // A pixel face's size: the whole multiple of its grid whose capitals come
@@ -53,6 +62,7 @@ juce::Font make_font(float size, Weight weight, bool caps) {
     // JUCE's kerning factor is a share of the font height (ascent + descent,
     // about 1.185 em for Rubik); capitals get type::caps_tracking. A pixel
     // face keeps its own one-pixel spacing, which tracking would smear.
+    if (weight == Weight::Title) return juce::Font(juce::FontOptions(title_face()).withPointHeight(size * title_scale));
     if (pixel_face()) return juce::Font(juce::FontOptions(typefaces()[size_t(weight)]).withPointHeight(pixel_size(size)));
     auto options = juce::FontOptions(typefaces()[size_t(weight)]).withPointHeight(size * faces[face_in_use].scale);
     float tracking = (caps && !faces[face_in_use].mixed ? type::caps_tracking : 0) - (tight ? 0.04f : 0);
@@ -62,11 +72,11 @@ juce::Font make_font(float size, Weight weight, bool caps) {
 
 // `value` with each character the face in use has no glyph for put as plain
 // text it has (most faces lack the arrow; the pixel faces some signs).
-juce::String shown(const juce::String& value) {
+juce::String shown(const juce::String& value, bool title = false) {
     bool plain = true;
     for (auto c : value) if (c > 0x7e) { plain = false; break; }
     if (plain) return value;
-    const auto& face = typefaces()[0];
+    const auto& face = title ? title_face() : typefaces()[0];
     juce::String out;
     for (auto c : value) {
         if (c <= 0x7e || face->getNominalGlyphForCodepoint(c)) { out << juce::String::charToString(c); continue; }
@@ -88,7 +98,8 @@ juce::String shown(const juce::String& value) {
 }
 
 // `value` as it is set: a label in capitals in mixed case when the face asks for it (ui/mixed_case.h).
-juce::String said(const juce::String& value, bool caps) {
+juce::String said(const juce::String& value, bool caps, Weight weight) {
+    if (weight == Weight::Title) return shown(value, true); // a name as it is written
     auto out = shown(value);
     if (!faces[face_in_use].mixed) return out;
     const auto text = out.toStdString();
@@ -182,7 +193,7 @@ ControlsSeen* controls_sink() { return seen_controls; }
 void report_text_issue(const TextIssue& issue) { if (audit) audit->push_back(issue); }
 
 float Paint::width(const juce::String& asked, const Text& style) const {
-    auto value = said(asked, style.caps);
+    auto value = said(asked, style.caps, style.weight);
     return cached_width(value, std::max(style.size, type::floor), style.weight, style.caps);
 }
 
@@ -192,7 +203,7 @@ float Paint::width(const juce::String& asked, const Text& style) const {
 unsigned Paint::narrow_for(const juce::String& value, const Text& style, float w) const {
     unsigned was = face_in_use;
     tight = false;
-    if (width(value, style) <= w + 0.5f) return was;
+    if (style.weight == Weight::Title || width(value, style) <= w + 0.5f) return was;
     int narrow = faces[face_in_use].narrow;
     if (narrow >= 0) face_in_use = unsigned(narrow);
     else if (face_in_use != 0 && faces[face_in_use].em == 0) tight = true;
@@ -228,7 +239,7 @@ juce::StringArray Paint::wrap(const juce::String& value, Text& style, float w, i
 
 float Paint::text(const juce::String& original, float x, float y, float w, float h, const Text& asked,
                   juce::Justification justify) {
-    auto value = said(original, asked.caps);
+    auto value = said(original, asked.caps, asked.weight);
     Text style = asked;
     style.size = std::max(style.size, type::floor);
     struct Back { unsigned face; ~Back() { face_in_use = face; tight = false; } } back {narrow_for(value, style, w)};
@@ -246,7 +257,12 @@ float Paint::text(const juce::String& original, float x, float y, float w, float
     if (g.clipRegionIntersects(area.getSmallestIntegerContainer()))
     {
         const auto& layout = cached_layout(value, style.size, style.weight, style.caps, w, h, justify);
-        if (pixel_face() && layout.getNumGlyphs() > 0) { // the first glyph's corner and baseline on whole pixels, so every square is sharp
+        if (style.weight == Weight::Title) { // the capitals centered on the box (they sit low in Oswald's own), the baseline on a whole pixel
+            if (layout.getNumGlyphs() > 0 && justify.testFlags(juce::Justification::verticallyCentred)) {
+                const float base = y + layout.getGlyph(0).getBaselineY();
+                y += std::round(base - 0.041f * style.size) - base;
+            }
+        } else if (pixel_face() && layout.getNumGlyphs() > 0) { // the first glyph's corner and baseline on whole pixels, so every square is sharp
             const auto& first = layout.getGlyph(0);
             float gx = x + first.getLeft(), gy = y + first.getBaselineY();
             x += std::round(gx) - gx;
@@ -257,16 +273,56 @@ float Paint::text(const juce::String& original, float x, float y, float w, float
     return width(value, style);
 }
 
-void Paint::fill(float x, float y, float w, float h, juce::Colour c, float radius) {
-    g.setColour(c);
-    if (radius > 0) g.fillRoundedRectangle(x, y, w, h, radius);
-    else g.fillRect(juce::Rectangle<float>(x, y, w, h));
+namespace {
+// A box of its own on whole pixels: each edge at the nearest, never thinner than one.
+juce::Rectangle<float> whole(float x, float y, float w, float h) {
+    const float x0 = std::round(x), y0 = std::round(y);
+    return {x0, y0, std::max(1.0f, std::round(x + w) - x0), std::max(1.0f, std::round(y + h) - y0)};
+}
 }
 
-void Paint::ring(float x, float y, float w, float h, juce::Colour c, float radius, float thickness) {
+void Paint::fill(float x, float y, float w, float h, juce::Colour c, float radius) {
+    if (w <= 0 || h <= 0) return;
     g.setColour(c);
-    float half = thickness / 2;
-    g.drawRoundedRectangle(x + half, y + half, w - thickness, h - thickness, radius, thickness);
+    g.fillRect(radius > 0 ? whole(x, y, w, h) : juce::Rectangle<float>(x, y, w, h));
+}
+
+void Paint::ring(float x, float y, float w, float h, juce::Colour c, float, float thickness) {
+    if (w <= 0 || h <= 0) return;
+    g.setColour(c);
+    g.drawRect(whole(x, y, w, h), std::max(1.0f, std::round(thickness)));
+}
+
+void Paint::across(float x, float y, float w, bool faint) { fill(x, y, w, 1, faint ? colour::raised : colour::line); }
+void Paint::down(float x, float y, float h, bool faint) { fill(x, y, 1, h, faint ? colour::raised : colour::line); }
+void Paint::nothing(float x, float y, float w, float h) {
+    if (w <= 0 || h <= 0) return;
+    juce::Graphics::ScopedSaveState keep(g);
+    g.reduceClipRegion(whole(x, y, w, h).toNearestInt());
+    g.setColour(colour::line);
+    // Every line on the screen's own 6-pixel grid, so two hatched boxes side by side run on into each other.
+    const float foot = y + h;
+    for (float sum = std::floor((x + y) / 6) * 6; sum < x + w + foot; sum += 6) g.drawLine(sum - foot, foot, sum - y, y, 1);
+}
+
+float Paint::outline(const juce::String& value, float x, float base, float size, juce::Colour c, float thickness, float tracking, int letters) {
+    const auto& face = cached_font(size, Weight::Title, false);
+    juce::GlyphArrangement line;
+    line.addLineOfText(face, value, x, base);
+    juce::Path path;
+    float end = x;
+    for (int n = 0; n < line.getNumGlyphs(); ++n) {
+        auto& glyph = line.getGlyph(n);
+        glyph.moveBy(float(n) * tracking * size, 0);
+        end = glyph.getRight() + tracking * size;
+        if (n >= letters || glyph.isWhitespace()) continue;
+        juce::Path one;
+        glyph.createPath(one);
+        path.addPath(one);
+    }
+    g.setColour(c);
+    g.strokePath(path, juce::PathStrokeType(thickness, juce::PathStrokeType::mitered));
+    return end - x;
 }
 
 void Paint::circle(float cx, float cy, float r, juce::Colour c) {
@@ -277,9 +333,8 @@ void Paint::circle(float cx, float cy, float r, juce::Colour c) {
 void Paint::hatch(float x, float y, float w, float h, juce::Colour c, float radius, float gap, float thickness) {
     if (w <= 0 || h <= 0 || gap <= 0) return;
     juce::Graphics::ScopedSaveState keep(g);
-    juce::Path box;
-    box.addRoundedRectangle(x, y, w, h, radius);
-    g.reduceClipRegion(box);
+    if (radius > 0) g.reduceClipRegion(whole(x, y, w, h).toNearestInt());
+    else { juce::Path box; box.addRectangle(x, y, w, h); g.reduceClipRegion(box); }
     g.setColour(c);
     for (float at = x - h; at < x + w; at += gap) g.drawLine(at, y + h, at + h, y, thickness);
 }

@@ -576,16 +576,16 @@ private:
             ui::audit_text(nullptr);
         }
         // The grid as the sheet lays it out (pages/punch_page.cpp): below the header to the screen's foot.
-        constexpr float gap = 3, sx = ui::zone::pad, sw = ui::zone::width - 2 * ui::zone::pad, gy = ui::zone::picture_y + 3;
-        constexpr float gh = ui::zone::height - 3 - gy, cw = (sw - 3 * gap) / 4, ch = (gh - 3 * gap) / 4;
+        constexpr float gy = ui::zone::picture_y, pitch_w = ui::zone::width / 4, pitch_h = (ui::zone::height - gy) / 4;
+        constexpr float cw = pitch_w - 1, ch = pitch_h - 1; // hairlines between the cells (Found OS 0.10.45)
         auto at = [&](unsigned n, float fy) {
-            const float x = sx + (n % 4) * (cw + gap) + cw - 2.5f, y = gy + (3 - n / 4) * (ch + gap) + ch * fy;
+            const float x = (n % 4) * pitch_w + cw - 2.5f, y = gy + (3 - n / 4) * pitch_h + ch * fy;
             return image.getPixelAt(int(x), int(y)).withAlpha(uint8_t(255));
         };
         const auto surf = ui::colour::surf.withAlpha(uint8_t(255)), quiet = ui::colour::quiet.withAlpha(uint8_t(255));
         const auto lit = colour_of(*snap).withAlpha(uint8_t(255));
         expect(at(0, 0.5f) == surf && at(0, 0.5f) == at(1, 0.5f), "A01 and A02 in the bottom row, in the card strip's place");
-        expect(gy + 3 * (ch + gap) + ch * 0.5f > ui::zone::knobs_y && gy < ui::zone::picture_y + 4, "the grid from under the header to the screen's foot");
+        expect(gy + 3 * pitch_h + ch * 0.5f > ui::zone::knobs_y && gy < ui::zone::picture_y + 4, "the grid from under the header to the screen's foot");
         expect(at(3, 0.5f) == quiet && at(7, 0.5f) == quiet, "A04 and A08 dark");
         expect(at(12, 0.5f) == lit, "A13, held, lit in the track's color, top left");
         expect(at(15, 0.5f) == surf && at(11, 0.5f) == surf, "the others ready");
