@@ -36,6 +36,15 @@ Each of these was put into the code, and the check it names failed, then it was 
 
 Broken on purpose, each caught: the bar limit put back to two bars (by both checks), the fix for a punch-in pressed ahead taken out, and that fix playing a hit twice.
 
+## The critic's second pass, 2027-01-01: SHIP, with four small faults
+
+1. Roll speeding up (A14): its last hit, on the bar's last 32nd, stayed put while an early TIMING moved the rest. Fixed, with a check that fails without the fix.
+2. Older than this release, and left: with FEEL at Rigid or looser, 11 of bar 2's first-beat hits across the 100 grooves fall just ahead of the bar line, so a one-bar sequence plays that hit at its end, TIMING or not.
+3. With TIMING early, FLAM pressed just ahead of a snare misses that snare's grace note. The guide says so.
+4. The plug-in runtime's license text now names the Debian sources the 32-bit libraries were built from as well.
+
+It also compared TIMING 0 with 0.10.45's engine over 20,000 random runs: 2,095,431 hits, all the same.
+
 ## What can't be checked here
 
 The zip has not been tried on a real MPC Sample: that is the last test before it is published.
@@ -43,7 +52,7 @@ The zip has not been tried on a real MPC Sample: that is the last test before it
 ## Results, 2027-01-01
 
 - The full test run: 102 tests, none failed, 8 skipped (they need the unit, the Mac or the build image). `--melodee-generate-check` 80 checks, 0 failed. `--melodee-monkey` 12 runs of 3,000 presses, 0 failed.
-- The zip, built from `f79c72e` for the Sample's processor: 57 files, all in SHA256SUMS or RELEASE.sha256. The program in it passes its own start test under an emulator.
+- The zip, built for the Sample's processor from the commit its VERSION names: 68 files, all in SHA256SUMS or RELEASE.sha256. The program in it passes its own start test under an emulator.
 - The zip unzipped onto a pretend card with no `FoundOS` folder, its real start scripts run with the unit's `systemctl` and firmware file stood in for:
 
 | The card | Expected | Result |

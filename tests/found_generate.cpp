@@ -231,6 +231,26 @@ int timing_cases() {
                     for (int loop = 0; loop < 3; loop++) due[e.ev[k].pad] += 2 * (e.ev[k].ppq + loop * 8 < bars * 4 - 1e-9);
                 if (std::memcmp(got, due, sizeof got)) say(bars == 1 ? "one bar lost or doubled a hit" : "three or five bars lost or doubled a hit", groove, ms, 120);
             }
+    // Roll speeding up, whose last hit sits on the bar's last 32nd: every hit moves with the rest, and stays in the bar.
+    for (int ms : {-40, 40})
+        for (double tempo : {120.0, 240.0}) {
+            std::vector<double> at[2];
+            for (int timed = 0; timed < 2; timed++) {
+                Settings s; s.stop = 0; s.timing = timed ? ms : 0;
+                rebuild(*g, s, lists[0]);
+                auto p = std::make_unique<Player>();
+                p->use(&lists[0]);
+                const PadEvent press {0, 13, true};
+                for (int b = 0; b < 800; b++)
+                    p->run(true, b / 200.0, (b + 1) / 200.0, tempo, &press, b == 0, [&](double t, int pad, int, int) { if (pad == SNARE_PAD) at[timed].push_back(t); });
+            }
+            bool right = at[0].size() == at[1].size() && at[0].size() > 8 && std::fabs(at[0].back() - 3.875) < 1e-9;
+            for (size_t k = 0; right && k < at[0].size(); k++) {
+                const double to = at[0][k] + ms * tempo / 60000;
+                right = std::fabs(at[1][k] - std::min(std::max(to, 0.0), 4 - 1.0 / 96)) < 1e-9;
+            }
+            if (!right) say("Roll speeding up isn't moved whole", 0, ms, tempo);
+        }
     // A punch-in pressed just ahead of its 16th: with Timing early it plays all it plays with none, and no drum twice.
     for (int groove = 0; groove < GROOVES; groove++)
         for (int k = 0; k < 2; k++)

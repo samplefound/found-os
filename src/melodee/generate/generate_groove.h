@@ -351,14 +351,15 @@ inline int is_hat(int pad) {
 inline double wrap(double x, double m) { double r = std::fmod(x, m); return r < 0 ? r + m : r; }
 } // namespace detail
 
-// Timing: how far the hit at `t` (quarter notes) moves at this tempo. The kick stays. A hit never leaves the bar its 16th
-// is in (the FM-1 holds it to the two bars; a sequence here can be one bar, or three): an early one on the first beat
-// stays where it is, and a late one at the end stays inside by a tick of the sequencer's (96 to the quarter). So a
-// groove printed, recorded or left after any bar holds each hit once.
+// Timing: how far the hit at `t` (quarter notes) moves at this tempo. The kick stays. A hit never leaves its bar, and one
+// past a bar's last 32nd is the next bar's first, played early by Feel. So an early Timing leaves the first beat where
+// it is, and a late one stops a tick of the sequencer's (96 to the quarter) short of the bar line: a groove printed,
+// recorded or left after any bar holds each hit as often as with no Timing. The FM-1 holds hits to the two bars, which
+// its grooves always play; a sequence here can be one bar, or three.
 inline double timing_shift(double t, int pad, int timing, double tempo) {
     if (!timing || pad == KICK_PAD) return 0;
     const double bar = LOOP_PPQ / 2, at = detail::wrap(t, LOOP_PPQ), to = at + timing * tempo / 60000.0;
-    const double first = at < bar - GRID_PPQ / 2 ? 0 : bar, last = first + bar - 1.0 / 96.0;
+    const double first = at < bar - SLOT + 1e-9 ? 0 : bar, last = first + bar - 1.0 / 96.0;
     return (timing < 0 ? std::fmin(at, std::fmax(to, first)) : std::fmax(at, std::fmin(to, last))) - at;
 }
 

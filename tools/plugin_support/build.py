@@ -76,9 +76,11 @@ def licenses(out):
     for package in PACKAGES + REAL_PACKAGES:
         shutil.copyfile(Path("/usr/share/doc") / package / "copyright", out / f"{package}.copyright")
         # One line for each architecture installed, all the same release.
-        found = subprocess.run(["dpkg-query", "-W", "-f=${Version} (source package ${source:Package} ${source:Version})\\n", package],
+        found = subprocess.run(["dpkg-query", "-W", "-f=${Version} (source package ${source:Package} ${source:Version})|${Built-Using}\\n", package],
                                capture_output=True, text=True, check=True).stdout.split("\n")
-        versions += [f"{package} {line}" for line in sorted(set(filter(None, found)))]
+        for line in sorted(set(filter(None, found))):
+            version, _, built_using = line.partition("|") # a -cross package's own source holds no library code: what it was built from does
+            versions.append(f"{package} {version}" + (f", built from {built_using}" if built_using else ""))
     for text in ["LGPL-2.1", "GPL-2", "GPL-3"]:
         shutil.copyfile(Path("/usr/share/common-licenses") / text, out / f"{text}.txt")
     (out / "README.txt").write_text(

@@ -363,7 +363,9 @@ While **+** is held, the cards are **FEEL** and **TIMING**, and **B3** is
 
 **Timing** keeps each hit inside its own bar, so a hit on a bar's first beat
 is never early. With the sequence's swing up, swing moves Frank's hits again
-after **Timing** has, so they land a little off the milliseconds shown.
+after **Timing** has, so they land a little off the milliseconds shown. With
+**Timing** early, press **Flam** a little sooner, or its first snare plays
+without the grace note.
 
 ### Punch-ins
 
