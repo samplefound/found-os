@@ -52,3 +52,29 @@ and the time the boot takes on the unit.
 2. Auto Sample in M Plus Rounded: CARD lost its MB. Fixed: only the count under SAMPLES may be left out.
 3. Project with SHIFT held: its hatching stopped in a hard line. Fixed: not dimmed there.
 4. `release/README.txt` named Frank and Wren without saying what they do. Fixed.
+
+**The same critic, third pass: SHIP.** One small thing left for later: on Project's list a knob card with no SHIFT job stays
+bright while SHIFT is held.
+
+**Found by the last runs, 2027-01-01, both outside the restyle:**
+
+1. A build made on an Intel or AMD computer puts desktop stand-ins for the wrong processor in the plug-in support pack:
+   `tools/plugin_support/make_stubs.py` calls `cc`. Caught before the file went anywhere, and built again with `cc`
+   pointing at the ARM compiler. `build.sh` builds inside an ARM container, so it never had this.
+2. core's `runaway-tests` fails 17 checks on an Intel or AMD computer, all about a sample that is not a number. The plain
+   loop in `engine/runaway.h` `block_peak` loses one in the left channel when the right one is good. The MPC Sample runs
+   the ARM version of that loop, and there every one of them passes. Not changed here.
+
+## Last run: 2027-01-01, commit 95bfb8b, 0.10.45-test
+
+| What ran | Result |
+| --- | --- |
+| The Python suites, core's included | all pass |
+| `--melodee-preview`, all four palettes | 505 pages each, 0 text issues, 0 control breaks |
+| The ARM file under emulation: self-test, `--melodee-monkey`, thirteen `--melodee-...-check` runs | 0 failed |
+| The ARM file's previews in PAPER | 505 pages, 0 and 0; the same pages as the desktop build but for the version line and edge pixels a shade or two apart |
+| The ARM plug-in pack | 28 of 28 libraries load; the 32-bit bridge starts |
+| core's `runaway-tests`, the guards, for ARM under emulation | 0 failed |
+| core's `runaway-tests`, every effect at its extremes, a minute each, on an Intel or AMD computer set to round tiny numbers to zero as the Sample does | 7,065 cases, 0 failed |
+
+The file is 40,486,264 bytes, SHA-256 `61979b231c55ca8706ea82658e5406bdfa73387c382064fa3af766d051f1bed0`. Not run on an MPC Sample.
