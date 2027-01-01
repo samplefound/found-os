@@ -118,7 +118,7 @@ void Context::generate_print() {
     auto& tr = track();
     if (!generate_pads(tr) || !generate_state) return;
     const unsigned p = tr.pattern % pattern_count;
-    if (tr.generate.printed.test(p)) { notice("Generate off: B1 turns it on"); return; }
+    if (tr.generate.printed.test(p)) { notice("Frank off: B1 turns it on"); return; }
     if (generate_take.track == int(t)) { notice("A take is armed"); return; }
     generate_tick(); // built for the settings as they are now
     std::array<GenerateSource::Hit, 512> hits;
@@ -169,7 +169,7 @@ void Context::generate_live() {
     dirty = true;
     ++heavy_serial;
     generate_tick();
-    notice("SEQ " + std::to_string(p + 1) + ": Generate " + (on ? "live" : "off"));
+    notice("SEQ " + std::to_string(p + 1) + ": Frank " + (on ? "live" : "off"));
 }
 
 // A punch-in (Worn PK, 2026-11-28: Generate for MPC 1.3's pads): the source's pad, timed as a pad's note is (send() sends
@@ -217,7 +217,7 @@ bool Context::generate_record() {
     auto& k = generate_take;
     k = {};
     k.track = int(t); k.pattern = int(p);
-    const std::string name = track_name(t) + " Generate take";
+    const std::string name = track_name(t) + " Frank take";
     k.edit = std::make_unique<Edit>(begin_edit(name.c_str(), t, int(p), false));
     k.edit->generate_before = std::make_unique<GenerateSettings>(track().generate);
     auto& pattern = patterns.at[t][p];
@@ -249,7 +249,7 @@ void Context::generate_takes() {
                     restore_pattern(unsigned(k.track), unsigned(k.pattern), *k.edit->pattern_before);
                     even_sequence(unsigned(k.pattern), unsigned(k.track)); // Found OS 0.10: Free again on every track
                 }
-                const std::string name = track_name(unsigned(k.track)) + " Generate take";
+                const std::string name = track_name(unsigned(k.track)) + " Frank take";
                 k.pattern = w.pattern;
                 k.lengthened = false;
                 k.edit = std::make_unique<Edit>(begin_edit(name.c_str(), unsigned(k.track), k.pattern, false));

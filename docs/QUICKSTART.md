@@ -75,7 +75,7 @@ These controls work the same on every page:
 | --- | --- |
 | **B1**, **B2**, **B3** | Select the page or action named under each key. |
 | **K1**, **K2**, **K3** | Set the value on the card above each knob. |
-| Encoder (turn) | Move through a list, or fine-tune the outlined card. |
+| Encoder (turn) | Move through a list, or fine-tune the lit card. |
 | Encoder (push) | Open the item under the cursor, or move to the next card. |
 | Encoder (hold) | Open the **Menu**: the page's jobs (**HERE**) and the 16 places (**GO**). |
 | **SHIFT** + encoder push | Go back one page. |
@@ -370,7 +370,7 @@ overview.
 - [Keygroup tracks](guide/instrument-and-midi-tracks.md#keygroup-tracks) and
   the auto sampler, which samples a plug-in or an external instrument.
 - [Audio tracks](guide/audio-tracks.md): record the input into a sequence.
-- [Chords](guide/instrument-and-midi-tracks.md#chords): Render's chords on
+- [Chords](guide/instrument-and-midi-tracks.md#chords): Wren's chords on
   a keygroup or plug-in track's pads.
 - [Looper](guide/looper.md): press **LOOP** and **16 LEVELS** together (in
   Full).

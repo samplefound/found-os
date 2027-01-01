@@ -293,7 +293,7 @@ Hold **SAMPLE** on a kit to see **Pads**: the bank in view, each pad with
 its own waveform. While you hold it, press a pad to play it and select it,
 so you can tune a kit piece by ear without letting go. Turn **K1** pitch and
 **K2** volume of the last pad, and **K3** (**LAYOUT**) to choose **Kit** or
-**Generate** (below). **SHIFT** + **K1** is the pad's pan. **B1**–**B3** open
+**Frank** (below). **SHIFT** + **K1** is the pad's pan. **B1**–**B3** open
 Stage's pages. The project's key and scale are under a held **16 LEVELS**
 of the type Scale (see [16 Levels](#16-levels)).
 
@@ -303,39 +303,38 @@ without playing, as the editor's pad.
 
 ![Pads](../images/screens/pads.png)
 
-## Generate
+## Frank
 
-Generate, Sample Found's drum groove engine, plays a groove on a kit, locked to
-the bar: two bars of kick, snare, hats and ghost notes, played on the kit's
-own pads over and over through the sequence. The pads still play the kit while
-it
+Frank, Sample Found's drummer, plays a groove on a kit, locked to the bar:
+two bars of kick, snare, hats and ghost notes, played on the kit's own pads
+over and over through the sequence. The pads still play the kit while it
 runs, with every kit option (16 Levels, mute groups and the rest).
 
 ### Turn it on
 
-Hold **SAMPLE** on a kit and turn **K3** (**LAYOUT**) to **Generate**; **Kit**
+Hold **SAMPLE** on a kit and turn **K3** (**LAYOUT**) to **Frank**; **Kit**
 turns it off. The first time, the kit gets a groove at random.
 
-Generate plays live only in the sequences you turn it on in. Turning a kit
-to Generate turns it on in the sequence in hand; in every other sequence it
+Frank plays live only in the sequences you turn it on in. Turning a kit
+to Frank turns it on in the sequence in hand; in every other sequence it
 is off until you press **B1** (**GROOVE**) there, and a new sequence starts
 with it off. So a sequence plays only what you put in it. The
 [overview](mixer-and-effects.md#overview) and Sequences mark where it plays
 live: a ring in the track's color with a dot in it.
 
 While
-**SAMPLE** is held, each pad Generate plays shows its role: **KICK**,
+**SAMPLE** is held, each pad Frank plays shows its role: **KICK**,
 **SNARE**, **HAT**, **OPEN**, **PEDAL**, **GHOST K** and **GHOST S**.
 
-Generate plays each role on the pad its note is on in the kit's pad note map.
-A kit fitted for Generate brings its map when it loads. A kit with no map
+Frank plays each role on the pad its note is on in the kit's pad note map.
+A kit fitted for Frank brings its map when it loads. A kit with no map
 uses the fixed pads: A05 kick, A06 snare, A07 closed hat, A08 open hat, A03
 pedal hat, A01 ghost kick and A09 ghost snare. To change the sound of a role,
 put another sample on its pad. A role whose pad has no sample stays silent.
 
-### The GENERATE page
+### The Frank page
 
-Press **SAMPLE** on a Generate kit to open **GENERATE**, from any page. It
+Press **SAMPLE** on a Frank kit to open **Frank**, from any page. It
 shows the groove's number and name, and its two bars as four lanes, **KICK**,
 **SNARE**, **HATS** and **GHOSTS**, each hit as tall as it is loud. The header
 shows the **Feel**.
@@ -347,19 +346,19 @@ shows the **Feel**.
 | **SHIFT** + **K1**, **K2**, **K3** | Their **Density**, Sparsest to Busiest. |
 | **+** held + encoder | **Feel**: Mechanical, Rigid, Loose, Sloppy or Drunk. |
 | **−** held + encoder | The Ghosts **Take**. |
-| **B1** (**GROOVE**) | This page. Turns Generate on or off in the sequence in hand; its notes stay. **SHIFT** + **−** undoes it. |
+| **B1** (**GROOVE**) | This page. Turns Frank on or off in the sequence in hand; its notes stay. **SHIFT** + **−** undoes it. |
 | **B2** (**KIT**) | The kit's own Stage. Press **SAMPLE** to come back. |
 | **B3** (**PRINT**) | The groove as notes (below). |
 
 **SHIFT** + **−** undoes a change.
 
-![GENERATE](../images/screens/generate.png)
+![Frank](../images/screens/generate.png)
 
 ### Punch-ins
 
-Hold **PAD FX** on a Generate kit and, while you hold it, the pads are
-Generate's punch-ins. The screen shows only them, as large as the pads, each
-with its name and what it does, as Generate for MPC names them:
+Hold **PAD FX** on a Frank kit and, while you hold it, the pads are
+Frank's punch-ins. The screen shows only them, as large as the pads, each
+with its name and what it does, as Frank × MPC names them:
 
 | Pad | Punch-in | Pad | Punch-in |
 | --- | --- | --- | --- |
@@ -377,32 +376,32 @@ A punch-in starts on the 16th note after you press its pad and stops on the
 **Hold** (A01) is down and it stays on until you press it again; tap
 **Hold** alone to let them all go. A04 and A08 have none and stay dark.
 
-Tap **PAD FX** to open Pad FX on its **GENERATE** bank, the same punch-ins
+Tap **PAD FX** to open Pad FX on its **Frank** bank, the same punch-ins
 under the bar of the sequence; **PAD BANK** steps on to the other banks.
 Play punch-ins there, then press **B3** (**KEEP**) to keep them in the
-sequence: they play with it while Generate plays live there. **ERASE** + a
+sequence: they play with it while Frank plays live there. **ERASE** + a
 punch-in's pad takes its kept punches out, and **ERASE** + **KEEP** takes
 them all out after asking.
 
 ### PRINT and Record
 
-**PRINT** (**B3** on GENERATE) writes the groove as it plays now as notes over
-the whole sequence, each on its kit pad. Generate then goes quiet in that
+**PRINT** (**B3** on Frank) writes the groove as it plays now as notes over
+the whole sequence, each on its kit pad. Frank then goes quiet in that
 sequence, and the page says **PRINTED**. A sequence with no length yet gets
-Generate's two bars. **B1** (**GROOVE**) makes it live again; its notes stay.
-Where Generate is off and the sequence holds none of its notes, the page says
+Frank's two bars. **B1** (**GROOVE**) makes it live again; its notes stay.
+Where Frank is off and the sequence holds none of its notes, the page says
 **OFF**, and **PRINT** writes nothing until **B1** turns it on.
 
-To keep the punch-ins you play as notes, record instead. Where Generate plays
+To keep the punch-ins you play as notes, record instead. Where Frank plays
 live, **SEQ RECORD** arms a take, even while playing, and the header shows
 **REC 1-4** (the sequence's bars). The take starts at the top of the sequence,
 after the count-in when it is on, records exactly one pass of
-what Generate plays, punch-ins and all, and stops by itself; meanwhile the
+what Frank plays, punch-ins and all, and stops by itself; meanwhile the
 header shows the bar, **REC 2/4**. Then the sequence is printed. **SEQ RECORD**
-again, or **STOP**, calls a take off and keeps nothing. Where Generate is
+again, or **STOP**, calls a take off and keeps nothing. Where Frank is
 printed, **SEQ RECORD** records as on any kit.
 
-A track can't be frozen while Generate plays live in the sequence in hand:
+A track can't be frozen while Frank plays live in the sequence in hand:
 **PRINT** it first.
 
 ## Loading a kit
@@ -411,7 +410,7 @@ On a Drum track, press **SAMPLE SELECT** to open the browser. It lists only
 MPC drum kits (`.xpm`, or `.xty` from MPC 3, each with a pads icon) and
 folders, and **STARRED** and **RECENT** show only kits too. Push the encoder
 on a kit to load it whole, at once: every pad, the kit's pad note map (so a
-kit fitted for Generate keeps its roles), its pad colors and sends, and the
+kit fitted for Frank keeps its roles), its pad colors and sends, and the
 pad each pad plays with it on the MPC (its simult, as **PAD LINK**: a Drum Kit
 Vault kit's pads each play B01's noise layer too). The kit replaces every pad
 of the track as one undo; the track's part of every sequence and its mixer

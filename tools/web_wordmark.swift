@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sample Found
 //
-// FOUND OS for the web page's header (src/melodee/web/static/wordmark.svg), as the boot draws it
-// (tools/boot_art.swift): Bricolage Grotesque SemiBold condensed to 75 % (wght 600, wdth 75), its optical size the
+// FOUND OS for the web page's header (src/melodee/web/static/wordmark.svg), in
+// Bricolage Grotesque SemiBold condensed to 75 % (wght 600, wdth 75), its optical size the
 // size it is set at. The letters are written out as one outline, so the page needs no font file for them. The box
 // is the capitals' height by the word's width, so the page can center the capitals in the header's cell.
 //
-// Usage (on a Mac, as boot_art.swift is run):
+// Usage (on a Mac):
 //   swift tools/web_wordmark.swift BRICOLAGE.woff2 > src/melodee/web/static/wordmark.svg
 // BRICOLAGE.woff2 is Sample Found's assets/fonts/bricolage-3axis-latin.woff2 (assets/fonts/bricolage-grotesque).
 import CoreText

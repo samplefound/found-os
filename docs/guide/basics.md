@@ -52,7 +52,7 @@ when you open a project and after a new project's **START** (see
 2. Place bar: where playback is.
 3. Header: the play state and the tempo, then the page's own facts (here the pad and its sample). On the right, the selected track: its number, its type and its name.
 4. Picture: what the page edits: here, the pad's sample, with its start, end and loop.
-5. Cards: what **K1**, **K2** and **K3** set, a card over each knob. The outlined card is the one the encoder fine-tunes. A card with an arrow has a second value on **SHIFT** + knob.
+5. Cards: what **K1**, **K2** and **K3** set, a card over each knob. The lit card is the one the encoder fine-tunes. A card with an arrow has a second value on **SHIFT** + knob.
 
 The header shows a state with a symbol and a short word: a play triangle, a
 stop square, a red dot while recording, a red ring while recording is
@@ -76,7 +76,7 @@ the right edge. **K1** jumps through any list.
 | **B1**, **B2**, **B3** | Select the page or action named under each key. A lit key pressed again goes to its next page. A key with several pages lists them by name for a moment after each press. |
 | **K1**, **K2**, **K3** | Set the value on the card above each knob. |
 | **SHIFT** + **K1**–**K3** | Set the second value of a card with an arrow. |
-| Encoder (turn) | Move through a list, or fine-tune the outlined card. |
+| Encoder (turn) | Move through a list, or fine-tune the lit card. |
 | **SHIFT** + encoder (turn) | After you turn a knob: change that knob's card on the page in view (**K1**, **K2** or **K3**, its **SHIFT** card if you turned it with **SHIFT**) one step a click; nothing if that knob has no card there. Not on Roll (it marks notes), Chop (it moves a cut from hit to hit) or the Name sheet (it changes the character). Before any knob has been turned since power-on, the page's own **SHIFT** + encoder job (on Sequences, the color). |
 | Encoder (push) | Open the item under the cursor, or move to the next card. It acts when you let go. |
 | Encoder (hold) | Open the **Menu** (see below). |

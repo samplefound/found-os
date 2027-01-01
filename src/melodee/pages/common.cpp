@@ -189,6 +189,10 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         c.knob_fx = b.kind == Binding::Kind::KnobParam; // Knob FX owns the pot: white, never the track's colours
         c.shade = neutral || c.knob_fx ? ui::colour::text : loop ? ui::loop_shade(l, n) : ui::knob_shade(s.ui.track, n);
         c.track = neutral || c.knob_fx ? ui::colour::text : loop ? ui::loop_colour(l) : colour_of(s);
+        if (b.kind == Binding::Kind::GenerateTake || b.kind == Binding::Kind::GenerateDensity) { // Frank's drums
+            c.shade = ui::drum_shade(unsigned(b.id));
+            c.ink = ui::drum_ink(unsigned(b.id));
+        }
         if (s.ui.page == PageId::Rack && s.ui.fx_sub >= 0) { // a submix's chain: its colours
             c.shade = channel_shade(strip_sub(unsigned(s.ui.fx_sub)), n);
             c.track = channel_shade(strip_sub(unsigned(s.ui.fx_sub)), 0);

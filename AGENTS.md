@@ -46,5 +46,5 @@ Kiliç (Ellic Studio) as the origin wherever the fork describes where it comes
 from.
 
 Melodee's boot logo and backdrop are not under the AGPL (THIRD_PARTY.md,
-Boot art). Found OS replaced both with its own intro (`src/melodee/ui/boot.cpp`,
-`boot_art.cpp`, written by `tools/boot_art.swift`); neither may come back.
+Boot art). Found OS replaced both with its own intro (`src/melodee/ui/boot.cpp`),
+which names Melodee and Kerem Kiliç on its last line; neither may come back.

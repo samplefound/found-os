@@ -34,6 +34,7 @@
 #include "melodee/shell/generate_source.h"
 #include "melodee/shell/pad_context.h"
 #include "melodee/model/scales.h"
+#include "melodee/ui/widgets.h"
 #include <algorithm>
 #include <cstdio>
 #include <vector>
@@ -68,7 +69,7 @@ struct BarPunch { uint32_t tick = 0, length = 0; uint8_t kind = 0; bool kept = f
 Header pad_fx_header(const Snapshot& s) {
     const bool master = s.project.punch_target == 0, gen = generate_bank(s.ui, s.track());
     Header h = header_of(s);
-    h.left.push_back(pill(gen ? "GENERATE" : punch_bank_name(s.project.pad_fx_bank)));
+    h.left.push_back(pill(gen ? "Frank" : punch_bank_name(s.project.pad_fx_bank)));
     // Shift + B3 quantize off: the magnet says OFF (as Patterns' Rec Quantize), on the right (two chips at most on the left).
     if (!s.project.punch_quantize) h.right.push_back(pill(Icon::Magnet, "OFF", colour::dim));
     if (master && !gen) h.right.push_back(pill("MASTER", colour::text));
@@ -171,19 +172,24 @@ void punch_draw(Paint& p, const Snapshot& s) {
     // Below, the pads as they sit on the MPC: each punch by name, in its row's colour while it is in the bar; the
     // ones sounding lit, the ones waiting raised, a latched one underlined, the one in hand ringed. Erase held: the
     // ones the pattern keeps red (Erase + pad takes them out), the rest dim.
-    constexpr float gap = 3, gy = sy + sh + 5, gh = zone::knobs_y - 2 - gy;
-    constexpr float cw = (sw - 3 * gap) / 4, ch = (gh - 3 * gap) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = 21, gy = zone::knobs_y - 4 * pitch_h, ch = pitch_h - 1, cw = pitch_w - 1;
+    static_assert(gy > sy + sh + 1, "the bar ends over the pads");
+    p.across(0, gy - 1, zone::width);
+    grid_lines(p, 0, gy, pitch_w, pitch_h);
     juce::StringArray pad_names; // one case for the sixteen
     for (unsigned n = 0; n < 16; ++n) if (kind_on(gen, bank, n) >= 0) pad_names.add(kind_title(kind_on(gen, bank, n)));
     bool pad_capitals = cells_in_capitals(p, pad_names, plain(colour::text, type::small, Weight::SemiBold), cw - 8);
     for (unsigned n = 0; n < 16; ++n) {
         int kind = kind_on(gen, bank, n);
-        float x = sx + (n % 4) * (cw + gap), y = gy + (3 - n / 4) * (ch + gap);
+        float x = (n % 4) * pitch_w, y = gy + (3 - n / 4) * pitch_h;
         if (kind < 0) { p.fill(x, y, cw, ch, colour::quiet, 3); continue; }
         int e = gen ? -1 : s.ui.engaged_at(kind), row = row_of(kind);
         bool on = gen ? bool(s.ui.generate_held >> n & 1) : s.ui.punch_sounding(kind), waiting = e >= 0 && !on, latch = e >= 0 && s.ui.engaged[size_t(e)].latched;
         p.fill(x, y, cw, ch, on ? c : waiting ? colour::raised : colour::surf, 3);
-        if (kind == selected || (gen && on)) p.ring(x, y, cw, ch, on ? colour::bg : c, 3, 1.5f); // Generate's: held, ringed (the mockup's)
+        if (kind == selected || (gen && on)) { // Generate's: held, ringed (the mockup's); a lit one's ring sits inside its fill
+            const float in = on ? 2 : 0;
+            p.ring(x + in, y + in, cw - 2 * in, ch - 2 * in, on ? colour::bg : c, 3, 1);
+        }
         if (latch) p.fill(x + 5, y + ch - 3, cw - 10, 1.5f, on ? colour::bg : c, 0.75f);
         bool kept = std::any_of(pattern.punches.begin(), pattern.punches.end(), [&](const PatternPunch& k) { return k.kind == uint8_t(kind); });
         auto ink = s.ui.erase ? (kept ? colour::rec : colour::dim) : on ? colour::bg : row >= 0 ? knob_shade(s.ui.track, unsigned(row)) : colour::text;
@@ -191,6 +197,7 @@ void punch_draw(Paint& p, const Snapshot& s) {
         juce::String name = cell_name(kind_title(kind), pad_capitals);
         p.text(name, x + 5, y - 0.5f, cw - 8, ch, p.fit(name, style, cw - 8, type::floor));
     }
+    if (gen) no_pots(p); // Frank's punch-ins have no settings
 }
 
 } // namespace
@@ -204,18 +211,18 @@ void draw_generate_punch_sheet(ui::Paint& p, const Snapshot& s) {
     using namespace ui;
     const juce::Colour c = colour_of(s);
     Header h = header_of(s); // the PAD FX chip (shell/pad_job.h)
-    h.left.push_back(pill("GENERATE"));
+    h.left.push_back(pill("Frank"));
     if (!s.project.punch_quantize) h.right.push_back(pill(Icon::Magnet, "OFF", colour::dim));
     h.right.push_back(tag_of(s, s.ui.track));
     frame_keys(p, s, SoftKeys {{"", "", ""}, -1, c});
     ui::header(p, h);
     p.fill(0, zone::picture_y, zone::width, zone::height - zone::picture_y, colour::bg);
-    constexpr float gap = 3, sx = zone::pad, sw = zone::width - 2 * zone::pad, gy = zone::picture_y + 3, gh = zone::height - 3 - gy;
-    constexpr float cw = (sw - 3 * gap) / 4, ch = (gh - 3 * gap) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = (zone::height - zone::picture_y) / 4, gy = zone::picture_y, cw = pitch_w - 1, ch = pitch_h - 1;
+    grid_lines(p, 0, gy, pitch_w, pitch_h);
     const auto& pattern = s.pattern;
     for (unsigned n = 0; n < 16; ++n) {
         const auto words = generate_punch_words(n);
-        const float x = sx + (n % 4) * (cw + gap), y = gy + (3 - n / 4) * (ch + gap);
+        const float x = (n % 4) * pitch_w, y = gy + (3 - n / 4) * pitch_h;
         if (!words.name) { p.fill(x, y, cw, ch, colour::quiet, 3); continue; }
         const int kind = int(live_punch_base + n);
         const bool on = s.ui.generate_held >> n & 1;
@@ -250,7 +257,7 @@ void punch_soft(Context& c, int key) {
         return;
     }
     const bool gen = generate_bank(c.ui, c.track());
-    if (key == 0) { if (gen) c.notice("Generate: A01 Hold latches"); else c.latch_punch(); return; }
+    if (key == 0) { if (gen) c.notice("Frank: A01 Hold latches"); else c.latch_punch(); return; }
     if (key == 1) { if (!gen) c.set_punch_target(c.project.punch_target ? 0 : 1); return; } // Generate's are the track's
     if (c.ui.erase) { // Erase + KEEP: the kept punches go, once B3 says so
         c.ui.erase_used = true;

@@ -30,7 +30,7 @@ juce::String tempo_text(unsigned tenths) {
 void hatch(Paint& p, float x, float y, float w, float h, juce::Colour colour) {
     constexpr float pitch = 4;
     juce::Path key;
-    key.addRoundedRectangle(x, y, w, h, 2);
+    key.addRectangle(x, y, w, h);
     p.g.saveState();
     p.g.reduceClipRegion(key);
     p.g.setColour(colour);

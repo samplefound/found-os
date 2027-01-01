@@ -26,8 +26,12 @@ struct KnobCard {
     bool fader = false;    // the fader just moved this card's value (round 3): the fader glyph in its corner
     bool frozen = false;   // freeze plan F2c: a frozen track's print holds this value: dim, a snowflake in its corner
     juce::Colour shade = colour::text, track = colour::text;
+    juce::Colour ink; // the label's own (Frank's drums on PAPER, ui/tokens.h drum_ink()); none: the shade
 };
-void knob_strip(Paint& p, const std::array<KnobCard, 3>& cards);
+// The place bar at the foot of the screen (Settings > SCREEN) takes the strip's last 3 rows: the gauges sit over it.
+// Set before each frame, as the palette is.
+inline bool place_at_foot = false;
+void knob_strip(Paint& p, const std::array<KnobCard, 3>& cards, bool over = false); // `over`: what a pot with no job has under it stays
 void shift_mark(Paint& p, float x, float y, juce::Colour c, bool filled); // the Shift icon, 7 x 8
 
 } // namespace melodee::ui

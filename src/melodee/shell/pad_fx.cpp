@@ -126,7 +126,7 @@ void Context::step_punch_bank(int way) {
         at = (at + int(punch_banks) + 1 + way) % int(punch_banks + 1);
         ui.punch_generate = at == 0;
         if (at) { project.pad_fx_bank = uint8_t(at - 1); dirty = true; }
-        notice(std::string("Pad FX bank: ") + (at ? punch_bank_name(project.pad_fx_bank) : "GENERATE"));
+        notice(std::string("Pad FX bank: ") + (at ? punch_bank_name(project.pad_fx_bank) : "Frank"));
         return;
     }
     project.pad_fx_bank = uint8_t((int(project.pad_fx_bank) + int(punch_banks) + way) % int(punch_banks));

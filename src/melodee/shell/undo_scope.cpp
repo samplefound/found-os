@@ -212,8 +212,8 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Song: return "Song";
     case S::Chop: return "Chop";
     case S::Tempo: return "Tempo";
-    case S::Render: return "T" + std::to_string(s.track + 1) + " Render";
-    case S::Generate: return "T" + std::to_string(s.track + 1) + " Generate";
+    case S::Render: return "T" + std::to_string(s.track + 1) + " Wren";
+    case S::Generate: return "T" + std::to_string(s.track + 1) + " Frank";
     case S::Pattern: return "T" + std::to_string(s.track + 1) + " SEQ " + std::to_string(s.index + 1);
     case S::Sample: return "Sample key"; // Found OS 0.10.33
     case S::Key: return "Key"; // Found OS 0.10.35

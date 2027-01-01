@@ -7,13 +7,11 @@ full text is in `LICENSE`.
 
 ## Boot art
 
-Found OS's boot intro is its own (`src/melodee/ui/boot.cpp`, `boot_art.cpp`,
-written by `tools/boot_art.swift`): FOUND OS in Bricolage Grotesque, Sample
-Found's mark, and a credit screen set in IBM Plex Sans. Copyright (C) 2026
-Sample Found. The letters are pictures of the two fonts, each under the SIL
-Open Font License 1.1: Bricolage Grotesque, Copyright 2022 The Bricolage
-Grotesque Project Authors (`assets/fonts/bricolage-grotesque/OFL.txt`; the
-font file is not included), and IBM Plex Sans (below, Screen fonts).
+Found OS's boot intro is its own (`src/melodee/ui/boot.cpp`): Found OS in
+outline letters, Sample Found's mark, a line naming Melodee and Kerem Kiliç,
+and a credit screen, drawn as it plays, with no picture. Copyright (C) 2026
+Sample Found. The letters are Oswald and the face picked in Settings, IBM Plex
+Sans at first (both below, Screen fonts).
 
 Melodee's own boot art, the Melodee logo (Copyright (C) 2026 Kerem Kilic
 (Ellic Studio), all rights reserved) and the night city backdrop (Copyright
@@ -129,7 +127,10 @@ Authors), Space Grotesk (The Space Grotesk Project Authors), IBM Plex Sans
 Manrope Project Authors), VT323 (The VT323 Project Authors).
 `src/melodee/dependencies.py` fetches each with its `OFL.txt` into ignored
 `build/deps/fonts/` against pinned SHA-256 digests. Release zips include
-each `OFL.txt`. Melodee Pixel is Melodee's own (`src/melodee/ui/fonts/`,
+each `OFL.txt`. Names, titles and the boot intro are in Oswald at its Medium
+weight on every one of them (Copyright 2016 The Oswald Project Authors, SIL
+Open Font License 1.1, no Reserved Font Name): one weight of the web page's
+file, `assets/fonts/oswald/README.txt` says how it is cut. Melodee Pixel is Melodee's own (`src/melodee/ui/fonts/`,
 `tools/gen_pixel_font.py`).
 
 ## Web page fonts
@@ -140,8 +141,9 @@ Project Authors) and its labels in IBM Plex Mono (Copyright 2017 IBM Corp.,
 Reserved Font Name "Plex"), each under the SIL Open Font License 1.1: the
 Latin subsets Google Fonts serves, unchanged, kept with their `OFL.txt` in
 `assets/fonts/oswald` and `assets/fonts/ibm-plex-mono` and carried in the
-program. Its FOUND OS is an outline of Bricolage Grotesque (see Boot art),
-written by `tools/web_wordmark.swift` into
+program. Its FOUND OS is an outline of Bricolage Grotesque (Copyright 2022 The
+Bricolage Grotesque Project Authors, the same license, its `OFL.txt` in
+`assets/fonts/bricolage-grotesque`), written by `tools/web_wordmark.swift` into
 `src/melodee/web/static/wordmark.svg`; the font file is not included.
 Release zips include each `OFL.txt`.
 

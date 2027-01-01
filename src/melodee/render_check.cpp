@@ -223,7 +223,7 @@ public:
         expect(rs.size == 0 && rs.bass == 2 && rs.size_touched && rs.bass_touched, "Shift + K2, K3: Size and Bass by hand");
         c.undo();
         expect(rs.bass == ENG_GENRE[0].bass && !rs.bass_touched && rs.size == 0 && c.render_state->fresh(project, 0), "undo: Bass as it was, the chords made again");
-        expect(std::string(shell->ui().notice).find("Render") != std::string::npos, "undo names it: " + std::string(shell->ui().notice));
+        expect(std::string(shell->ui().notice).find("Wren") != std::string::npos, "undo names it: " + std::string(shell->ui().notice));
         for (unsigned n = 0; n < 5; ++n) c.undo();
         expect(rs == untouched && c.render_state->fresh(project, 0) && c.edits.size() == kept, "six undos: every card as it was");
         c.redo();

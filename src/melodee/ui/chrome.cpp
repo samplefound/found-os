@@ -36,13 +36,14 @@ float item(Paint& p, const HeaderItem& it, float x, bool measure_only) {
     switch (it.kind) {
     case Kind::Pill:
     case Kind::Chip: {
-        auto style = caps_text(it.kind == Kind::Pill ? it.colour : colour::bg);
+        auto style = caps_text(it.kind == Kind::Chip ? colour::bg : it.colour == colour::mid ? colour::sec : it.colour);
         bool glyph = it.icon != Icon::None;
         float tw = it.text.isEmpty() ? 0 : p.width(it.text, style);
         float gw = glyph ? 10 + (tw > 0 ? 3 : 0) : 0;
         float w = gw + tw + 8;
         if (!measure_only) {
-            p.fill(x, top, w, item_h, it.kind == Kind::Pill ? colour::surf : it.colour, 3);
+            if (it.kind == Kind::Chip) p.fill(x, top, w, item_h, it.colour, 3);
+            else p.ring(x, top, w, item_h, colour::line, 3); // Found OS 0.10.45: a pill is its outline
             if (glyph && it.icon == Icon::DeepSnow && it.kind == Kind::Chip) deep_snow(p, x + 4, header_mid - 5, 10, colour::bg, it.colour, 1.5f); // on the chip's fill
             else if (glyph) icon(p, it.icon, x + 4, header_mid - 5, 10, style.colour, 1.5f);
             if (tw > 0) p.text(it.text, x + 4 + gw, top, tw + 1, item_h, style);
@@ -95,10 +96,11 @@ void soft_keys(Paint& p, const SoftKeys& keys) {
         bool toggle = (keys.toggles >> n) & 1, lit = (keys.lit >> n) & 1;
         bool on = n == keys.active || lit;
         float x = n * column, cx = x + column / 2;
+        if (n) p.down(std::round(x), 0, zone::soft_h - 2); // Found OS 0.10.45: a hairline between the keys
         if (on && !toggle) p.fill(cx - 15, -2, 30, 4, keys.accent, 1.5f); // drawn from above the edge: only the lower corners show
         const auto& text = keys.labels[k];
         auto tint = keys.tints[k];
-        auto style = caps_text(!tint.isTransparent() ? tint : on ? colour::text : colour::mid, type::soft);
+        auto style = caps_text(!tint.isTransparent() ? tint : on ? colour::text : colour::sec, type::soft);
         // The glyph: Back and Check from the key's icon, else any glyph the page gives it.
         Icon glyph = keys.icons[k] == KeyIcon::Back ? Icon::Back : keys.icons[k] == KeyIcon::Check ? Icon::Check : keys.glyphs[k];
         bool has_glyph = glyph != Icon::None;
@@ -126,6 +128,7 @@ void soft_keys(Paint& p, const SoftKeys& keys) {
 }
 
 void header(Paint& p, const Header& h) {
+    p.across(0, zone::header_y + zone::header_h - 1, zone::width); // Found OS 0.10.45: a hairline under it
     float x = zone::pad;
     // Transport: the red dot while recording (no word), a red ring while armed, a play triangle, a stop square.
     if (h.recording) {
@@ -138,7 +141,7 @@ void header(Paint& p, const Header& h) {
         tri.addTriangle(x + 1, header_mid - 3.75f, x + 1, header_mid + 3.75f, x + 7.5f, header_mid);
         p.g.setColour(colour::text); p.g.fillPath(tri);
     } else {
-        p.fill(x + 1, header_mid - 3, 6, 6, colour::mid, 1);
+        p.fill(x + 1, header_mid - 3, 6, 6, colour::sec, 1);
     }
     x += 13;
     x += p.text(h.bpm, x, zone::header_y, 50, zone::header_h, plain(colour::text, type::bpm, Weight::Medium)) + 5;

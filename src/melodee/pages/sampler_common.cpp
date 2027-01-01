@@ -89,7 +89,18 @@ juce::Colour pad_colour(const Snapshot& s, unsigned kit) {
     return own ? ui::screen_colour(own) : colour_of(s);
 }
 
-juce::Colour ink_on(juce::Colour fill) { return fill.getPerceivedBrightness() > 0.55f ? ui::colour::bg : ui::colour::text; }
+// Found OS 0.10.45: whichever of the ground and the text stands out more; on a light palette the ground is the light one.
+juce::Colour ink_on(juce::Colour fill) {
+    auto apart = [&](juce::Colour ink) {
+        auto light = [](juce::Colour c) {
+            auto linear = [](float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
+            return 0.2126f * linear(c.getFloatRed()) + 0.7152f * linear(c.getFloatGreen()) + 0.0722f * linear(c.getFloatBlue());
+        };
+        const float a = light(ink), b = light(fill);
+        return (std::max(a, b) + 0.05f) / (std::min(a, b) + 0.05f);
+    };
+    return apart(ui::colour::bg) >= apart(ui::colour::text) ? ui::colour::bg : ui::colour::text;
+}
 
 juce::String sampler_pad_pill(const Snapshot& s) {
     const auto& t = s.track();
@@ -133,7 +144,7 @@ void sampler_top(Paint& p, const Snapshot& s, const juce::String& pill_text, boo
     if (pill_text.isNotEmpty()) h.left.push_back(pill(pill_text, c));
     h.right.push_back(tag_of(s, s.ui.track));
     frame(p, s, sampler_keys(s.ui.page, c), h);
-    float title_w = p.text(titles[n], zone::pad, zone::picture_y, 200, 22, plain(colour::text, type::title, Weight::SemiBold));
+    float title_w = p.text(titles[n], zone::pad, zone::picture_y, 200, 22, named(colour::text, 24));
     if (s.track().engine == EngineKind::Sampler && sampler_pad(s).used())
         pad_icons(p, zone::pad + title_w + 8, zone::picture_y + 6, sampler_pad(s), colour::sec);
     if (rows) {

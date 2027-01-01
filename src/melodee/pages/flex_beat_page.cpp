@@ -10,6 +10,7 @@
 #include "melodee/engine/pad_fx_info.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/ui/widgets.h"
 
 namespace melodee {
 namespace {
@@ -29,15 +30,15 @@ void draw(Paint& p, const Snapshot& s) {
     keys.lit = f.quantize ? 4 : 0;
     frame(p, s, keys, h);
 
-    constexpr float gap = 3, top = zone::picture_y + 1.5f;
-    constexpr float w = (zone::width - 2 * zone::pad - 3 * gap) / 4, ch = (zone::picture_h - 1.5f - 3 * gap) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = zone::picture_h / 4, top = zone::picture_y, w = pitch_w - 1, ch = pitch_h - 1;
+    grid_lines(p, 0, top, pitch_w, pitch_h);
     unsigned playing = s.flex_playing;
     juce::StringArray names; // one case for all sixteen
     for (unsigned n = 0; n < flex_pads; ++n) names.add(juce::String(flex_beat(n).name).toUpperCase());
     bool capitals = cells_in_capitals(p, names, plain(c, type::small, Weight::SemiBold), w - 8);
     for (unsigned n = 0; n < flex_pads; ++n) {
         unsigned row = 3 - n / 4, column = n % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        float x = column * pitch_w, y = top + row * pitch_h;
         bool on = n == playing, chosen = n == s.ui.flex_chosen && !on && n;
         p.fill(x, y, w, ch, on ? c : n == 0 ? colour::quiet : colour::surf, 4);
         if (chosen) p.ring(x, y, w, ch, c, 4, 1); // waiting for its sixteenth

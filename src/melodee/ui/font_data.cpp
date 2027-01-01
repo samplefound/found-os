@@ -75,5 +75,11 @@ found_mplus_bold_start:
     .incbin "assets/fonts/mplus-rounded-1c/MPLUSRounded1c-Bold-latin.ttf"
     .global found_mplus_bold_end
 found_mplus_bold_end:
+    .balign 16
+    .global found_oswald_start
+found_oswald_start:
+    .incbin "assets/fonts/oswald/Oswald-Medium-latin.ttf"
+    .global found_oswald_end
+found_oswald_end:
     .previous
 )");

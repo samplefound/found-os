@@ -132,7 +132,7 @@ void preset_picture(Paint& p, const Snapshot& s) {
     unsigned sound = list[size_t(at)];
     bool starred = s.ui.settings.favourite(unsigned(t.engine), sound);
     auto name = name_of(sound);
-    auto poster = p.fit(name, plain(s.ui.preset_due ? colour::amber : colour::text, 30, Weight::SemiBold), pw - 30, type::title);
+    auto poster = p.fit(name, named(s.ui.preset_due ? colour::amber : colour::text, 36), pw - 30, type::title);
     float nw = std::min(p.width(name, poster), pw - 30);
     p.text(name, px + 4, top + 14, nw, 36, poster);
     if (starred) icon(p, Icon::Star, px + 4 + nw + 8, top + 22, 16, c, 1.5f);
@@ -281,7 +281,7 @@ void sends_picture(Paint& p, const Snapshot& s) {
         }
         if (has_fx) {
             juce::String fx(effect_info(EffectKind(bus.fx.slots[0].kind)).name);
-            p.text(fx, bx + 46, by, bw - 66, bh, p.fit(fx, plain(colour::mid, type::body), bw - 66, type::floor));
+            p.text(fx, bx + 49, by, bw - 69, bh, p.fit(fx, plain(colour::mid, type::body), bw - 69, type::floor));
         }
         float bar = (bh - 8) * amount; // what it receives
         p.fill(bx + bw - 10, by + 4, 4, bh - 8, colour::line, 2);
@@ -545,7 +545,7 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
     if (pad.used() && s.sample.instrument) { instrument_picture(p, s, page.kind); return; }
     if (page.kind == StageKind::Layers && pad.used()) { layers_picture(p, s); return; }
     if (!pad.used() || !s.sample.frames) {
-        p.text(label, px, wy + 14, pw, 26, plain(colour::text, type::title, Weight::SemiBold), juce::Justification::centred);
+        p.text(label, px, wy + 14, pw, 26, named(colour::text, 24), juce::Justification::centred);
         juce::String why = !pad.used() ? juce::String("EMPTY") : s.sample.error.empty() ? juce::String("LOADING") : juce::String(s.sample.error);
         p.text(why, px, wy + 42, pw, 18, p.fit(why, pad.used() && !s.sample.error.empty() ? plain(colour::amber, type::body, Weight::Medium)
                                                                                          : caps_text(colour::mid, type::body), pw, type::floor), juce::Justification::centred);
@@ -924,7 +924,7 @@ void input_picture(Paint& p, const Snapshot& s) {
     } else if (armed) {
         if (r.used()) region_wave(p, s, r, take_x + 2, take_y + 2, take_span(s, r) - 4, h - 4, c.withAlpha(0.35f));
         juce::Path frame;
-        frame.addRoundedRectangle(take_x + 0.5f, take_y + 0.5f, take_w - 1, h - 1, 3);
+        frame.addRectangle(take_x + 0.5f, take_y + 0.5f, take_w - 1, h - 1);
         juce::Path dashed;
         const float dashes[] {4, 4};
         juce::PathStrokeType(1.0f).createDashedStroke(dashed, frame, dashes, 2);
@@ -972,7 +972,8 @@ void new_track_picture(Paint& p, const Snapshot& s) {
             default: break;
         }
     }
-    carousel(p, cards, new_pick_shown(s.ui, s.now), colour_of(s), zone::picture_y + 8, zone::height - zone::picture_y - 12);
+    carousel(p, cards, new_pick_shown(s.ui, s.now), colour_of(s), zone::picture_y, zone::height - zone::picture_y,
+             juce::String(s.ui.track % track_count + 1));
 }
 
 void bars_picture(Paint& p, const Snapshot& s, const StagePage& page, bool shift_row, float y0 = top) {
@@ -989,14 +990,15 @@ void bars_picture(Paint& p, const Snapshot& s, const StagePage& page, bool shift
 void colours_picture(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     const unsigned bank = t.bank % sampler_banks;
-    constexpr float gap = 4, y0 = top + 4, w = (pw - 3 * gap) / 4, h = (bottom - top - 8 - 3 * gap) / 4;
+    constexpr float pitch_w = zone::width / 4, pitch_h = zone::picture_h / 4, h = pitch_h - 1;
+    grid_lines(p, 0, zone::picture_y, pitch_w, pitch_h);
     for (unsigned n = 0; n < 16; ++n) {
         const unsigned kit = bank * 16 + n, row = 3 - n / 4, column = n % 4;
-        const float x = px + column * (w + gap), y = y0 + row * (h + gap);
+        const float x = column * pitch_w, y = zone::picture_y + row * pitch_h, w = column < 3 ? pitch_w - 1 : pitch_w;
         const bool used = t.pads[kit].used();
         const auto fill = used ? pad_colour(s, kit) : colour::surf;
         p.fill(x, y, w, h, fill, 3);
-        if (kit == t.last_pad) p.ring(x - 2, y - 2, w + 4, h + 4, colour::text, 5, 2);
+        if (kit == t.last_pad) p.ring(x, y, w, h, colour::text, 0, 2);
         char label[4]; pad_label(kit, label);
         auto name = used ? pad_name(s, kit, true) : juce::String(label);
         auto style = plain(used ? ink_on(fill) : colour::dim, type::small, Weight::SemiBold);
@@ -1153,7 +1155,7 @@ void plugin_sound_picture(Paint& p, const Snapshot& s) {
     const auto& panel = s.ui.plugin_panel;
     if (!plugin_ready(s)) { draw_plugin_view(p, s, t.plugin, top); return; }
     auto poster_at = [&](const juce::String& name, juce::Colour colour) {
-        auto poster = p.fit(name, plain(colour, 30, Weight::SemiBold), pw - 12, type::title);
+        auto poster = p.fit(name, named(colour, 36), pw - 12, type::title);
         p.text(name, px + 4, top + 14, pw - 12, 36, poster);
     };
     juce::String format = juce::String::fromUTF8(panel.format);
@@ -1191,7 +1193,7 @@ void plugin_info(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     const auto& panel = s.ui.plugin_panel;
     if (t.plugin >= max_plugins) {
-        p.text("NO PLUG-IN", px, top + 34, pw, 26, plain(colour::text, type::title, Weight::SemiBold), juce::Justification::centred);
+        p.text("NO PLUG-IN", px, top + 34, pw, 26, named(colour::text, 24), juce::Justification::centred);
         icon(p, Icon::Plug, px + pw / 2 - 8, top + 74, 16, colour_of(s), 1.4f);
         p.text("SAMPLE SELECT", px, top + 94, pw, 14, caps_text(colour::sec), juce::Justification::centred);
         return;
@@ -1203,7 +1205,7 @@ void plugin_info(Paint& p, const Snapshot& s) {
     const juce::String maker = ours ? juce::String::fromUTF8(panel.maker) : juce::String();
     if (format.isNotEmpty()) { info_row(p, y, "FORMAT", format); y += 16; }
     if (maker.isNotEmpty()) info_row(p, y, "MAKER", maker);
-    const float sy = float(zone::knobs_y) + 6;
+    const float sy = y + 20; // under the rows: the pots' own cards are below
     if (!ours || panel.status == PluginStatus::None || panel.status == PluginStatus::Loading)
         p.text("OPENING", px + 4, sy, pw - 8, 14, caps_text(colour::sec));
     else if (panel.status == PluginStatus::Failed || panel.status == PluginStatus::Crashed) {

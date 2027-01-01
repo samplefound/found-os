@@ -16,13 +16,14 @@
 // thaws), as does B3 with no pattern lit (it reads UNFREEZE then).
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/ui/widgets.h"
 #include <cmath>
 
 namespace melodee {
 using namespace ui;
 
 namespace {
-constexpr float cell = 31, gap = 3, grid = 4 * cell + 3 * gap;
+constexpr float pitch = zone::picture_h / 4, cell = pitch - 1, grid = 4 * pitch;
 
 // A label in capitals over a value with a unit beside it.
 void block(Paint& p, float x, float y, float w, const juce::String& caps, const juce::String& value, const juce::String& unit,
@@ -82,11 +83,12 @@ void draw(Paint& p, const Snapshot& s) {
     frame(p, s, keys, h);
 
     // The patterns as the pads sit: pads 13-16 along the top, 1-4 along the bottom.
-    float gx = zone::pad, gy = zone::picture_y + (zone::picture_h - grid) / 2;
+    const float gx = 0, gy = zone::picture_y;
+    grid_lines(p, gx, gy, pitch, pitch, 4, 4, true);
     unsigned live = s.playing ? s.playing_patterns[t] % pattern_count : track.pattern % pattern_count;
     for (unsigned k = 0; k < pattern_pads; ++k) {
         unsigned n = s.ui.pad_pattern(k), row = 3 - k / 4, column = k % 4;
-        float x = gx + column * (cell + gap), y = gy + row * (cell + gap);
+        float x = gx + column * pitch, y = gy + row * pitch;
         bool has = s.sketches[t][n].notes, lit = has && lit_at(n);
         juce::Colour text = colour::dim;
         bool snow = false;
@@ -145,6 +147,7 @@ void draw(Paint& p, const Snapshot& s) {
                   saved < 0 ? juce::String() : juce::String("% of a block"), colour::ice);
         }
     }
+    if (midi || printing) no_pots(p);
     knob_strip(p, cards_of(s)); // K1 TAP, K2 TAIL (shell/bindings.cpp)
 }
 

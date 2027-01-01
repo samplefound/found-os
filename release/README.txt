@@ -3,8 +3,8 @@ Found OS {version} for the Akai MPC Sample
 
 Found OS runs on the Akai MPC Sample in place of Akai's app, started from
 the microSD card. It is built around the old MPC way of working: sixteen
-tracks, one to a pad, recorded into sequences that a song arranges, with
-Sample Found's Generate drum grooves and Render chords built in.
+tracks, one to a pad, recorded into sequences that a song arranges. Frank
+writes drum grooves and Wren plays chords; both are built in.
 
 Found OS changes nothing inside the MPC. It runs from files on the card,
 and when it stops, or fails to start, Akai's app comes back.
@@ -109,7 +109,7 @@ not made or supported by Ellic Studio. The runtime under it, found-os-base,
 and its engine and model, found-os-core, are forks of his sample-base and
 ellic-core.
 
-Generate's groove statistics are adapted from the Groove MIDI Dataset
+Frank's groove statistics are adapted from the Groove MIDI Dataset
 (https://magenta.tensorflow.org/datasets/groove) by Google LLC, licensed
 CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): its 4/4
 performances in funk, hip hop and soul, cut into two-bar windows and
@@ -131,7 +131,7 @@ Each file of the source keeps the license and copyright its header names:
   Sample Found.
 - Melodee's files: Kerem Kiliç's copyright, AGPL-3.0-only in src/ and
   base/, MIT in core/ (licenses/ellic-core-LICENSE.txt).
-- Generate's and Render's engines, in src/melodee/generate/ and
+- Frank's and Wren's engines, in src/melodee/generate/ and
   src/melodee/render/: AGPL-3.0-only, Copyright (C) 2026 Sample Found,
   in each folder's LICENSE.md.
 

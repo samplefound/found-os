@@ -28,11 +28,10 @@ namespace {
 using namespace ui;
 
 // The mockup's geometry (mockups/generate/make/gen.swift): the lanes' labels in a column, the two bars from x 64.
-constexpr float lane_x = 64, lane_w = zone::width - zone::pad - lane_x, lane_top = zone::picture_y + 34, lane_h = 22, lane_gap = 4;
+// Found OS 0.10.45 (the restyle's mockup): the lanes from edge to edge, a hairline between them and at every beat, the
+// stronger one at each bar; a hit 5 px wide on its lane's foot.
+constexpr float lane_x = 60, lane_w = zone::width - lane_x, lane_top = zone::picture_y + 38, lane_h = 26;
 constexpr float step_w = lane_w / 32;
-
-// A drum's color: the track's three knob shades for Kick, Snare and Hats, the mid tone for Ghosts.
-juce::Colour drum_colour(const Snapshot& s, unsigned drum) { return drum < 3 ? knob_shade(s.ui.track, drum) : colour::mid; }
 
 void draw(Paint& p, const Snapshot& s) {
     const auto& track = s.track();
@@ -41,52 +40,51 @@ void draw(Paint& p, const Snapshot& s) {
     const unsigned here = track.pattern % pattern_count;
     const bool printed = track.generate.printed.test(here);
     Header h = header_of(s);
-    h.left.push_back(chip("GENERATE", c));
+    h.left.push_back(chip("Frank", c));
     h.left.push_back(pill(generate_feel_word(track.generate.stop)));
     h.right.push_back(tag_of(s, s.ui.track));
     frame(p, s, SoftKeys {{"GROOVE", "KIT", "PRINT"}, 0, c}, h);
 
     // The title row: the number, the name, and LIVE, PRINTED or OFF at the right.
     const float top = zone::picture_y, px = zone::pad, pw = zone::width - 2 * zone::pad;
-    const auto number_style = plain(c, type::value, Weight::Medium);
+    const auto number_style = named(c, 32);
     const juce::String number(int(track.generate.groove) + 1);
     const float nw = p.width(number, number_style);
-    p.text(number, px + 4, top + 3, nw + 1, 28, number_style);
+    p.text(number, px + 2, top + 2, nw + 2, 36, number_style);
     // Found OS 0.10.3: off with notes in this sequence PRINTED, off with none OFF.
     const juce::String right = printed ? juce::String(s.sketches[s.ui.track % track_count][here].notes ? "PRINTED" : "OFF")
                                        : juce::String::fromUTF8("LIVE \xc2\xb7 2 BARS");
-    const auto right_style = caps_text(colour::mid);
+    const auto right_style = caps_text(colour::sec);
     const float rw = p.width(right, right_style);
-    p.text(right, zone::width - zone::pad - rw - 1, top + 3, rw + 1, 28, right_style);
+    p.text(right, zone::width - zone::pad - rw - 1, top + 2, rw + 1, 36, right_style);
     if (g.shown) {
-        const juce::String name = juce::String::fromUTF8(g.name.data());
-        const float x = px + 4 + nw + 8, w = pw - 8 - nw - 8 - rw - 8;
-        p.text(name, x, top + 3, w, 28, p.fit(name, plain(printed ? colour::mid : colour::text, type::title, Weight::SemiBold), w, type::floor));
+        const juce::String name = juce::String::fromUTF8(g.name.data()).replaceCharacter('_', ' '); // as the web's Frank writes it
+        const float x = px + 2 + nw + 9, w = pw - 2 - nw - 9 - rw - 8;
+        p.text(name, x, top + 2, w, 36, p.fit(name, named(printed ? colour::mid : colour::text, 32), w, type::floor));
     }
 
     // The lanes: their grounds, a beat a cell of four 16ths, the bar line a gap.
     for (unsigned d = 0; d < 4; ++d) {
-        const float y = lane_top + d * (lane_h + lane_gap);
-        p.text(generate_drum_name(d), px, y, lane_x - px - 4, lane_h, caps_text(drum_colour(s, d)));
-        for (unsigned beat = 0; beat < 8; ++beat) {
-            const float x = lane_x + beat * 4 * step_w + (beat == 4 ? 1.5f : 0);
-            p.fill(x, y, 4 * step_w - (beat == 3 ? 1.5f : 0.5f), lane_h, beat % 2 == 0 ? colour::surf : colour::quiet, 2);
-        }
+        const float y = lane_top + d * lane_h;
+        p.across(0, y, zone::width);
+        p.text(generate_drum_name(d), px, y + 1, lane_x - px - 2, lane_h - 1, caps_text(drum_ink(d)));
+        for (unsigned beat = 0; beat < 8; ++beat) p.down(std::floor(lane_x + beat * 4 * step_w), y + 1, lane_h - 1, beat % 4 != 0);
     }
+    p.across(0, lane_top + 4 * lane_h, zone::width);
     // The hits as Generate plays them now, where Feel puts them, as tall as they are loud; printed: quieter, the
     // pattern's notes play them now.
     for (unsigned k = 0; k < g.count && g.shown; ++k) {
         const auto& hit = g.hits[k];
         const unsigned d = hit.drum % 4;
-        const float y = lane_top + d * (lane_h + lane_gap);
-        const float hh = hit.level == 1 ? 7 : hit.level == 2 ? 14 : lane_h;
-        const float x = lane_x + hit.at * 4 * step_w + 1 + (hit.at >= 4 ? 1.5f : 0);
-        const auto ink = drum_colour(s, d);
-        p.fill(x, y + lane_h - hh, step_w - 2.5f, hh, printed ? ink.withAlpha(0.45f) : ink, 1);
+        const float y = lane_top + d * lane_h;
+        const float hh = hit.level == 1 ? 7 : hit.level == 2 ? 14 : 22;
+        const float x = lane_x + hit.at * 4 * step_w + 2;
+        const auto ink = drum_shade(d);
+        p.fill(x, y + lane_h - hh, 5, hh, printed ? ink.withAlpha(0.45f) : ink, 1);
     }
     if (g.clock >= 0 && !printed) { // the playhead, on the track's clock
         const float x = lane_x + std::clamp(g.clock, 0.0f, float(generate_loop)) / float(generate_loop) * lane_w;
-        p.fill(x - 0.5f, lane_top - 2, 1, 4 * lane_h + 3 * lane_gap + 4, colour::text.withAlpha(0.7f));
+        p.fill(x - 0.5f, lane_top, 1, 4 * lane_h, colour::text);
     }
 }
 

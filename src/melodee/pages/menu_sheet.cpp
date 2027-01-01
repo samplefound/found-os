@@ -99,29 +99,32 @@ void draw_menu(Paint& p, const Snapshot& s) {
     }
     h.right.push_back(label(s.project.name));
     header(p, h);
-    constexpr float gap = 4, tw = (zone::width - 2 * zone::pad - 3 * gap) / 4, th = 36, top = zone::picture_y + 2;
+    // Found OS 0.10.45: sixteen cells with hairlines between them, the one lit filled with a 3 px line under it, a pad
+    // with no place hatched.
+    constexpr float tw = zone::width / 4.0f, th = 42, top = zone::picture_y;
     const auto& places = menu_places();
     unsigned lit = ui.menu_tile % 16;
     for (unsigned pad = 0; pad < 16; ++pad) { // pads 13-16 along the top, 1-4 along the bottom
-        float x = zone::pad + float(pad % 4) * (tw + gap), y = top + float(3 - pad / 4) * (th + gap);
+        float x = float(pad % 4) * tw, y = top + float(3 - pad / 4) * th;
         auto c = group_colour(places[pad].group);
         bool on = pad == lit;
-        if (!menu_tile_shown(ui, pad) || (ui.lesson && pad != 15)) { p.fill(x, y, tw, th, colour::quiet, 4); continue; } // Basic leaves it out, or a lesson runs: its pad stays empty
-        p.fill(x, y, tw, th, on ? colour::raised : colour::panel, 4);
-        if (on) p.ring(x, y, tw, th, c, 4, 1.2f);
-        icon(p, place_icon(pad), x + 5, y + 5, 12, c, 1.4f);
-        p.text(juce::String(pad + 1), x + tw - 24, y + 3, 19, 13, plain(colour::dim, type::small, Weight::Medium), juce::Justification::centredRight);
+        if (!menu_tile_shown(ui, pad) || (ui.lesson && pad != 15)) { p.nothing(x, y, tw, th); continue; } // Basic leaves it out, or a lesson runs: its pad stays empty
+        if (on) { p.fill(x, y, tw, th, colour::raised); p.fill(x, y + th - 4, tw - 1, 3, c); }
+        icon(p, place_icon(pad), x + 7, y + 6, 13, c, 1.4f);
+        p.text(juce::String(pad + 1), x + tw - 28, y + 5, 21, 13, plain(on ? colour::sec : colour::dim, type::small, Weight::SemiBold), juce::Justification::centredRight);
         juce::String name(ui.lesson && pad == 15 ? "LEAVE" : places[pad].name); // a lesson: its way out
-        p.text(name, x + 5, y + 20, tw - 8, 13, p.fit(name, caps_text(on ? colour::text : colour::sec), tw - 8, type::floor));
+        p.text(name, x + 7, y + 22, tw - 10, 13, p.fit(name, caps_text(on ? colour::text : colour::sec), tw - 10, type::floor));
     }
+    for (int n = 1; n < 4; ++n) p.down(n * tw - 1, top, 4 * th);
+    for (int n = 1; n <= 4; ++n) p.across(0, top + n * th - 1, zone::width);
     // The foot line: the lit place and how it opens without the MENU.
-    float fy = top + 4 * (th + gap) + 2, fw = zone::width - 2 * zone::pad;
-    p.fill(zone::pad, fy, fw, 20, colour::panel, 4);
+    const float fy = top + 4 * th + 5;
     juce::String name(ui.lesson && lit == 15 ? "LEAVE THE LESSON" : places[lit].name);
-    float nw = p.text(name, zone::pad + 6, fy + 3, fw - 12, 14, caps_text(colour::text));
-    juce::String key = places[lit].key[0] ? juce::String::fromUTF8("\xc2\xb7 ") + places[lit].key : juce::String();
-    if (lit == 15 && !ui.lesson) key = juce::String::fromUTF8("\xc2\xb7 ") + juce::String(lesson_count) + " LESSONS";
-    p.text(key, zone::pad + 6 + nw + 5, fy + 3, fw - 17 - nw, 14, p.fit(key, caps_text(colour::mid), fw - 17 - nw, type::floor));
+    float nw = p.text(name, 7, fy, zone::width - 14, 14, caps_text(colour::text));
+    juce::String key(places[lit].key);
+    if (lit == 15 && !ui.lesson) key = juce::String(lesson_count) + " LESSONS";
+    const float kx = std::max(tw, 7 + nw + 9), kw = zone::width - 7 - kx;
+    p.text(key, kx, fy, kw, 14, p.fit(key, caps_text(colour::sec), kw, type::floor));
 }
 
 } // namespace melodee

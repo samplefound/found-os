@@ -101,7 +101,7 @@ The track's level, pan and sends are on the [mixer](mixer-and-effects.md#the-mix
 **ARP** (**B3**): **K1** mode (25 of them, below), **K2** rate (1/4 to
 1/64T), **K3** octaves (1–4). **SHIFT** + **K1** gate, **SHIFT** + **K2**
 turns the arpeggiator on or off, **SHIFT** + **K3** hold. While it is on,
-the header says **ARP**. Render's chords play through it too; see
+the header says **ARP**. Wren's chords play through it too; see
 [Chords](#chords). The arpeggiator is separate from
 **NOTE REPEAT**: Note Repeat plays every pad held together on each step.
 
@@ -204,7 +204,7 @@ project's keygroup tracks open as keygroup tracks.
 A plug-in track can become a keygroup track, and a keygroup track a plug-in
 track, without clearing it. The track keeps its notes in every sequence, its
 name, number and color, its mixer strip and effects, its pad layout and its
-**Render** and **ARP** settings. Only the sound changes.
+**Wren** and **ARP** settings. Only the sound changes.
 
 - **Plug-in to keygroup:** press **SAMPLE SELECT** on the plug-in track. On
   the plug-in picker, press **B3** (**KEYGROUP**). The Samples browser opens
@@ -392,14 +392,14 @@ Tap **SAMPLE** on an instrument track to open **Keys**, from any page and
 in any layout. Hold **SAMPLE** to see it only while you hold. The 16 pads
 fill the screen. Each pad shows its note and its degree in the scale. Root
 notes are in the track's color. **K1** sets the root, **K2** the scale and
-**K3** the pad layout. In Render, **Keys** is the [Chords](#chords) page,
+**K3** the pad layout. In Wren, **Keys** is the [Chords](#chords) page,
 and holding **SAMPLE** gives you the root, scale and layout.
 
 ![Keys](../images/screens/keys.png)
 
-- **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic or Render,
-  on a keygroup or plug-in track alike). Render plays chords; see
-  [Chords](#chords). A MIDI track has 16 Levels and Drums instead of Render;
+- **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic or Wren,
+  on a keygroup or plug-in track alike). Wren plays chords; see
+  [Chords](#chords). A MIDI track has 16 Levels and Drums instead of Wren;
   Drums lays its pads out as a kit's.
 - **PAD BANK**: up an octave. **SHIFT** + **PAD BANK**: down an octave. Bank
   A starts on the root in octave 0 (A0 for a key of A), and each bank is an
@@ -419,14 +419,14 @@ To play the scale on a MIDI keyboard's white keys, see
 
 ### Chord tones
 
-When a project has a Render track, the last Render chord you hear lights its
+When a project has a Wren track, the last Wren chord you hear lights its
 notes on a keygroup or plug-in track's pads, in Scale or Chromatic, so you
 can play a melody over it. It counts whether you play the chord yourself or
 the sequence plays it.
 
 ![Chord tones on Keys: G7 from track 5](../images/screens/keyschordtones.png)
 
-- The chord's notes light in the Render track's color, in every octave, a
+- The chord's notes light in the Wren track's color, in every octave, a
   root among them too. The other pads light as before.
 - On **Keys** each of those pads has a stripe in that color, and the header
   names the chord after the bank (**G7**).
@@ -437,21 +437,21 @@ the sequence plays it.
 
 ## Chords
 
-Render is the only way to chords. On a keygroup or plug-in track, tap
-**SAMPLE** for **Keys** and turn **K3** to **Render**. Each pad then plays
-one of Render's chords in the sequence's key, and **Keys** becomes the Chords
-page. **PAD BANK** does not change Render's chords.
+Wren is the only way to chords. On a keygroup or plug-in track, tap
+**SAMPLE** for **Keys** and turn **K3** to **Wren**. Each pad then plays
+one of Wren's chords in the sequence's key, and **Keys** becomes the Chords
+page. **PAD BANK** does not change Wren's chords.
 
 ![The Chords page](../images/screens/keysrender.png)
 
-**The Chords page** shows the pads as Render has them, the top row pads 13
+**The Chords page** shows the pads as Wren has them, the top row pads 13
 to 16: each chord's name, its numeral in its row, and a stripe in its
 family's color (major, minor, sus, dominant, augmented). The last pad
 played is outlined and a held pad is filled. The header names the key and
-scale Render plays in, and its genre.
+scale Wren plays in, and its genre.
 
 - **K1** (**VOICING**): the last pad played, voiced higher or lower, in
-  steps either way of the chord as Render made it (**P13 +2**).
+  steps either way of the chord as Wren made it (**P13 +2**).
 - **K2** (**STRUM**): Off, Tight, Medium, Wide or Roll. A harder press
   strums quicker.
 - **K3** (**DIRECTION**): the order a strum plays the notes in: Up, Down,
@@ -478,7 +478,7 @@ scale Render plays in, and its genre.
 Hold a pad and the **B** keys become **SUS**, **COLOR** and **FLIP**, with a
 dot under each for every version it has. Press one while you hold the pad
 and the pad plays its next version in that family, at once. After the last
-one, it plays the chord as Render dealt it again. The lit dot shows which
+one, it plays the chord as Wren dealt it again. The lit dot shows which
 version is playing. Let go and the pad keeps it, and the **B** keys are the
 track's own again.
 
@@ -486,33 +486,33 @@ track's own again.
 
 - **SUS** (**B1**): sus2, sus4, 7sus4 and 9sus4.
 - **COLOR** (**B2**): the chord with its own third, plain, with a 6, with an
-  added 9th, with a 7th or with a 9th: the four that aren't the chord Render
+  added 9th, with a 7th or with a 9th: the four that aren't the chord Wren
   dealt. Dm7 gives Dm, Dm6, Dmadd9 and Dm9.
 - **FLIP** (**B3**): the other third, plain, 6, 7 and 9. Dm7 gives D, D6, D7
   and D9.
 
-A family never offers the chord Render dealt, so it may have three versions
+A family never offers the chord Wren dealt, so it may have three versions
 instead of four. A version is the chord's true shape, so it can hold a note
 out of the key: the pad names that note on the right of its second line, in
 the track's opposite color (F# for Esus2 in A minor). A pad playing a
 version has a folded corner at its top right.
 
 A version keeps the chord's place: the root and the fifth stay where
-Render put them, and only the notes that change move, a step or two. **VOICING**,
+Wren put them, and only the notes that change move, a step or two. **VOICING**,
 **STRUM** and **DIRECTION** work on a version as on any chord. Recording
 writes its notes as played, and the project saves it. A new take on the
 pad's row (the encoder), or a new **GENRE**, **SIZE**, **BASS** or
-**DEVIATION**, puts the pads it deals back as Render dealt them. Each step
+**DEVIATION**, puts the pads it deals back as Wren dealt them. Each step
 is one undo.
 
-With **ARP** on (Stage's **ARP** page, **SHIFT** + **K2**), Render's chords
+With **ARP** on (Stage's **ARP** page, **SHIFT** + **K2**), Wren's chords
 play through the arpeggiator. Hold a pad and the arp plays its chord one
 note at a time, in its **MODE** and at its **RATE**. Let go and it stops.
 With **HOLD** on, it plays on after you let go, and the next pad you press
 replaces the chord. A strummed chord's notes join the arp as they come, so
 **As Played** plays them in **DIRECTION**'s order. Recording writes the arp's
 notes, not the chord. Turning **ARP** on or off stops whatever is sounding.
-With **NOTE REPEAT** on, Render's chords play straight.
+With **NOTE REPEAT** on, Wren's chords play straight.
 
 A project saved with Melodee's chord options (the Chords or Prog layout, a
 track's chord, or 16 Levels' Chords type) opens on Scale, a note a pad.

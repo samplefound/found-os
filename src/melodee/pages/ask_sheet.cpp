@@ -241,7 +241,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
     keys.glyphs[2] = verb_glyph;
     keys.tints[2] = accent;
     soft_keys(p, keys);
-    p.dim_zone(zone::picture_y, zone::picture_h, 0.7f);
+    p.dim_zone(zone::picture_y, zone::picture_h, 0.86f); // as the song export's: a page's big titles stay behind
     p.dim_zone(zone::knobs_y, zone::knobs_h);
     confirm_sheet(p, sheet);
 }

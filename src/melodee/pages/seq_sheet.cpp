@@ -36,11 +36,12 @@ void draw_freeze(Paint& p, const Snapshot& s) {
     h.right.push_back(tag_of(s, t));
     header(p, h);
 
-    constexpr float cell = 31, gap = 3, grid = 4 * cell + 3 * gap;
-    float gx = zone::pad, gy = zone::picture_y + (zone::picture_h - grid) / 2;
+    constexpr float pitch = zone::picture_h / 4, cell = pitch - 1, grid = 4 * pitch;
+    const float gx = 0, gy = zone::picture_y;
+    grid_lines(p, gx, gy, pitch, pitch, 4, 4, true);
     for (unsigned k = 0; k < pattern_pads; ++k) {
         unsigned n = s.ui.pad_pattern(k), row = 3 - k / 4, column = k % 4;
-        float x = gx + column * (cell + gap), y = gy + row * (cell + gap);
+        float x = gx + column * pitch, y = gy + row * pitch;
         bool notes = s.sketches[t][n].notes, playing = n == live;
         juce::Colour text = colour::dim;
         bool ice = notes && s.ui.seq_frozen_at(n); // to be frozen

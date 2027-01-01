@@ -10,6 +10,7 @@
 #include "drivers/power_button.h"
 #include "melodee/shell/update.h"
 #include "melodee/pages/page.h"
+#include "melodee/ui/knobs.h"
 #include "melodee/ui/paint.h"
 #include <spawn.h>
 #include <sys/wait.h>
@@ -475,6 +476,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
     // Found OS: the boot intro is drawn in the palette Settings picks (Worn PK, 2026-11-27: "the boot screen follows
     // the palette"); the settings are read before the first frame (start_settings()).
     ui::use_palette(frame->ui.settings.palette);
+    ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : frame->ui.settings.font); // LCD sets its own
     if (boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
     frame->audio_rate = session().audio.rate.load(std::memory_order_relaxed);
     frame->audio_periods = session().audio.periods.load(std::memory_order_relaxed);
@@ -501,8 +503,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
         m.plugins = machine.plugins.load(std::memory_order_relaxed);
         m.plugins_load = machine.plugins_load.load(std::memory_order_relaxed);
     }
-    ui::use_palette(frame->ui.settings.palette); // Settings > SCREEN: the colours and the face this frame is drawn in
-    ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : frame->ui.settings.font); // LCD sets its own
+    ui::place_at_foot = frame->ui.settings.place_bottom; // the knob strip makes room for the place bar
     ui::Paint p(g);
     g.fillAll(ui::colour::bg);
     page_spec(frame->ui.page).draw(p, *frame);

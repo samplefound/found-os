@@ -132,7 +132,7 @@ public:
         expect(plain() != before, "SHIFT + K3, the Hats density, changes what plays");
         c.apply(shift[2], 3); c.apply(cards[0], 0);
         c.close_gesture();
-        expect(c.edits.last() && c.edits.last()->what == "T1 Generate" && c.edits.last()->generate_before, "its turns are undone as T1 Generate");
+        expect(c.edits.last() && c.edits.last()->what == "T1 Frank" && c.edits.last()->generate_before, "its turns are undone as T1 Frank");
 
         // + held: Feel on the big knob, its card alone; - held: the Ghosts take. Their taps step the kit's bank.
         button(SurfaceButton::Plus, true, 4000);
@@ -268,7 +268,7 @@ public:
         const size_t b1_depth = c.edits.size();
         tap(SurfaceButton::TopLeft, 11050);
         expect(g.printed.test(0) && patterns.at[0][0].events.size() == wanted.size() && c.edits.size() == b1_depth + 1 &&
-                   std::string(ui.notice) == "SEQ 1: Generate off", "B1 GROOVE on a live sequence: off, its notes stay, one undo step (" + std::string(ui.notice) + ")");
+                   std::string(ui.notice) == "SEQ 1: Frank off", "B1 GROOVE on a live sequence: off, its notes stay, one undo step (" + std::string(ui.notice) + ")");
         c.undo();
         expect(!g.printed.test(0) && patterns.at[0][0].events.size() == wanted.size(), "undo: live again");
         snap = {};
@@ -279,7 +279,7 @@ public:
         Context::PrintAsk ask;
         ask.track = 0; ask.mode = Context::PrintAsk::Freeze;
         c.freeze(ask);
-        expect(std::string(ui.notice) == "Freeze: Generate plays live" && !c.frozen(0), "Freeze refused while live");
+        expect(std::string(ui.notice) == "Freeze: Frank plays live" && !c.frozen(0), "Freeze refused while live");
 
         // SEQ RECORD on a live pattern (four bars): armed first, REC 1-4; Play counts in; one pass written, printed.
         // Found OS 0.10.3: Generate is off in the second sequence until B1 GROOVE turns it on there.
@@ -333,7 +333,7 @@ public:
         blocks(4);
         expect(c.project.scene == 9 && g.printed.test(9) && !c.generate_live_here(), "a new sequence: Generate off on the Generate kit");
         c.generate_print();
-        expect(std::string(ui.notice) == "Generate off: B1 turns it on" && patterns.at[0][9].events.empty(),
+        expect(std::string(ui.notice) == "Frank off: B1 turns it on" && patterns.at[0][9].events.empty(),
                "PRINT where Generate is off: nothing written, B1 named (" + std::string(ui.notice) + ")");
 
         // The project's file keeps it all: the layout, the settings and printed bits, the map, the kept punch-in.

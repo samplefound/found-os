@@ -14,7 +14,7 @@ values and labels do (4.5:1 on BG, SURF and RAISED). REC, AMBER, PLAY and ICE ar
 
 Run: python3 tools/gen_palettes.py (writes the header; prints each palette's weakest pair).
 
-Found OS offers only the palettes named in KEEP, in that order (Worn PK's three, 2026-11-25: NEON, PHOS HI, CANDY).
+Found OS offers only the palettes named in KEEP, in that order (Worn PK's: NEON, PHOS HI and CANDY, 2026-11-25; PAPER, 2027-01-01).
 
 To add a colorway (Worn PK, 2026-11-25: "I want to have the ability to add new colorways in the future"):
   1. Describe it: one row in PALETTES (name, background, surface and text as RGB, how much color the tracks keep,
@@ -143,7 +143,25 @@ OWN_TRACKS = 0
 
 # KEEP: the palettes Settings offers, in this order. Settled by Worn PK 2026-11-25 on the unit: "let's keep these 3
 # options for now and then build them out." The rest are still built and printed below, for comparison only.
-KEEP = ("NEON", "PHOS HI", "CANDY")
+# PAPER joined them 2027-01-01 (Worn PK's yes to it in the restyle's mockup), at the end so saved picks don't move.
+KEEP = ("NEON", "PHOS HI", "CANDY", "PAPER")
+
+# PAPER: samplefound.com's own, near-black ink on light gray paper, its neutrals set by hand as the mockup had them
+# (mpc-dev mockups/found-os-restyle, 2026-12-27). REC, AMBER, PLAY and ICE are CANDY's, which read on it as they are;
+# its tracks are fitted to its own grounds as every palette's are.
+PAPER = dict(bg=0xECEDE9, panel=0xF2F3EF, surf=0xF8F8F5, raised=0xD4D5CF, quiet=0xE4E5E0, line=0xB8B9B2, text=0x33302A,
+             sec=0x504E46, mid=0x66675F, dim=0x9A9B93, rec=0xC4021D, amber=0x7E5A02, play=0x006F2B, ice=0x41647F)
+PAPER_CHROMA = 1.10  # as CANDY's
+# Frank's four drums, Kick, Snare, Hats and Ghosts: one set of colors in each palette, whatever track Frank is on, the
+# FM-1's own for the same ground (Worn PK, 2027-01-01: "I want all kits to look the same across all devices. Let's
+# follow what was used for the FM-1"). Set by hand and never refitted, so they stay the same there and here. They come
+# from Frank x FM-1's tools/genfont/palettes.py: BRIGHT on the dark two, DARK on CANDY and PRINT on PAPER.
+DRUMS = {"NEON": (0xFF7F6F, 0x92ADFF, 0xA6E36B, 0x52DDF0), "PHOS HI": (0xFF7F6F, 0x92ADFF, 0xA6E36B, 0x52DDF0),
+         "CANDY": (0xBD2200, 0x245EB9, 0x336D03, 0x066888), "PAPER": (0xB23A2F, 0x31469C, 0x4F7D14, 0x1F7A86)}
+
+# NEON's dividers, a step brighter than the rule gives: the restyle draws hairlines where there were filled boxes, and
+# at the rule's 0x262430 they are lost on the unit's panel (mockup, 2026-12-27).
+NEON_LINE = 0x454058
 
 # Two higher-contrast trials beside PHOSPHOR, after Worn PK's first run on the unit (2026-11-25): "the green on the
 # Sample is more mossy than the mockup. I think I need higher contrast display anyway." Claude's, for him to compare
@@ -284,6 +302,15 @@ def build_phosphor(tracks, loops, subs, spec=PHOSPHOR):
     return p
 
 
+def build_paper(tracks, loops, subs):
+    p = {k: hexrgb(v) for k, v in PAPER.items()}
+    grounds = [p["bg"], p["surf"], p["raised"]]
+    for key, rows in (("tracks", tracks), ("loops", loops), ("subs", subs)):
+        p[key] = [[fit_colour(hexrgb(v), grounds, PAPER_CHROMA, 0.0, True) for v in row] for row in rows]
+    p["light"] = True
+    return p
+
+
 def weakest(p):
     pairs = [("text", "bg"), ("sec", "bg"), ("mid", "bg"), ("mid", "surf"), ("dim", "bg"), ("rec", "bg"), ("amber", "bg"),
              ("play", "bg"), ("ice", "bg")]
@@ -302,6 +329,8 @@ def main():
     all_ = [("NIGHT", night)] + [(n, build(n, bg, surf, text, c, s, tracks, loops, subs)) for n, bg, surf, text, c, s in PALETTES]
     all_.append(("PHOSPHOR", build_phosphor(tracks, loops, subs)))
     all_.append(("PHOS HI", build_phosphor(tracks, loops, subs, PHOS_HI)))  # before LCD: LCD stays last (tools.cpp, tests)
+    dict(all_)["NEON"]["line"] = hexrgb(NEON_LINE)
+    all_.append(("PAPER", build_paper(tracks, loops, subs)))
     all_.append(("MINT", build_phosphor(tracks, loops, subs, MINT)))
     all_.append((LCD[0], build_lcd(*LCD)))
     for name, p in all_:
@@ -331,8 +360,8 @@ def main():
              "#include <array>",
              "#include <cstdint>",
              "",
-             "// The screen's palettes (Settings > SCREEN > Palette; ui/tokens.h use_palette()): Worn PK's three, NEON, PHOS HI",
-             "// and CANDY on cream (tools/gen_palettes.py KEEP). Each keeps every track's hue and moves its lightness until it",
+             "// The screen's palettes (Settings > SCREEN > Palette; ui/tokens.h use_palette()): Worn PK's four, NEON, PHOS HI,",
+             "// CANDY on cream and PAPER, the site's (tools/gen_palettes.py KEEP). Each keeps every track's hue and moves its lightness until it",
              "// reads on that palette's grounds (the tracks are Worn PK's Logic template's colors, ui/shades.h).",
              "// The pads keep ui/shades.h: a palette changes the screen only.",
              "namespace melodee::ui {",
@@ -343,7 +372,7 @@ def main():
              "    std::array<std::array<uint32_t, 3>, 16> tracks;",
              "    std::array<std::array<uint32_t, 3>, 4> loops;",
              "    std::array<std::array<uint32_t, 3>, 8> subs; // the mixer's submixes",
-             "    bool light; // a light ground (CANDY)",
+             "    bool light; // a light ground (CANDY, PAPER)",
              "    int face;   // a face of its own (ui/faces.h), whatever Settings' Font says; -1 none",
              "    // Found OS 0.10.21 (tools/gen_palettes.py MARKS): Song's punch-in FX amber and its loop blue, after the rest so",
              "    // the tools that read this file's first line of each palette (the mockups') still find what they did.",
@@ -361,6 +390,11 @@ def main():
         lines.append("     {{" + ", ".join("{" + ", ".join(h(c) for c in row) + "}" for row in p["subs"]) + "}},")
         lines.append(f"     {'true' if p['light'] else 'false'}, {FACE.get(name, -1)}, {h(p['fx'])}, {h(p['looping'])},")
         lines.append("     {{" + ", ".join(h(c) for c in p["opposite"]) + "}}},")
+    lines += ["}};", "",
+              "// Frank's drums in each palette above, Kick, Snare, Hats and Ghosts (tools/gen_palettes.py DRUMS: the FM-1's,",
+              "// the same on every Sample Found device whatever track Frank is on; ui/tokens.h drum_shade()).",
+              f"constexpr std::array<std::array<uint32_t, 4>, {len(all_)}> palette_drums {{{{"]
+    lines += ["    {{" + ", ".join(f"0x{c:06X}" for c in DRUMS[name]) + "}}, // " + name for name, _ in all_]
     lines += ["}};", "", "} // namespace melodee::ui", ""]
     (ROOT / "src/melodee/ui/palettes.h").write_text("\n".join(lines))
 

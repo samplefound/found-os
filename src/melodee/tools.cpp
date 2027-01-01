@@ -52,6 +52,7 @@
 #include "melodee/shell/shell.h"
 #include "melodee/shell/midi_config_rows.h"
 #include "melodee/ui/boot.h"
+#include "melodee/ui/knobs.h"
 #include "melodee/ui/shades.h"
 #include "melodee/ui/tokens.h"
 #include "drivers/usb_audio.h"
@@ -3745,6 +3746,7 @@ const Preview previews[] {
 void draw(juce::Graphics& g, const Snapshot& s) {
     ui::use_palette(s.ui.settings.palette); // Settings > SCREEN: the colours and the face this frame is drawn in
     ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : s.ui.settings.font); // LCD sets its own
+    ui::place_at_foot = s.ui.settings.place_bottom; // the knob strip makes room for the place bar
     ui::Paint p(g);
     g.fillAll(ui::colour::bg);
     page_spec(s.ui.page).draw(p, s);
@@ -3854,6 +3856,7 @@ int boot_frames(const std::string& folder, const std::string& times = {}) {
         {
             juce::Graphics g(image);
             ui::use_palette(snapshot->ui.settings.palette);
+            ui::use_face(snapshot->ui.settings.font);
             if (boot.covers(ms)) boot.draw(g, ms);
             else { draw(g, *snapshot); ui::use_palette(snapshot->ui.settings.palette); boot.draw(g, ms); }
         }

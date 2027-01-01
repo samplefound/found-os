@@ -39,7 +39,7 @@ bottom left, pad 13 top left. **PAD BANK** steps the bank, A–H.
 - The dots under them are the tracks, 1–8 on top, 9–16 under them: solid
   where the track has notes in the sequence, faint where it has none, red
   where it is muted in that sequence, a line for a free track. A ring with a
-  dot in it: a Generate kit plays live in that sequence.
+  dot in it: a Frank kit plays live in that sequence.
 
 **Pick a sequence**: press its pad.
 
@@ -148,7 +148,7 @@ which sequence's, and how the two lengths meet.
 - A lit track with no notes in **FROM** is cleared in **INTO**.
 
 A copied track brings its notes, Motion and kept punch-ins, and whether
-Generate plays live in it. So you can copy a Generate track into another
+Frank plays live in it. So you can copy a Frank track into another
 sequence and change its groove there. **INTO** keeps its own mutes, name,
 tempo, key and scale, and no note moves to its key.
 
@@ -161,7 +161,7 @@ sequence's tempo plays when it takes over.
 
 A sequence can have its own key and scale. Hold **SAMPLE** on a keygroup or
 plug-in track and turn **K1** (**ROOT**) and **K2** (**SCALE**): the sequence
-in hand takes them. When it plays, the pads and Render play its key and
+in hand takes them. When it plays, the pads and Wren play its key and
 scale; when another sequence plays, the pads follow that one's. Recorded
 notes and samples never move with a key change. Set it back to the
 project's key and scale and it follows the project's again.
@@ -234,7 +234,7 @@ On Chop, the slice pads record too (see
   recording).
 - **SHIFT** + **Pad 10**: **Rec Quantize** on or off, as on the stock MPC.
   Notes land on the track's Q (**SHIFT** + **K2** on Step Edit, **K1** on
-  [Time Correct](#time-correct)). A chord from Render's pads is always
+  [Time Correct](#time-correct)). A chord from Wren's pads is always
   written where you played it, its first note and its strum, Rec Quantize
   on or off. On Roll, **ERASE** + encoder pulls it to the grid afterward
   (see **Chords** under [Roll](#the-editors)).
@@ -386,7 +386,7 @@ note is in the key, and the rows keep the black keys' shade):
   time. Hold one to keep going.
 - **−** / **+** move the rows, never the notes, with notes marked too.
 - The rows are always 12, every semitone. A chord taller than that (a
-  Render chord with its bass an octave down) doesn't fit: the rows show
+  Wren chord with its bass an octave down) doesn't fit: the rows show
   the note under the cursor and as much of the rest as fits, and dots on
   the top or bottom edge mark the notes past them. Press **+** or **−** to
   step through its notes, and the rows follow.
@@ -396,7 +396,7 @@ thing for the controls:
 
 ![A chord on Roll](../images/screens/rollchord.png)
 
-- A chord is the notes of one Render pad press. Notes from a MIDI keyboard,
+- A chord is the notes of one Wren pad press. Notes from a MIDI keyboard,
   Scaler or two pads that start in the same step of the track's Q are a
   chord too. A kit has no chords.
 - The encoder lands on a chord once, on its first note. One outline goes
@@ -432,13 +432,13 @@ high:
 - Turn the encoder to go on from the chord. Back on it, the encoder lands
   on the whole chord again.
 
-**Strum**: on a chord, press **ROLL** again for Render's **K2** (**STRUM**)
+**Strum**: on a chord, press **ROLL** again for Wren's **K2** (**STRUM**)
 and **K3** (**DIRECTION**):
 
 ![STRUM and DIRECTION on Roll](../images/screens/rollchordstrum.png)
 
 - **STRUM**: Off, Tight, Medium, Wide or Roll. **DIRECTION**: Up, Down,
-  Outside-in, Inside-out or Random. The chord is timed as Render times a
+  Outside-in, Inside-out or Random. The chord is timed as Wren times a
   press, at the sequence's tempo, harder notes strumming shorter.
 - Both cards read **As played** when the encoder lands on the chord. Turn
   a card back to **As played** to put the chord back as you played it.
@@ -571,7 +571,7 @@ a bar again:
   sequence's last bar), then the bars play over and over. Every track of the
   sequence loops with them.
 - It records as **SEQ RECORD** does: Rec Quantize puts the notes on the
-  grid, and a Render chord goes in as played.
+  grid, and a Wren chord goes in as played.
 - A pass replaces the bars only once you play a note in it, so a pass you
   sit out erases nothing. On a melody track the first note of a pass
   replaces every note in the bars. On a kit, only the pads you play in that

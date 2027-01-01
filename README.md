@@ -1,10 +1,10 @@
 # Found OS
 
-Found OS runs on the Akai MPC Sample in place of Akai's app, started from the microSD card. It is built around the old MPC way of working: sixteen tracks, one to a pad, recorded into sequences that a song arranges, with Sample Found's [Generate](https://samplefound.com/apps/generate) drum grooves and [Render](https://samplefound.com/apps/render) chords built in.
+Found OS runs on the Akai MPC Sample in place of Akai's app, started from the microSD card. It is built around the old MPC way of working: sixteen tracks, one to a pad, recorded into sequences that a song arranges, with Sample Found's [Frank](https://samplefound.com/frank) drum grooves and [Wren](https://samplefound.com/wren) chords built in.
 
 <p align="center">
   <img src="docs/images/screens/seqownkey.png" alt="The Sequences page: five sequences on the pads, the Chorus playing" width="400">
-  <img src="docs/images/screens/generate.png" alt="The Generate page: a two-bar groove on a drum kit" width="400">
+  <img src="docs/images/screens/generate.png" alt="The Frank page: a two-bar groove on a drum kit" width="400">
 </p>
 
 Found OS changes nothing inside the MPC. It runs from files on the card, and when it stops, or fails to start, Akai's app comes back.
@@ -28,8 +28,8 @@ Test builds run day to day on one MPC Sample, on firmware 1.4.0.8. Song is being
 - **Sixteen tracks, one to a pad.** A track is a **Drum** kit (MPC drum programs load whole), a **Sample** kit (samples to chop across the pads), a **Keygroup**, a **Plugin** instrument or an **Audio** track. Hold **PAD BANK** and press a pad to pick a track from any page.
 - **Sequences, as on the old MPC.** A sequence holds the notes of all sixteen tracks, with one length and one tempo for all of them. Hold **SEQ** and the pads are the sequences: press one and it plays when the sequence playing ends. Copy a sequence to start the next, or start a blank one. A new project asks for its tempo, key and scale, and each sequence can have a key and scale of its own.
 - **Instruments play one note a pad.** Keygroup and plug-in tracks are always Poly, and **PAD BANK** steps them an octave at a time. Notes carry Akai's names (C3 is MIDI note 60). The arpeggiator has its own page, and the header shows **ARP** while it is on.
-- **Render's chords.** On a keygroup or plug-in track, Render's layout puts one of its chords on each pad, in the project's key, from Render for MPC's own engine, with its genre, strum and humanize on the Chords page. The chords can play through the arpeggiator. Render is the only way to chords in Found OS.
-- **Generate's grooves.** On a kit, Generate's layout plays a two-bar groove of kick, snare, hats and ghost notes on the kit's own pads, locked to the bar, from Generate for MPC's own engine: 100 grooves, Takes and Densities that change one drum's part, and five Feels. Hold **PAD FX** for its punch-ins, and **PRINT** writes the groove as notes.
+- **Wren's chords.** On a keygroup or plug-in track, Wren's layout puts one of its chords on each pad, in the project's key, from Wren × MPC's own engine, with its genre, strum and humanize on the Chords page. The chords can play through the arpeggiator. Wren is the only way to chords in Found OS.
+- **Frank's grooves.** On a kit, Frank's layout plays a two-bar groove of kick, snare, hats and ghost notes on the kit's own pads, locked to the bar, from Frank × MPC's own engine: 100 grooves, Takes and Densities that change one drum's part, and five Feels. Hold **PAD FX** for its punch-ins, and **PRINT** writes the groove as notes.
 - **Kits and sampling.** MPC drum programs (`.xpm`, `.xty`) and expansions (`.xpn`), 128 pads in 8 banks, 16 Levels, mute groups, Chop, Sample Record and Warp. Samples load from WAV, MP3, FLAC, Ogg Vorbis and AIFF files.
 - **Keygroups** from MPC keygroup programs, Logic EXS24, SFZ, SoundFont and DecentSampler files, streamed from the card.
 - **Editing.** Step Edit with per-step locks, ratchets and conditions; Roll, the note editor; Motion for knob and effect moves; Time Correct; and Recall, which keeps what you played without recording.
@@ -73,7 +73,7 @@ python3 device.py start
 
 Found OS started from [Melodee](https://github.com/keremimo/melodee-sample) by Kerem Kiliç (Ellic Studio), as it stood on 2026-11-25 (commit `c14eec5`), and has been changed by Sample Found from there. It is not Melodee, and is not made or supported by Ellic Studio. The runtime under it, [found-os-base](https://github.com/samplefound/found-os-base), and its engine and model, [found-os-core](https://github.com/samplefound/found-os-core), are forks of his sample-base and ellic-core.
 
-Generate's groove statistics are adapted from the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google LLC, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): its 4/4 performances in funk, hip hop and soul, cut into two-bar windows and reduced to per-pad step statistics. No MIDI from the dataset is included. A fourth style is measured from a notebook of written drum patterns, reduced the same way, and no pattern from it is included.
+Frank's groove statistics are adapted from the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google LLC, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): its 4/4 performances in funk, hip hop and soul, cut into two-bar windows and reduced to per-pad step statistics. No MIDI from the dataset is included. A fourth style is measured from a notebook of written drum patterns, reduced the same way, and no pattern from it is included.
 
 Sources and attribution for everything else, JUCE, the plug-in SDKs and the fonts among them, are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
@@ -85,4 +85,4 @@ Each file keeps the license and copyright its header names:
 
 - **Files Sample Found wrote for Found OS:** AGPL-3.0-only, Copyright (C) 2026 Sample Found.
 - **Melodee's files:** Kerem Kiliç's copyright, AGPL-3.0-only in `src/` and `base/`, MIT in `core/`.
-- **Generate's and Render's engines,** in `src/melodee/generate/` and `src/melodee/render/`: AGPL-3.0-only, Copyright (C) 2026 Sample Found, in each folder's `LICENSE.md`. They were under the PolyForm Shield License 1.0.0 until 2026-12-14, and the AGPL covers those earlier commits too.
+- **Frank's and Wren's engines,** in `src/melodee/generate/` and `src/melodee/render/`: AGPL-3.0-only, Copyright (C) 2026 Sample Found, in each folder's `LICENSE.md`. They were under the PolyForm Shield License 1.0.0 until 2026-12-14, and the AGPL covers those earlier commits too.

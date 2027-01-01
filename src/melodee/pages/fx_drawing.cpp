@@ -283,7 +283,7 @@ void fx_in_hand(Paint& p, const Snapshot& s, const Chain& chain, unsigned cursor
     juce::String family = plugin ? juce::String("PLUG-IN") : juce::String(family_name(info.family)).toUpperCase();
     auto fam = caps_text(colour::mid);
     float fw = p.width(family, fam) + 8;
-    auto title = plain(slot.bypass ? colour::mid : colour::text, type::title, Weight::SemiBold);
+    auto title = named(slot.bypass ? colour::mid : colour::text, 24);
     float room = w - fw - 28;
     float nw = p.text(name, x, y, room, 24, p.fit(name, title, room, type::floor));
     p.fill(x + nw + 8, y + 5, fw, 15, colour::surf, 3);

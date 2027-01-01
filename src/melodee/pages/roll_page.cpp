@@ -240,6 +240,7 @@ void draw_redo(Paint& p, const Snapshot& s) {
     const juce::String what = !ui.redo_running ? juce::String("ARMED") : counting ? juce::String("COUNT-IN") : "PASS " + juce::String(s.pass + 1);
     const juce::String hint = !ui.redo_running ? "PLAY STARTS THE COUNT-IN" : kit ? "ONLY THE PADS YOU PLAY" : "THE NEWEST PASS IS KEPT";
     fix_status(p, what, colour::rec, hint);
+    if (ui.redo_running) no_pots(p); // armed, K1 is BARS
 }
 
 void draw(Paint& p, const Snapshot& s) {
