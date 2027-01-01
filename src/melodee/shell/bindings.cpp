@@ -724,7 +724,8 @@ Binding render_version_card(const Track& track, unsigned pad) {
 std::array<Binding, 3> generate_cards(const Track& track, const UiState& ui) {
     using G = GenerateSettings;
     const auto& g = track.generate;
-    if (ui.render_nudge > 0) return {Binding {Kind::GenerateFeel, 0, 0, G::stops - 1, g.stop}, Binding {}, Binding {}};
+    if (ui.render_nudge > 0) return {Binding {Kind::GenerateFeel, 0, 0, G::stops - 1, g.stop},
+                                     Binding {Kind::GenerateTiming, 0, -G::timings, G::timings, g.timing}, Binding {}}; // Found OS 1.0
     if (ui.render_nudge < 0) return {Binding {Kind::GenerateTake, 3, 0, G::takes - 1, g.take[3]}, Binding {}, Binding {}};
     return {Binding {Kind::GenerateTake, 0, 0, G::takes - 1, g.take[0]}, Binding {Kind::GenerateTake, 1, 0, G::takes - 1, g.take[1]},
             Binding {Kind::GenerateTake, 2, 0, G::takes - 1, g.take[2]}};

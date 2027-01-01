@@ -38,8 +38,9 @@ public:
     bool made(unsigned track) const;
     unsigned builds(unsigned track) const; // how often it was built (the checks)
     // The groove as last built, for the screen: its number, its name as Generate writes it, and its hits as they play
-    // (the plain list at its Feel, takes and densities: where each lands in the two bars, its drum and how loud).
-    void view(unsigned track, GenerateView& out) const;
+    // (the plain list at its Feel, takes, densities and Timing: where each lands in the two bars, its drum and how loud).
+    // `tempo` in BPM: Timing is milliseconds, so where it puts a hit on the bar follows the tempo with nothing built again.
+    void view(unsigned track, GenerateView& out, double tempo) const;
     // What PRINT writes (MIDI thread): the plain list's hits as last built, `at` in quarter notes within the two bars,
     // each with the note Generate sends for it (A01 = 36 up, Akai's chromatic map) and its velocity. -1 none built.
     struct Hit {
@@ -47,7 +48,7 @@ public:
         bool operator==(const Hit& o) const { return at == o.at && note == o.note && velocity == o.velocity; }
         bool operator!=(const Hit& o) const { return !(*this == o); }
     };
-    int hits(unsigned track, Hit* out, unsigned most) const;
+    int hits(unsigned track, Hit* out, unsigned most, double tempo) const;
 
     // Any thread: where the track's clock was at the end of its last span, within the groove's two bars (quarter
     // notes), -1 while it does not play.

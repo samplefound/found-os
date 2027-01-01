@@ -853,7 +853,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::RenderDeal: render_deal_rows(ui.track, unsigned(b.id), value); break; // `value` takes on, round
     case Kind::RenderVersion: render_set_version(ui.track, unsigned(b.id) % 16, value); break; // Found OS 0.10.31
     // Found OS 0.9, the Generate layout on GENERATE (shell/generate_jobs.cpp): the groove built again at once.
-    case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity: generate_set(b, value); break;
+    case Kind::GenerateGroove: case Kind::GenerateFeel: case Kind::GenerateTake: case Kind::GenerateDensity: case Kind::GenerateTiming: generate_set(b, value); break;
     case Kind::Transpose: t.transpose = int8_t(std::clamp(value, -12, 12)); break; // a MIDI track's (an instrument has none)
     case Kind::Engine: {
         std::array<EngineKind, size_t(EngineKind::Count)> engines {};

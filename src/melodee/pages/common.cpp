@@ -193,6 +193,8 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
             c.shade = ui::drum_shade(unsigned(b.id));
             c.ink = ui::drum_ink(unsigned(b.id));
         }
+        // TIMING moves every drum but the kick: FEEL's shade, never one of the drums'.
+        if (b.kind == Binding::Kind::GenerateTiming) c.shade = ui::knob_shade(s.ui.track, 0);
         if (s.ui.page == PageId::Rack && s.ui.fx_sub >= 0) { // a submix's chain: its colours
             c.shade = channel_shade(strip_sub(unsigned(s.ui.fx_sub)), n);
             c.track = channel_shade(strip_sub(unsigned(s.ui.fx_sub)), 0);
@@ -965,6 +967,10 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     // Found OS 0.9, the Generate layout: Generate's own words (shell/generate_source.h).
     case Kind::GenerateGroove: c.label = "GROOVE"; c.value = juce::String(b.value + 1); break;
     case Kind::GenerateFeel: c.label = "FEEL"; c.value = generate_feel_word(unsigned(std::max(b.value, 0))); break;
+    case Kind::GenerateTiming:
+        c.label = "TIMING"; c.bipolar = true;
+        c.value = (b.value > 0 ? "+" : b.value < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String()) + juce::String(std::abs(b.value)) + " ms";
+        break;
     case Kind::GenerateTake:
         c.label = generate_drum_name(unsigned(b.id));
         c.value = b.value ? "Take " + juce::String(b.value) : juce::String("Original");

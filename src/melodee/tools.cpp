@@ -1075,18 +1075,18 @@ void chord_tones_scene(Snapshot& s, const char* name) {
 // 44 (Neon_Snap as Generate writes it) with Kick Take 4, Snare Take 2 and Hats Take 7, its map fitted as an HHDP kit's
 // (the kick, snare and hats on A01-A04, their old notes on A05-A08), playing in the second bar. Built here as the MIDI
 // thread builds it (shell/generate_source.h), into the snapshot as Shell::snapshot() copies it.
-void generate_scene(Shell& shell, Snapshot& s, unsigned stop = 0) {
+void generate_scene(Shell& shell, Snapshot& s, unsigned stop = 0, int timing = 0) {
     s.ui.page = PageId::Generate; s.ui.track = 3; s.playing = true;
     auto& t = s.project.tracks[3];
     t.layout = PadLayout::Generate;
     t.generate = GenerateSettings {};
-    t.generate.groove = 43; t.generate.stop = uint8_t(stop);
+    t.generate.groove = 43; t.generate.stop = uint8_t(stop); t.generate.timing = int8_t(timing);
     t.generate.take = {4, 2, 7, 0};
     t.pad_notes = chromatic_pad_notes();
     for (unsigned n = 0; n < 4; ++n) { t.pad_notes[n] = uint8_t(40 + n); t.pad_notes[4 + n] = uint8_t(36 + n); }
     auto& source = *shell.context().generate_state;
     source.update(3, t.generate);
-    source.view(3, s.generate);
+    source.view(3, s.generate, s.project.tempo / 10.0);
     s.generate.clock = 5.4f;
     s.positions[3] = int(5.4 * ticks_per_quarter);
     s.position = uint32_t(s.positions[3]);
@@ -1852,9 +1852,9 @@ const Preview previews[] {
          generate_scene(shell, s); s.ui.shift = true;
          s.project.tracks[3].generate.dens = {3, 4, 2, 3};
          shell.context().generate_state->update(3, s.project.tracks[3].generate);
-         shell.context().generate_state->view(3, s.generate); s.generate.clock = 5.4f;
+         shell.context().generate_state->view(3, s.generate, s.project.tempo / 10.0); s.generate.clock = 5.4f;
      }},
-    {"generateplus", [](Shell& shell, Snapshot& s) { generate_scene(shell, s, 2); s.ui.render_nudge = 1; }},
+    {"generateplus", [](Shell& shell, Snapshot& s) { generate_scene(shell, s, 2, -12); s.ui.render_nudge = 1; }},
     {"generateminus", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); s.ui.render_nudge = -1; }},
     {"generateprinted", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); s.project.tracks[3].generate.printed.set(s.project.tracks[3].pattern % pattern_count); }},
     {"generaterec", [](Shell& shell, Snapshot& s) { generate_scene(shell, s); s.playing = false; s.generate.clock = -1; s.generate_take = {1, 3, 0, 4}; }},

@@ -79,7 +79,7 @@ void Context::generate_set(const Binding& b, int value) {
     using Kind = Binding::Kind;
     switch (b.kind) {
     case Kind::GenerateGroove: { // a new groove starts clean (Generate's reset_drums, Worn PK 2026-09-27): takes Original,
-        // densities as played, no drum muted; Feel stays. Not on an undo or a project's load, which bring the settings back whole.
+        // densities as played, no drum muted; Feel and Timing stay. Not on an undo or a project's load, which bring the settings back whole.
         const auto groove = uint8_t(std::clamp(value, 0, GenerateSettings::grooves - 1));
         if (groove == g.groove) return;
         g.groove = groove;
@@ -87,10 +87,12 @@ void Context::generate_set(const Binding& b, int value) {
         break;
     }
     case Kind::GenerateFeel: g.stop = uint8_t(std::clamp(value, 0, GenerateSettings::stops - 1)); break;
+    case Kind::GenerateTiming: g.timing = int8_t(std::clamp(value, -GenerateSettings::timings, GenerateSettings::timings)); break; // Found OS 1.0
     case Kind::GenerateTake: g.take[size_t(b.id) % GenerateSettings::drums] = uint8_t(std::clamp(value, 0, GenerateSettings::takes - 1)); break;
     case Kind::GenerateDensity: g.dens[size_t(b.id) % GenerateSettings::drums] = uint8_t(std::clamp(value, 0, GenerateSettings::densities - 1)); break;
     default: return;
     }
+    if (ui.render_nudge) ui.render_nudge_turned = true; // Minus or Plus held and a knob turned: its release does no tap
     dirty = true;
     ++heavy_serial;
     generate_tick(); // built now, so the page and the next bar play it
@@ -103,12 +105,31 @@ void Context::generate_wheel(int delta) {
     apply(b, b.value + delta);
 }
 
+// JOLT, B3 with Plus held (Found OS 1.0, Worn PK, 2027-01-01: "Yes build them"; the FM-1's and the web's): any other groove,
+// never the one playing, by the same rules as the wheel's, one undo step of its own.
+void Context::generate_jolt() {
+    if (!generate_pads(track())) return;
+    if (ui.render_nudge) ui.render_nudge_turned = true;
+    static std::minstd_rand dice {uint32_t(std::chrono::steady_clock::now().time_since_epoch().count()) | 1u};
+    constexpr int count = GenerateSettings::grooves;
+    const int now_on = track().generate.groove;
+    close_gesture();
+    apply(Binding {Binding::Kind::GenerateGroove, 0, 0, count - 1, now_on}, (now_on + 1 + int(dice() % unsigned(count - 1))) % count);
+    close_gesture();
+}
+
+// The tempo Timing's milliseconds are heard at (BPM): a MIDI clock's while it leads, else the one shown.
+double Context::generate_tempo() const {
+    const bool led = ui.settings.midi.sync_in == MidiSync::Clock && host.playing();
+    return (led ? host.tempo_now() : tempo_now()) / 10.0;
+}
+
 bool Context::generate_live_here() const {
     const auto& tr = project.tracks[ui.track % track_count];
     return generate_pads(tr) && !tr.generate.printed.test(tr.pattern % pattern_count);
 }
 
-// PRINT (Worn PK, 2026-11-28): the groove as it plays now (the plain list at its Feel, takes and densities) as notes over
+// PRINT (Worn PK, 2026-11-28): the groove as it plays now (the plain list at its Feel, takes, densities and Timing) as notes over
 // the whole pattern, its two bars again and again, each on the kit pad the kit's pad note map gives its note (none, or
 // an empty pad: left out, as it plays silent), at Generate's velocity and length; the pattern printed with them, one
 // undo step. A Free pattern with nothing in it takes Generate's two bars first (Claude's call, as a take does). Notes
@@ -122,7 +143,7 @@ void Context::generate_print() {
     if (generate_take.track == int(t)) { notice("A take is armed"); return; }
     generate_tick(); // built for the settings as they are now
     std::array<GenerateSource::Hit, 512> hits;
-    const int n = generate_state->hits(t, hits.data(), unsigned(hits.size()));
+    const int n = generate_state->hits(t, hits.data(), unsigned(hits.size()), generate_tempo());
     if (n < 0) return;
     const std::string name = track_name(t) + " Print";
     Edit edit = begin_edit(name.c_str(), t, int(p), false);

@@ -940,6 +940,8 @@ public:
     void generate_tick();       // MIDI thread, often (and after any change of Generate's): as above
     void generate_loaded();     // a project switched to: the engine took its tracks whole
     void generate_set(const Binding& b, int value); // apply()'s Generate kinds; a new groove starts its drums clean
+    void generate_jolt();                           // Plus held, B3 JOLT: another groove at random (one undo)
+    double generate_tempo() const;                  // the tempo Timing is heard at, in BPM
     void generate_wheel(int delta);                 // GENERATE's wheel: the Groove (Plus held: Feel; Minus: the Ghosts take)
     bool generate_live_here() const;                // the selected track's pattern plays Generate live (not printed)
     void generate_print();                          // GENERATE's B3 PRINT: the groove as notes, the pattern printed (one undo)

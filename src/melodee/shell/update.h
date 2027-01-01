@@ -13,13 +13,6 @@ namespace melodee {
 // This build's version: ./release.sh's VERSION, git describe, or "dev".
 const char* melodee_version();
 
-// The public Ed25519 key tools/make_release.py checks a release's signed file list against. Found OS no longer reads
-// it: it was the updater's, which checked a zip's signature before installing it.
-constexpr const char* release_key_pem =
-    "-----BEGIN PUBLIC KEY-----\n"
-    "MCowBQYDK2VwAyEAzMDuCtv5wbUe9SUfL8g5qiu0+/YEYLB/LwjEEqUlX5w=\n"
-    "-----END PUBLIC KEY-----\n";
-
 // A notice from the service thread ("Installed Melodee Poly", from the web page) for the header; the MIDI thread
 // takes it once. Under a mutex, never used on the audio thread.
 class NoticeLink {

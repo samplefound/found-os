@@ -23,15 +23,16 @@ You need:
 - On firmware 1.4: **Developer Mode** on, in the stock app's Settings on
   the **DEV ENHANCEMENTS (BETA)** page.
 - A microSD card.
-- The release zip, `Found-OS-MPC-Sample-<version>.zip`.
+- The release zip, `Found-OS-MPC-Sample-<version>.zip`, from
+  [the releases page](https://github.com/samplefound/found-os/releases).
 
 The zip holds the `autorun` folder and an `autorun.sh` file. The
 `README.txt` and the licenses are in `autorun/melodee/`.
 
 To install Found OS:
 
-1. Back up the card. If it has an `autorun` folder at its top level, move
-   that folder somewhere safe. Found OS's `autorun` folder replaces it.
+1. Back up the card. If it has an `autorun` folder or an `autorun.sh` file
+   at its top level, move them somewhere safe. Found OS's replace them.
 2. Unzip the release and copy the `autorun` folder and `autorun.sh` to
    the top level of the card. The card now has `autorun.sh`,
    `autorun/autorun.sh` and `autorun/melodee/`. Do not edit or rename
@@ -48,12 +49,14 @@ To install Found OS:
    mixer's **OVERVIEW**.
 
 Found OS changes nothing on the MPC itself. To stop it from starting, delete
-the `autorun` folder and `autorun.sh` from the card.
+the `autorun` folder and `autorun.sh` from the card. Your projects stay in
+the card's `FoundOS` folder.
 
 While Found OS runs, connect the MPC to a computer with USB-C and open
 **http://foundos.local** in a browser. The page installs plug-ins, moves
 files to and from the card, and holds this quickstart and the user guide.
-To update Found OS, copy the new version to the card by hand.
+To update Found OS, delete `autorun` and `autorun.sh` from the card and copy
+the new version's in.
 
 ## 2. Learn the controls
 

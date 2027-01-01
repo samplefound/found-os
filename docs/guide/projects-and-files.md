@@ -249,5 +249,6 @@ page comes back.
 
 ## Updating Found OS
 
-Found OS has no updater: copy a new version to the card by hand. A Melodee
-release zip on the card, or sent from the web page, is never installed.
+Found OS has no updater. Delete `autorun` and `autorun.sh` from the card,
+then copy the new version's in. Projects are in the `FoundOS` folder, so
+leave that one alone. A Melodee release zip on the card, or sent from the web page, is never installed.

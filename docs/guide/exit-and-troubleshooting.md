@@ -50,6 +50,13 @@ track (the Menu's header shows the CPU and the selected track's load).
 
 ![About with dropouts and card read problems](../images/screens/abouttrouble.png)
 
+**There is no battery level.** Found OS can't read it. The stock app shows
+it: press **POWER** briefly, then **B3** (**MPC APP**).
+
+**A light stays on that shouldn't.** Switch the MPC off, unplug USB-C and any
+power, then switch it on again. With a cable in, the panel keeps its power
+while the MPC is off, and a stray light with it.
+
 **A plug-in does not load.** The picker shows the reason, for example
 "Windows and Mac builds only". Found OS runs only Linux ARM builds. A
 plug-in that loads but cannot open shows **WON'T OPEN** or **MISSING

@@ -745,7 +745,7 @@ void Shell::pot(unsigned n, int position, bool syncing) {
 // knob strip shows that card alone (bindings.cpp render_cards()); the job a tap does waits for the release (press()).
 // The other of the two going down meanwhile does nothing. False off Keys in Render: the button does what it does.
 bool Shell::render_nudge_press(int way) {
-    // Found OS 0.9: GENERATE too, Minus held the Ghosts take, Plus held Feel (Worn PK, 2026-11-28).
+    // Found OS 0.9: GENERATE too, Minus held the Ghosts take, Plus held Feel, Timing and JOLT (Worn PK, 2026-11-28).
     const bool render = ui_.page == PageId::Keys && render_pads(context_.track());
     const bool generate = ui_.page == PageId::Generate && generate_pads(context_.track());
     if (!render && !generate) return false;
@@ -1067,7 +1067,7 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
         auto& g = out.generate;
         g.shown = false; g.count = 0; g.clock = -1;
         if (generate_pads(project_->tracks[ui_.track % track_count]) && context_.generate_state) {
-            context_.generate_state->view(ui_.track, g);
+            context_.generate_state->view(ui_.track, g, context_.generate_tempo());
             if (host.playing()) g.clock = context_.generate_state->clock(ui_.track);
         }
         auto& k = out.generate_take;

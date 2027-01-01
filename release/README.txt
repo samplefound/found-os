@@ -9,9 +9,9 @@ writes drum grooves and Wren plays chords; both are built in.
 Found OS changes nothing inside the MPC. It runs from files on the card,
 and when it stops, or fails to start, Akai's app comes back.
 
-Found OS is a work in progress. It will be considered a fully working copy
-once its version number reaches 1.0.0. Every build before that is a test
-build, and its version ends in -test.
+Found OS is used day to day on one MPC Sample, on firmware 1.4.0.8. Not
+tested: firmware 1.3.0.12 and 1.4.0.7, and opening projects from much
+older builds.
 
 
 Before you start
@@ -40,9 +40,9 @@ Requirements
 
 Install
 -------
-1. Back up the card. If it has a folder named "autorun" at its top level,
-   move that folder somewhere safe: Found OS's "autorun" folder replaces
-   it.
+1. Back up the card. If it has a folder named "autorun" or a file named
+   "autorun.sh" at its top level, move them somewhere safe: Found OS's
+   replace them.
 2. Unzip the release. It holds the folder "autorun" and the file
    "autorun.sh". Copy both to the top level of the card. Do not edit or
    rename anything inside them: the MPC does not start an autorun whose
@@ -68,8 +68,11 @@ https://github.com/samplefound/found-os/blob/main/docs/GUIDE.md
 
 Update
 ------
-Found OS has no updater: copy a new version to the card by hand. A
-Melodee release zip on the card, or sent from the web page, is never
+Found OS has no updater. Delete "autorun" and "autorun.sh" from the card,
+then copy the new version's in. Your projects are in "FoundOS", so leave
+that folder alone.
+
+A Melodee release zip on the card, or sent from the web page, is never
 installed.
 
 
@@ -79,8 +82,10 @@ Back to the stock app
   saves the project and the stock app runs until the next time the MPC is
   switched on. B2 (POWER OFF) saves the project and switches the MPC off.
 - To stop Found OS from starting, delete the "autorun" folder and the
-  "autorun.sh" file from the card (and put back any autorun folder you
-  moved away).
+  "autorun.sh" file from the card (and put back any you moved away). Your
+  projects stay in the "FoundOS" folder.
+- Developer Mode is a separate setting in the stock app. Switch it off too
+  if you no longer need it.
 
 
 If it does not start
@@ -88,7 +93,8 @@ If it does not start
 Check that the firmware is 1.3.0.12, 1.4.0.7 or 1.4.0.8 (with Developer
 Mode on) and that the "autorun" folder and "autorun.sh" sit at the top
 level of the card. After a crash, Found OS writes a report to the card's
-"FoundOS/Crashes" folder.
+"FoundOS/Crashes" folder. Add it when you report a problem:
+https://github.com/samplefound/found-os/issues
 
 
 Version and source
@@ -133,9 +139,10 @@ Each file of the source keeps the license and copyright its header names:
   base/, MIT in core/ (licenses/ellic-core-LICENSE.txt).
 - Frank's and Wren's engines, in src/melodee/generate/ and
   src/melodee/render/: AGPL-3.0-only, Copyright (C) 2026 Sample Found,
-  in each folder's LICENSE.md.
+  in each folder's LICENSE.md (licenses/Frank-LICENSE.md and
+  Wren-LICENSE.md).
 
 The licenses folder also holds the licenses of what the program carries:
 JUCE, the VST3 SDK, the CLAP headers, the LV2 libraries, the runtime for
-32-bit plug-ins (armhf-runtime/) and the screen fonts (SIL Open Font
+32-bit plug-ins (armhf-runtime/), the kernel modules (GPL-2.0) and the fonts (SIL Open Font
 License 1.1). THIRD_PARTY.md, beside them, says where each comes from.

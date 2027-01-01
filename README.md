@@ -9,11 +9,11 @@ Found OS runs on the Akai MPC Sample in place of Akai's app, started from the mi
 
 Found OS changes nothing inside the MPC. It runs from files on the card, and when it stops, or fails to start, Akai's app comes back.
 
-## Where it stands
+## Download
 
-**Found OS is a work in progress.** It will be considered a fully working copy once its version number reaches 1.0.0. Every build before that is a test build, and its version ends in `-test`.
+Downloads are on the [releases page](https://github.com/samplefound/found-os/releases). Each one is a zip that goes on the card with any computer, and names the commit its source is at.
 
-Test builds run day to day on one MPC Sample, on firmware 1.4.0.8. Song is being rebuilt to arrange sequences as blocks, each a sequence and its repeats; until then, the Song page in the builds is the older one. **There is no download yet.** For now, Found OS is built from source (below).
+Found OS is used day to day on one MPC Sample, on firmware 1.4.0.8. Not tested: firmware 1.3.0.12 and 1.4.0.7, and opening projects from much older builds.
 
 ## Before you start
 
@@ -36,7 +36,7 @@ Test builds run day to day on one MPC Sample, on firmware 1.4.0.8. Song is being
 - **Mixer and effects.** A six-effect chain on every track, four buses and the master, sends from each kit pad, Knob FX, Flex Beat and a master compressor. **Pad FX** has two banks of 12 punch-ins, **TIME** and **TONE**, each with its own three knobs. Pad pressure never changes a punch-in: its knobs do.
 - **A guard against runaway effects.** Every built-in effect's feedback dies out, a stress test runs each one at its extremes, and a guard after every effect, plug-ins included, clears one that runs away and names it on the screen.
 - **Plug-ins** from `FoundOS/Plugins` on the card: VST3, LV2, CLAP and VST2 instruments and effects built for 64-bit ARM Linux, Open MPC plug-ins, and 32-bit ARM VST2 plug-ins through a bridge. Plug-ins built only for Windows or macOS don't run on the MPC.
-- **Exports** of stems (each track, bus and kit pad as its own WAV) and of an MPC 3 project.
+- **Exports** of stems (each track, and each bus in use, as its own WAV), of a mixdown, and of an MPC 3 project.
 - **Projects save themselves** 3 seconds after the last change while nothing plays, and the Project page shows **SAVED** or **UNSAVED**. A project from an older build converts when it opens, with the original kept beside it.
 
 ## What it needs
@@ -44,9 +44,22 @@ Test builds run day to day on one MPC Sample, on firmware 1.4.0.8. Song is being
 - An Akai MPC Sample on firmware **1.3.0.12**, **1.4.0.7** or **1.4.0.8**. Found OS has been tested on 1.4.0.8 only; the runtime under it starts on all three.
 - On firmware 1.4: **Developer Mode** on, in the stock app's Settings on the **DEV ENHANCEMENTS (BETA)** page.
 - A microSD card.
-- To build it: Docker and Python 3.
+
+## Install
+
+1. **Back up the card.** If it has a folder named `autorun` or a file named `autorun.sh` at its top level, move them somewhere safe: Found OS's replace them.
+2. Download `Found-OS-MPC-Sample-<version>.zip` from the [releases page](https://github.com/samplefound/found-os/releases) and unzip it. It holds the folder `autorun` and the file `autorun.sh`.
+3. Copy both to the top level of the card. Don't edit or rename anything inside them.
+4. On firmware 1.4, switch **Developer Mode** on.
+5. Put the card in the MPC and switch it on. On firmware 1.4, Akai's app asks whether to run the card's autorun script: press Yes. Found OS starts a few seconds later.
+
+**To go back to Akai's app,** press **POWER** briefly, then **B3** (**MPC APP**). To stop Found OS from starting at all, delete `autorun` and `autorun.sh` from the card. Your projects stay in the card's `FoundOS` folder. Developer Mode is a separate setting, so switch it off too if you no longer need it.
+
+The [quickstart](docs/QUICKSTART.md) goes on from there to a first beat.
 
 ## Build from source
+
+You need Docker and Python 3.
 
 ```bash
 git clone --recurse-submodules https://github.com/samplefound/found-os.git
@@ -68,6 +81,10 @@ python3 device.py start
 
 - [Quickstart](docs/QUICKSTART.md): install, a first beat, saving.
 - [User guide](docs/GUIDE.md): every page and control.
+
+## Report a problem
+
+Open an [issue](https://github.com/samplefound/found-os/issues) with what you pressed, what you saw and the version (Settings, **ABOUT**, then **B3**). After a crash, add the report from the card's `FoundOS/Crashes` folder.
 
 ## Credits
 

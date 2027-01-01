@@ -341,10 +341,12 @@ shows the **Feel**.
 
 | Control | Job |
 | --- | --- |
-| Encoder | **Groove**, 1 to 100. A new groove starts with each **Take** Original and each **Density** As played. |
+| Encoder | **Groove**, 1 to 100. A new groove starts with each **Take** Original and each **Density** As played. **Feel** and **Timing** stay. |
 | **K1**, **K2**, **K3** | The Kick, Snare and Hats **Take**: Original, or Take 1 to 20, each a new part for that drum. |
 | **SHIFT** + **K1**, **K2**, **K3** | Their **Density**, Sparsest to Busiest. |
 | **+** held + encoder | **Feel**: Mechanical, Rigid, Loose, Sloppy or Drunk. |
+| **+** held + **K2** | **Timing**, −40 to +40 ms: every drum except the kick, early or late by the same time at any tempo. |
+| **+** held + **B3** (**JOLT**) | Another groove at random, never the one playing. |
 | **−** held + encoder | The Ghosts **Take**. |
 | **B1** (**GROOVE**) | This page. Turns Frank on or off in the sequence in hand; its notes stay. **SHIFT** + **−** undoes it. |
 | **B2** (**KIT**) | The kit's own Stage. Press **SAMPLE** to come back. |
@@ -353,6 +355,11 @@ shows the **Feel**.
 **SHIFT** + **−** undoes a change.
 
 ![Frank](../images/screens/generate.png)
+
+While **+** is held, the cards are **FEEL** and **TIMING**, and **B3** is
+**JOLT**.
+
+![FEEL and TIMING, with + held](../images/screens/generateplus.png)
 
 ### Punch-ins
 

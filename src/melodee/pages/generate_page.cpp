@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Sample Found
 // GENERATE (Found OS 0.9, Worn PK 2026-11-28; the mockup's screen 2, mockups/generate): a Generate kit's groove, the
 // page a SAMPLE tap opens on a kit whose layout is Generate (from any page; a second tap stays). Over its two bars,
-// four lanes, KICK, SNARE, HATS and GHOSTS, each hit as Generate plays it now (its takes, densities and Feel's timing)
+// four lanes, KICK, SNARE, HATS and GHOSTS, each hit as Generate plays it now (its takes, densities, Feel and Timing)
 // as tall as it is loud, a beat's cells on one ground and the next's on another, the bar line a gap, and the playhead on
 // the track's clock. The title row: the groove's number in the track's color, its name as Generate writes it, and
 // LIVE · 2 BARS, or PRINTED where Generate is quiet on this pattern (Found OS 0.10.3: OFF where it holds no notes).
@@ -14,7 +14,8 @@
 // built: it is named in the test steps to weigh.
 //
 // K1-K3 the Kick, Snare and Hats take; SHIFT their densities. The wheel the Groove (1-100), a new one starting clean;
-// + held, the wheel Feel, its card alone; - held, the Ghosts take, its card alone (as Render's Deviation and Humanize on
+// + held, the wheel and K1 Feel, K2 TIMING (-40 to +40 ms, every drum but the kick) and B3 JOLT, another groove at
+// random (Found OS 1.0, Worn PK, 2027-01-01); - held, the Ghosts take, its card alone (as Render's Deviation and Humanize on
 // Keys). A tap of - or + steps the kit's bank, as on the kit's pads. The pads play the kit.
 #include "melodee/model/scales.h"
 #include "melodee/pages/common.h"
@@ -43,7 +44,7 @@ void draw(Paint& p, const Snapshot& s) {
     h.left.push_back(chip("Frank", c));
     h.left.push_back(pill(generate_feel_word(track.generate.stop)));
     h.right.push_back(tag_of(s, s.ui.track));
-    frame(p, s, SoftKeys {{"GROOVE", "KIT", "PRINT"}, 0, c}, h);
+    frame(p, s, SoftKeys {{"GROOVE", "KIT", s.ui.render_nudge > 0 ? "JOLT" : "PRINT"}, 0, c}, h);
 
     // The title row: the number, the name, and LIVE, PRINTED or OFF at the right.
     const float top = zone::picture_y, px = zone::pad, pw = zone::width - 2 * zone::pad;
@@ -94,7 +95,7 @@ void soft(Context& c, int key) {
     switch (key) {
     case 0: c.generate_live(); break; // GROOVE: here already; Generate on or off in the sequence in hand (Found OS 0.10.3)
     case 1: stage_go(c.ui, 0, 0); c.open(PageId::Stage); break; // KIT: the kit's own Stage, TRIM (a SAMPLE tap comes back)
-    case 2: c.generate_print(); break;
+    case 2: if (c.ui.render_nudge > 0) c.generate_jolt(); else c.generate_print(); break; // Found OS 1.0: + held, JOLT
     default: break;
     }
 }
