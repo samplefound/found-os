@@ -45,9 +45,11 @@ Broken on purpose, each caught: the bar limit put back to two bars (by both chec
 
 It also compared TIMING 0 with 0.10.45's engine over 20,000 random runs: 2,095,431 hits, all the same.
 
-## What can't be checked here
+## On a real MPC Sample, 2027-01-01: passed
 
-The zip has not been tried on a real MPC Sample: that is the last test before it is published.
+Worn PK installed the zip by hand on the card and passed all seven steps: it starts with the projects there; POWER and B3 bring Akai's app back, and it starts again; the launch screen is clear; PAPER reads at arm's length; Frank's drums have their colors and both he and Wren sound as before; TIMING at -40 and +40 ms; JOLT and its undo.
+
+Not tried: firmware 1.3.0.12 and 1.4.0.7.
 
 ## Results, 2027-01-01
 
