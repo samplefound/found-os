@@ -95,13 +95,14 @@ void GenerateSource::view(unsigned t, GenerateView& out, double tempo) const {
     }
 }
 
-int GenerateSource::hits(unsigned t, Hit* out, unsigned most, double tempo) const {
+int GenerateSource::hits(unsigned t, Hit* out, unsigned most, double tempo, double length) const {
     const auto& st = owned[t % track_count];
     if (!st || !st->has) return -1;
     unsigned n = 0;
+    const bool apart = generate::bars_apart(length);
     for (int k = 0; k < st->plain.n && n < most; ++k) {
         const auto& e = st->plain.ev[k];
-        const double at = e.ppq + generate::timing_shift(e.ppq, e.pad, st->built.timing, tempo);
+        const double ppq = generate::on_its_bar(e.ppq, apart), at = ppq + generate::timing_shift(ppq, e.pad, st->built.timing, tempo);
         out[n++] = {generate::detail::wrap(at, generate::LOOP_PPQ), e.note, e.vel};
     }
     return int(n);
@@ -122,6 +123,7 @@ bool GenerateSource::run(const LiveSpan& span, LiveOut& out) {
     int n = 0;
     for (unsigned k = 0; k < span.pad_count && n < int(st->pads.size()); ++k)
         st->pads[size_t(n++)] = {span.pads[k].at, int(span.pads[k].pad), span.pads[k].down};
+    st->player.length(span.length);
     const bool cut = st->player.run(span.running, span.start, span.end, span.tempo, st->pads.data(), n,
                                     [&](double at, int, int note, int velocity) { out.hit(at, note, velocity, generate::GATE_PPQ); });
     st->clock.store(span.running ? float(generate::detail::wrap(span.end, generate::LOOP_PPQ)) : -1.0f, std::memory_order_relaxed);

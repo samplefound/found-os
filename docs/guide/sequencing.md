@@ -55,6 +55,8 @@ bottom left, pad 13 top left. **PAD BANK** steps the bank, A–H.
 **A blank sequence**: press the pad of a sequence never made. It is made as
 you pick it: 4 bars, at the project's tempo, key and scale. **NOW** says
 **Empty**, and every dot is faint. Press **SEQ RECORD** to record into it.
+Once it holds notes, or Frank plays in it, **NOW** says **No name** until you
+name it.
 
 ![A blank sequence](../images/screens/seqblank.png)
 

@@ -189,7 +189,7 @@ private:
         folder = fs::temp_directory_path() / ("found-os-key-check-" + std::to_string(getpid()));
         std::error_code error;
         fs::remove_all(folder, error);
-        projects = folder / "Projects";
+        projects = folder / "card" / "FoundOS" / "Projects";
         chop = folder / "card" / "MPC-Sample" / "Samples" / "SamplesToChop" / "2026_12_12";
         for (const auto& f : {projects, chop, folder / "sys", folder / "proc"}) fs::create_directories(f, error);
         setenv("MELODEE_PROJECTS", projects.c_str(), 1);
@@ -973,6 +973,43 @@ private:
                    && take_name_with("261212-1-Fm-74bpm", make_key(10, true), true, 0, false) == "261212-1-Bbm-74bpm"
                    && take_name_with("261212-1-74bpm-Fm-vocal", key_none, true, 1200, true) == "261212-1-120bpm-yy-vocal",
                "a take's parts found where they are: tempo, the key beside it, before or after");
+        // Found OS 1.0.1: nothing outside the card is renamed, the MPC's internal drive above all: not a placeholder filled,
+        // not a take's name followed, and a folder there named as Found OS's own changes nothing. Nor through a link on
+        // the card, or a ".." out of it. The project still keeps the key and tempo set by hand.
+        const fs::path inside = folder / "internal", like = inside / "FoundOS" / "Samples" / "Edits";
+        fs::create_directories(like);
+        std::error_code linked;
+        fs::create_directory_symlink(inside, folder / "card" / "Link", linked);
+        struct Off { unsigned slot; fs::path dir; const char* file; };
+        const Off off[] {
+            {22, inside, "Loop9-xxxbpm-yy.wav"}, {23, inside, "261212-23-74bpm-Gm.wav"}, {24, like, "Loop8-Trimmed.wav"},
+            {25, folder / "card" / "Link", "Loop7-xxxbpm-yy.wav"}, {26, folder / "card" / ".." / "internal", "Loop6-xxxbpm-yy.wav"},
+        };
+        expect(!linked, "the link out of the card made");
+        for (const auto& o : off) {
+            touch(o.dir / o.file);
+            auto& ref = p.samples.edit(o.slot);
+            ref = SampleRef {};
+            std::snprintf(ref.path, sizeof(ref.path), "%s", (o.dir / o.file).c_str());
+            std::snprintf(ref.name, sizeof(ref.name), "%s", fs::path(o.file).stem().c_str());
+            ref.key = int8_t(make_key(5, true)); ref.key_by_hand = true;
+            ref.tempo = 900; ref.tempo_by_hand = true;
+            t.pads[o.slot - 10].sample = uint16_t(o.slot);
+        }
+        auto listing = [&] {
+            std::vector<std::string> names;
+            for (const auto& entry : fs::recursive_directory_iterator(inside)) names.push_back(entry.path().string());
+            std::sort(names.begin(), names.end());
+            return names;
+        };
+        const auto names_before = listing();
+        c().save_project_to(own.string());
+        expect(listing() == names_before && names_before.size() == 8, "the internal drive's names as they were (" + std::to_string(names_before.size()) + ")");
+        for (const auto& o : off)
+            expect(at(o.slot) == (o.dir / o.file).string() && p.samples[o.slot].key == make_key(5, true) && p.samples[o.slot].tempo == 900,
+                   std::string(o.file) + " off the card: its name kept, its key and tempo in the project (" + at(o.slot) + ")");
+        for (const auto& o : off) { t.pads[o.slot - 10] = PadSound {}; p.samples.edit(o.slot) = SampleRef {}; }
+        fs::remove(folder / "card" / "Link");
         for (const auto& l : later) { t.pads[l.slot - 10] = PadSound {}; p.samples.edit(l.slot) = SampleRef {}; }
         for (const auto& s : slots) { t.pads[s.slot - 10] = PadSound {}; p.samples.edit(s.slot) = SampleRef {}; }
     }

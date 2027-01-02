@@ -106,7 +106,9 @@ In the list:
 - **B2** switches between the card and the MPC's internal drive
   (**INTERNAL**). The internal drive holds the stock app's projects, its
   **Autosave**, and the factory **Demos** and **Kits**. It is read only:
-  its projects have Load and Load kit.
+  its projects have Load and Load kit. A Found OS project kept there opens as
+  a copy at the top of `FoundOS/Projects` on the card, with its loops, prints
+  and recordings, and the one on the internal drive stays as it was.
 - The list opens on the open project the first time, then where you left
   it. A project not yet saved on the card opens it at the card's top. Each
   drive keeps its own folder and row.

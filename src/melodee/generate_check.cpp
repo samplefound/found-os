@@ -435,8 +435,48 @@ public:
         expect(std::string(ui.notice) == "Frank off: B1 turns it on" && patterns.at[0][9].events.empty(),
                "PRINT where Generate is off: nothing written, B1 named (" + std::string(ui.notice) + ")");
 
+        // Found OS 1.0.1: one bar, at every Feel. Groove 4's bar 2 opens ahead of its bar line from Rigid up (tests/
+        // found_generate.cpp has every groove); PRINT and a take of one bar hold bar 1's own hits and no more.
+        {
+            project.tracks[0].pad_notes = chromatic_pad_notes();
+            for (unsigned k = 0; k < 16; ++k) if (!project.tracks[0].pads[k].used()) project.tracks[0].pads[k] = project.tracks[0].pads[4];
+            c.stop(); blocks(8);
+            shell->load_engine(); // the engine plays the pads filled just now
+            ui.settings.count_in = false;
+            unsigned wrong = 0, late = 0;
+            const unsigned early_ones[] {4, 11, 41, 48, 57, 60, 64, 69, 85, 86, 91};
+            unsigned n = 0;
+            for (const unsigned groove : early_ones) {
+                c.pick_sequence(10);
+                sequence_bar(c, 10);
+                set_groove(groove - 1);
+                c.apply(Binding {Binding::Kind::GenerateTiming, 0, -40, 40, g.timing}, 0);
+                c.apply(Binding {Binding::Kind::GenerateFeel, 0, 0, 4, g.stop}, 0);
+                c.close_gesture();
+                size_t own = 0;
+                for (const auto& h : plain(4)) own += h.at < 4 - 1e-9;
+                c.apply(Binding {Binding::Kind::GenerateFeel, 0, 0, 4, g.stop}, int(1 + n++ % 4));
+                c.close_gesture();
+                if (g.printed.test(10)) c.generate_live();
+                c.generate_print();
+                wrong += patterns.at[0][10].events.size() != own || !own;
+                // And a take: armed, one pass played, the notes it wrote.
+                patterns.at[0][10].events.clear(); c.sync_pattern(0, 10);
+                c.generate_live();
+                expect(c.generate_live_here(), "live again for the take");
+                tap(SurfaceButton::SeqRecord, 20000 + n * 100);
+                c.play();
+                until(frame + 4 * quarter + 8 * 128);
+                c.stop(); blocks(8);
+                late += patterns.at[0][10].events.size() != own;
+                patterns.at[0][10].events.clear(); c.sync_pattern(0, 10);
+            }
+            expect(wrong == 0, "one bar PRINTed at a looser Feel holds its own hits alone (" + std::to_string(wrong) + " of 11 grooves wrong)");
+            expect(late == 0, "and so does a take of one bar (" + std::to_string(late) + " of 11 grooves wrong)");
+            project.tracks[0].pad_notes[10] = 40;
+        }
+
         // The project's file keeps it all: the layout, the settings and printed bits, the map, the kept punch-in.
-        project.tracks[0].pad_notes[10] = 40;
         auto bytes = save_project(project, patterns);
         auto back = std::make_unique<Project>();
         auto back_patterns = std::make_unique<PatternBank>();
@@ -477,6 +517,7 @@ private:
         }
     }
     void until(uint64_t f) { while (frame < f) blocks(1); }
+    static void sequence_bar(Context& c, unsigned n) { c.sequence_to(n, 4 * ticks_per_quarter); }
     uint64_t origin = 0; // the frame the transport began on, where the bars are counted from
     uint64_t next_bar() const { const uint64_t bar = 4 * quarter; return origin + ((frame - origin) / bar + 1) * bar; }
     uint64_t next_pass(uint64_t from) const { const uint64_t pass = 8 * quarter; return from + ((frame - from) / pass + 1) * pass; }
@@ -486,9 +527,9 @@ private:
         std::sort(keys.begin(), keys.end());
         return keys;
     }
-    std::vector<GenerateSource::Hit> plain() const {
+    std::vector<GenerateSource::Hit> plain(double length = 0) const { // the sequence's, quarter notes; 0: whole pairs of bars
         std::vector<GenerateSource::Hit> out(512);
-        const int n = shell->context().generate_state->hits(0, out.data(), unsigned(out.size()), shell->context().generate_tempo());
+        const int n = shell->context().generate_state->hits(0, out.data(), unsigned(out.size()), shell->context().generate_tempo(), length);
         out.resize(size_t(std::max(n, 0)));
         return out;
     }
@@ -508,7 +549,7 @@ private:
         Pattern p;
         p.length = length;
         for (uint32_t base = 0; base < length; base += 8 * ticks_per_quarter)
-            for (const auto& h : plain()) {
+            for (const auto& h : plain(double(length) / ticks_per_quarter)) {
                 const int pad = pad_of_note(t.pad_notes, h.note);
                 const uint32_t tick = base + uint32_t(std::lround(h.at * ticks_per_quarter)) % (8 * ticks_per_quarter);
                 if (pad < 0 || !t.pads[size_t(pad)].used() || tick >= length) continue;

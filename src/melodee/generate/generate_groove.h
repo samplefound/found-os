@@ -363,6 +363,16 @@ inline double timing_shift(double t, int pad, int timing, double tempo) {
     return (timing < 0 ? std::fmin(at, std::fmax(to, first)) : std::fmax(at, std::fmin(to, last))) - at;
 }
 
+// Found OS 1.0.1. Feel plays some of the second bar's first hits a hair ahead of its bar line (11 of them across the 100
+// grooves, by a 27th of a beat at most). In a sequence that isn't a whole number of the groove's two bars, its last bar
+// would end on the first hit of a bar that never comes. There, and only there, such a hit plays on its bar line; over
+// two bars, four or eight the groove plays as it always has. `length` in quarter notes, 0 not known.
+inline bool bars_apart(double length) { return length > 0 && std::fabs(detail::wrap(length + 1e-6, LOOP_PPQ)) > 1e-3; }
+inline double on_its_bar(double t, bool apart) {
+    const double bar = LOOP_PPQ / 2;
+    return apart && t < bar && t >= bar - HALF_SLOT ? bar : t;
+}
+
 // Generate's genNoise: a fixed per-hit jitter, so the same groove keeps the same feel.
 inline double gen_noise(int i, int s) {
     double x = std::sin(i * 374761.0 + s * 668265.0 + 9.13) * 43758.5453;
@@ -538,6 +548,9 @@ public:
         next_slot = from;
     }
 
+    // The sequence's length, quarter notes, before run(): bars_apart() above. Hits already worked out stay where they are.
+    void length(double quarters) { apart = bars_apart(quarters); }
+
     // One block, as the plugin's run(): the transport, then the pads at their own moments in it, then every hit due in
     // [start, end) through emit(t, pad, note, vel) in time order. Nothing sounds before position 0, so a count-in stays
     // silent. A stop ends every effect and forgets held pads. Returns true where the plugin ends every note it holds
@@ -626,7 +639,7 @@ public:
         }
         int j = int(std::lround(q / SLOT)) % SLOTS;
         for (int i = L->first[j]; i < L->first[j + 1] && n < MAX_SLOT_HITS; i++)
-            out[n++] = hit_t{T + L->ev[i].d, L->ev[i].pad, L->ev[i].note, L->ev[i].vel};
+            out[n++] = hit_t{T + (apart && j == SLOTS / 2 && L->ev[i].d < 0 ? 0 : L->ev[i].d), L->ev[i].pad, L->ev[i].note, L->ev[i].vel};
         for (int k = FX_ROLL_SNARE; k <= FX_ROLL_KICK; k++) {
             if (!act[k]) continue;
             int pad = k == FX_ROLL_KICK ? KICK_PAD : SNARE_PAD, v = roll_vel(k, T, c - pfx[k].start), has = 0;
@@ -745,6 +758,7 @@ private:
     int playing = 0, npend = 0;
     double started = 0, turned = -INFINITY, heard[16] {};   // where it began, the last turn of Timing or press, the last
                                                             // 32nd each pad was heard for (Timing)
+    bool apart = false;                 // the sequence isn't whole pairs of bars (length())
     bool once = false;                  // Timing was on: a 32nd heard isn't played again
     bool pressed[16] {};       // the plugin's pressed[], by pad: a release counts only after a press while playing
     pend_t pend[MAX_PEND] {};

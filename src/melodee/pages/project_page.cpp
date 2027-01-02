@@ -41,13 +41,15 @@ enum Action { Load, Save, SaveAsNew, Rename, Duplicate, MoveTo, NewFolder, OpenA
 
 // The sheet's rows for an entry: the open project's, or another's with Load first. REVERT (issue 18) on the open
 // one while it has a file and changes since it was saved: the file opened again, the changes left behind.
-unsigned actions(bool open, std::array<Action, 9>& out, bool mpc = false, bool revert = false) {
-    if (mpc) { out[0] = Load; out[1] = LoadKit; return 2; } // the MPC's own file is only ever read
+// Found OS 1.0.1: `read_only`, the MPC's own file, or any project on its internal drive.
+unsigned actions(bool open, std::array<Action, 9>& out, bool read_only = false, bool revert = false) {
+    if (read_only) { out[0] = Load; out[1] = LoadKit; return 2; } // only ever read: it opens as a copy
     if (open && revert) { out = {Save, Revert, SaveAsNew, Rename, Duplicate, MoveTo, NewFolder, OpenAtStart, Delete}; return 9; }
     if (open) { out = {Save, SaveAsNew, Rename, Duplicate, MoveTo, NewFolder, OpenAtStart, Delete}; return 8; }
     out = {Load, LoadKit, Duplicate, Rename, MoveTo, NewFolder, OpenAtStart, Delete};
     return 8;
 }
+bool only_read(const ProjectEntry* e, const std::string& folder) { return e && (e->mpc() || on_internal(folder)); }
 // Whether the open project can go back to its file (REVERT on its sheet).
 bool can_revert(bool dirty, const std::string& path) { return dirty && !path.empty(); }
 
@@ -186,7 +188,7 @@ void draw(Paint& p, const Snapshot& s) {
     bool sheet = s.ui.sheet_open;
     unsigned count = project_rows(v.entries.size()), cursor = std::min<unsigned>(s.ui.project_cursor, std::max(count, 1u) - 1);
     const auto* in_hand = entry_at(v, cursor);
-    bool open_one = in_hand && in_hand->path == s.project_path, mpc = in_hand && in_hand->mpc();
+    bool open_one = in_hand && in_hand->path == s.project_path, mpc = only_read(in_hand, s.project_folder);
     if (s.ui.move_open) frame(p, s, {{"BACK", "", "MOVE"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}}, h);
     else if (sheet) frame(p, s, {{"BACK", "", ""}, -1, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h); // the cards
     else frame(p, s, {{"BACK", inside ? "CARD" : "INTERNAL", "OPEN"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}}, h); // B2: the other drive
@@ -284,7 +286,7 @@ void act(Context& c, Action action) {
     else if (!c.ui.delete_armed) { c.ui.delete_armed = true; return; }
     switch (action) {
     case Load:
-        if (e->mpc()) c.notice("Opening " + e->name);
+        if (only_read(e, c.project_folder)) c.notice("Opening " + e->name);
         c.store->load(e->path);
         break;
     case LoadKit: close_sheet(c); c.load_kit_file(e->path, e->name); return;
@@ -313,7 +315,7 @@ void act(Context& c) {
     if (!e) return;
     bool open = e->path == c.project_path;
     std::array<Action, 9> list {};
-    unsigned n = actions(open, list, e->mpc(), can_revert(c.dirty, c.project_path));
+    unsigned n = actions(open, list, only_read(e, c.project_folder), can_revert(c.dirty, c.project_path));
     act(c, list[c.ui.sheet_row % n]);
 }
 
@@ -356,7 +358,7 @@ void wheel(Context& c, int delta) {
         auto v = view_of(c);
         const auto* e = entry_at(v, c.ui.project_cursor);
         std::array<Action, 9> list {};
-        unsigned n = actions(e && e->path == c.project_path, list, e && e->mpc(), can_revert(c.dirty, c.project_path));
+        unsigned n = actions(e && e->path == c.project_path, list, only_read(e, c.project_folder), can_revert(c.dirty, c.project_path));
         c.ui.sheet_row = uint8_t(std::clamp<int>(c.ui.sheet_row + delta, 0, int(n) - 1));
         c.ui.delete_armed = false;
         return;
@@ -465,9 +467,9 @@ bool project_erase(Context& c) {
     if (!c.ui.project_list || c.ui.move_open) return false;
     auto v = view_of(c);
     const auto* e = entry_at(v, c.ui.project_cursor);
-    if (!e || e->kind != ProjectEntry::Kind::Project || e->mpc()) return false;
+    if (!e || e->kind != ProjectEntry::Kind::Project || only_read(e, c.project_folder)) return false;
     std::array<Action, 9> list {};
-    unsigned n = actions(e->path == c.project_path, list, e->mpc(), can_revert(c.dirty, c.project_path)), row = n;
+    unsigned n = actions(e->path == c.project_path, list, false, can_revert(c.dirty, c.project_path)), row = n;
     for (unsigned k = 0; k < n; ++k) if (list[k] == Delete) row = k;
     if (row == n) return false;
     if (!c.ui.sheet_open || c.ui.sheet_row != row) { c.ui.sheet_open = true; c.ui.sheet_row = uint8_t(row); c.ui.delete_armed = false; }
@@ -480,7 +482,7 @@ bool project_copy(Context& c) {
     if (!c.ui.project_list || c.ui.move_open) return false;
     auto v = view_of(c);
     const auto* e = entry_at(v, c.ui.project_cursor);
-    if (!e || e->kind != ProjectEntry::Kind::Project || e->mpc()) return false;
+    if (!e || e->kind != ProjectEntry::Kind::Project || only_read(e, c.project_folder)) return false;
     act(c, Duplicate);
     c.notice("Duplicated " + e->name);
     return true;

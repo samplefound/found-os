@@ -143,7 +143,9 @@ void Context::generate_print() {
     if (generate_take.track == int(t)) { notice("A take is armed"); return; }
     generate_tick(); // built for the settings as they are now
     std::array<GenerateSource::Hit, 512> hits;
-    const int n = generate_state->hits(t, hits.data(), unsigned(hits.size()), generate_tempo());
+    const auto& kept = patterns.at[t][p];
+    const uint32_t over = kept.is_free() ? generate_bars_ticks : std::max<uint32_t>(kept.length, 1); // what it fills, below
+    const int n = generate_state->hits(t, hits.data(), unsigned(hits.size()), generate_tempo(), double(over) / ticks_per_quarter);
     if (n < 0) return;
     const std::string name = track_name(t) + " Print";
     Edit edit = begin_edit(name.c_str(), t, int(p), false);

@@ -48,7 +48,8 @@ public:
         bool operator==(const Hit& o) const { return at == o.at && note == o.note && velocity == o.velocity; }
         bool operator!=(const Hit& o) const { return !(*this == o); }
     };
-    int hits(unsigned track, Hit* out, unsigned most, double tempo) const;
+    // `length`: the sequence's, quarter notes (generate::bars_apart(): an odd number of bars holds its own hits alone).
+    int hits(unsigned track, Hit* out, unsigned most, double tempo, double length) const;
 
     // Any thread: where the track's clock was at the end of its last span, within the groove's two bars (quarter
     // notes), -1 while it does not play.

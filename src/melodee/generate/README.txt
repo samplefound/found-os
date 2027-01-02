@@ -27,6 +27,11 @@ Found OS's own, not in the plugin it was copied from (Found OS 1.0, 2027-01-01):
 the kick, the punch-ins' choices and a groove's number never change and at 0 every case above still matches the plugin.
 A hit stays inside its own bar (the FM-1: inside the two bars), since a sequence here can be one bar or three. tests/found_generate.cpp's timing_cases() holds it.
 
+Also Found OS's own (1.0.1, 2027-01-02): where the sequence isn't whole pairs of bars, a hit of bar 2's first beat that
+Feel plays early is played on the beat (bars_apart(), on_its_bar()). A one-bar sequence plays only bar 1 of a groove,
+so until then that hit sounded at the end of the bar with nothing after it, in 11 of the 100 grooves with Feel at
+Rigid or looser. In two bars, four or eight every case still matches the plugin.
+
 Left out, as the plugin's answers to MPC's host that Found OS does not have: the VST2 interface, the ALSA port and its
 MIDI out (Found OS plays the pads itself, so a hit's length and ending what sounds on a stop or a jump are the
 caller's), the log, the threads and the mutex handoff, the knob positions and the Q-Link touch filter,
