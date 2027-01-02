@@ -90,6 +90,16 @@ It also compared Frank with 1.0.0 in 2, 4 and 8 bars, punch-ins held: 10,200 cas
 | The Python tests, 102 | passed, 8 skipped. The web server's mDNS test fails in the build container, on 1.0.0's code as well, and passes outside it |
 | Core tests and the guard's own cases | passed |
 | The stress test, every effect at its extremes | 7,065 cases, 0 failed, and the guard never cleared an effect that wasn't running away |
-| The harsh critic | NOT YET, then SHIP twice, the second on `5d2cebd` |
+| The harsh critic | NOT YET, then SHIP twice, the second on `5d2cebd`; then SHIP on the zip, with corrections to the release notes and the steps below, taken |
 
 **Not run:** the companion and preset checks, which need plug-ins given to them, and anything on an MPC Sample. That test is Worn PK's.
+
+## To run on an MPC Sample
+
+1. The 1.0.1 zip over 1.0.0: it starts with the projects there, and ABOUT shows 1.0.1.
+2. In a copy of a project whose kit has a pedal hat: a new sequence, 1 bar at 60 BPM. NOW says Empty.
+3. Frank on, groove 4, Drunk: no pedal hat just ahead of the one. 1.0.0 played one. NOW says No name.
+4. A project that uses reverb or echo sounds as before.
+5. A demo from the internal drive, its sample's BPM set on TUNE, saved, and opened after a restart: every sound plays.
+6. `autorun` and `autorun.sh` deleted: Akai's app starts with no question, and the same demo plays there.
+7. Both put back: Found OS starts with the projects there.
