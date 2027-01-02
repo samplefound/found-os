@@ -617,12 +617,11 @@ class FoundTests(unittest.TestCase):
                     hits.append(f"{path.relative_to(ROOT)}: {pattern}")
         self.assertEqual(hits, [])
 
-    def test_boot_intro_types_pops_and_credits(self):
-        """Found OS's boot intro (Worn PK, 2026-11-27: FOUND OS, "the sample FOUND logo pop", the FM-1's intro, the
-        palette's colors; 2027-01-01: outline letters on two lines and a gray line to Melodee): on the ground the cursor
-        blinks, Found OS types a letter every 110 ms, the cursor returns and pops into Sample Found's mark, then the
-        credit screen, then the app; and none of Melodee's boot art is in
-        the source (THIRD_PARTY.md, Boot art)."""
+    def test_boot_intro_shows_the_quiet_house(self):
+        """Found OS's boot intro since 1.0.1 (Worn PK, 2027-01-02: "that's the winner! build it out and include in the 1.0.1
+        startup screen"): from the first frame Found over OS beside the house, and a gray line to Melodee; the wren lands on
+        the roof, Frank's window turns and turns back, then Jackie's; then the credit screen, then the app, in every palette.
+        None of Melodee's boot art is in the source (THIRD_PARTY.md, Boot art)."""
         ui = ROOT / "src/melodee/ui"
         # No Melodee art: its files are gone, nothing names its license or its maker, and the
         # intro is drawn, with no picture (a full-screen one, as the night city was, fails the boxes below).
@@ -633,67 +632,108 @@ class FoundTests(unittest.TestCase):
                 for word in ("LicenseRef-Melodee-Logo", "LicenseRef-Melodee-Backdrop", "smallcutekitty", "boot_logo_png", "boot_backdrop_png"):
                     self.assertNotIn(word, text, f"{path.relative_to(ROOT)} names {word}")
 
-        # The layout Worn PK approved (2027-01-01): two lines of outline letters, the mark in the corner the second
-        # leaves, the gray line to Melodee under both. Each box is left, right, top, bottom.
-        first, second, gray = (16, 289, 7, 109), (14, 138, 114, 218), (12, 222, 225, 235)
-        letter, start, returned = (16, 76, 7, 107), (14, 27, 8, 106), (221, 234, 117, 215)
-        marked = (181, 274, 120, 212)
-        split, foot = 112, 220 # the rows between the lines, and above the gray one
-
-        def box(rows, test, top=0, bottom=240, left=0):
-            pts = [(x, y) for y in range(top, bottom) for x in range(left, len(rows[y])) if test(rows[y][x])]
-            return (min(x for x, _ in pts), max(x for x, _ in pts), min(y for _, y in pts), max(y for _, y in pts)) if pts else None
-        near = lambda a, b: a is not None and all(abs(m - n) <= 1 for m, n in zip(a, b)) # an edge pixel's faintest coverage can round to the ground
-
-        source = (ui / "boot.cpp").read_text()
-        self.assertNotRegex(source, r"[A-Za-z0-9+/]{400}", "no picture is packed into the intro: it is drawn")
-        self.assertIn('"BUILT ON MELODEE BY KEREM KILI\\xc3\\x87"', source, "the line to Melodee and its author")
+        for name in ("boot.cpp", "house_art.h"):
+            self.assertNotRegex((ui / name).read_text(), r"[A-Za-z0-9+/]{400}", f"{name}: no picture is packed into the intro: it is drawn")
+        self.assertIn('"BUILT ON MELODEE BY KEREM KILI\\xc3\\x87"', (ui / "boot.cpp").read_text(), "the line to Melodee and its author")
 
         binary = ROOT / "build/foundos"
         if not binary.exists():
             self.skipTest("build/foundos not built")
-        spec = (ROOT / "src/melodee/ui/palettes.h").read_text()
+        spec = (ui / "palettes.h").read_text()
         palettes = {m.group(1): m for m in re.finditer(r'\{"([A-Z ]+)", 0x([0-9A-F]{6}), (?:0x[0-9A-F]{6}, ){5}0x([0-9A-F]{6})', spec)}
         order = re.findall(r'\{"([A-Z ]+)", 0x', spec)
         hexrgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-        pink = (0xFF, 0x87, 0xB9)
-        times = [200, 600, 900, 1350, 2100, 2300, 2700, 2740, 3000, 4500, 6300]
-        for name in ("CANDY", "NEON", "PAPER"):
+        house, lit, dark = (0xFF, 0x87, 0xB9), (0xFF, 0xF6, 0xC8), (0x0A, 0x08, 0x14)
+        hat, gold = (0xA6, 0xE3, 0x6B), (0xFF, 0xC4, 0x25) # Frank's hat, Jackie
+        birds = {"NEON": (0x92, 0xAD, 0xFF), "PHOS HI": (0x92, 0xAD, 0xFF), "CANDY": (0x24, 0x5E, 0xB9), "PAPER": (0x31, 0x46, 0x9C)}
+        boards = {"NEON": (0xFF, 0x7F, 0x6F), "PHOS HI": (0xFF, 0x7F, 0x6F), "CANDY": (0xBD, 0x22, 0x00), "PAPER": (0xB2, 0x3A, 0x2F)}
+        # Left, right, top, bottom, as the drawing was approved.
+        first, second, gray = (11, 173, 31, 94), (11, 86, 117, 180), (12, 222, 225, 235)
+        bird, board = (207, 252, 22, 52), (158, 190, 136, 212)
+        frank, jackie = (200, 245, 76, 117), (255, 301, 124, 165) # the two openings: x from, to, y from, to
+
+        def box(rows, test, top=0, bottom=240, left=0, right=320):
+            pts = [(x, y) for y in range(top, bottom) for x in range(left, right) if test(rows[y][x])]
+            return (min(x for x, _ in pts), max(x for x, _ in pts), min(y for _, y in pts), max(y for _, y in pts)) if pts else None
+        near = lambda a, b: a is not None and all(abs(m - n) <= 2 for m, n in zip(a, b))
+        count = lambda rows, c, x0=0, x1=320, y0=0, y1=240: sum(1 for row in rows[y0:y1] for p in row[x0:x1] if p[:3] == c)
+        within = lambda rows, c, o: count(rows, c, o[0], o[1], o[2], o[3])
+
+        flight = list(range(100, 1201, 100))
+        times = sorted({0, 1300, 1463, 1526, 2000, 2611, 2900, 3063, 3600, 4211, 4900, 5000, 6900, 7400} | set(flight))
+        for name in order:
             bg, ink = hexrgb(palettes[name].group(2)), hexrgb(palettes[name].group(3))
             with tempfile.TemporaryDirectory() as temp:
                 env = dict(os.environ, MELODEE_PALETTE=str(order.index(name)))
                 done = subprocess.run([str(binary), "--melodee-boot", temp, ",".join(map(str, times))], capture_output=True, text=True,
                                       timeout=120, env=env)
                 self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertIn("intro_ms=5900", done.stdout)
+                self.assertIn("intro_ms=7000", done.stdout)
                 f = {t: rgba((Path(temp) / f"boot-at-{t}.png").read_bytes())[2] for t in times}
-            drawn = lambda t, *rows: box(f[t], lambda p: p[:3] != bg, *rows)
-            sun = lambda t: sum(1 for row in f[t] for p in row if p[:3] == pink)
-            full = lambda t, top=0, bottom=240: sum(1 for row in f[t][top:bottom] for p in row if p[:3] == ink)
-            self.assertIsNone(drawn(200), f"{name} 0.2 s: the ground alone")
-            self.assertTrue(all(p[:3] == bg for p in f[200][0]), f"{name}: the ground is the palette's")
-            self.assertTrue(near(drawn(600), start), f"{name} 0.6 s: the cursor alone, at the start {drawn(600)}")
-            self.assertIsNone(drawn(900), f"{name} 0.9 s: the cursor blinked off")
-            self.assertTrue(near(drawn(1350, 0, foot), letter), f"{name} 1.35 s: F and the cursor after it {drawn(1350, 0, foot)}")
-            for t in (1350, 2100, 3000): # the gray line from the first letter on, quieter than the word
-                self.assertTrue(near(drawn(t, foot), gray), f"{name} {t} ms: BUILT ON MELODEE under the word {drawn(t, foot)}")
-                self.assertEqual(full(t, foot), 0, f"{name} {t} ms: the line to Melodee is gray")
-            self.assertTrue(near(drawn(2100, 0, split), first) and near(drawn(2100, split, foot), second),
-                            f"{name} 2.1 s: Found over OS, no cursor, no mark {drawn(2100, 0, split)} {drawn(2100, split, foot)}")
-            self.assertGreater(full(2100), 1000, f"{name}: the word in the palette's text color")
-            stem = [f[2100][90][x][:3] for x in range(17, 37)] # across F's stem: an edge, the ground inside it, an edge
-            self.assertTrue(stem.count(bg) >= 12 and stem.count(ink) >= 2, f"{name} 2.1 s: outline letters, the ground inside them")
-            self.assertTrue(near(drawn(2300, split, foot, 150), returned) and sun(2300) == 0, f"{name} 2.3 s: the cursor where the mark goes {drawn(2300, split, foot, 150)}")
-            whole = sun(3000)
-            self.assertTrue(0 < sun(2700) < whole < sun(2740), f"{name} the pop: 55 % {sun(2700)}, 112 % {sun(2740)}, whole {whole}")
-            self.assertTrue(near(drawn(3000, 0, split), first) and near(drawn(3000, split, foot, 150), marked),
-                            f"{name} 3 s: the mark beside OS {drawn(3000, split, foot, 150)}")
-            self.assertTrue(near(box(f[4500], lambda p: p[:3] == ink, 0, 99), (18, 279, 31, 79)) and 0 < sun(4500) < whole,
-                            f"{name} 4.5 s: the credit screen, the mark and Sample Found {box(f[4500], lambda p: p[:3] == ink, 0, 99)}")
-            words = box(f[4500], lambda p: p[:3] == ink, 145, 207)
-            self.assertTrue(words and words[0] >= 12 and words[1] < 308, f"{name} 4.5 s: WORN PK's two handles {words}")
-            self.assertEqual(sun(6300), 0, f"{name} 6.3 s: the intro has faded out over the app")
+            drawn = lambda p: p[:3] != bg
+            # The first frame has it all but the wren, and the words and the house never move.
+            still = lambda t: [row[:200] for row in f[t][60:]] + [row[302:] for row in f[t][60:]]
+            for t in [t for t in times if t < 5000]:
+                self.assertEqual(still(t), still(0), f"{name} {t} ms: the words, the board and the foot stand still")
+            self.assertTrue(near(box(f[0], drawn, 0, 105, 0, 180), first) and near(box(f[0], drawn, 105, 200, 0, 150), second),
+                            f"{name}: Found over OS {box(f[0], drawn, 0, 105, 0, 180)} {box(f[0], drawn, 105, 200, 0, 150)}")
+            self.assertGreater(count(f[0], ink, 0, 180, 0, 200), 300, f"{name}: the word in the palette's text color")
+            self.assertEqual({f[0][60][x][:3] for x in range(17, 19)}, {bg}, f"{name}: outline letters, the ground inside them")
+            self.assertTrue(near(box(f[0], drawn, 218), gray) and count(f[0], ink, 0, 320, 214) == 0, f"{name}: the line to Melodee, in gray {box(f[0], drawn, 218)}")
+            self.assertGreater(count(f[0], house), 5000, f"{name}: the house in Found OS's pink")
+            self.assertTrue(near(box(f[0], lambda p: p[:3] == boards[name], 100, 212, 150, 191), board), f"{name}: KB's board {box(f[0], lambda p: p[:3] == boards[name], 100, 212, 150, 191)}")
+            self.assertGreater(count(f[0], bg, 168, 182, 155, 190), 60, f"{name}: the drum hit cut into the board")
+            self.assertEqual(count(f[0], birds[name]), 0, f"{name}: no wren yet")
+            # The wren: in from the right, never on the words, and down on the roof.
+            self.assertGreater(box(f[200], lambda p: p[:3] == birds[name])[0], 270, f"{name}: she comes in from the right")
+            for t in flight:
+                seen = box(f[t], lambda p: p[:3] == birds[name])
+                if seen: self.assertTrue(seen[0] > 180 and seen[3] <= 55, f"{name} {t} ms: clear of the words and the windows {seen}")
+            for t in (1300, 2000, 4900):
+                seen = box(f[t], lambda p: p[:3] == birds[name])
+                self.assertTrue(near(seen, bird), f"{name} {t} ms: on the roof {seen}")
+            # The windows: each there, turned, and back as it was; never both.
+            whole = {"frank": within(f[0], lit, frank), "jackie": within(f[0], lit, jackie)}
+            self.assertTrue(whole["frank"] > 1200 and whole["jackie"] > 1200, f"{name}: both windows lit {whole}")
+            for t in (1300, 2900, 3600, 4900): self.assertEqual(within(f[t], lit, frank), whole["frank"], f"{name} {t} ms: Frank's window shut")
+            for t in (1300, 2000, 2900, 4900): self.assertEqual(within(f[t], lit, jackie), whole["jackie"], f"{name} {t} ms: Jackie's window shut")
+            self.assertTrue(within(f[2000], hat, frank) > 200 and within(f[2000], lit, frank) == 0, f"{name} 2 s: Frank")
+            self.assertTrue(within(f[3600], gold, jackie) > 200 and within(f[3600], lit, jackie) == 0, f"{name} 3.6 s: Jackie")
+            for t, color, opening in ((2000, hat, frank), (3600, gold, jackie)):
+                self.assertEqual(count(f[t], color), within(f[t], color, opening), f"{name} {t} ms: cut to the opening")
+            for t, shape, opening in ((1463, lit, frank), (2611, hat, frank), (3063, lit, jackie), (4211, gold, jackie)):
+                part = within(f[t], shape, opening) # halfway round
+                self.assertTrue(0 < part and within(f[t], dark, opening) > 500, f"{name} {t} ms: halfway round, dark behind")
+            self.assertEqual(within(f[1526], lit, frank) + within(f[1526], hat, frank), 0, f"{name} 1.526 s: edge on, the opening alone")
+            # The credit screen, as it was, with Sample Found's mark; then the app.
+            self.assertTrue(near(box(f[5000], lambda p: p[:3] == ink, 0, 99), (18, 279, 31, 79)) and 0 < count(f[5000], house) < 1000,
+                            f"{name} 5 s: the credit screen, the mark and Sample Found {box(f[5000], lambda p: p[:3] == ink, 0, 99)}")
+            self.assertEqual(f[6900], f[5000], f"{name}: the credit screen holds for two seconds")
+            words = box(f[5000], lambda p: p[:3] == ink, 145, 207)
+            self.assertTrue(words and words[0] >= 12 and words[1] < 308, f"{name} 5 s: WORN PK's two handles {words}")
+            self.assertEqual(count(f[7400], house), 0, f"{name} 7.4 s: the intro has faded out over the app")
 
+        def run(where, *args, **env):
+            done = subprocess.run([str(binary), "--melodee-boot", where, *args], capture_output=True, text=True, timeout=120, env=dict(os.environ, **env))
+            self.assertEqual(done.returncode, 0, done.stderr)
+        # A press at any moment, mid-flight and mid-turn: what shows fades out over the app in 350 ms.
+        for at in (0, 600, 1463, 3600, 5500):
+            with tempfile.TemporaryDirectory() as temp:
+                times = [at, at + 175, at + 350]
+                run(temp, ",".join(map(str, times)), MELODEE_BOOT_SKIP=str(at))
+                whole, half, gone = [rgba((Path(temp) / f"boot-at-{t}.png").read_bytes())[2] for t in times]
+                run(temp, f"{at},9000")
+                alone, app = [rgba((Path(temp) / f"boot-at-{t}.png").read_bytes())[2] for t in (at, 9000)]
+            self.assertTrue(whole == alone and gone == app, f"a press at {at} ms fades what shows, then the app")
+            off = max(abs(2 * h[c] - w[c] - g[c]) for rows in zip(whole, half, gone) for w, h, g in zip(*rows) for c in range(3))
+            self.assertLessEqual(off, 6, f"a press at {at} ms: halfway, what showed then over the app, standing still")
+        # Every frame is the clock's alone: the whole run, each drawn over the last, matches the same moments drawn on their own.
+        with tempfile.TemporaryDirectory() as temp:
+            run(temp)
+            frames = (10, 20, 30, 36, 44, 60, 78, 95, 110, 127, 140, 160)
+            run(temp, ",".join(str(n * 33) for n in frames))
+            for n in frames:
+                self.assertEqual((Path(temp) / f"boot-{n:03d}.png").read_bytes(), (Path(temp) / f"boot-at-{n * 33}.png").read_bytes(), f"frame {n}, {n * 33} ms")
 
     def test_franks_drums(self):
         """Found OS 0.10.45 (Worn PK, 2027-01-01: "I want all kits to look the same across all devices. Let's follow what was

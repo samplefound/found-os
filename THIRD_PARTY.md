@@ -8,11 +8,13 @@ wrote for it: Copyright (C) 2026 Sample Found. Melodee's files: Copyright (C)
 
 ## Boot art
 
-Found OS's boot intro is its own (`src/melodee/ui/boot.cpp`): Found OS in
-outline letters, Sample Found's mark, a line naming Melodee and Kerem Kiliç,
-and a credit screen, drawn as it plays, with no picture. Copyright (C) 2026
-Sample Found. The letters are Oswald and the face picked in Settings, IBM Plex
-Sans at first (both below, Screen fonts).
+Found OS's boot intro is its own (`src/melodee/ui/boot.cpp` and
+`house_art.h`): Found OS in outline letters beside a house shaped like an SD
+card, with KB's surfboard, Wren, Frank and Jackie, a line naming Melodee and
+Kerem Kiliç, and a credit screen with Sample Found's mark, all drawn from
+shapes as it plays, with no picture file. Copyright (C) 2026 Sample Found. The
+letters are Oswald and the face picked in Settings, IBM Plex Sans at first
+(both below, Screen fonts).
 
 Melodee's own boot art, the Melodee logo (Copyright (C) 2026 Kerem Kilic
 (Ellic Studio), all rights reserved) and the night city backdrop (Copyright

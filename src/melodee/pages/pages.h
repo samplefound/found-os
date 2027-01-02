@@ -40,6 +40,8 @@ extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, 
 // alike (pages/scenes_page.cpp): `keys` on B1-B3, the header, the bank's sixteen sequences as the pads sit, NOW and
 // NEXT (or where a copy goes) beside them, a dot a track, and the knob strip.
 void draw_sequences(ui::Paint& p, const Snapshot& s, const ui::SoftKeys& keys);
+// Found OS 1.0.1: what NOW says of a sequence with no name: "No name" with anything in it or Frank live there, else "Empty".
+const char* unnamed_sequence(const Snapshot& s, unsigned n);
 // Sequence n's key as it shows: "A Minor" (its own, else the project's).
 juce::String sequence_key_text(const Project& project, unsigned n);
 // Found OS 0.9.1: PAD FX held on a Generate kit, its punch-ins filling the screen below the header (punch_page.cpp).

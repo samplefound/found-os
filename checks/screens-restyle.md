@@ -6,6 +6,8 @@ Render. Nothing a control does changes.
 
 ## What everything should do
 
+**Rows 1 to 4 are history since 1.0.1:** the startup is the quiet house, in `checks/release-1.0.1.md`.
+
 | # | Sequence | Expected | Test |
 | --- | --- | --- | --- |
 | 1 | Found OS starts | The ground alone, a blinking cursor, then "Found OS" typed in outline letters, Found over OS, a letter every 110 ms | `tests/test_found.py` `test_boot_intro_types_pops_and_credits` (CANDY, NEON, PAPER) |

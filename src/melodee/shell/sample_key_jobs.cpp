@@ -8,6 +8,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/follow_tempo.h"
 #include "melodee/shell/history.h"
+#include "melodee/shell/on_card.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/undo_scope.h"
@@ -318,6 +319,8 @@ unsigned fill_sample_names(Context& c, const std::string& project_file) {
                                                            : filled_name(stem, ref.key, ref.tempo);
         if (filled == stem) continue; // nothing waits to be filled in, or nothing set to fill it with
         const fs::path now = was.parent_path() / (filled + was.extension().string());
+        // Found OS 1.0.1: only on the card. A sample on the MPC's internal drive keeps its name, whatever its name says.
+        if (!path_on_card(was.string(), root)) continue;
         std::error_code error;
         if (now.string().size() >= sizeof(SampleRef::path) || fs::exists(now, error) || !fs::is_regular_file(was, error)) continue;
         if (sample_named_elsewhere(root, project_file, ref.path)) continue; // another project would lose it
