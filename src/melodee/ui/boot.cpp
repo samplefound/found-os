@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/boot.h"
 #include "melodee/ui/glyphs.h"
+#include "melodee/ui/house_art.h"
 #include "melodee/ui/paint.h"
 #include "melodee/ui/tokens.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace melodee::ui {
@@ -20,14 +22,108 @@ constexpr const char* pad_path =
     "M68.4 7L67.1 7.1L65.8 7.5L64.6 8.2L64.1 8.6L63.2 9.5L62.8 10L62.1 11.2L61.7 12.5L61.6 13.8L61.6 31.4L61.7 32.8L61.9 33.4L62.1 34L62.8 35.2L63.6 36.3L64.6 37.1L65.2 37.5L66.5 38L67.8 38.2L86.7 38.2L88 38L88.7 37.8L89.8 37.1L90.4 36.7L91.3 35.8L92.1 34.7L92.6 33.4L92.8 32.1L92.8 13.2L92.7 12.5L92.4 11.2L91.7 10L90.9 9L90.4 8.6L89.3 7.8L88 7.3L86.7 7Z";
 const juce::Colour pink {0xffff87b9};
 
-// The launch: two lines of outline letters 1.5 px under the edge, the mark in the corner the second line leaves, and
-// the gray line under both.
-constexpr float word_size = 139, word_stroke = 2, word_tracking = 0.012f, word_x = 10;
-constexpr float line_base[2] {107, 216};
-constexpr float cap = 99, mark_size = 108, mark_cx = 228, mark_cy = line_base[1] - cap / 2;
-constexpr float cursor_w = 14, credit_y = 222;
+// The launch: two lines of outline letters on the left, the house on the right, and the gray line under the ground's.
+constexpr float word_size = 82, word_stroke = 2, word_x = 10;
+constexpr float line_base[2] {92, 178};
+constexpr float credit_y = 222;
 const char* const line_text[2] {"Found", "OS"};
-constexpr unsigned first_line = 5; // letters on it; the space after them is the turn
+
+// The house's shapes as filled paths, its lines turned into outlines so that a part squashed squashes its lines too.
+const juce::Path& shape_path(size_t n) {
+    static const auto all = [] {
+        std::array<juce::Path, std::size(house::shapes)> out;
+        for (size_t i = 0; i < out.size(); ++i) {
+            const auto& s = house::shapes[i];
+            out[i] = svg_path(s.d);
+            if (s.stroke > 0) {
+                juce::Path line;
+                juce::PathStrokeType(s.stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded).createStrokedPath(line, out[i], {}, 4.0f);
+                out[i] = line;
+            } else out[i].setUsingNonZeroWinding(!s.even_odd);
+        }
+        return out;
+    }();
+    return all[n];
+}
+
+// An ink in the palette in use. The house, its lit windows and its dark openings are the same on all four.
+juce::Colour ink_of(const house::Shape& s) {
+    switch (s.ink) {
+    case house::Ink::GROUND: return colour::bg;
+    case house::Ink::KB: return drum_shade(0);
+    case house::Ink::WREN: return drum_shade(1);
+    case house::Ink::LINE: return colour::line;
+    default: return juce::Colour(s.argb);
+    }
+}
+
+void part(juce::Graphics& g, house::Part which, const juce::AffineTransform& place = {}) {
+    for (size_t n = 0; n < std::size(house::shapes); ++n) {
+        if (house::shapes[n].part != which) continue;
+        g.setColour(ink_of(house::shapes[n]));
+        g.fillPath(shape_path(n), place);
+    }
+}
+
+// Between rows {when, value...}, straight from one to the next; the ends hold.
+template <size_t rows, size_t columns>
+std::array<float, columns> along(const float (&table)[rows][columns], float t) {
+    std::array<float, columns> out;
+    size_t n = 1;
+    while (n < rows - 1 && t > table[n][0]) ++n;
+    const float *a = table[n - 1], *b = table[n], f = std::clamp((t - a[0]) / (b[0] - a[0]), 0.0f, 1.0f);
+    for (size_t c = 0; c < columns; ++c) out[c] = a[c] + (b[c] - a[c]) * f;
+    return out;
+}
+
+// cubic-bezier(.3, .5, .3, 1): quick in, and slow to her place.
+float glide(float x) {
+    if (x <= 0 || x >= 1) return std::clamp(x, 0.0f, 1.0f);
+    auto at = [](float t, float a, float b) { const float u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; };
+    float low = 0, high = 1;
+    for (int n = 0; n < 16; ++n) { const float mid = (low + high) / 2; (at(mid, 0.3f, 0.3f) < x ? low : high) = mid; }
+    return at(low, 0.5f, 1);
+}
+
+// The wren `at` ms in: from the right, beating her wing, she steps up and down in the air, puts her legs down, gives a
+// little as she lands, and folds the wing.
+void wren(juce::Graphics& g, uint32_t at) {
+    using B = BootAnimation;
+    if (at < B::fly_ms) return;
+    const float t = std::min(1.0f, float(at - B::fly_ms) / float(B::landed_ms - B::fly_ms));
+    static constexpr float poses[][5] {{0, 6, 0, 1, 1}, {0.16f, 9, -2.25f, 1, 1}, {0.32f, 5, 0, 1, 1}, {0.48f, 9, -2.25f, 1, 1}, {0.64f, 6, 0, 1, 1},
+        {0.80f, 10, -2.25f, 1, 1}, {0.90f, 0, 0, 1.06f, 0.9f}, {1, 0, 0, 1, 1}}; // when, turn, up, width, height
+    static constexpr float legs_down[][2] {{0, 0}, {0.76f, 0}, {0.88f, 1}, {1, 1}};
+    static constexpr float beat[][2] {{0, -70}, {100, -12}, {200, -70}};
+    const auto pose = along(poses, t);
+    const float away = 1 - glide(t), fx = house::wren_feet[0], fy = house::wren_feet[1];
+    const auto place = juce::AffineTransform::rotation(juce::degreesToRadians(pose[1]), fx, fy).scaled(pose[3], pose[4], fx, fy)
+                           .translated(112 * away, pose[2] - 6 * away);
+    const float legs = along(legs_down, t)[1];
+    if (legs > 0) part(g, house::Part::WREN_LEGS, juce::AffineTransform::scale(1, legs, 0, house::wren_hip_y).followedBy(place));
+    if (at < B::folded_ms) {
+        const float turn = along(beat, float((at - B::fly_ms) % 200))[1];
+        part(g, house::Part::WREN_WING, juce::AffineTransform::rotation(juce::degreesToRadians(turn), house::wren_wing[0], house::wren_wing[1]).followedBy(place));
+    }
+    part(g, house::Part::WREN_BODY, place);
+    if (at >= B::folded_ms) part(g, house::Part::WREN_FOLD, place);
+}
+
+// One window that turns: the window narrows to its middle, whoever is behind it widens, and back. What shows is cut to
+// the opening, since the drawing runs on below it.
+void turning(juce::Graphics& g, uint32_t at, uint32_t from, house::Part window, house::Part head, const house::Box& box) {
+    static constexpr float front[][2] {{0, 1}, {0.09f, 0}, {0.91f, 0}, {1, 1}}, behind[][2] {{0, 0}, {0.09f, 0}, {0.18f, 1}, {0.82f, 1}, {0.91f, 0}, {1, 0}};
+    const float t = at <= from ? 0 : std::min(1.0f, float(at - from) / float(BootAnimation::turn_ms));
+    auto across = [&](float w) { return juce::AffineTransform::scale(w, 1, box.x + box.w / 2, 0); };
+    if (const float w = along(front, t)[1]; w > 0.01f) part(g, window, across(w));
+    if (const float w = along(behind, t)[1]; w > 0.01f) {
+        juce::Graphics::ScopedSaveState cut(g);
+        juce::Path opening;
+        opening.addRectangle(box.x, box.y, box.w, box.h);
+        g.reduceClipRegion(opening);
+        part(g, head, across(w));
+    }
+}
 
 float smooth(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
@@ -59,12 +155,29 @@ bool BootAnimation::covers(uint32_t now) { return !finished(now) && elapsed(now)
 
 void BootAnimation::skip(uint32_t now) { fade_from = std::min(fade_from, elapsed(now)); }
 
-// The frame `at` ms in, into `canvas`, in the palette in use: its ground, then what the beat shows.
+// What stands still: the ground, the words, and the house with the two dark openings its turning windows sit in.
+void BootAnimation::compose_still() {
+    if (still.isValid() && still_palette == palette_in_use) return;
+    if (!still.isValid()) still = juce::Image(juce::Image::ARGB, zone::width, zone::height, false);
+    still_palette = palette_in_use;
+    juce::Graphics g(still);
+    Paint p(g);
+    g.fillAll(colour::bg);
+    for (unsigned line = 0; line < 2; ++line) p.outline(line_text[line], word_x, line_base[line], word_size, colour::text, word_stroke);
+    part(g, house::Part::HOUSE);
+    part(g, house::Part::BOARD);
+    // What Found OS is built on, in gray along the foot (Worn PK, 2027-01-01: "a quick call out to Melodee on the launch
+    // page. it could be the bottom line grayed out").
+    p.text(juce::String::fromUTF8("BUILT ON MELODEE BY KEREM KILI\xc3\x87"), 12, credit_y, 296, 14, caps_text(colour::mid));
+}
+
+// The frame `at` ms in, into `canvas`, in the palette in use.
 void BootAnimation::compose(uint32_t at) {
     if (composed == int64_t(at) && composed_palette == palette_in_use) return;
     if (!canvas.isValid()) canvas = juce::Image(juce::Image::ARGB, zone::width, zone::height, false);
     composed = at;
     composed_palette = palette_in_use;
+    if (at < credit_ms) compose_still();
     juce::Graphics g(canvas);
     Paint p(g);
     g.fillAll(colour::bg);
@@ -81,25 +194,10 @@ void BootAnimation::compose(uint32_t at) {
         p.nothing(0, 209, zone::width, zone::height - 209);
         return;
     }
-    const unsigned typed = at < type_ms ? 0 : std::min(letters, (at - type_ms) / letter_ms + 1);
-    const unsigned on_first = std::min(typed, first_line), on_second = typed > first_line + 1 ? typed - first_line - 1 : 0;
-    if (on_first) p.outline(line_text[0], word_x, line_base[0], word_size, colour::text, word_stroke, word_tracking, int(on_first));
-    if (on_second) p.outline(line_text[1], word_x, line_base[1], word_size, colour::text, word_stroke, word_tracking, int(on_second));
-    // The cursor: blinking at the start, after the last letter as they come, then where the mark goes.
-    auto cursor = [&](float x, unsigned line) { p.fill(x, line_base[line] - cap, cursor_w, cap, colour::text, 1); };
-    auto after = [&](unsigned line, unsigned n) { // past the first n letters of a line
-        juce::GlyphArrangement letters_set;
-        letters_set.addLineOfText(font(word_size, Weight::Title), line_text[line], word_x, 0);
-        return n ? letters_set.getGlyph(int(n) - 1).getRight() + float(n) * word_tracking * word_size + 2 : word_x + 4;
-    };
-    if (at >= cursor_ms && at < type_ms) { if (at < blink_off_ms || at >= blink_on_ms) cursor(word_x + 4, 0); }
-    else if (at >= type_ms && typed < letters) typed < first_line ? cursor(after(0, typed), 0) : cursor(after(1, on_second), 1);
-    else if (at >= return_ms && at < return_off_ms) cursor(mark_cx - cursor_w / 2, 1);
-    if (at >= pop_ms) // the pop: 55 %, 112 %, then whole, round the mark's center
-        mark(g, mark_cx, mark_cy, mark_size * (at < pop_ms + pop_frame_ms ? 0.55f : at < pop_ms + 2 * pop_frame_ms ? 1.12f : 1.0f), colour::text);
-    // What Found OS is built on, in gray along the foot (Worn PK, 2027-01-01: "a quick call out to Melodee on the launch
-    // page. it could be the bottom line grayed out").
-    if (at >= type_ms) p.text(juce::String::fromUTF8("BUILT ON MELODEE BY KEREM KILI\xc3\x87"), 12, credit_y, 296, 14, caps_text(colour::mid));
+    g.drawImageAt(still, 0, 0);
+    turning(g, at, frank_ms, house::Part::FRANK_WINDOW, house::Part::FRANK, house::frank_opening);
+    turning(g, at, jackie_ms, house::Part::JACKIE_WINDOW, house::Part::JACKIE, house::jackie_opening);
+    wren(g, at);
 }
 
 const juce::Image& BootAnimation::frame_at(uint32_t at) {

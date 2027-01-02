@@ -1,6 +1,6 @@
 # Found OS 1.0.1
 
-Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes only, no new control. A project saved on 1.0.0 opens the same, and one saved on 1.0.1 opens on 1.0.0.
+Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes, and since 2027-01-02 a new startup screen: of the quiet house, Worn PK wrote "that's the winner! build it out and include in the 1.0.1 startup screen". No new control. A project saved on 1.0.0 opens the same, and one saved on 1.0.1 opens on 1.0.0.
 
 ## What was wrong in 1.0.0
 
@@ -42,6 +42,29 @@ Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes only, no 
 | 18 | Frank in a sequence of 1, 3 or 5 bars, every groove, Feel and seven Timings | No hit at the end that belongs to the next bar, none lost | `tests/found_generate.cpp` |
 | 19 | Frank in 2, 4 or 8 bars | The same hits as 1.0.0, to the last bit | the same, and its 65,060 cases |
 | 20 | PRINT, and a take, of one bar | What is heard is what is written | `--melodee-generate-check` |
+
+### The startup screen
+
+| # | Sequence | Expected | Test |
+|---|---|---|---|
+| S1 | Found OS starts | The palette's ground, the house with every window lit, KB's board against its left wall, and Found over OS in outline letters beside it | `test_boot_intro_shows_the_quiet_house` in `tests/test_found.py`, in all four palettes |
+| S2 | The wren | Comes in from the right, lands on the roof once, and stays as her approved drawing | the same |
+| S3 | The windows | The top left turns and shows Frank, and turns back. Then the lower right does the same for Jackie. Never both at once | the same |
+| S4 | The line to Melodee | BUILT ON MELODEE BY KEREM KILIÇ along the foot, gray, all the while the house shows | the same |
+| S5 | The credit screen | As in 1.0.0, Sample Found's mark on it, for 2 s, then the app fades in | the same |
+| S6 | A button or pad pressed at any moment, mid-flight or mid-turn | What shows fades out over the app in 350 ms | the same |
+| S7 | Any palette in Settings | Every part reads on that ground. Nothing crosses the words or the screen's edge, the flight included | the same in all four, and every tenth of a second by eye |
+| S8 | A slow frame, or several missed | The next frame is where the clock says, and nothing is left behind | the same: twelve moments of a whole run match the same moments drawn alone |
+| S9 | The cost | A frame draws well within a thirtieth of a second on the MPC, and no memory grows | `--melodee-boot DIR` prints what drawing took. Emulated, on a cloud machine: 13 ms the slowest frame, against 18 for the app's own page, and 0.2 s the first frame, which loads the fonts. Not measured on an MPC |
+
+The drawing and its timing are Worn PK's pick, delivered with still pictures of every palette and eleven moments. Each
+was laid beside the same moment here: the house, the board, the wren, Frank, Jackie and the words match to an edge
+pixel. The line to Melodee keeps the lettering it had in 1.0.0, which the pictures drew in another face.
+
+Broken on purpose, each failing the test: Jackie's window turning with Frank's, a head not cut to its opening, the wren
+9 px off her place, her color the same in every palette, a press that doesn't hold the frame still, no line to Melodee,
+the still part left out after the first frames, the board with no drum hit cut in it, and Sample Found's mark drawn over
+the house. The press and the board passed at first, and the test gained a line for each.
 
 ## Broken on purpose, 2027-01-02
 

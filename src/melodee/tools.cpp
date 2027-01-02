@@ -3837,7 +3837,8 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
 
 // The boot animation at 30 frames a second, fading out over the starting
 // project's first page, as DIR/boot-NNN.png. Found OS: with `times` ("600,1790,..."), the frames at those
-// milliseconds instead, as DIR/boot-at-MS.png; MELODEE_PALETTE picks the palette (by number), as for the previews.
+// milliseconds instead, as DIR/boot-at-MS.png; MELODEE_PALETTE picks the palette (by number), as for the previews,
+// and MELODEE_BOOT_SKIP=MS presses a button that many milliseconds in (with a list of times).
 int boot_frames(const std::string& folder, const std::string& times = {}) {
     EngineHost host;
     Shell shell(host);
@@ -3851,14 +3852,20 @@ int boot_frames(const std::string& folder, const std::string& times = {}) {
     const auto& track = snapshot->project.tracks[snapshot->ui.track];
     snapshot->pattern = shell.patterns().at[snapshot->ui.track][track.pattern];
     unsigned written = 0;
+    double first_ms = 0, slowest_ms = 0, app_ms = 0; // what drawing took: the first frame, the slowest after it, and the app's page with the fade
     auto frame = [&](ui::BootAnimation& boot, uint32_t ms, const std::string& name) {
         juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
         {
             juce::Graphics g(image);
             ui::use_palette(snapshot->ui.settings.palette);
             ui::use_face(snapshot->ui.settings.font);
-            if (boot.covers(ms)) boot.draw(g, ms);
+            const bool alone = boot.covers(ms);
+            const auto began = std::chrono::steady_clock::now();
+            if (alone) boot.draw(g, ms);
             else { draw(g, *snapshot); ui::use_palette(snapshot->ui.settings.palette); boot.draw(g, ms); }
+            const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
+            double& kept = !written ? first_ms : alone ? slowest_ms : app_ms;
+            kept = std::max(kept, took);
         }
         save_png(image, folder + name);
         ++written;
@@ -3868,6 +3875,7 @@ int boot_frames(const std::string& folder, const std::string& times = {}) {
             ui::BootAnimation boot;
             boot.covers(0); // started at 0
             const uint32_t ms = uint32_t(t.getIntValue());
+            if (auto* v = std::getenv("MELODEE_BOOT_SKIP")) boot.skip(uint32_t(std::atoi(v))); // a press that many ms in
             frame(boot, ms, "/boot-at-" + std::to_string(ms) + ".png");
         }
     } else {
@@ -3879,7 +3887,8 @@ int boot_frames(const std::string& folder, const std::string& times = {}) {
             if (boot.finished(ms)) break;
         }
     }
-    std::cout << "MELODEE_BOOT frames=" << written << " intro_ms=" << ui::BootAnimation::out_at << " fade_ms=" << ui::BootAnimation::out_ms << '\n';
+    std::cout << "MELODEE_BOOT frames=" << written << " intro_ms=" << ui::BootAnimation::out_at << " fade_ms=" << ui::BootAnimation::out_ms
+              << " first_draw_ms=" << first_ms << " slowest_draw_ms=" << slowest_ms << " app_draw_ms=" << app_ms << '\n';
     return written > (times.empty() ? 1u : 0u) ? 0 : 1;
 }
 
