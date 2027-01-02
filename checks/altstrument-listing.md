@@ -23,4 +23,15 @@ After each release: rows 2 to 4 and 7, `tested`, and the "Version ... was tested
 
 ## Results
 
-Builder's run, 2027-01-02: rows 1 to 10 pass. Row 8 is for the five links in the file. Row 11 is drafted and waits.
+Builder's run, 2027-01-02: rows 1 to 10 pass. Row 11 is drafted and waits.
+
+The harsh critic, 2027-01-02, first pass: NOT YET. Fixed here:
+
+1. Tune's line left out that the loop needs its tempo set before it can move.
+2. Developer Mode's paragraph left out that Akai's app can mark the MPC's boot settings as having used it.
+3. "The two likeliest keys" said more than the guide, which says to try both.
+4. "Deleting the two" didn't name them, and "each pad is a track" beside "a chord on each pad" read as a contradiction.
+
+Found on the way, in Found OS and not in the listing, for 1.0.1: `fill_sample_names()` in
+`src/melodee/shell/sample_key_jobs.cpp` doesn't check where a sample is. One on the MPC's internal drive with `xxxbpm` or
+`yy` in its name would be renamed there on a save, once its tempo or key was set by hand. Read, not tried.
