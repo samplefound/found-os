@@ -49,6 +49,15 @@ unsigned sequence_bars(const Snapshot& s, unsigned n) {
 }
 } // namespace
 
+const char* unnamed_sequence(const Snapshot& s, unsigned n) {
+    n %= pattern_count;
+    for (unsigned t = 0; t < track_count; ++t) {
+        const auto& track = s.project.tracks[t];
+        if (track.used() && (s.sketches[t][n].notes || s.sketches[t][n].holds || (generate_pads(track) && !track.generate.printed.test(n)))) return "No name";
+    }
+    return "Empty";
+}
+
 juce::String sequence_key_text(const Project& project, unsigned n) {
     return juce::String(note_letter(project.scene_root(n) % 12)) + " " + scales()[project.scene_scale(n) % scales().size()].name;
 }
@@ -103,7 +112,8 @@ void draw_sequences(Paint& p, const Snapshot& s, const SoftKeys& keys) {
         const auto style = p.fit(name, plain(colour::text, type::body, Weight::Medium), w, type::floor);
         p.text(shortened(p, name, style, w), x, y + 36, w, 16, style); // eleven wide letters still fit no column
     } else {
-        p.text("Empty", x, y + 36, w, 16, plain(colour::dim, type::body, Weight::Medium));
+        // Found OS 1.0.1: one with notes said "Empty" too, and one where Frank plays live.
+        p.text(unnamed_sequence(s, now), x, y + 36, w, 16, plain(colour::dim, type::body, Weight::Medium));
     }
     if (s.ui.shift && !copying) { // Shift + wheel: its color, in place of its bars and key
         if (scene.colour) p.fill(x, y + 53, 10, 10, track_colour(scene.colour - 1u), 3);

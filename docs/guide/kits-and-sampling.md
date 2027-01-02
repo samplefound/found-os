@@ -877,7 +877,8 @@ To name a take's tempo and key, either:
   OS adds one after the title: `Lantern-120.00bpm--trimmed 2` with
   **C Minor** set becomes `Lantern-120.00bpm-Cm-trimmed 2`, and `Brk-Trimmed`
   with 90 BPM and **A Minor** set becomes `Brk-90bpm-Am-Trimmed`. Your own
-  files are never renamed; only their `xxxbpm` and `yy` are filled in.
+  files are never renamed; only their `xxxbpm` and `yy` are filled in, and
+  only on the card. Nothing on the MPC's internal drive is renamed.
 - Or rename the file on your computer. Keep its first part
   (`261212-1-`) and replace `xxx` and `yy`: `261212-1-74bpm-Fm.wav`. A
   project that used the take finds it again by that first part and reads

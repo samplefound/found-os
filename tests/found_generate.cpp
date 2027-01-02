@@ -231,6 +231,53 @@ int timing_cases() {
                     for (int loop = 0; loop < 3; loop++) due[e.ev[k].pad] += 2 * (e.ev[k].ppq + loop * 8 < bars * 4 - 1e-9);
                 if (std::memcmp(got, due, sizeof got)) say(bars == 1 ? "one bar lost or doubled a hit" : "three or five bars lost or doubled a hit", groove, ms, 120);
             }
+    // Found OS 1.0.1: the same at every Feel, which plays some of bar 2's first hits ahead of its bar line. With its length
+    // told, a sequence of one bar, three or five holds what Mechanical holds (every hit on its 16th), and two bars or four
+    // play to the last bit what they do with nothing told.
+    for (int groove = 0; groove < GROOVES; groove++)
+        for (int stop = 1; stop < NFEEL; stop++)
+            for (int ms : {-40, 0, 40})
+                for (int part = 0; part < 2; part++) { // the groove as it is, then other takes and densities
+                    Settings s; s.groove = groove; s.timing = ms;
+                    if (part) for (int d = 0; d < NDRUM; d++) { s.take[d] = (groove + 5 * d) % TAKES; s.dens[d] = (groove + 2 * d) % NDENS; }
+                    events_t straight, e;
+                    s.stop = 0; rebuild(*g, s, lists[0]);
+                    build_events(g->play, &GEN_SETS[g->set], g->feel, g->mute, straight);
+                    s.stop = stop; rebuild(*g, s, lists[0]);
+                    build_events(g->play, &GEN_SETS[g->set], g->feel, g->mute, e);
+                    for (int bars : {1, 3, 5, 2, 4}) {
+                        const bool whole = bars % 2 == 0;
+                        if (whole && ms) continue;
+                        std::vector<heard_t> heard[2];
+                        for (int told = whole ? 0 : 1; told < 2; told++) {
+                            auto p = std::make_unique<Player>();
+                            p->use(&lists[0]);
+                            for (int pass = 0; pass < 2; pass++)
+                                for (int b = 0; b < bars * 4 * 50; b++) {
+                                    if (told) p->length(bars * 4);
+                                    p->run(true, b / 50.0, (b + 1) / 50.0, 120, nullptr, 0, [&](double t, int pad, int, int vel) { heard[told].push_back({t, pad, vel}); });
+                                }
+                        }
+                        if (whole) {
+                            bool same = heard[0].size() == heard[1].size();
+                            for (size_t k = 0; same && k < heard[0].size(); k++)
+                                same = heard[0][k].t == heard[1][k].t && heard[0][k].pad == heard[1][k].pad && heard[0][k].vel == heard[1][k].vel;
+                            if (!same) say("two bars changed by being told their length", groove, ms, 120);
+                            continue;
+                        }
+                        int got[16] = {0}, due[16] = {0}, listed[16] = {0};
+                        for (const auto& h : heard[1]) got[h.pad]++;
+                        for (int k = 0; k < straight.n; k++)
+                            for (int loop = 0; loop < 3; loop++) due[straight.ev[k].pad] += 2 * (straight.ev[k].ppq + loop * 8 < bars * 4 - 1e-9);
+                        if (std::memcmp(got, due, sizeof got)) say("a Feel: an odd bar lost or gained a hit", groove, ms, 120);
+                        for (int k = 0; k < e.n; k++) { // and the list PRINT writes from
+                            const double at = on_its_bar(e.ev[k].ppq, bars_apart(bars * 4)), to = at + timing_shift(at, e.ev[k].pad, ms, 120);
+                            for (int loop = 0; loop < 3; loop++) listed[e.ev[k].pad] += 2 * (to + loop * 8 < bars * 4 - 1e-9);
+                        }
+                        if (std::memcmp(listed, due, sizeof listed)) say("a Feel: PRINT's odd bar lost or gained a hit", groove, ms, 120);
+                    }
+                }
+    if (!bars_apart(4) || !bars_apart(12) || !bars_apart(6.5) || bars_apart(8) || bars_apart(32) || bars_apart(0)) say("which lengths hold whole pairs of bars", 0, 0, 120);
     // Roll speeding up, whose last hit sits on the bar's last 32nd: every hit moves with the rest, and stays in the bar.
     for (int ms : {-40, 40})
         for (double tempo : {120.0, 240.0}) {

@@ -65,7 +65,8 @@ public:
     void list(const std::string& folder);   // relative to the root; "" is the root
     // `from`: the file it was saved as before (Save As, freeze plan F2d): its Prints folder copied beside the new one.
     void save(const std::string& path, std::vector<uint8_t> bytes, const std::string& from = "");
-    void load(const std::string& path);
+    // Found OS 1.0.1: a project that is not on the card opens as a copy on it (copy_to_card()); `kit`, Load Kit: only read.
+    void load(const std::string& path, bool kit = false);
     // Any thread: how many loads have been asked for. The app reads the card's folders ahead before it serves each
     // (shell/card_warm.h), so a project's plug-ins and samples never meet folders that have gone from memory.
     unsigned loads_asked() const { return load_count.load(std::memory_order_acquire); }
@@ -140,6 +141,8 @@ private:
     };
     void push(Request* request);
     void run(Request& request);
+    LoadedProject* read_project(const std::string& path, bool kit);
+    std::string copy_to_card(const std::string& path);
     void scan();
     void publish_message(const std::string& message);
 

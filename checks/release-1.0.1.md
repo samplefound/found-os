@@ -1,0 +1,59 @@
+# Found OS 1.0.1
+
+Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes only, no new control. A project saved on 1.0.0 opens the same, and one saved on 1.0.1 opens on 1.0.0.
+
+## What was wrong in 1.0.0
+
+1. **A file on the MPC's internal drive could be renamed or changed,** though Found OS says it changes nothing inside the MPC. Two ways in:
+   - A project that plays a sample from the internal drive, whose name holds `xxxbpm` or `yy` or that Found OS made, with its key or tempo set on TUNE: saving filled the name in there.
+   - A Found OS project (`.mldp`) kept on the internal drive: it opened in place, and its sheet offered Save, Rename, Move and Delete.
+2. **The runaway guard.** After a catch, a sound passed through over full scale could stay silent. A sample that isn't a number in the left channel was missed when it fell in a block's last one to three samples. A catch stayed on after the effect, plug-in or punch-in was changed.
+3. **NOW on the Sequences page said "Empty"** for a sequence with notes and no name.
+4. **An extra hit at the end of a one-bar groove** with Feel at Rigid or looser, in 11 of the 100 grooves.
+5. **The READMEs of found-os-core and found-os-base** were still Melodee's own.
+
+## What everything should do
+
+| # | Sequence | Expected | Test |
+| --- | --- | --- | --- |
+| 1 | Save a project that plays `Loop-xxxbpm-yy.wav` from the internal drive, key and tempo set | The file keeps its name. The project keeps the key and tempo | `--melodee-key-check`, "off the card" |
+| 2 | The same with a file Found OS made (a take, a trimmed sample) moved there | The same | the same |
+| 3 | The same through a link on the card, or a path with `..`, that ends on the internal drive | The same | the same |
+| 4 | The same sample on the card | Filled in as before | the same check's older cases |
+| 5 | Files list, INTERNAL, a Found OS project | Its sheet has Load and Load kit only; ERASE and SHIFT + ERASE do nothing | `--melodee-project-check` |
+| 6 | Load it | A copy opens from the top of the card's `FoundOS/Projects`, with its loops, prints and recordings. The notice says so. The original is the same to the byte | the same |
+| 7 | Load it again | A second copy, "2" after its name; the first copy is not touched | the same |
+| 8 | The card full or write protected | "Could not copy to the card", nothing opened, nothing left half copied | the same, not as root |
+| 9 | Save, rename, move, delete or open at start asked for a path off the card | "Not on the card: left as it is" | the same |
+| 10 | Open at start, or the last project, was on the internal drive in 1.0.0 | At power-on its copy opens, once; the next power-on opens that same copy | the same |
+| 11 | Load kit from it | The kit loads, nothing is copied | the same |
+| 12 | Not a number once in an effect, a hot sound through it after | One block lost, the rest heard, over full scale or not | `core/tests/runaway_tests.cpp`, `guard_watch()` |
+| 13 | Not a number anywhere in a block of 1, 3, 7 or 128 | Caught, on either side | the same |
+| 14 | A caught effect, plug-in or punch-in replaced, or the punch-in pressed again | Heard at once | the same, `guard_effect()`, `guard_host()`, `guard_punch()` |
+| 15 | Every effect at its extremes | None runs away, and the guard never trips on one that doesn't | the same program's stress test, a minute of silence each |
+| 16 | A plug-in that runs away for good | Silent within 100 ms, and it stays silent | `guard_host()` |
+| 17 | NOW on a sequence with notes, or held moves, or Frank live, and no name | "No name"; with nothing, "Empty"; with a name, its name | `--melodee-sequence-check` |
+| 18 | Frank in a sequence of 1, 3 or 5 bars, every groove, Feel and seven Timings | No hit at the end that belongs to the next bar, none lost | `tests/found_generate.cpp` |
+| 19 | Frank in 2, 4 or 8 bars | The same hits as 1.0.0, to the last bit | the same, and its 65,060 cases |
+| 20 | PRINT, and a take, of one bar | What is heard is what is written | `--melodee-generate-check` |
+
+## Broken on purpose, 2027-01-02
+
+Each was put into a copy of the code, and the check named failed.
+
+| Taken out | Caught by |
+| --- | --- |
+| The card test before a sample is renamed | key check, 6 failed |
+| The card test before save, rename, move, delete and open at start, and before a project opens in place | project check, 10 failed |
+| "No name" | sequence check, 2 failed |
+| The engine telling Frank the sequence's length | generate check, a take of one bar, 11 of 11 grooves |
+| The first-beat rule | `found_generate`, at every Timing |
+| Not a number in a block's last samples | `runaway-tests`, 14 checks |
+| A held effect hearing a hot input | `runaway-tests` |
+| The fresh start for an effect, a plug-in, a punch-in | `runaway-tests`, one each |
+| A held effect listening to its input at all times | nothing at first, so a case was added: a hot block right after a catch in a quiet passage |
+
+## Left as it is
+
+- A plug-in is someone else's program and can write where it likes. Found OS gives it no path on the internal drive.
+- Flam's grace note, 25 ms ahead of a snare on a bar's first beat, still falls in the bar before in a one-bar take.

@@ -24,6 +24,7 @@
 #include "melodee/model/scene_links.h"
 #include "melodee/model/sequence_columns.h"
 #include "melodee/pages/page.h"
+#include "melodee/pages/pages.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/shell.h"
@@ -65,6 +66,21 @@ public:
 
         // Notes: track 1 a note on bars 1 and 3, track 2 on bar 2 (4 bars).
         note(0, 0, 0, 36); note(0, 0, 2 * bar, 37); note(1, 0, bar + 96, 38);
+
+        // Found OS 1.0.1: NOW beside the sequences. Notes and no name is not "Empty"; a blank sequence is.
+        {
+            auto snap = std::make_unique<Snapshot>();
+            shell->snapshot(*snap, 1000);
+            expect(!c.project.scenes[0].name[0] && std::string(unnamed_sequence(*snap, 0)) == "No name", "SEQ 1, notes and no name: No name");
+            expect(std::string(unnamed_sequence(*snap, 5)) == "Empty", "SEQ 6, nothing in it: Empty");
+            auto& track = c.project.tracks[0];
+            const auto layout = track.layout;
+            const auto printed = track.generate.printed;
+            track.layout = PadLayout::Generate; track.generate.printed.set(); track.generate.printed.reset(5);
+            shell->snapshot(*snap, 1001);
+            expect(std::string(unnamed_sequence(*snap, 5)) == "No name" && std::string(unnamed_sequence(*snap, 6)) == "Empty", "SEQ 6 with Frank live: No name; SEQ 7, where Frank is off: Empty");
+            track.layout = layout; track.generate.printed = printed;
+        }
 
         // Double Seq: every track 8 bars, the notes again in the new half; one undo.
         c.double_length();

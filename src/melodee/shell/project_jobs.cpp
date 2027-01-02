@@ -82,7 +82,7 @@ void Context::start_new_project_at(bool kit, unsigned tempo, unsigned root, unsi
 void Context::load_kit_file(const std::string& path, const std::string& name) {
     if (!store) return;
     kit_from = path;
-    store->load(path); // lands in load_kit() instead of switching (shell/lights.cpp)
+    store->load(path, true); // lands in load_kit() instead of switching (shell/lights.cpp)
     notice("Loading kit from " + name);
 }
 

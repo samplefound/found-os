@@ -12,6 +12,7 @@
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/project_file.h"
 #include "melodee/pages/page.h"
+#include "melodee/pages/pages.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/snapshot.h"
@@ -21,6 +22,7 @@
 #include "runtime/screen.h"
 #include "surface/controls.h"
 #include "surface/leds.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -200,6 +202,7 @@ public:
             expect(std::string(c.project.name) == next, "START with no name typed: " + next);
         }
 
+        internal_drive();
         std::printf("MELODEE_PROJECT_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);
@@ -212,16 +215,145 @@ private:
     std::unique_ptr<Platform> platform;
     std::unique_ptr<Shell> shell;
     std::unique_ptr<SurfaceLights> lights = std::make_unique<SurfaceLights>();
-    fs::path folder, root;
+    fs::path folder, root, inside;
     unsigned checks = 0, failures = 0;
     uint32_t now = 1000;
+
+    static std::string text_of(const fs::path& path) {
+        std::ifstream in(path, std::ios::binary);
+        return {std::istreambuf_iterator<char>(in), {}};
+    }
+    static std::vector<std::string> tree(const fs::path& top) { // every path below it, with each file's bytes
+        std::vector<std::string> out;
+        std::error_code error;
+        for (const auto& entry : fs::recursive_directory_iterator(top, error))
+            out.push_back(entry.path().string() + (entry.is_regular_file(error) ? "\n" + text_of(entry.path()) : std::string()));
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+    // Found OS 1.0.1: a Found OS project someone keeps on the MPC's internal drive. It opens as a copy on the card, with its
+    // loops, prints and takes; its sheet offers LOAD and LOAD KIT alone; no save, erase, duplicate, rename or move
+    // reaches it, asked from the page or past it; and the one resumed at power-on is the copy, made once.
+    void internal_drive() {
+        auto& c = shell->context();
+        auto& ui = shell->ui();
+        ui.settings.autosave = true;
+        const fs::path theirs = inside / "Kept.mldp";
+        {
+            auto p = std::make_unique<Project>();
+            auto bank = std::make_unique<PatternBank>();
+            p->tempo = 870;
+            load_sound(p->tracks[0], EngineKind::Sampler, 0);
+            const auto bytes = save_project(*p, *bank);
+            std::ofstream(theirs, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+            for (const char* tail : {" Loops", " Prints", " Audio"}) {
+                fs::create_directories(inside / (std::string("Kept") + tail));
+                std::ofstream(inside / (std::string("Kept") + tail) / "a.wav") << tail;
+            }
+        }
+        const auto before = tree(inside);
+        auto cards = [&] { // the sheet's cards, the wheel turned to its end
+            button(SurfaceButton::WheelPush);
+            expect(ui.sheet_open, "the sheet opens");
+            for (int n = 0; n < 12; ++n) turn(1);
+            return unsigned(ui.sheet_row) + 1;
+        };
+        c.open(PageId::Project);
+        pump();
+        button(SurfaceButton::TopMiddle); // OPEN: the list
+        pump();
+        button(SurfaceButton::TopMiddle); // INTERNAL
+        pump();
+        ProjectStore::View v;
+        store->view(v);
+        expect(c.project_folder == internal_folder && v.entries.size() == 1 && v.entries[0].path == theirs.string(),
+               "the internal drive lists it (" + std::to_string(v.entries.size()) + " entries)");
+        expect(cards() == 2, "its sheet: LOAD and LOAD KIT alone");
+        button(SurfaceButton::TopLeft); // BACK
+        expect(!project_erase(c) && !project_copy(c), "ERASE and SHIFT + ERASE do nothing on it");
+        // Load Kit reads it and copies nothing.
+        const unsigned had = files();
+        c.select_track(3);
+        button(SurfaceButton::WheelPush);
+        turn(1);
+        button(SurfaceButton::WheelPush); // LOAD KIT
+        pump();
+        expect(files() == had && tree(inside) == before && c.kit_from.empty() && c.project.tempo != 870, "LOAD KIT: read, nothing copied, the project in hand still open");
+        // LOAD: the copy.
+        c.open(PageId::Project);
+        ui.project_list = true; c.project_folder = internal_folder; store->list(internal_folder);
+        pump();
+        ui.project_cursor = 1;
+        button(SurfaceButton::WheelPush);
+        button(SurfaceButton::WheelPush);
+        pump();
+        const fs::path copy = root / "Kept.mldp";
+        expect(c.project_path == copy.string() && c.project.tempo == 870 && files() == had + 1, "LOAD opens a copy on the card (" + c.project_path + ")");
+        expect(text_of(root / "Kept Loops" / "a.wav") == " Loops" && text_of(root / "Kept Prints" / "a.wav") == " Prints" && text_of(root / "Kept Audio" / "a.wav") == " Audio",
+               "its loops, prints and takes with it");
+        expect(std::string(ui.notice) == "Opened a copy of Kept", "and says so (" + std::string(ui.notice) + ")");
+        c.set_tempo(880);
+        c.save_project();
+        pump();
+        expect(tempo_in(copy.string()) == 880 && tree(inside) == before, "a save goes to the copy");
+        // Asked past the page: refused, each of them, and said.
+        for (int ask = 0; ask < 6; ++ask) {
+            const std::string path = theirs.string();
+            if (ask == 0) store->save(path, {1, 2, 3});
+            if (ask == 1) store->keep_original(path);
+            if (ask == 2) store->remove(path);
+            if (ask == 3) store->rename(path, "Other");
+            if (ask == 4) store->move(path, "");
+            if (ask == 5) store->open_at_start(path);
+            pump();
+            store->view(v);
+            expect(tree(inside) == before && v.message == "Not on the card: left as it is" && v.start != path, "asked past the page (" + std::to_string(ask) + "): left as it is (" + v.message + ")");
+        }
+        store->save((root / ".." / ".." / ".." / "internal" / "Kept.mldp").string(), {1, 2, 3});
+        pump();
+        expect(tree(inside) == before, "nor by a path that climbs out of the card");
+        // The name taken: the next copy is Kept 2, the first left as it was.
+        store->load(theirs.string());
+        pump();
+        expect(c.project_path == (root / "Kept 2.mldp").string() && tempo_in(copy.string()) == 880 && c.project.tempo == 870, "opened again: Kept 2, the first copy as it was");
+        // Power-on with an older build's settings naming it, to open at start and the last one open: its copy, made once.
+        for (int again = 0; again < 2; ++again) {
+            if (!again) std::ofstream(root.parent_path() / "settings") << "start=" << theirs.string() << "\nlast=" << theirs.string() << "\n";
+            ProjectStore fresh;
+            for (int n = 0; n < 3; ++n) fresh.service(*platform);
+            const auto got = fresh.take_loaded();
+            const auto kept = ProjectStore::read_settings_file(root.string());
+            expect(got && got->path == (root / "Kept 3.mldp").string() && kept.start == got->path && kept.last == got->path && !fs::exists(root / "Kept 4.mldp") && tree(inside) == before,
+                   "power-on " + std::to_string(again + 1) + ": the copy Kept 3, and only one (" + (got ? got->path : std::string("none")) + ")");
+        }
+        // It cannot be copied (the card read only): nothing opens, nothing half made, and it says so.
+        if (geteuid() != 0) {
+            fs::permissions(root, fs::perms::owner_read | fs::perms::owner_exec);
+            const std::string open_now = c.project_path;
+            store->load(theirs.string());
+            pump();
+            expect(c.project_path == open_now && std::string(ui.notice) == "Could not copy to the card", "a card that cannot be written: said, nothing opens");
+            fs::permissions(root, fs::perms::owner_all);
+        }
+    }
+    void turn(int delta) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Control;
+        e.input.index = uint8_t(SurfaceControl::Wheel);
+        e.input.delta = delta;
+        now += 50;
+        shell->surface(e, now);
+    }
 
     // A folder of its own: its Projects the store's root, and a platform that finds no card.
     void start() {
         folder = fs::temp_directory_path() / ("found-os-project-check-" + std::to_string(getpid()));
         std::error_code error;
         fs::remove_all(folder, error);
-        root = folder / "Projects";
+        root = folder / "card" / "FoundOS" / "Projects";
+        inside = folder / "internal"; // the MPC's internal drive
+        fs::create_directories(inside, error);
+        setenv("MELODEE_INTERNAL_PROJECTS", inside.c_str(), 1);
         fs::create_directories(root, error);
         fs::create_directories(folder / "sys", error);
         fs::create_directories(folder / "proc", error);

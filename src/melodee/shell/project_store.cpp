@@ -9,6 +9,7 @@
 #include "melodee/shell/mpc_program.h"
 #include "melodee/shell/mpc_project.h"
 #include "melodee/shell/live_export.h"
+#include "melodee/shell/on_card.h"
 #include "melodee/shell/mpc3_export.h"
 #include "melodee/ui/shades.h"
 #include "runtime/app.h"
@@ -95,9 +96,9 @@ void ProjectStore::list(const std::string& f) { push(new Request {Request::Kind:
 void ProjectStore::save(const std::string& path, std::vector<uint8_t> bytes, const std::string& from) {
     push(new Request {Request::Kind::Save, path, std::move(bytes), from});
 }
-void ProjectStore::load(const std::string& path) {
+void ProjectStore::load(const std::string& path, bool kit) {
     load_count.fetch_add(1, std::memory_order_release); // before the request: the app sees it no later than service() does
-    push(new Request {Request::Kind::Load, path, {}});
+    push(new Request {Request::Kind::Load, path, std::vector<uint8_t>(kit ? 1 : 0)});
 }
 void ProjectStore::export_mpc3(const std::string& path, std::vector<uint8_t> bytes, const std::string& name) {
     push(new Request {Request::Kind::ExportMpc3, name, std::move(bytes), path});
@@ -294,9 +295,14 @@ void ProjectStore::service(const Platform& platform) {
             }
             scan_sounds();
             scan();
-            const auto& resume = !start.empty() && fs::exists(start, error) ? start : last;
+            const std::string resume = !start.empty() && fs::exists(start, error) ? start : last;
             if (!started && !resume.empty() && fs::exists(resume, error)) {
-                auto* l = new LoadedProject {resume, {}, read_file(resume), false, {}, {}};
+                auto* l = read_project(resume, false);
+                if (l->path != resume) { // it was on the MPC's internal drive: from now on its copy, not another each time
+                    if (start == resume) start = l->path;
+                    last = l->path;
+                    write_settings(error);
+                }
                 if (l->bytes.empty() || !loaded.push(l)) delete l;
             }
             started = true;
@@ -412,8 +418,61 @@ void copy_prints(const fs::path& from, const fs::path& to) {
 }
 } // namespace
 
+// Found OS 1.0.1: a project kept on the MPC's internal drive, copied with its folders to the top of the card's projects,
+// its name kept (" 2" and on when that is taken). The path of the copy, or none when it could not be made whole.
+std::string ProjectStore::copy_to_card(const std::string& path) {
+    std::error_code error;
+    fs::create_directories(root, error);
+    const fs::path from(path);
+    const std::string stem = from.stem().string();
+    for (unsigned n = 1; n < 1000; ++n) {
+        const fs::path to = fs::path(root) / (stem + (n == 1 ? std::string() : " " + std::to_string(n)) + extension);
+        bool taken = fs::exists(to, error);
+        for (const char* tail : project_folders) taken = taken || fs::exists(folder_of(to, tail), error); // nothing of another's
+        if (taken) continue;
+        bool whole = fs::copy_file(from, to, fs::copy_options::none, error);
+        for (const char* tail : project_folders) {
+            if (!whole || !fs::is_directory(folder_of(from, tail), error)) continue;
+            error.clear();
+            fs::copy(folder_of(from, tail), folder_of(to, tail), fs::copy_options::recursive, error);
+            whole = !error;
+        }
+        if (whole) return to.string();
+        fs::remove(to, error);
+        for (const char* tail : project_folders) fs::remove_all(folder_of(to, tail), error);
+        return {};
+    }
+    return {};
+}
+
+// A project's file read, or an MPC one turned into ours. One of ours that is not on the card opens as its copy there, so
+// every save, rename and delete that follows is the copy's.
+LoadedProject* ProjectStore::read_project(const std::string& path, bool kit) {
+    auto* l = new LoadedProject {path, {}, {}, false, {}, {}};
+    if (is_mpc_project(path) || is_drum_program(path)) {
+        l->bytes = read_file(path);
+        if (!l->bytes.empty()) import_mpc(*l, root);
+    } else if (kit || path_on_card(path, root)) {
+        l->bytes = read_file(path);
+    } else if (const std::string copy = copy_to_card(path); !copy.empty()) {
+        l->path = copy;
+        l->bytes = read_file(copy);
+        l->note = "Opened a copy of " + fs::path(path).stem().string();
+    } else {
+        l->error = l->note = "Could not copy to the card";
+    }
+    if (l->bytes.empty() && l->error.empty()) l->error = "Could not read";
+    return l;
+}
+
 void ProjectStore::run(Request& r) {
     std::error_code error;
+    // Found OS 1.0.1: nothing off the card is written over, renamed, moved or deleted, whatever asks for it.
+    if ((r.kind == Request::Kind::Save || r.kind == Request::Kind::KeepOriginal || r.kind == Request::Kind::Remove ||
+         r.kind == Request::Kind::Rename || r.kind == Request::Kind::Move) && !path_on_card(r.path, root)) {
+        publish_message("Not on the card: left as it is");
+        return;
+    }
     switch (r.kind) {
     case Request::Kind::List:
         folder = r.path;
@@ -439,10 +498,10 @@ void ProjectStore::run(Request& r) {
         start_export(r);
         return;
     case Request::Kind::Load: {
-        auto* l = new LoadedProject {r.path, {}, read_file(r.path), false, {}, {}};
-        if (l->bytes.empty()) l->error = "Could not read";
-        else if (is_mpc_project(r.path) || is_drum_program(r.path)) import_mpc(*l, root);
+        auto* l = read_project(r.path, !r.bytes.empty());
+        const bool copied = l->path != r.path;
         if (!loaded.push(l)) delete l;
+        if (copied) break; // one more project on the card: listed again
         return;
     }
     case Request::Kind::KeepOriginal: { // before the save that follows it in the queue: the file as an older build wrote it
@@ -477,6 +536,7 @@ void ProjectStore::run(Request& r) {
         break;
     }
     case Request::Kind::OpenAtStart:
+        if (!path_on_card(r.path, root)) { publish_message("Not on the card: left as it is"); return; }
         start = start == r.path ? std::string() : r.path; // again on the same project: no longer
         write_settings(error);
         break;
