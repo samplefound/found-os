@@ -38,3 +38,28 @@ A pad under Knob FX while the song was exported was missing from its stem the sa
 ## Broken on purpose
 
 Each of these fails the checks: the 1.0.1 engine (rows 2, 3 and the core test), no line to hold the pad back, no Knob FX, the pad added though its submix is taken, the kit's level and pan left off, the kit's own lateness left out, and the old rule for buses (rows 11 to 13).
+
+Held for the simplified version of Found OS (Worn PK, 2027-01-02), so there is no 1.0.2 for it.
+
+## Last run, 2027-01-02
+
+On found-os 571d4bc with found-os-core at the commit it names, built for the MPC Sample and run in an emulator; the core tests on a PC.
+
+- Every row above with a test passes. `--melodee-template-check` has 78 checks.
+- The self test, the other thirteen `--melodee-...-check` runs, the monkey test and the page pictures pass. They ran just before row 20 and the guide's Looper line went in; the template and song checks ran again after.
+- The full core test passes.
+- The runaway test was stopped unfinished after about 45 minutes, with no failure printed. No effect and no guard changed. Run it whole with the release that carries this.
+
+**Not tested:** an export on a real MPC Sample, and the files in Logic.
+
+## Faults found by the independent check
+
+| # | Fault | State |
+| --- | --- | --- |
+| 1 | A bus fed only by pads, a submix, a move or an LFO had no file | Fixed, retested |
+| 2 | The guide said the submix's effects were only in `Mix.wav`, which isn't so when the submix has a send | Fixed, retested |
+| 3 | This file lacked rows for solo, Sidechain, sends, live stems, freezing and MPC 3 | Fixed, retested |
+| 4 | A Looper loop is in `Mix.wav` and in no file, and the guide didn't say so | The guide says it. The behavior is left as it was: a loop isn't a track |
+| 5 | A keygroup's own pad send was passed over | Fixed, row 20 |
+
+**Left as it is:** a bus can have a silent file, when its only feeder is a pad that is never hit or a muted track. 1.0.1 did the same. A submix eases in over about 3 ms the first time a pad plays into it, in `Mix.wav` too, so the stem's first hit is a little sharper than the mix's.
