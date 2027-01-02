@@ -89,6 +89,7 @@ It also compared Frank with 1.0.0 in 2, 4 and 8 bars, punch-ins held: 10,200 cas
 | Random moves, 12 seeds of 3,000; every page drawn; the power-on self-test of the release build | passed |
 | The Python tests, 102 | passed, 8 skipped. The web server's mDNS test fails in the build container, on 1.0.0's code as well, and passes outside it |
 | Core tests and the guard's own cases | passed |
+| The stress test, every effect at its extremes | 7,065 cases, 0 failed, and the guard never cleared an effect that wasn't running away |
 | The harsh critic | NOT YET, then SHIP twice, the second on `5d2cebd` |
 
 **Not run:** the companion and preset checks, which need plug-ins given to them, and anything on an MPC Sample. That test is Worn PK's.
