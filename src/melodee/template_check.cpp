@@ -10,7 +10,8 @@
 // with its notes, name, layout and strip, the Samples browser open on it, CANCEL there before an instrument loads the
 // plug-in back; undo and redo; the browser's SHIFT + B2 PLUG-IN on a keygroup track. The Export wheel: STEMS first,
 // then the 24 and 16-bit mixdowns and the MPC 3 project, nothing else, stopping at both ends. The stems' folder name, and
-// a stem written at 24 bits with its peak past full scale reported. Run by tests/test_found.py.
+// a stem written at 24 bits with its peak past full scale reported. Found OS after 1.0.1: a song's STEMS export, whole, with a
+// kit's pad sent to a submix in the kit's own file. Run by tests/test_found.py.
 #include "melodee/tools.h"
 #include "drivers/platform.h"
 #include "melodee/engine/engine_host.h"
@@ -22,8 +23,10 @@
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/project_kits.h"
 #include "melodee/shell/project_store.h"
+#include "melodee/shell/sample_library.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/snapshot.h"
+#include "melodee/shell/stem_buses.h"
 #include "melodee/shell/stem_writer.h"
 #include "melodee/shell/stems_name.h"
 #include "melodee/shell/track_copy.h"
@@ -34,12 +37,15 @@
 #include "runtime/screen.h"
 #include "surface/controls.h"
 #include "surface/leds.h"
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <thread>
@@ -230,6 +236,8 @@ public:
                    "the stem: 24-bit integer, 44.1 kHz, stereo, every frame (" + std::to_string(layout.bits) + " bits)");
         }
 
+        stems_hold_every_pad();
+
         std::printf("MELODEE_TEMPLATE_CHECK checks=%u failed=%u\n", checks, failures);
         std::error_code error;
         fs::remove_all(folder, error);
@@ -237,6 +245,140 @@ public:
     }
 
 private:
+    // Found OS after 1.0.1: a song exported as STEMS through mixdown(), its files read back. A kit's pad sent to a submix is in
+    // the kit's own file, since no submix file is written: the same files, to the last bit, as with the pad left in the kit.
+    void stems_hold_every_pad() {
+        const fs::path card = folder / "Card";
+        std::error_code error;
+        fs::create_directories(card, error);
+        setenv("MELODEE_SAMPLES", card.c_str(), 1);
+        auto library = std::make_unique<SampleLibrary>(host);
+        shell->set_library(library.get());
+        library->list_for_check();
+        SampleData tone;
+        tone.frames = 8820;
+        for (unsigned n = 0; n < tone.frames; ++n) tone.left.push_back(0.4f * std::sin(0.05f * float(n)));
+        tone.right = tone.left;
+        auto& c = shell->context();
+        auto& p = c.project;
+        auto take = [&](const std::string& name, unsigned out, bool clear_rest, const std::function<void()>& change = {}) {
+            p = *std::make_unique<Project>();
+            for (auto& track : c.patterns.at) for (auto& pattern : track) pattern = Pattern {};
+            load_sound(p.tracks[0], EngineKind::Sampler, 0);
+            std::snprintf(p.tracks[0].name, sizeof(p.tracks[0].name), "Acoustic Drums");
+            std::snprintf(p.samples.edit(0).path, sizeof(SampleRef::path), "/card/Snare.wav");
+            p.samples.edit(0).frames = tone.frames;
+            for (unsigned pad = 0; pad < 2; ++pad) p.tracks[0].pads[pad].sample = 0;
+            p.tracks[0].pads[1].out = uint8_t(out);
+            for (unsigned n = 0; n < 2; ++n) {
+                if (n == 0 && clear_rest) continue;
+                Event e;
+                e.tick = n * ticks_per_quarter; e.key = uint8_t(sampler_first_note + n); e.velocity = 100;
+                c.patterns.at[0][0].add(e);
+            }
+            p.song.blocks_on = true;
+            p.song.blocks[0] = SongBlock {};
+            p.song.blocks[0].repeats = 1;
+            p.song.block_count = 1;
+            if (change) change();
+            expect(c.lay_song(), name + ": the song lays out");
+            shell->load_engine();
+            host.offer_sample(0, &tone);
+            for (int n = 0; n < 20; ++n) host.render(audio.data(), 128, 0.7f);
+            const uint8_t kind = c.ui.export_kind;
+            c.ui.export_kind = export_kinds::stems;
+            c.mixdown(name);
+            c.ui.export_kind = kind;
+            for (unsigned n = 0; n < 40000 && c.ui.rendering; ++n) {
+                host.render(audio.data(), 128, 0.7f);
+                MidiOutEvent e;
+                while (host.take_midi(e)) {}
+                library->render_for_check();
+                now += 3;
+                shell->lights(*lights, now);
+            }
+            expect(!c.ui.rendering, name + ": the export ends (" + std::string(c.ui.notice) + ")");
+            return card / "FoundOS" / "Stems" / stems_folder_name(name, p.tempo, 39);
+        };
+        auto files = [&](const fs::path& at) {
+            std::string out;
+            std::vector<std::string> names;
+            for (const auto& entry : fs::directory_iterator(at, error)) names.push_back(entry.path().filename().string());
+            std::sort(names.begin(), names.end());
+            for (const auto& n : names) out += (out.empty() ? "" : ",") + n;
+            return out;
+        };
+        auto loud = [](const fs::path& file) {
+            SampleData data;
+            float most = 0;
+            if (read_wav(file.string(), data).empty()) for (float v : data.left) most = std::max(most, std::fabs(v));
+            return most;
+        };
+        // The most two files part by, 1 when either can't be read or their lengths differ.
+        auto apart = [](const fs::path& one, const fs::path& other) {
+            SampleData a, b;
+            if (!read_wav(one.string(), a).empty() || !read_wav(other.string(), b).empty()) return 1.0f;
+            if (a.left.empty() || a.left.size() != b.left.size() || a.right.size() != b.right.size()) return 1.0f;
+            float most = 0;
+            for (size_t n = 0; n < a.left.size(); ++n) most = std::max(most, std::fabs(a.left[n] - b.left[n]));
+            for (size_t n = 0; n < a.right.size(); ++n) most = std::max(most, std::fabs(a.right[n] - b.right[n]));
+            return most;
+        };
+        const std::string drums = "01 Acoustic Drums.wav";
+        // The host hasn't run in this check: what the steps above sent it is taken first, or it lands on the first song.
+        for (int n = 0; n < 200; ++n) host.render(audio.data(), 128, 0.7f);
+        const auto kept = take("Kept", 0, false), sent = take("Sent", 3, false), alone = take("Alone", 3, true);
+        expect(files(sent) == drums + ",Mix.wav", "a pad on a submix: the track's file and Mix.wav, no submix file (" + files(sent) + ")");
+        expect(loud(kept / drums) > 0.05f && apart(sent / drums, kept / drums) < 1e-5f,
+               "a pad on a submix: the kit's stem the same as with the pad in the kit (apart by " + std::to_string(apart(sent / drums, kept / drums) * 1e6f) + " millionths)");
+        expect(loud(alone / "Mix.wav") > 0.05f && loud(alone / drums) > 0.05f,
+               "a kit heard only through a submix: in its stem as in Mix.wav (" + std::to_string(loud(alone / drums)) + ", " + std::to_string(loud(alone / "Mix.wav")) + ")");
+        // A bus has a file however the song feeds it, and none when it doesn't (shell/stem_buses.h).
+        auto& kit = p.tracks[0];
+        const unsigned send_b = motion_pad_param(PadParam::SendB);
+        auto lane = [&](unsigned at, unsigned param, int value) {
+            MotionPoint m;
+            m.param = uint8_t(param); m.pad = is_pad_lane(param) ? 1 : 0; m.value = int16_t(value);
+            c.patterns.at[0][at].write_motion(m);
+        };
+        const struct { const char* name; const char* bus; std::function<void()> change; } feeds[] {
+            {"Pad send", "17 Bus A.wav", [&] { kit.pads[1].sends[0] = 60; }},
+            {"Submix send", "19 Bus C.wav", [&] { kit.pads[1].out = 3; p.subs[2].mix.sends[2] = 60; }},
+            {"Send lane", "20 Bus D.wav", [&] { lane(0, motion_send(3), 60); }},
+            {"Pad lane", "18 Bus B.wav", [&] { lane(0, send_b, 60); }},
+        };
+        for (const auto& f : feeds) {
+            const auto at = take(f.name, 0, false, f.change);
+            expect(files(at) == drums + "," + f.bus + ",Mix.wav", std::string(f.name) + ": its bus has a file (" + files(at) + ")");
+            expect(loud(at / f.bus) > 0.02f, std::string(f.name) + ": the bus is heard in it (" + std::to_string(loud(at / f.bus)) + ")");
+        }
+        take("No send", 0, false);
+        expect(stem_buses(p, c.patterns) == 0, "no send: no bus");
+        p.subs[2].mix.sends[0] = 60;
+        expect(stem_buses(p, c.patterns) == 0, "a submix nothing plays into: no bus");
+        kit.mix.out = out_sub(2);
+        expect(stem_buses(p, c.patterns) == 1, "a track into that submix: its bus");
+        kit.mix.out = out_master;
+        kit.pads[5].sends[1] = 60;
+        expect(stem_buses(p, c.patterns) == 0, "an empty pad's send: no bus");
+        lane(7, motion_send(1), 60);
+        expect(stem_buses(p, c.patterns) == 0, "a send lane in a sequence the song doesn't play: no bus");
+        p.modulators[0].kind = ModKind::Lfo;
+        p.modulators[0].targets[0] = ModTarget {0, uint8_t(motion_send(1)), 0, 50, 0, 100, 0};
+        expect(stem_buses(p, c.patterns) == 2, "an LFO on a send: its bus");
+        kit.mix.sends[3] = 1;
+        expect(stem_buses(p, c.patterns) == 10, "a track's own send: its bus, as before");
+        auto keys = std::make_unique<Project>();
+        load_sound(keys->tracks[4], EngineKind::Keygroup, 0);
+        keys->tracks[4].pads[0].sample = 0;
+        keys->tracks[4].pads[0].sends[0] = 50;
+        expect(stem_buses(*keys, c.patterns) == 1, "a keygroup's sound with a send of its own, from a file: its bus");
+        shell->set_library(nullptr);
+        host.offer_sample(0, nullptr);
+        host.render(audio.data(), 128, 0.7f);
+        unsetenv("MELODEE_SAMPLES");
+    }
+
     EngineHost host;
     std::unique_ptr<ProjectStore> store; // before the shell, which holds it, so the shell goes first
     std::unique_ptr<Platform> platform;
