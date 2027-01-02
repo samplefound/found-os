@@ -330,8 +330,9 @@ page shows the submix under the pad's name, in the submix's color.
   kit track's level, pan and mute, where its pad sends are taken. The kit
   track's effects and strip are not on it.
 - Soloing the submix keeps the kit heard.
-- **STEMS** writes the pad in the submix's WAV, not the kit's. An **MPC 3**
-  export sends it to the same submix in MPC 3.
+- **STEMS** writes the pad in the kit's WAV, as it is before the submix: the
+  submix's own effects, level and mute aren't on it. `Mix.wav` has them. An
+  **MPC 3** export sends the pad to the same submix in MPC 3.
 - A kit with pads sent to submixes cannot be frozen: set them to **KIT**
   first.
 

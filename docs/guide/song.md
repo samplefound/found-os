@@ -133,8 +133,11 @@ the song's tempo, `FoundOS/Stems/<name>-<tempo>bpm/`, such as
   template (see [Make a new track](tracks.md#make-a-new-track)) the numbers
   and names are the Logic template's, so the files list in its order. An
   empty track has no WAV, so the numbers skip it.
-- A WAV for each send bus the tracks feed (**Bus A** and on), so a reverb or
-  delay comes as its own stem, and `Mix.wav`, the song as it plays.
+- A WAV for each send bus the song feeds (**Bus A** and on), from a track, a
+  kit's pad or a submix, so a reverb or delay comes as its own stem, and
+  `Mix.wav`, the song as it plays.
+- A loop playing in the Looper is only in `Mix.wav`. Stop it before you
+  export, or put it on a pad first.
 - 24-bit, 44.1 kHz, every file from bar 1 to the end of the song's tails,
   all the same length.
 - A stem has no headroom past full scale. If one goes past it, the message

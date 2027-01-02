@@ -22,6 +22,7 @@
 // render takes as long as the music; Stop drops it.
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/sample_key.h"
+#include "melodee/shell/stem_buses.h"
 #include "melodee/shell/stems_name.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/sample_library.h"
@@ -160,10 +161,9 @@ void Context::mixdown(const std::string& name) {
             mask |= 1u << t;
             std::snprintf(job.stem_names[t].data(), 24, "%s", tr.name[0] ? tr.name : ("Track " + std::to_string(t + 1)).c_str());
         }
+        const unsigned fed = stem_buses(project, patterns);
         for (unsigned b = 0; b < bus_count; ++b) { // a bus something sends into
-            bool fed = false;
-            for (const auto& tr : project.tracks) fed |= tr.used() && tr.mix.sends[b] > 0;
-            if (!fed) continue;
+            if (!((fed >> b) & 1)) continue;
             mask |= 1u << (track_count + b);
             std::snprintf(job.stem_names[track_count + b].data(), 24, "Bus %c", char('A' + b));
         }
