@@ -32,6 +32,11 @@ The harsh critic, 2027-01-02, first pass: NOT YET. Fixed here:
 3. "The two likeliest keys" said more than the guide, which says to try both.
 4. "Deleting the two" didn't name them, and "each pad is a track" beside "a chord on each pad" read as a contradiction.
 
+5. "Changes nothing inside the MPC" became "installs nothing", because of the fault below. The README, the zip's README
+   and the release notes still say the first, which is right again once 1.0.1 has the guard.
+
+The critic's last pass, the same day: SHIP with those words.
+
 Found on the way, in Found OS and not in the listing, for 1.0.1: `fill_sample_names()` in
 `src/melodee/shell/sample_key_jobs.cpp` doesn't check where a sample is. One on the MPC's internal drive with `xxxbpm` or
 `yy` in its name would be renamed there on a save, once its tempo or key was set by hand. Read, not tried.

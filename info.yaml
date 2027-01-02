@@ -8,7 +8,7 @@ summary: A sixteen-track system for the MPC Sample. It runs from the microSD car
 description: |
   Each of the sixteen pads picks a track, which holds a drum kit, a sample to chop, a keygroup, a plug-in or audio. Tracks are recorded into sequences, and a song arranges the sequences. Every sequence has its own length, tempo, key and scale. Frank plays any kit with 100 grooves, and on Wren's layout each pad plays a chord. Tune shows the two keys it hears in a loop, and once you've picked one and set the loop's tempo, it can move the loop to the sequence's key and tempo.
 
-  It installs by copying a folder and a file to the card, with nothing flashed. Found OS changes nothing inside the MPC. Back up the card first. Pressing POWER and then B3 goes back to Akai's app, and deleting the folder autorun and the file autorun.sh from the card stops Found OS from starting.
+  It installs by copying a folder and a file to the card, with nothing flashed. Found OS runs from the card and installs nothing inside the MPC. Back up the card first. Pressing POWER and then B3 goes back to Akai's app, and deleting the folder autorun and the file autorun.sh from the card stops Found OS from starting.
 
   Firmware 1.4 needs Developer Mode, which lets a computer on the USB-C port log in as root with no password. Akai's app also has code that can mark the MPC's boot settings as having used Developer Mode. What either means for the warranty isn't known.
 
