@@ -115,8 +115,9 @@ It also compared Frank with 1.0.0 in 2, 4 and 8 bars, punch-ins held: 10,200 cas
 | Core tests and the guard's own cases | passed |
 | The stress test, every effect at its extremes | 7,065 cases, 0 failed, and the guard never cleared an effect that wasn't running away |
 | The harsh critic | NOT YET, then SHIP twice, the second on `5d2cebd`; then SHIP on the zip, with corrections to the release notes and the steps below, taken. On the startup screen: SHIP on `d472bbf`, with THIRD_PARTY.md's account of it to bring up to date, taken |
+| **The seven steps below, on an MPC Sample** | passed, Worn PK, 2027-01-02, the startup screen included: "I didn't find any issues during the testing." The zip is `769fc672...`, built from `4894c3a` |
 
-**Not run:** the companion and preset checks, which need plug-ins given to them, and anything on an MPC Sample. That test is Worn PK's.
+**Not run:** the companion and preset checks, which need plug-ins given to them. The rename on the internal drive was never recreated on an MPC: that fix is proven by the tests here.
 
 ## To run on an MPC Sample
 
