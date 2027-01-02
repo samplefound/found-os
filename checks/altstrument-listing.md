@@ -50,3 +50,6 @@ MPC" stays: it is true and says less. Worn PK's seven steps on an MPC Sample, in
 
 The site's own entry was brought up to 1.0.0 by its owner the same day, so row 11 is now its picture, its list of files to
 read and the version.
+
+Rerun 2027-01-02 on `218fdb6`, by the builder and then the harsh critic: rows 1 to 10 pass, row 11 is drafted and waits.
+The critic: SHIP, with this line to add.
