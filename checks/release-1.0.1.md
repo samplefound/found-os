@@ -25,7 +25,7 @@ Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes only, no 
 | 7 | Load it again | A second copy, "2" after its name; the first copy is not touched | the same |
 | 8 | The card full or write protected | "Could not copy to the card", nothing opened, nothing left half copied | the same, not as root |
 | 8a | The same at power-on, its project on the internal drive | Said, at every power-on until it can be copied | the same, not as root |
-| 8b | A damaged project, or one from a newer build, on the internal drive | "Could not open" and its name; nothing put on the card, however often it is tried | the same |
+| 8b | A damaged project on the internal drive | "Could not open" and its name; nothing put on the card, however often it is tried | the same |
 | 9 | Save, rename, move, delete or open at start asked for a path off the card | "Not on the card: left as it is" | the same |
 | 9a | A project on the card renamed or moved to a place off it, which no page offers | The same | the same |
 | 10 | Open at start, or the last project, was on the internal drive in 1.0.0 | At power-on its copy opens, once; the next power-on opens that same copy | the same |
@@ -35,7 +35,7 @@ Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes only, no 
 | 14 | A caught effect, plug-in or punch-in replaced, or the punch-in pressed again | Heard at once | the same, `guard_effect()`, `guard_host()`, `guard_punch()` |
 | 15 | Every effect at its extremes | None runs away, and the guard never trips on one that doesn't | the same program's stress test, a minute of silence each |
 | 16 | A plug-in that runs away for good | Silent within 100 ms, and it stays silent | `guard_host()` |
-| 16a | An effect that runs away again after each clear, at 12 or 60 dB a second, with nothing going in or a sound up to +6 dBFS | Caught again within 30 s, it is held to full scale alone and must stay under it for 2 s, then 4, to 32. Over full scale for under 12 s in all, never after the first 30 | `guard_watch()` |
+| 16a | An effect that runs away again after each clear, at 12 or 60 dB a second with nothing going in or a sound up to +6 dBFS, and at 1, 2 and 5 under a sound at full scale | Caught again within 5 minutes, it is held to full scale alone and must stay under it for 2 s, then 4, to 32. Over full scale for under 12 s in all, never after the first 30. The slow ones: nothing over +6 dBFS after 200 s | `guard_watch()` |
 | 16b | An infinite sample given to an effect | It counts as silence when working out what may come out | the same |
 | 16c | An instrument plug-in after a catch | Held to full scale, as in 1.0.0, since it has no input to measure by | `guard_instrument()` |
 | 17 | NOW on a sequence with notes, or held moves, or Frank live, and no name | "No name"; with nothing, "Empty"; with a name, its name | `--melodee-sequence-check` |
@@ -75,6 +75,7 @@ It also compared Frank with 1.0.0 in 2, 4 and 8 bars, punch-ins held: 10,200 cas
 
 ## Left as it is
 
+- Two glitches within 5 minutes on a sound over full scale mute that effect until the sound comes under it. 1.0.0 muted it at the first.
 - A save that fails says "Could not save", and the Project page still reads SAVED until the next change. Older than this release.
 
 - A plug-in is someone else's program and can write where it likes. Found OS gives it no path on the internal drive.

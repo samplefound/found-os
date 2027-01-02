@@ -462,7 +462,7 @@ LoadedProject* ProjectStore::read_project(const std::string& path, bool kit) {
         if (!l->bytes.empty()) import_mpc(*l, root);
     } else if (kit || path_on_card(path, root)) {
         l->bytes = read_file(path);
-    } else if (l->bytes = read_file(path); !opens(l->bytes)) { // nothing of a damaged one, or a newer build's, goes on the card
+    } else if (l->bytes = read_file(path); !opens(l->bytes)) { // nothing of a damaged one goes on the card
         l->bytes.clear();
         l->error = l->note = "Could not open " + fs::path(path).stem().string();
     } else if (const std::string copy = copy_to_card(path); !copy.empty()) {
