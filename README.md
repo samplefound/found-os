@@ -2,10 +2,20 @@
 
 Found OS runs on the Akai MPC Sample in place of Akai's app, started from the microSD card. It is built around the old MPC way of working: sixteen tracks, one to a pad, recorded into sequences that a song arranges, with Sample Found's [Frank](https://samplefound.com/frank) drum grooves and [Wren](https://samplefound.com/wren) chords built in.
 
-<p align="center">
-  <img src="docs/images/screens/seqownkey.png" alt="The Sequences page: five sequences on the pads, the Chorus playing" width="400">
-  <img src="docs/images/screens/generate.png" alt="The Frank page: a two-bar groove on a drum kit" width="400">
-</p>
+It began as [Melodee](https://github.com/keremimo/melodee-sample), by Kerem Kiliç. The white boxes mark what Found OS adds, or does in a way of its own, and most of the rest started in Melodee.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/readme/overview.png" alt="The Overview page: eight named tracks, with a box around the sequences each one plays in"><br><b>Overview.</b> Sixteen tracks down, sequences across, and a filled square wherever one plays.</td>
+    <td width="50%" valign="top"><img src="docs/images/readme/frank.png" alt="Frank's page, boxed: groove 51, Plastic Crunch, as four lanes of drums over two bars"><br><b>Frank.</b> A drummer on any kit, with a hundred grooves and other parts for each drum.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/readme/wren.png" alt="Wren's page: box 1 is a chord on each of sixteen pads, box 2 is Sus, Color and Flip"><br><b>Wren.</b> Four progressions at a time, dealt in the key you picked (1). Sus, Color and Flip, for other versions of the chord you hold (2).</td>
+    <td width="50%" valign="top"><img src="docs/images/readme/tune.png" alt="The Tune page: box 1 is the two keys heard in a loop, box 2 is the buttons that take one"><br><b>Tune.</b> The two keys it hears in a loop (1). Pick one, then move the loop to the key and tempo of the sequence (2).</td>
+  </tr>
+</table>
+
+Every move, animated, is on [samplefound.com/found-os](https://samplefound.com/found-os).
 
 Found OS changes nothing inside the MPC. It runs from files on the card, and when it stops, or fails to start, Akai's app comes back.
 
