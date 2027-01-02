@@ -110,16 +110,17 @@ It also compared Frank with 1.0.0 in 2, 4 and 8 bars, punch-ins held: 10,200 cas
 | Chop 46, fix 396, Frank 93, instrument 109, key 321, kit 75, overview 101, Pad FX 63, project 64, Wren 144, sequence 97, song 174, template 43 | 0 failed, on the ARM build by emulation |
 | Project check as a user who can't write the card | 66 checks, 0 failed |
 | Random moves, 12 seeds of 3,000; every page drawn; the power-on self-test of the release build | passed |
+| The startup screen's test, in all four palettes | passed |
 | The Python tests, 102 | passed, 8 skipped. The web server's mDNS test fails in the build container, on 1.0.0's code as well, and passes outside it |
 | Core tests and the guard's own cases | passed |
 | The stress test, every effect at its extremes | 7,065 cases, 0 failed, and the guard never cleared an effect that wasn't running away |
-| The harsh critic | NOT YET, then SHIP twice, the second on `5d2cebd`; then SHIP on the zip, with corrections to the release notes and the steps below, taken |
+| The harsh critic | NOT YET, then SHIP twice, the second on `5d2cebd`; then SHIP on the zip, with corrections to the release notes and the steps below, taken. On the startup screen: SHIP on `d472bbf`, with THIRD_PARTY.md's account of it to bring up to date, taken |
 
 **Not run:** the companion and preset checks, which need plug-ins given to them, and anything on an MPC Sample. That test is Worn PK's.
 
 ## To run on an MPC Sample
 
-1. The 1.0.1 zip over 1.0.0: it starts with the projects there, and ABOUT shows 1.0.1.
+1. The 1.0.1 zip over 1.0.0: it starts with the projects there, and ABOUT shows 1.0.1. The house comes up, Wren is seen flying in from the right and lands, Frank's window turns, then Jackie's, then the credits. At a second start, a button or a pad skips it.
 2. In a copy of a project whose kit has a pedal hat: a new sequence, 1 bar at 60 BPM. NOW says Empty.
 3. Frank on, groove 4, Drunk: no pedal hat just ahead of the one. 1.0.0 played one. NOW says No name.
 4. A project that uses reverb or echo sounds as before.
