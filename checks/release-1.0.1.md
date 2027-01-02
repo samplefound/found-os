@@ -75,8 +75,20 @@ It also compared Frank with 1.0.0 in 2, 4 and 8 bars, punch-ins held: 10,200 cas
 
 ## Left as it is
 
-- Two glitches within 5 minutes on a sound over full scale mute that effect until the sound comes under it. 1.0.0 muted it at the first.
+- Two glitches within 5 minutes on a sound over full scale mute that effect until the sound has stayed under full scale for 2 to 32 seconds. 1.0.0 muted it at the first; with short breaks in the sound it can now be longer.
 - A save that fails says "Could not save", and the Project page still reads SAVED until the next change. Older than this release.
-
 - A plug-in is someone else's program and can write where it likes. Found OS gives it no path on the internal drive.
 - Flam's grace note, 25 ms ahead of a snare on a bar's first beat, still falls in the bar before in a one-bar take.
+
+## Results, 2027-01-02
+
+| Run, on the final version | Result |
+|---|---|
+| Chop 46, fix 396, Frank 93, instrument 109, key 321, kit 75, overview 101, Pad FX 63, project 64, Wren 144, sequence 97, song 174, template 43 | 0 failed, on the ARM build by emulation |
+| Project check as a user who can't write the card | 66 checks, 0 failed |
+| Random moves, 12 seeds of 3,000; every page drawn; the power-on self-test of the release build | passed |
+| The Python tests, 102 | passed, 8 skipped. The web server's mDNS test fails in the build container, on 1.0.0's code as well, and passes outside it |
+| Core tests and the guard's own cases | passed |
+| The harsh critic | NOT YET, then SHIP twice, the second on `5d2cebd` |
+
+**Not run:** the companion and preset checks, which need plug-ins given to them, and anything on an MPC Sample. That test is Worn PK's.
