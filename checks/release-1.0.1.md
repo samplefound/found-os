@@ -24,7 +24,10 @@ Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes only, no 
 | 6 | Load it | A copy opens from the top of the card's `FoundOS/Projects`, with its loops, prints and recordings. The notice says so. The original is the same to the byte | the same |
 | 7 | Load it again | A second copy, "2" after its name; the first copy is not touched | the same |
 | 8 | The card full or write protected | "Could not copy to the card", nothing opened, nothing left half copied | the same, not as root |
+| 8a | The same at power-on, its project on the internal drive | Said, at every power-on until it can be copied | the same, not as root |
+| 8b | A damaged project, or one from a newer build, on the internal drive | "Could not open" and its name; nothing put on the card, however often it is tried | the same |
 | 9 | Save, rename, move, delete or open at start asked for a path off the card | "Not on the card: left as it is" | the same |
+| 9a | A project on the card renamed or moved to a place off it, which no page offers | The same | the same |
 | 10 | Open at start, or the last project, was on the internal drive in 1.0.0 | At power-on its copy opens, once; the next power-on opens that same copy | the same |
 | 11 | Load kit from it | The kit loads, nothing is copied | the same |
 | 12 | Not a number once in an effect, a hot sound through it after | One block lost, the rest heard, over full scale or not | `core/tests/runaway_tests.cpp`, `guard_watch()` |
@@ -32,6 +35,9 @@ Worn PK on 2027-01-01: "get started on the fixes for 1.0.1 now". Fixes only, no 
 | 14 | A caught effect, plug-in or punch-in replaced, or the punch-in pressed again | Heard at once | the same, `guard_effect()`, `guard_host()`, `guard_punch()` |
 | 15 | Every effect at its extremes | None runs away, and the guard never trips on one that doesn't | the same program's stress test, a minute of silence each |
 | 16 | A plug-in that runs away for good | Silent within 100 ms, and it stays silent | `guard_host()` |
+| 16a | An effect that runs away again after each clear, at 12 or 60 dB a second, with nothing going in or a sound up to +6 dBFS | Caught again within 30 s, it is held to full scale alone and must stay under it for 2 s, then 4, to 32. Over full scale for under 12 s in all, never after the first 30 | `guard_watch()` |
+| 16b | An infinite sample given to an effect | It counts as silence when working out what may come out | the same |
+| 16c | An instrument plug-in after a catch | Held to full scale, as in 1.0.0, since it has no input to measure by | `guard_instrument()` |
 | 17 | NOW on a sequence with notes, or held moves, or Frank live, and no name | "No name"; with nothing, "Empty"; with a name, its name | `--melodee-sequence-check` |
 | 18 | Frank in a sequence of 1, 3 or 5 bars, every groove, Feel and seven Timings | No hit at the end that belongs to the next bar, none lost | `tests/found_generate.cpp` |
 | 19 | Frank in 2, 4 or 8 bars | The same hits as 1.0.0, to the last bit | the same, and its 65,060 cases |
@@ -51,9 +57,25 @@ Each was put into a copy of the code, and the check named failed.
 | Not a number in a block's last samples | `runaway-tests`, 14 checks |
 | A held effect hearing a hot input | `runaway-tests` |
 | The fresh start for an effect, a plug-in, a punch-in | `runaway-tests`, one each |
+| Counting a runaway that comes back, and an infinite input as silence | `runaway-tests`, 7 checks |
 | A held effect listening to its input at all times | nothing at first, so a case was added: a hot block right after a catch in a quiet passage |
 
+## The harsh critic's first pass, 2027-01-02: NOT YET
+
+1. Under a hot input, a loop that ran away again after each clear was let back in, where 1.0.0 had held it. Rows 16a and the guard's own notes. Older than this release, and fixed with it: a slow climb burst to +12 dBFS every few seconds for good.
+2. A damaged project on the internal drive left a new copy on the card at each try and said it had opened. Row 8b.
+3. At power-on with the card full nothing was said. Row 8a.
+4. The store tested where a file came from, never where it went. Row 9a.
+5. An infinite sample going in kept the guard open for a second. Row 16b.
+6. A new plug-in at a removed one's address kept its hold.
+7. The notice that a project opened as a copy gave way to the one about an older file. The copy's now comes first.
+8. `licence` and a long line in the two THIRD_PARTY files.
+
+It also compared Frank with 1.0.0 in 2, 4 and 8 bars, punch-ins held: 10,200 cases, none different.
+
 ## Left as it is
+
+- A save that fails says "Could not save", and the Project page still reads SAVED until the next change. Older than this release.
 
 - A plug-in is someone else's program and can write where it likes. Found OS gives it no path on the internal drive.
 - Flam's grace note, 25 ms ahead of a snare on a bar's first beat, still falls in the bar before in a one-bar take.

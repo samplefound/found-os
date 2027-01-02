@@ -303,7 +303,7 @@ void ProjectStore::service(const Platform& platform) {
                     last = l->path;
                     write_settings(error);
                 }
-                if (l->bytes.empty() || !loaded.push(l)) delete l;
+                if ((l->bytes.empty() && l->note.empty()) || !loaded.push(l)) delete l; // one that could not be opened or copied is said
             }
             started = true;
         }
@@ -445,6 +445,14 @@ std::string ProjectStore::copy_to_card(const std::string& path) {
     return {};
 }
 
+namespace {
+bool opens(const std::vector<uint8_t>& bytes) { // whether this build can open it, its project let go of again
+    auto project = std::make_unique<Project>();
+    auto bank = std::make_unique<PatternBank>();
+    return !bytes.empty() && load_project(bytes, *project, *bank).empty();
+}
+} // namespace
+
 // A project's file read, or an MPC one turned into ours. One of ours that is not on the card opens as its copy there, so
 // every save, rename and delete that follows is the copy's.
 LoadedProject* ProjectStore::read_project(const std::string& path, bool kit) {
@@ -454,11 +462,15 @@ LoadedProject* ProjectStore::read_project(const std::string& path, bool kit) {
         if (!l->bytes.empty()) import_mpc(*l, root);
     } else if (kit || path_on_card(path, root)) {
         l->bytes = read_file(path);
+    } else if (l->bytes = read_file(path); !opens(l->bytes)) { // nothing of a damaged one, or a newer build's, goes on the card
+        l->bytes.clear();
+        l->error = l->note = "Could not open " + fs::path(path).stem().string();
     } else if (const std::string copy = copy_to_card(path); !copy.empty()) {
         l->path = copy;
         l->bytes = read_file(copy);
         l->note = "Opened a copy of " + fs::path(path).stem().string();
     } else {
+        l->bytes.clear();
         l->error = l->note = "Could not copy to the card";
     }
     if (l->bytes.empty() && l->error.empty()) l->error = "Could not read";
@@ -550,6 +562,7 @@ void ProjectStore::run(Request& r) {
     case Request::Kind::Rename: {
         std::string name(r.bytes.begin(), r.bytes.end());
         auto target = fs::path(r.path).parent_path() / (name + extension);
+        if (!path_on_card(target.string(), root)) { publish_message("Not on the card: left as it is"); return; }
         if (fs::exists(target, error)) { publish_message("A project has that name"); return; }
         fs::rename(r.path, target, error);
         if (error) { publish_message("Could not rename"); return; }
@@ -562,6 +575,7 @@ void ProjectStore::run(Request& r) {
         auto dir = fs::path(root) / std::string(r.bytes.begin(), r.bytes.end());
         auto stem = fs::path(r.path).stem().string();
         if (fs::path(r.path).parent_path() == dir) break; // already there
+        if (!path_on_card((dir / stem).string(), root)) { publish_message("Not on the card: left as it is"); return; }
         fs::path target;
         for (unsigned n = 1; n < 1000; ++n) {
             target = dir / (stem + (n == 1 ? std::string() : " " + std::to_string(n)) + extension);

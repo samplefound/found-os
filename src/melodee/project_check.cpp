@@ -312,6 +312,24 @@ private:
         store->save((root / ".." / ".." / ".." / "internal" / "Kept.mldp").string(), {1, 2, 3});
         pump();
         expect(tree(inside) == before, "nor by a path that climbs out of the card");
+        store->rename(copy.string(), "../../../internal/Out");
+        pump();
+        store->move(copy.string(), "../../../internal");
+        pump();
+        store->move(copy.string(), inside.string());
+        pump();
+        store->view(v);
+        expect(tree(inside) == before && fs::exists(copy) && v.message == "Not on the card: left as it is", "nor is one on the card renamed or moved off it (" + v.message + ")");
+        // A damaged one: said, nothing opened, nothing put on the card, however often it is tried.
+        std::ofstream(inside / "Broken.mldp") << "not a project";
+        for (int n = 0; n < 2; ++n) {
+            const unsigned count = files();
+            const std::string open_now = c.project_path;
+            store->load((inside / "Broken.mldp").string());
+            pump();
+            expect(files() == count && c.project_path == open_now && std::string(ui.notice) == "Could not open Broken", "a damaged one: nothing copied (" + std::string(ui.notice) + ")");
+        }
+        fs::remove(inside / "Broken.mldp");
         // The name taken: the next copy is Kept 2, the first left as it was.
         store->load(theirs.string());
         pump();
@@ -333,6 +351,13 @@ private:
             store->load(theirs.string());
             pump();
             expect(c.project_path == open_now && std::string(ui.notice) == "Could not copy to the card", "a card that cannot be written: said, nothing opens");
+            {   // and at power-on
+                std::ofstream(root.parent_path() / "settings") << "start=" << theirs.string() << "\n";
+                ProjectStore fresh;
+                for (int n = 0; n < 3; ++n) fresh.service(*platform);
+                const auto got = fresh.take_loaded();
+                expect(got && got->bytes.empty() && got->note == "Could not copy to the card", "the same at power-on: said");
+            }
             fs::permissions(root, fs::perms::owner_all);
         }
     }

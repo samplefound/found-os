@@ -277,8 +277,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                         // Found OS 0.10.10: the song's; 0.10.21: its song FX that fell in no block
                         context_.keep_original_as = opened.older ? " before 0.10" : opened.song_cleared ? " before 0.10.10" : " before 0.10.21";
                     }
-                    if (const auto said = opened.notice(); !said.empty()) context_.notice(said);
-                    else if (!loaded->note.empty()) context_.notice(loaded->note); // Found OS 1.0.1: a copy of one on the internal drive
+                    if (!loaded->note.empty()) context_.notice(loaded->note); // Found OS 1.0.1: a copy of one on the internal drive
+                    else if (const auto said = opened.notice(); !said.empty()) context_.notice(said);
                 }
             } else if (!loaded->note.empty()) context_.notice(loaded->note);
             if (context_.kit_from == loaded->path) context_.kit_from.clear();
