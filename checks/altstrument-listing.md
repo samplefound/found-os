@@ -1,0 +1,26 @@
+# The Altstrument listing: info.yaml and its picture
+
+Asked for 2027-01-02, once 1.0.0 was out. altstrument.org reads `info.yaml` from `main` and its words win over the
+site's own entry, except for how it is installed, its tags and its picture, which are the site's.
+
+## What everything should do
+
+| # | Sequence | Expected | Test |
+| --- | --- | --- | --- |
+| 1 | `ifw check` in the repo's top folder (the `instrument-firmware` package) | Valid. One warning stays, that it has no copy of Altstrument's own schema | run it |
+| 2 | The id | The same on every later version: a changed id is a new listing | `ent_GR3TMFHG1PWPZV09MTCDDQ12TG`, compare |
+| 3 | Every claim | Said by the README, the guide or `checks/release-1.0.0.md`, and nothing stronger | read each against them |
+| 4 | Tested | One MPC Sample, firmware 1.4.0.8, this version only after it has passed on a unit | `checks/release-<version>.md` |
+| 5 | The credit | Melodee by Kerem Kiliç (Ellic Studio), and the Groove MIDI Dataset | read |
+| 6 | The warnings | Back up the card, the two that get replaced, Developer Mode and what it opens | read |
+| 7 | `release_asset` | Matches the zip on the latest release, and only that | compare with the releases page |
+| 8 | Every link | Opens | open each |
+| 9 | The picture | 1280 x 720, in Neon, drawn from the Overview as it is in this version; the name reads at 176 px wide; no maker's name, no crew and none of Melodee's art | look |
+| 10 | Off-normal: a firmware between the three it knows | The range can't say "one of three", so the notes do | read `artifacts` |
+| 11 | Off-normal: the site's own entry still says source only | It needs a change on the site as well, sent after this is on `main` | see the entry |
+
+After each release: rows 2 to 4 and 7, `tested`, and the "Version ... was tested" sentence.
+
+## Results
+
+Builder's run, 2027-01-02: rows 1 to 10 pass. Row 8 is for the five links in the file. Row 11 is drafted and waits.
